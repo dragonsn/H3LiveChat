@@ -3,6 +3,22 @@ import os
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
+VIDEO_DEFAULTS = dict(width=384, height=640, steps=4)
+
+
+def video_overrides():
+    """Launch overrides are transient. Never write them to engine.json."""
+    values = {}
+    for key in VIDEO_DEFAULTS:
+        name = 'H3_' + key.upper()
+        if os.getenv(name):
+            try:
+                values[key] = int(os.environ[name])
+            except ValueError:
+                raise ValueError(f'{name} must be an integer') from None
+    if 'steps' in values and not 1 <= values['steps'] <= 16:
+        raise ValueError('H3_STEPS must be between 1 and 16')
+    return values
 
 def load():
     p=ROOT/'.env'

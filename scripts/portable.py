@@ -25,6 +25,13 @@ def configure(args):
     from scripts.download_models import CHECKPOINTS, COMMON
     config.load()
     env = os.environ
+    for key in config.VIDEO_DEFAULTS:
+        value = getattr(args, key, None)
+        if value is not None:
+            env['H3_' + key.upper()] = str(value)
+    version = ROOT / 'VERSION'
+    if version.is_file():
+        env['H3_PORTABLE_VERSION'] = version.read_text(encoding='ascii').strip()
     env.update(H3_PORTABLE='1', H3_EXTERNAL_LLM='1', H3_WEB_ONLY=str(int(args.web_only)),
                PATH=os.pathsep.join([str(ROOT / d) for d in ('tools', 'bin', 'python')] + [env['PATH']]),
                TELA_CACHE=str(RUN / 'cache'), TELA_OUTPUT_DIR=str(RUN / 'output'))
@@ -82,6 +89,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8870)
     parser.add_argument('--tela-port', type=int)
+    parser.add_argument('--width', type=int)
+    parser.add_argument('--height', type=int)
+    parser.add_argument('--steps', type=int)
     parser.add_argument('--no-browser', action='store_true')
     parser.add_argument('--web-only', action='store_true', help='Test UI without starting Tela')
     parser.add_argument('--stop', action='store_true')

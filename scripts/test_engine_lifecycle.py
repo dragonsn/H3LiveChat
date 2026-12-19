@@ -1,5 +1,6 @@
 """Offline engine configuration and lifecycle tests. Never start or stop a real listener."""
 import asyncio
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -13,6 +14,26 @@ from app import engine, gpu_guard, lifecycle, server
 
 
 class EngineConfig(unittest.TestCase):
+    def test_video_defaults_and_saved_settings(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(engine,'CONF',Path(tmp)/'engine.json'), \
+                patch.dict(os.environ, H3_WIDTH='', H3_HEIGHT='', H3_STEPS=''):
+            fresh = engine.load()
+            self.assertEqual(engine.dimensions(fresh), (384, 640))
+            self.assertEqual(fresh['steps'], 4)
+            self.assertFalse(engine.CONF.exists())
+            saved = dict(width=320, height=512, steps=6, debug={'steps': 7})
+            engine.CONF.write_text(json.dumps(saved), encoding='utf-8-sig')
+            with patch.dict(os.environ, H3_WIDTH='640', H3_HEIGHT='384', H3_STEPS='5'):
+                cfg = engine.save({'spark': 'off'})
+                self.assertEqual(engine.dimensions(cfg), (640, 384))
+                self.assertNotIn('steps', cfg['debug'])
+                args = engine.args(cfg)
+                self.assertEqual(args[args.index('--steps') + 1], '5')
+            self.assertEqual({k:engine.load()[k] for k in saved}, saved)
+            for bad in (dict(H3_WIDTH='383'), dict(H3_HEIGHT='0'), dict(H3_STEPS='17')):
+                with patch.dict(os.environ, **bad), self.assertRaises(ValueError):
+                    engine.load()
+
     def test_budget_and_quant_overrides(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(engine, 'CONF', Path(tmp)/'cfg'), \
                 patch.dict(os.environ, H3_VRAM_BUDGET='', H3_RAM_BUDGET=''):

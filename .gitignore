@@ -1,4 +1,5 @@
 runtime/
+/dist/
 tools/
 .venv/
 __pycache__/

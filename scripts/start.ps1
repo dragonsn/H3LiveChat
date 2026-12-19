@@ -1,13 +1,16 @@
-﻿param([int]$Width=512,[int]$Height=320,[string]$VramBudget='18gb',[string]$VaeEncoder='int8',[string]$VaeDecoder='int8',[string]$DitQuant='w4a4',[string]$RamBudget='64gb',[string]$TextQuant='w4a8',[string]$TextEncoder='',[ValidateRange(0,37)][int]$LlmGpuLayers=37,[string]$LlmModel='D:/GITHUB/H3LiveChat/runtime/models/qwen8b-requant-Q4_K_M.gguf',[ValidateSet('f16','q8_0')][string]$LlmKvType='q8_0',[ValidateSet('none','ngram-simple')][string]$LlmSpec='ngram-simple')
+﻿param([int]$Width,[int]$Height,[string]$VramBudget='18gb',[string]$VaeEncoder='int8',[string]$VaeDecoder='int8',[string]$DitQuant='w4a4',[string]$RamBudget='64gb',[string]$TextQuant='w4a8',[string]$TextEncoder='',[ValidateRange(0,37)][int]$LlmGpuLayers=37,[string]$LlmModel='D:/GITHUB/H3LiveChat/runtime/models/qwen8b-requant-Q4_K_M.gguf',[ValidateSet('f16','q8_0')][string]$LlmKvType='q8_0',[ValidateSet('none','ngram-simple')][string]$LlmSpec='ngram-simple',[int]$Steps)
 $ErrorActionPreference='Stop'
-if($Width -lt 512 -or $Height -lt 320){throw 'Below verified face quality floor. Use 512x320 or higher.'}
+# Only explicit arguments override .env and the saved engine profile.
+foreach ($key in 'Width','Height','Steps') {
+  if ($PSBoundParameters.ContainsKey($key)) {
+    [Environment]::SetEnvironmentVariable('H3_' + $key.ToUpperInvariant(),[string]$PSBoundParameters[$key],'Process')
+  }
+}
 $project=Split-Path $PSScriptRoot -Parent
 Set-Location -LiteralPath $project
 New-Item -ItemType Directory -Force runtime | Out-Null
 $env:COMFYUI_MODELS='D:/AI/models'
 $env:TELA_MODELS=Join-Path $project 'runtime/models'
-$env:H3_WIDTH=[string]$Width
-$env:H3_HEIGHT=[string]$Height
 $env:H3_ENABLE_LEGACY_TTS='0'
 $env:H3_MIC_ENABLED='1'
 # Parse configuration as data, never execute the project .env file.
@@ -67,6 +70,12 @@ if ($dwd) {
 }
 $python=Join-Path $project '.venv/Scripts/python.exe'
 if(-not(Test-Path -LiteralPath $python)){throw '先运行 python -m venv .venv，再用 .venv/Scripts/python -m pip install -r requirements.txt。'}
+$video=& $python -B -c 'from app import engine; print(*engine.resolution,engine.active_steps)'
+if ($LASTEXITCODE -ne 0) { throw 'Invalid video settings.' }
+$Width,$Height,$Steps=($video.Trim() -split '\s+') | ForEach-Object { [int]$_ }
+if ([Math]::Min($Width,$Height) -lt 320 -or [Math]::Max($Width,$Height) -lt 512) {
+  throw 'Below verified face quality floor. Use at least 320x512 portrait or 512x320 landscape.'
+}
 function Test-Listening([int]$Port) {
   $listeners=Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue
   return [bool]($listeners | Where-Object { Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue })
@@ -99,7 +108,7 @@ if (-not (Test-Listening $telaPort)) {
   if ($dwd) {
     $null=Start-Owned 'tela' $engine @((ConvertFrom-Json -InputObject $dwdArgs))
   } else {
-    $null=Start-Owned 'tela' $engine @('serve','--listen','127.0.0.1:8766','--checkpoint',('"{0}"' -f $env:H3_CHECKPOINT),'--text-encoder',('"{0}"' -f $TextEncoder),'--lora','D:/AI/models/loras/h3/minimax_h3_fl2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors:1:fold','--quant',"dit=$DitQuant",'--quant',"text=$TextQuant",'--quant',"vae-video-dec=$VaeDecoder",'--quant',"vae-video-enc=$VaeEncoder",'--steps','4','--cfg','1','--sampler','euler','--shift','6/3','--vram-budget',$VramBudget,'--preview','off','--ram-budget',$RamBudget)
+    $null=Start-Owned 'tela' $engine @('serve','--listen','127.0.0.1:8766','--checkpoint',('"{0}"' -f $env:H3_CHECKPOINT),'--text-encoder',('"{0}"' -f $TextEncoder),'--lora','D:/AI/models/loras/h3/minimax_h3_fl2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors:1:fold','--quant',"dit=$DitQuant",'--quant',"text=$TextQuant",'--quant',"vae-video-dec=$VaeDecoder",'--quant',"vae-video-enc=$VaeEncoder",'--steps',"$Steps",'--cfg','1','--sampler','euler','--shift','6/3','--vram-budget',$VramBudget,'--preview','off','--ram-budget',$RamBudget)
   }
 } else {
   $h=Invoke-RestMethod $telaHealthUrl -TimeoutSec 3

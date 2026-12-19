@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from playwright.sync_api import sync_playwright
 
 ROOT=Path(__file__).resolve().parents[1]
-SRC=Path(os.getenv('H3_TEST_RELEASE', ROOT/'releases/latent-20261214-live'))
+SRC=Path(os.getenv('H3_TEST_RELEASE', ROOT))
 os.environ.update(H3_HANDOFF='latent',H3_TELA_URL='http://127.0.0.1:1')
 sys.path.insert(0,str(SRC))
 from app import engine, server
@@ -20,7 +20,11 @@ def run():
     with tempfile.TemporaryDirectory() as tmp, patch.object(engine,'CONF',Path(tmp)/'engine.json'), \
             patch.object(engine,'health',return_value={'ready':True}), patch.object(engine,'pid_on_port',return_value=1), \
             patch.object(engine.loras,'suggestions',return_value=[]), patch.object(server.lifecycle,'stop_owned'), \
-            patch.object(engine,'start',side_effect=engine.activate), sync_playwright() as pw:
+            patch.object(engine,'start',side_effect=engine.activate), patch.dict(engine.DEFAULTS,comfyui_path=tmp), sync_playwright() as pw:
+        (Path(tmp)/'models/loras').mkdir(parents=True)
+        turbo = (Path(tmp)/'models/loras/turbo.safetensors').resolve()
+        turbo.touch()
+        engine.DEFAULTS['loras'] = [dict(path=turbo.as_posix(), strength=1, mode='fold')]
         client=TestClient(server.app)
         base=dict(steps=7,sampler='euler_ancestral',step_cache='tea',ref_cache='on')
         cfg=engine.save(dict(**base,anchor=dict(enabled=True,strength=.33)))
@@ -57,7 +61,7 @@ def run():
                 else:resp=client.get(url.path)
                 return r.fulfill(status=resp.status_code,json=resp.json())
             return r.fulfill(status=204)
-        browser=pw.chromium.launch(channel='chrome',headless=True)
+        browser=pw.chromium.launch(channel='chrome',headless=True,args=['--disable-gpu'])
         page=browser.new_page(viewport=dict(width=375,height=880))
         page.set_default_timeout(6000)
         page.on('pageerror',lambda e:errors.append(str(e)))
@@ -142,6 +146,7 @@ def run():
         page.click('#engReset')
         page.wait_for_function("document.querySelector('#engStatus').textContent.includes('已重置')")
         assert engine.load()['debug']=={} and page.input_value('#dbgCrfPreset')=='27'
+        assert engine.size()=='384x640' and page.input_value('#engSize')=='384x640'
         assert engine.generation_options()==dict(steps=4,sampler='euler',step_cache='off',ref_cache='off',crf=27,cfg=1.)
         assert not errors,errors
         print('PASS both panels at 375/1280, four locales, all controls, CRF 0/51/19, presets, restart request, reload and both resets')

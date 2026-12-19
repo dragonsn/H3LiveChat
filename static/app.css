@@ -84,7 +84,7 @@ header h1{font-size:15px!important}header p{display:none}
 #joinForm strong{font-size:14px;color:#284d3b}
 #joinForm button{min-height:40px!important;padding:8px 14px!important;font-size:14px}
 #joinHint{display:none}
-.stage{aspect-ratio:var(--video-ratio,.625)!important;width:min(97vw, calc(93vh * var(--video-ratio,.625)))!important;max-width:100%!important;margin:0 auto!important;border-radius:14px!important;max-height:none!important}
+.stage{aspect-ratio:var(--video-ratio,.6)!important;width:min(97vw, calc(93vh * var(--video-ratio,.6)))!important;max-width:100%!important;margin:0 auto!important;border-radius:14px!important;max-height:none!important}
 #scene{width:100%!important;height:100%!important;object-fit:contain!important}
 #conversation{margin-top:8px!important;padding-top:6px!important;font-size:11px!important}
 #conversation h2{font-size:11px!important;font-weight:400;color:#8b9a95}

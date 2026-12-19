@@ -41,7 +41,7 @@
       </details>
       <p id="networkAdvice" hidden>画面可能会糊，建议换 Wi‑Fi 或换个位置。</p>
     </aside>
-    <div class="stage" style="background:transparent"><canvas id="scene" style="visibility:hidden" width="320" height="512" aria-label="实时角色画面"></canvas><div id="roomWait" hidden>
+    <div class="stage" style="background:transparent"><canvas id="scene" style="visibility:hidden" width="384" height="640" aria-label="实时角色画面"></canvas><div id="roomWait" hidden>
         <div class="room-wait-card">
           <span class="room-wait-spinner" aria-hidden="true"></span>
           <p id="roomWaitTitle" role="status"></p>
@@ -85,7 +85,7 @@
 <div class="dbg-grid">
 <label>step-cache <select id="dbgStep"><option value="">默认</option><option value="off">off</option><option value="reuse">reuse</option><option value="tea">tea</option></select></label>
 <label>ref-cache <select id="dbgRef"><option value="">默认</option><option value="off">off</option><option value="on">on</option></select></label>
-<label>steps <input id="dbgSteps" min="1" max="16" type="number" step="1"></label>
+<label>steps <input id="dbgSteps" placeholder="4" min="1" max="16" type="number" step="1"></label>
 <label>sampler <select id="dbgSampler"><option value="">默认</option><option value="euler_ancestral">euler_ancestral</option><option value="euler">euler</option><option value="piflow">piflow</option></select></label>
 <label>CFG <input id="dbgCfg" type="number" min="0" step="any" placeholder="1.0"></label>
 <label>SwiGLU quant <select id="dbgSwiglu"><option value="">默认</option><option value="on">on</option><option value="off">off</option></select></label>
@@ -118,14 +118,14 @@
 <div class="dbg-grid">
 <label>分辨率 <select id="engSize">
   <option value="320x512">320 × 512</option><option value="320x576">320 × 576</option><option value="352x544">352 × 544</option>
-  <option value="384x640">384 × 640</option><option value="384x672">384 × 672</option>
+  <option value="384x640" selected>384 × 640</option><option value="384x672">384 × 672</option>
   <option value="416x704">416 × 704</option><option value="416x736">416 × 736</option><option value="448x800">448 × 800</option>
   <option value="448x640">448 × 640</option><option value="512x640">512 × 640</option>
   <option value="">自定义</option>
 </select></label>
-<small>默认 320 × 512，宽高须为 32 的倍数。提高分辨率可能导致段间停顿。</small>
-<label>宽度 (px) <input id="engWidth" required type="number" min="256" max="1280" step="32"></label>
-<label>高度 (px) <input id="engHeight" required type="number" min="256" max="1280" step="32"></label>
+<small>默认 384 × 640，宽高须为 32 的倍数。提高分辨率可能导致段间停顿。</small>
+<label>宽度 (px) <input id="engWidth" value="384" required type="number" min="256" max="1280" step="32"></label>
+<label>高度 (px) <input id="engHeight" value="640" required type="number" min="256" max="1280" step="32"></label>
 <label>VAE 解码 <select id="engVae"><option value="int8">int8</option><option value="int4">int4</option></select></label>
 <label>CUDA Graph <select id="engGraph"><option value="off">off</option><option value="auto">auto</option><option value="on">on</option></select></label>
 <label>Spark <select id="engSpark"><option value="off">off</option><option value="on">on</option></select></label>

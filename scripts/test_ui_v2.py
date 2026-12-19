@@ -46,7 +46,13 @@ async def run(src, out):
             (server.lifecycle,'stop_owned',lambda:None), (engine,'start',engine.activate),
         ]:
             stack.enter_context(patch.object(obj,name,value))
-        engine.activate(engine.save(dict(width=384,height=640)))
+        (Path(tmp) / 'models/loras').mkdir(parents=True)
+        turbo = (Path(tmp) / 'models/loras/turbo.safetensors').resolve()
+        turbo.touch()
+        stack.enter_context(patch.dict(engine.DEFAULTS, comfyui_path=tmp,
+                                       loras=[dict(path=turbo.as_posix(), strength=1, mode='fold')]))
+        engine.activate(engine.load())
+        assert engine.size() == '384x640' and engine.active_steps == 4
         # No ASGI startup hooks or production requests.
         client = TestClient(server.app)
         assert client.get('/').content == (src/'static/index.html').read_bytes()
@@ -66,7 +72,7 @@ async def run(src, out):
         try:
             async with async_playwright() as pw:
                 browser = await pw.chromium.launch(channel='chrome',headless=True,args=[
-                    '--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream',
+                    '--disable-gpu','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream',
                     '--autoplay-policy=no-user-gesture-required'])
                 await exercise(browser, base, client, engine, out)
                 await browser.close()
@@ -382,7 +388,7 @@ async def exercise(browser, base, client, engine, out):
     await shot('engine')
     await page.click('#engReset')
     await page.wait_for_function("engStatus.textContent.includes('已重置')")
-    assert engine.size()=='320x512'
+    assert engine.size()=='384x640' and engine.active_steps==4
     await page.click('#closeSettings')
     await geometry('portrait')
     print('PASS language, live/director prompts, generation, Anchor, landscape restart and both resets',flush=True)

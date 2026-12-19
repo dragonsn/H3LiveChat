@@ -17,7 +17,7 @@
 """
 import json, os, threading, math, subprocess, time, urllib.request
 from pathlib import Path
-from . import handoff, loras, storage
+from . import config, handoff, loras, storage
 
 ROOT = Path(__file__).resolve().parent.parent
 CONF = ROOT / 'runtime' / ('engine-dwd.json' if handoff.DWD else 'engine.json')
@@ -46,14 +46,14 @@ DWD_OPTIONS = dict(steps=2, sampler='piflow', cfg=1.0, shift='12/3', dwd_adapter
 DWD_FIXED = ('steps', 'sampler', 'spark', 'loras', 'anchor', 'comfyui_path', 'vae_dec')
 
 DEFAULTS = {
-    'width': 320, 'height': 512, 'keep_warm_enabled': True,
+    **config.VIDEO_DEFAULTS, 'keep_warm_enabled': True,
     'comfyui_path': loras.DEFAULT_COMFYUI,
     'loras': [dict(path=loras.BASELINE, strength=1, mode='fold')],
     'debug': {}, 'anchor': dict(enabled=False, strength=0.25),
     'vae_dec': 'int8', 'vae_enc': 'int8', 'dit_quant': os.getenv('H3_DIT_QUANT') or 'w4a4', 'text_quant': 'w4a8',
     'cuda_graph': 'off', 'spark': 'on', 'spark_min_rows': 4096, 'spark_topk': 0.2, 'spark_warmup': 0.2,
     'step_cache': 'off', 'ref_cache': 'off', 'encode_cache': 'on',
-    'steps': 4, 'sampler': 'euler',
+    'sampler': 'euler',
 }
 if handoff.DWD:
     DEFAULTS.update(steps=DWD_OPTIONS['steps'], sampler=DWD_OPTIONS['sampler'], loras=[],
@@ -73,10 +73,10 @@ def profile(cfg):
     return dict(cfg, **fixed, debug={k: v for k, v in (cfg.get('debug') or {}).items() if k not in DWD_OPTIONS})
 
 
-def load():
+def _stored():
     cfg = dict(DEFAULTS)
     try:
-        cfg.update(json.loads(CONF.read_text(encoding='utf-8')))
+        cfg.update(json.loads(CONF.read_text(encoding='utf-8-sig')))
     except Exception:
         pass
     try:
@@ -95,6 +95,19 @@ def load():
         if not Path(cfg['comfyui_path']).is_dir():
             cfg['comfyui_path'] = loras.DEFAULT_COMFYUI
     return profile(cfg)
+
+
+def _effective(cfg):
+    overrides = config.video_overrides()
+    if 'steps' in overrides and 'steps' in cfg.get('debug', {}):
+        cfg = dict(cfg, debug={k: v for k, v in cfg['debug'].items() if k != 'steps'})
+    cfg = profile({**cfg, **overrides})
+    dimensions(cfg)
+    return cfg
+
+
+def load():
+    return _effective(_stored())
 
 
 def dimensions(cfg):
@@ -227,7 +240,7 @@ def save(cfg):
     if not data:
         return load()
     with _write_lock:
-        current = load()
+        current = _stored()
         if 'comfyui_path' in data or 'loras' in data:
             info, files = loras.catalog(data.get('comfyui_path', current['comfyui_path']))
             data['comfyui_path'] = info['comfyui_path']
@@ -239,7 +252,7 @@ def save(cfg):
         dimensions(cfg)
         CONF.parent.mkdir(exist_ok=True)
         storage.atomic_json(CONF, cfg)
-    return cfg
+    return _effective(cfg)
 
 
 def args(cfg):

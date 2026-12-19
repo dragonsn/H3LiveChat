@@ -127,7 +127,8 @@ async def main():
         (root / 'state/selftest.json').write_text(json.dumps(dict(
             version=54, preset=CID, fields={'identity': 'Test'}, tail=f'{SID}/0002.tail.png')), 'utf8')
         # Match Start-Web.ps1 and the recorded requests, in this process only.
-        os.environ.update(H3_SELFTEST='1', H3_PIPELINE_TIMELINE=str(root / 'timeline.jsonl'),
+        # The archived latent arrays are encoded for this explicit fixture size.
+        os.environ.update(H3_WIDTH='320', H3_HEIGHT='512', H3_SELFTEST='1', H3_PIPELINE_TIMELINE=str(root / 'timeline.jsonl'),
                           H3_SUBTITLE_REPAIR='0', H3_CONTINUATION_STEPS='4', H3_HANDOFF='latent')
         sys.path.insert(0, tmp)
         async with async_playwright() as p:

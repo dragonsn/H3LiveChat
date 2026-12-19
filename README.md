@@ -1,8 +1,12 @@
 # H3LiveChat
 
-**Windows x64 portable edition** — Download the [0.6.0 ZIP](https://github.com/dragonsn/H3LiveChat/releases/tag/v0.6.0-portable-20261220)
+**Windows x64 portable edition** — Download the [Windows ZIP](https://github.com/dragonsn/H3LiveChat/releases/tag/v0.6.1-portable-20261220)
 and follow [PORTABLE.md](PORTABLE.md). Use the ZIP's own configuration template and root launchers.
-The checkout instructions below assume a development installation.
+The default is **384 × 640 portrait, four steps**. Change resolution under Engine and steps under Generation in Settings. The checkout instructions below assume a development installation.
+
+## Build and publish the portable ZIP
+
+From a clean Git checkout on Windows x64, use 64-bit Python 3.11 with pip and Git. Run `py -3.11 scripts/build_portable.py --version 0.6.1 --output dist`. The [builder](scripts/build_portable.py) reads committed files at HEAD and verifies pinned runtime downloads. It writes a ZIP, a per-file SHA-256 inventory and English release notes. It never downloads H3 generation weights or publishes automatically. See [build, test and release instructions](PORTABLE.md#自行构建与发布) for cache reuse, isolated checks and the GitHub CLI commands.
 
 Type a message or speak into your microphone to talk to a video avatar. An LLM writes the dialogue and scene directions. MiniMax H3 generates video and speech locally through Tela.
 
@@ -182,7 +186,7 @@ Run the unit tests without a GPU or a microphone. The voice harness also imports
 .\.venv\Scripts\python.exe -B -X utf8 scripts/test_voice_regression.py
 ```
 
-The native contract suite skips one media check when `evidence/latent-ab/controlled/latent.mp4` is absent. The optional offline Chrome suite (`python scripts/test_ui_v2.py --src .`) requires two more local recordings, `docs/world-state/render/exit-realistic.mp4` and `docs/cw-20261217/terrace-1356-wide/B124_0_5_dense_six.mp4`. Git excludes all three recordings.
+The native contract suite skips one media check when `evidence/latent-ab/controlled/latent.mp4` is absent. The offline Chrome suite (`python scripts/test_ui_v2.py --src .`) uses FFmpeg to generate temporary CPU clips if local recordings are absent.
 
 For [live voice regression](scripts/voice_regression.py), use an idle v2 server on 8870 with zero active sessions, working ASR and rendering.
 Install Chrome, Windows PowerShell 5.1, System.Speech and Microsoft Zira Desktop. Install the Playwright recording binary if missing, then choose one test.

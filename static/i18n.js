@@ -88,7 +88,7 @@ window.callUI = (() => {
     "自定义": ["Custom", "カスタム", "사용자 지정"],
     "宽度 (px)": ["Width (px)", "幅 (px)", "너비 (px)"],
     "高度 (px)": ["Height (px)", "高さ (px)", "높이 (px)"],
-    "默认 320 × 512，宽高须为 32 的倍数。提高分辨率可能导致段间停顿。": ["Default 320 × 512. Use multiples of 32. Higher resolutions may cause pauses between clips.", "既定は 320 × 512。32 の倍数を指定してください。高解像度では再生が途切れることがあります。", "기본값 320 × 512. 32의 배수를 입력하세요. 해상도가 높으면 구간 사이에 끊길 수 있습니다."],
+    "默认 384 × 640，宽高须为 32 的倍数。提高分辨率可能导致段间停顿。": ["Default 384 × 640. Use multiples of 32. Higher resolutions may cause pauses between clips.", "既定は 384 × 640。32 の倍数を指定してください。高解像度では再生が途切れることがあります。", "기본값 384 × 640. 32의 배수를 입력하세요. 해상도가 높으면 구간 사이에 끊길 수 있습니다."],
     "重启引擎": ["Restart engine", "エンジンを再起動", "엔진 재시작"],
     "重置为默认": ["Restore defaults", "既定値に戻す", "기본값 복원"],
     "导演提示词（最近一段）": ["Director prompt · latest clip", "演出指示（直近の区間）", "연출 프롬프트 (최근 구간)"],

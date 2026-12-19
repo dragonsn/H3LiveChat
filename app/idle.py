@@ -78,7 +78,8 @@ async def resolve_anchor(s,token=None,fallback=None):
  directory=CACHE/cid;directory.mkdir(exist_ok=True)
  version=record['version']
  parent=cached(token,cid)
- if (parent and parent.get('size','320x512')==engine.size() and parent.get('version')==version
+ # A legacy entry without geometry cannot safely seed a different canvas.
+ if (parent and parent.get('size')==engine.size() and parent.get('version')==version
      and (parent.get('session')==s.id or (not record['fields'].get('world') and parent.get('session') is None))):
   first=directory/(parent['id']+'.tail.png')
   if first.is_file():return first,parent,version
