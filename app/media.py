@@ -192,16 +192,20 @@ async def render(tela,payload,out,on_health=None,cancelled=None,timeout_s=100,pr
         raise TimeoutError('Tela 请求超过 100 秒，已放弃等待；可以重说或直接发送下一句。') from e
 
 async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialogue',session_id=None,*,early=False):
+    from . import engine, handoff
     timing={};entry=time.perf_counter()
     entry_epoch=time.time();stage_timestamps=[]
     def stage(name,a,b):
         stage_timestamps.append({'stage':name,'start_s':a-entry,'end_s':b-entry,'duration_s':b-a,
             'start_epoch':entry_epoch+a-entry,'end_epoch':entry_epoch+b-entry})
     def prepare_wire():
-        from . import engine
         wire=engine.resolve_spark(dict(payload))
+        if handoff.DWD:
+            if (any(k.startswith(('window_', 'window-')) for k in wire)
+                    or {'canvas', '_handoff', '_context', '_anchor', '_refresh', 'lora'} & wire.keys()):
+                raise ValueError('DWD 单遍不支持分窗、latent 续接或附加 LoRA')
+            wire.update(engine.DWD_OPTIONS)
         if '_handoff' in wire:
-            from . import handoff
             if (os.getenv('H3_BINARY_CANVAS')=='1' and wire.get('_context')
                     and wire['_handoff']=='latent' and wire.get('audio')=='generate'
                     and not any(wire.get(k) for k in ('refs','first_frame','last_frame','audio_file'))
@@ -235,6 +239,7 @@ async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialo
         ready_at=time.perf_counter();timing['ready_wait_s']=ready_at-started
         stage('http_client_health_ready',started,ready_at)
         if on_health:on_health('before',health_before)
+        engine.check_profile(health_before)
         degraded=health_before.get('residency',{}).get('degraded_reason','')
         if degraded:
             raise RuntimeError(f'Tela 已降级（{degraded}），空闲显存 {health_before.get("vram_free_mb","未测")} MiB；本段未提交，请检查其它进程占用。')
@@ -271,9 +276,7 @@ async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialo
         timing['post_s']=time.perf_counter()-ready_at
         if not r.is_success:raise RuntimeError(f'Tela {r.status_code}: '+r.text[:1200])
         job=r.json()
-        from . import handoff
         published,skip=handoff.publication(payload)
-        from . import engine
         spark_config={k:wire[k] for k in engine.SPARK_KEYS}
         info=dict(attention=spark_config,job_id=job['id'], endpoint=tela+'/v1/videos',prompt=wire['prompt'],at=time.time(),
                   steps=wire['steps'],frames=wire['frames'],publish_frames=published,skip_frames=skip,
@@ -282,6 +285,8 @@ async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialo
                   canvas='canvas' in wire,binary_canvas=isinstance(wire.get('canvas'),bytes),refs=bool(wire.get('refs')),first_frame='first_frame' in wire,
                   parent_sha256=payload.get('_digest'))
         info['generation']={k:wire[k] for k in sorted(engine.DEBUG_KEYS) if k in wire}
+        if handoff.DWD:
+            info['generation'].update(engine.DWD_OPTIONS)
         if anchor:
             info['anchor']=dict(mode='capture' if capture else 'apply',strength=anchor['strength'])
         try:

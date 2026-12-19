@@ -142,7 +142,7 @@ async def worker(s):
                     payload['frames']=latent.WINDOW if len(chunks)>1 else latent.head_frames()
                 transcript_hash=latent.validate(payload,texts,[shot.get('language','zh')],
                     effects=cutscene and not silent and not any(texts))
-                if not world_scope and not directed and anchor:
+                if not world_scope and anchor and (not cut if handoff.DWD else not directed):
                     payload['first_frame']=str(anchor)
                 if not payload['refs']:
                     payload.pop('refs')
@@ -221,7 +221,7 @@ async def worker(s):
                 raw=work/stem.name
                 out=raw.with_suffix('.attempt0.h3.mp4')
                 final=raw.with_suffix('.mp4')
-                result['window_overlap']=payload.get('window_overlap',latent.OVERLAP)
+                result['window_overlap']=payload.get('window_overlap',0 if handoff.DWD else latent.OVERLAP)
                 samples=result['queue_observation']['samples'];running=next((x['epoch'] for x in samples if x['status']=='in_progress'),samples[0]['epoch'])
                 timeline.emit('tela_job_active',running,samples[-1]['epoch'],'gpu',session=s.id,revision=revision,sequence=seq,measurement='observed job window, includes host encode/decode; not CUDA kernel timestamps')
                 s.emit('render_attempt',sequence=seq,attempt=0,audio=audio,tts_calls=0,window_count=len(texts),health_before=result['health_before'],health_after=result['health_after'],tela=result['job'].get('tela',{}))
@@ -303,6 +303,9 @@ async def worker(s):
                     segment_index=index+1,segment_count=len(chunks),estimated_s=chunk[0].get('estimated_s'),
                     final_segment=index+1==len(chunks),
                     shot_version=version,hold_visual=bool(shot['fields'].keys() - {'identity'}) or index+1<len(chunks),pipeline_depth=2 if ahead else 1,prefetched=prefetched)
+                if handoff.DWD:
+                    event.update(dwd=True,window_mode='single_pass',video_vae_decode_passes_per_attempt=0,
+                                 decoded_frame_feedback_encodes=int('first_frame' in payload))
                 if shot['fields'].get('world'):
                     event['world_shot']=True
                 elif director.staged(shot['fields'],cid) and kind=='latent':

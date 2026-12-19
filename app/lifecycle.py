@@ -9,7 +9,7 @@ from . import engine, timeline
 TIMEOUT = max(1, int(os.getenv('H3_SESSION_TIMEOUT_S', '300')))
 KEEP_S = max(0, int(os.getenv('H3_ENGINE_KEEP_S', '0')))
 ESTIMATE_S = max(1, int(os.getenv('H3_ENGINE_LOAD_ESTIMATE_S', '34')))
-LOCAL = os.getenv('H3_TELA_URL', 'http://127.0.0.1:8766').rstrip('/') == 'http://127.0.0.1:8766'
+LOCAL = engine.URL.rstrip('/') == engine.LOCAL_URL
 lock = asyncio.Lock()
 child = None
 ready = False
@@ -66,6 +66,7 @@ async def ensure(s):
             # A launcher-owned listener can disappear during the idle window.
             health = await asyncio.to_thread(engine.health, 1)
             if health and health.get('ready'):
+                engine.check_profile(health)
                 log('reused', sid=s.id)
                 return
             ready = False
@@ -83,6 +84,7 @@ async def ensure(s):
                     raise RuntimeError('Tela exited during startup')
                 h = await asyncio.to_thread(engine.health, 1)
                 if h and h.get('ready'):
+                    engine.check_profile(h)
                     engine.activate(cfg)
                     ready = True
                     log('ready', sid=s.id, seconds=round(time.monotonic()-starting_at, 3))

@@ -55,8 +55,12 @@
   const panels = [$('debugPanel'),$('enginePanel')];
   const comfy = $('comfyPath'), choices = $('comfyChoices'), pathStatus = $('comfyStatus');
   let roots=[], pending=Promise.resolve(), loaded=false, loading=false;
+  const fixedDwd = new Set(['dbgSteps','dbgSampler','dbgCfg','dbgNegative','dbgAnchor','dbgAnchorStrength',
+    'dbgAnchorReset','engSpark','engVae','loraAdd','comfyPath','comfyChoices']);
+  let dwd=false;
   function lock(value) {
-    for(const panel of panels) for(const input of panel.querySelectorAll('button,input,select')) input.disabled=value;
+    for(const panel of panels) for(const input of panel.querySelectorAll('button,input,select'))
+      input.disabled=value || (dwd && fixedDwd.has(input.id));
   }
   async function request(path='',body) {
     const json=JSON.stringify(body);
@@ -92,6 +96,7 @@
   };
   function showGeneration(data){
     window.callUI.restartAvailability(data.restart_blocked);
+    dwd=!!data.dwd;
     const {values:v,pending:changed}=data.spark;
     const values='Spark '+v.spark.toUpperCase()+' · min-rows '+v.spark_min_rows+' · topk '+v.spark_topk+' · warmup '+v.spark_warmup;
     const sources=!data.ready
@@ -99,9 +104,16 @@
       : changed
         ? ['启动设置 · 当前生效（更改待重启）','Startup settings · active (restart pending)','起動設定 · 適用中（再起動待ち）','시작 설정 · 적용 중 (재시작 대기)']
         : ['启动设置 · 当前生效','Startup settings · active','起動設定 · 適用中','시작 설정 · 적용 중'];
+    const note=[
+      '实验性 DWD 单遍 · piflow 2 步 · shift 12/3 · CFG 1 · 无 LoRA、分窗或 latent 重锚。普通镜头用末帧续接，可能跳变。',
+      'Experimental single-pass DWD · piflow 2 steps · shift 12/3 · CFG 1 · No LoRA, windows or latent reanchoring. Last-frame cuts may jump.',
+      '実験版 DWD 単一パス · piflow 2 ステップ · shift 12/3 · CFG 1 · LoRA、分割、潜在再固定なし。最終フレーム接続でずれが生じる場合があります。',
+      '실험용 DWD 단일 패스 · piflow 2단계 · shift 12/3 · CFG 1 · LoRA, 창 분할, 잠재 재고정 없음. 마지막 프레임 연결 시 장면이 튈 수 있습니다.'
+    ];
     for(const id of ['dbgSparkStatus','engSparkStatus'])
-      label($(id),...sources.map(source=>source+' · '+values));
+      label($(id),...sources.map((source,i)=>(dwd ? note[i]+' ' : '')+source+' · '+values));
     $('dbgSteps').placeholder=String(data.default_steps);
+    if(dwd) $('dbgSampler').value='piflow';
   }
   function save(body,el){
     label(el,'保存中…','Saving…','保存中…','저장 중…');
@@ -320,7 +332,7 @@
   $('dbgApply').onclick=saveDebug;
   $('dbgReset').onclick=()=>{
     setReserve(false);
-    for(const id of Object.values(debug))$(id).value='';
+    for(const id of Object.values(debug))if(!dwd || !fixedDwd.has(id))$(id).value='';
     worldSeconds.value=worldSeconds.defaultValue;
     syncCrf();
     save({debug:{}},dbgStatus);

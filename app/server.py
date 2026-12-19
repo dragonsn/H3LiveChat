@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 ROOT = Path(__file__).resolve().parents[1]
 RUN = ROOT / 'runtime'
 RUN.mkdir(exist_ok=True)
-TELA = os.getenv('H3_TELA_URL', 'http://127.0.0.1:8766')
+TELA = engine.URL
 LLM = os.getenv('H3_LLM_URL', 'http://127.0.0.1:8871/v1')
 FRAMES = latent.head_frames()
 FPS = 24
@@ -384,6 +384,10 @@ async def health():
                       active_sessions=sum(not s.closed for s in sessions.values()))
         result.update(release='latent-20261214-live',handoff=mode,selftest=director.SELFTEST,
                       cross_chunk_continuity='raw_tail_anchor' if mode=='off' else mode)
+        if handoff.DWD:
+            result.update(dwd=True, continuity='single_pass', release='experimental-dwd')
+            result['long_dialogue']['segment_frames']=result['long_dialogue'].pop('window_frames')
+            result['reanchor'].update(mode='off', split=False)
         from . import providers
         provider_url,provider_model=providers.configuration(LLM)
         result['conversation']={'provider_url':provider_url,'model':provider_model,'mode':'structured_direction_with_identity_check',
@@ -399,6 +403,11 @@ async def health():
                 r.raise_for_status();result[name]={'ok':True,'model':provider_model if name=='llm' else 'H3','base':LLM if name=='llm' else TELA}
                 if name=='tela':
                     status=r.json()
+                    try:
+                        engine.check_profile(status)
+                    except RuntimeError as exc:
+                        result[name].update(ok=False, error=str(exc))
+                        continue
                     result[name].update(ok=bool(status.get('ready')) and not status.get('residency',{}).get('degraded_reason'),
                                         version=status.get('version'))
             except Exception as e:
@@ -505,13 +514,18 @@ async def engine_restart(body:dict|None=None):
         if restart_blocked():
             raise HTTPException(409,'回复正在生成，请等生成结束或停止回复后再重启引擎。')
         cfg=await save_options(body) if body else engine.load()
+        if handoff.DWD:
+            try:
+                engine.args(cfg)  # Validate the adapter before stopping a working listener.
+            except ValueError as exc:
+                raise HTTPException(503,str(exc)) from exc
         lifecycle.ready=False
         lifecycle.starting_at=time.monotonic()
         try:
             await asyncio.to_thread(lifecycle.stop_owned)
             lifecycle.child=None
             await asyncio.to_thread(engine.start,cfg)
-        except (RuntimeError,TimeoutError,OSError) as exc:
+        except (RuntimeError,TimeoutError,OSError,ValueError) as exc:
             raise HTTPException(503,str(exc)) from exc
         finally:
             lifecycle.starting_at=None

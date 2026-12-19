@@ -10,6 +10,7 @@ import subprocess
 import numpy as np
 from . import storage, refresh
 
+DWD = os.getenv('H3_DWD') == '1'
 PREFIX_STEPS = 7
 OVERLAP = 22
 # Original request -> (native frames, delivered frames). Short dialogue
@@ -35,6 +36,8 @@ def publication(payload):
 
 
 def mode():
+    if DWD:
+        return 'off'
     value = os.getenv('H3_HANDOFF', 'latent')
     if value not in ('off', 'latent', 'video'):
         raise ValueError('H3_HANDOFF must be off, latent or video')

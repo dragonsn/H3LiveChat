@@ -42,7 +42,8 @@ def run():
         conf = Path(tmp)/'engine.json'
         cfg = dict(engine.DEFAULTS,steps=6,debug=dict(steps=8,spark='off'),spark='on')
         conf.write_text(json.dumps(cfg))
-        with patch.object(engine,'CONF',conf), patch.object(engine,'health',return_value={'ready':True}), \
+        health = dict(ready=True, dwd_single_pass=os.getenv('H3_DWD') == '1')
+        with patch.object(engine,'CONF',conf), patch.object(engine,'health',return_value=health), \
                 patch.object(engine,'pid_on_port',return_value=5678),patch.object(engine.loras,'suggestions',return_value=[]):
             engine.activate(cfg)
             browser = pw.chromium.launch(channel='chrome',headless=True)
@@ -52,6 +53,23 @@ def run():
             page.route('**/*',route)
             page.goto('http://settings.test/')
             page.locator('#debugPanel summary').click()
+            if os.getenv('H3_DWD') == '1':
+                page.locator('#enginePanel summary').click()
+                page.wait_for_function("document.querySelector('#dbgSampler').value==='piflow'")
+                assert page.locator('#dbgSteps').get_attribute('placeholder')=='2'
+                for field in ('dbgSampler','dbgSteps','dbgCfg','dbgAnchor','engVae','engSpark','loraAdd'):
+                    assert page.locator('#'+field).is_disabled(),field
+                assert page.locator('#dbgCrfPreset').is_enabled()
+                for code in ('en','ko','ja','zh'):
+                    page.evaluate('code=>window.callUI.setLanguage(code,code)',code)
+                    for panel in ('debugPanel','enginePanel'):
+                        section=page.locator('#'+panel)
+                        assert 'DWD' in section.inner_text() and '12/3' in section.inner_text()
+                        assert section.evaluate('p=>p.scrollWidth<=p.clientWidth+1'),panel
+                assert not errors,errors
+                browser.close()
+                print('PASS DWD settings, locked options and four locales at 375 px')
+                return
             page.wait_for_function("document.querySelector('#dbgSteps').value==='8'")
             assert not page.locator('#debugPanel :is(input,select)[id*=Spark]').count()
             assert page.locator('#dbgSteps').get_attribute('placeholder')=='6'

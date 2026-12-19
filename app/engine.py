@@ -20,13 +20,18 @@ from pathlib import Path
 from . import handoff, loras, storage
 
 ROOT = Path(__file__).resolve().parent.parent
-CONF = ROOT / 'runtime' / 'engine.json'
-LOG = ROOT / 'runtime' / 'tela-current.log'
-PORT = 8766
-TELA = Path(os.getenv('H3_TELA_EXE') or 'C:/AI/ComfyUI_41/ComfyUI-Easy-Install/ComfyUI/custom_nodes/ComfyUI-Mie-Tela/.runtime/tela-v0.5.19/bin/tela.exe')
-if handoff.mode() == 'latent':
+CONF = ROOT / 'runtime' / ('engine-dwd.json' if handoff.DWD else 'engine.json')
+LOG = ROOT / 'runtime' / ('tela-dwd.log' if handoff.DWD else 'tela-current.log')
+PORT = 8767 if handoff.DWD else 8766
+LOCAL_URL = f'http://127.0.0.1:{PORT}'
+URL = os.getenv('H3_TELA_URL', LOCAL_URL)
+if handoff.DWD:
+    TELA = Path(os.getenv('H3_TELA_EXE') or ROOT / 'bin' / 'tela-dwd.exe')
+elif handoff.mode() == 'latent':
     binary = 'tela-live7-split.exe' if os.getenv('H3_SPLIT_HISTORY') == '1' else 'tela-live7-anchor.exe'
     TELA = Path(os.getenv('H3_HANDOFF_TELA') or ROOT / 'bin' / binary)
+else:
+    TELA = Path(os.getenv('H3_TELA_EXE') or 'C:/AI/ComfyUI_41/ComfyUI-Easy-Install/ComfyUI/custom_nodes/ComfyUI-Mie-Tela/.runtime/tela-v0.5.19/bin/tela.exe')
 TELA = TELA.resolve()
 CHECKPOINT = os.getenv('H3_CHECKPOINT') or 'D:/AI/models/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors'
 TEXT_ENCODER = str(Path(os.getenv('H3_TEXT_ENCODER') or ROOT/'runtime/models/qwen32-int4.safetensors').resolve())
@@ -37,6 +42,8 @@ DEBUG_KEYS = {*STARTUP_GENERATION_KEYS, 'steps', 'crf', 'swiglu_quant', 'cfg', '
 DEFAULT_WORLD_SECONDS = 30
 MAX_WORLD_SECONDS = 60
 DEFAULT_CRF = 27
+DWD_OPTIONS = dict(steps=2, sampler='piflow', cfg=1.0, shift='12/3', dwd_adapter='startup')
+DWD_FIXED = ('steps', 'sampler', 'spark', 'loras', 'anchor', 'comfyui_path', 'vae_dec')
 
 DEFAULTS = {
     'width': 320, 'height': 512, 'keep_warm_enabled': True,
@@ -48,12 +55,22 @@ DEFAULTS = {
     'step_cache': 'off', 'ref_cache': 'off', 'encode_cache': 'on',
     'steps': 4, 'sampler': 'euler',
 }
+if handoff.DWD:
+    DEFAULTS.update(steps=DWD_OPTIONS['steps'], sampler=DWD_OPTIONS['sampler'], loras=[],
+                    dit_quant=os.getenv('H3_DIT_QUANT') or 'w4a8')
 CHOICES = {
     'vae_dec': ('int8', 'int4'), 'vae_enc': ('int8', 'fp16'),
     'cuda_graph': ('off', 'on', 'auto'), 'spark': ('off', 'on'),
     'step_cache': ('off', 'reuse', 'tea'), 'ref_cache': ('off', 'on'),
     'encode_cache': ('on', 'off'), 'sampler': ('euler', 'euler_ancestral', 'piflow'),
 }
+
+
+def profile(cfg):
+    if not handoff.DWD:
+        return cfg
+    fixed = {k: DEFAULTS[k] for k in DWD_FIXED}
+    return dict(cfg, **fixed, debug={k: v for k, v in (cfg.get('debug') or {}).items() if k not in DWD_OPTIONS})
 
 
 def load():
@@ -68,7 +85,7 @@ def load():
         cfg.update(width=DEFAULTS['width'], height=DEFAULTS['height'])
     if os.getenv('H3_DIT_QUANT'):
         cfg['dit_quant'] = os.environ['H3_DIT_QUANT']
-    return cfg
+    return profile(cfg)
 
 
 def dimensions(cfg):
@@ -82,6 +99,7 @@ def dimensions(cfg):
 # Keep a single immutable pair until the next successful engine start.
 def activate(cfg):
     global resolution, active_spark, active_steps, active_generation
+    cfg = profile(cfg)
     resolution = dimensions(cfg)
     active_steps = int(cfg.get('steps') or DEFAULTS['steps'])
     active_generation = {k: cfg.get(k) or DEFAULTS[k] for k in STARTUP_GENERATION_KEYS}
@@ -95,7 +113,10 @@ def generation_options(debug=None):
     # Snapshot once per request. The publisher uses this same clip's CRF.
     overrides = validate_debug(debug or {})
     overrides.pop('world_cutscene_seconds', None)  # Director budget, never a Tela option.
-    return dict(active_generation, steps=active_steps, cfg=1.0, crf=DEFAULT_CRF) | overrides
+    opts = dict(active_generation, steps=active_steps, cfg=1.0, crf=DEFAULT_CRF) | overrides
+    if handoff.DWD:
+        opts.update(DWD_OPTIONS)
+    return opts
 
 
 def resolve_spark(payload):
@@ -162,6 +183,8 @@ def validate_debug(options):
 def save(cfg):
     data = {}
     for k, v in (cfg or {}).items():
+        if handoff.DWD and k in DWD_FIXED:
+            continue
         if k == 'debug':
             if isinstance(v, dict) and v and v.keys() <= set(SPARK_KEYS):
                 continue  # A legacy Spark-only POST must not clear saved steps.
@@ -203,7 +226,7 @@ def save(cfg):
                 data['loras'] = loras.validate(data['loras'], files, current['loras'])
         if 'debug' in data:
             data['debug'].update({k: v for k, v in current['debug'].items() if k in SPARK_KEYS})
-        cfg = {**current, **data}
+        cfg = profile({**current, **data})
         dimensions(cfg)
         CONF.parent.mkdir(exist_ok=True)
         storage.atomic_json(CONF, cfg)
@@ -211,14 +234,22 @@ def save(cfg):
 
 
 def args(cfg):
+    cfg = profile(cfg)
+    shift = DWD_OPTIONS['shift'] if handoff.DWD else '6/3'
     a = [str(TELA), 'serve', '--listen', f'127.0.0.1:{PORT}',
          '--checkpoint', CHECKPOINT, '--text-encoder', TEXT_ENCODER,
          '--quant', f"dit={cfg['dit_quant']}", '--quant', f"text={cfg['text_quant']}",
          '--quant', f"vae-video-dec={cfg['vae_dec']}", '--quant', f"vae-video-enc={cfg['vae_enc']}",
-         '--steps', str(cfg['steps']), '--cfg', '1', '--sampler', cfg['sampler'], '--shift', '6/3',
+         '--steps', str(cfg['steps']), '--cfg', '1', '--sampler', cfg['sampler'], '--shift', shift,
          '--spark', cfg['spark']]
-    for row in cfg.get('loras', DEFAULTS['loras']):
-        a += ['--lora', f"{row['path']}:{row['strength']}:{row['mode']}"]
+    if handoff.DWD:
+        adapter = Path(os.getenv('H3_DWD_ADAPTER') or '').expanduser()
+        if not adapter.is_file():
+            raise ValueError('H3_DWD=1 需要设置 H3_DWD_ADAPTER 指向 pi-H3 1.5 两步 DWD 适配器文件')
+        a += ['--lora', 'none', '--dwd-adapter', str(adapter.resolve())]
+    else:
+        for row in cfg.get('loras', DEFAULTS['loras']):
+            a += ['--lora', f"{row['path']}:{row['strength']}:{row['mode']}"]
     a += ['--spark-min-rows', str(cfg['spark_min_rows']), '--spark-topk', str(cfg['spark_topk']),
           '--spark-warmup', str(cfg['spark_warmup'])]
     a += ['--cuda-graph', cfg['cuda_graph'], '--step-cache', cfg['step_cache'],
@@ -226,6 +257,11 @@ def args(cfg):
           '--vram-budget', os.getenv('H3_VRAM_BUDGET') or '18gb', '--preview', 'off',
           '--ram-budget', os.getenv('H3_RAM_BUDGET') or '64gb']
     return a
+
+
+def check_profile(h):
+    if handoff.DWD and not h.get('dwd_single_pass'):
+        raise RuntimeError('当前 Tela 未启用 DWD 单遍，请检查 dwd-single-pass 版本及 --dwd-adapter 启动参数')
 
 
 def health(timeout=3):
@@ -317,6 +353,7 @@ def start(cfg=None):
             raise RuntimeError(f"Tela 启动失败，请查看 {LOG}")
         h = health()
         if h and h.get('ready'):
+            check_profile(h)
             activate(cfg)
             return h
         time.sleep(0.5)
@@ -334,13 +371,14 @@ def generation_status(ready, cfg=None):
     cfg = cfg or load()
     spark = active_spark if ready else {k: cfg[k] for k in SPARK_KEYS}
     return dict(spark=dict(source='startup', values=spark, pending=any(cfg[k] != spark[k] for k in SPARK_KEYS)),
-                ready=ready, default_steps=active_steps if ready else cfg['steps'])
+                ready=ready, default_steps=active_steps if ready else cfg['steps'],
+                **({'dwd': True} if handoff.DWD else {}))
 
 
 def status():
     h = health()
     cfg = public_config(load())
-    ready = bool(h and h.get('ready'))
+    ready = bool(h and h.get('ready') and (not handoff.DWD or h.get('dwd_single_pass')))
     return {'resolution': size(), 'port': PORT, 'pid': pid_on_port(), 'health': h,
             **generation_status(ready, cfg),
             'config': cfg, 'defaults': DEFAULTS, 'comfyui_paths': loras.suggestions(),

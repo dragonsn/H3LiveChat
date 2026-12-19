@@ -144,6 +144,8 @@ The launcher defaults to `-LlmGpuLayers 37` and checks free VRAM again after Tel
 
 ## Start and verify
 
+For the optional [pi-H3 1.5 two-step DWD experiment](docs/dwd-single-pass.md), use the matching Tela branch and the separate startup instructions. It is off by default. DWD uses single-pass clips and pixel continuity, with no latent handoff or reanchoring.
+
 From the same shell, start the checkout. External providers skip the local GGUF and llama.cpp server.
 
 ```powershell

@@ -63,8 +63,9 @@ class Guard:
         if executable== (ROOT/'tools/llama-cuda/llama-server.exe').resolve():return 'gpu'
         raise RuntimeError('LLM ownership is not a recognized project executable')
     async def sample(self):
+        from . import engine
         async with httpx.AsyncClient(timeout=3,trust_env=False) as c:
-            r=await c.get(os.environ.get('H3_TELA_URL','http://127.0.0.1:8766')+'/health');r.raise_for_status();h=r.json()
+            r=await c.get(engine.URL+'/health');r.raise_for_status();h=r.json()
         free = await nvml_sample("free")
         if free is None:
             p=await asyncio.create_subprocess_exec('nvidia-smi','--query-gpu=memory.free','--format=csv,noheader,nounits','-i','0',

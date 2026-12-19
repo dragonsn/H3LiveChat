@@ -37,6 +37,9 @@ def vocal_cue(shot, silent, speaker='person'):
             f"The singer sings these lyrics in {language.SPOKEN[code] if code != 'zh' else 'Mandarin Chinese'}:")
 
 def head_frames():
+    from . import handoff
+    if handoff.DWD:
+        return WINDOW
     frames = int(os.getenv('H3_HEAD_FRAMES','100'))
     if frames not in (100,124):
         raise ValueError('H3_HEAD_FRAMES must be 100 or 124')
@@ -99,6 +102,9 @@ def portrait_path(reference, size=None):
     return dst
 
 def request(texts, reference, visual='', persona='', seed=43, size=None, subject='person', directions=None, character=None, *, debug=None):
+    from . import handoff
+    if handoff.DWD and len(texts) != 1:
+        raise ValueError('DWD 单遍每次只接受一个片段，请逐段提交')
     if not 1 <= len(texts) <= 3 or sum(map(len, texts)) > 100:
         raise ValueError('台词必须在 100 字、三个窗口以内')
     shots = directions or [{} for _ in texts]

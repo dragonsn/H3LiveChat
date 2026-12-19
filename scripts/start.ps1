@@ -34,7 +34,9 @@ $engine='C:/AI/ComfyUI_41/ComfyUI-Easy-Install/ComfyUI/custom_nodes/ComfyUI-Mie-
 # effective values on to Web for cold starts and settings-driven restarts.
 if (!$PSBoundParameters.ContainsKey('VramBudget') -and $env:H3_VRAM_BUDGET) { $VramBudget=$env:H3_VRAM_BUDGET }
 if (!$PSBoundParameters.ContainsKey('RamBudget') -and $env:H3_RAM_BUDGET) { $RamBudget=$env:H3_RAM_BUDGET }
+$dwd = $env:H3_DWD -eq '1'
 if (!$PSBoundParameters.ContainsKey('DitQuant') -and $env:H3_DIT_QUANT) { $DitQuant=$env:H3_DIT_QUANT }
+elseif ($dwd -and !$PSBoundParameters.ContainsKey('DitQuant')) { $DitQuant='w4a8' }
 if (!$TextEncoder) { $TextEncoder=$env:H3_TEXT_ENCODER }
 if (!$TextEncoder) { $TextEncoder=Join-Path $project 'runtime/models/qwen32-int4.safetensors' }
 $TextEncoder=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($TextEncoder)
@@ -47,7 +49,10 @@ if (!$env:H3_CHECKPOINT) { $env:H3_CHECKPOINT='D:/AI/models/diffusion_models/min
 if (!$env:H3_HANDOFF) {
   $env:H3_HANDOFF=if ($env:H3_HANDOFF_TELA) { 'latent' } else { 'off' }
 }
-if ($env:H3_HANDOFF -eq 'latent') {
+if ($dwd) {
+  if (!$env:H3_TELA_EXE) { $env:H3_TELA_EXE=Join-Path $project 'bin/tela-dwd.exe' }
+  $engine=(Resolve-Path -LiteralPath $env:H3_TELA_EXE).Path
+} elseif ($env:H3_HANDOFF -eq 'latent') {
   $engine=$env:H3_HANDOFF_TELA
   if (!$engine) {
     $binary=if ($env:H3_SPLIT_HISTORY -eq '1') {'tela-live7-split.exe'} else {'tela-live7-anchor.exe'}
@@ -71,18 +76,35 @@ function Start-Owned([string]$Name,[string]$Executable,[string[]]$Arguments) {
   @{pid=$p.Id;executable=$Executable;started=$p.StartTime.ToUniversalTime().ToString('o')} | ConvertTo-Json | Set-Content -LiteralPath "$project/runtime/$Name.owner.json"
   return $p
 }
-if (-not (Test-Listening 8766)) {
+$telaPort=if ($dwd) { 8767 } else { 8766 }
+$telaHealthUrl="http://127.0.0.1:$telaPort/health"
+if ($dwd) {
+  if ($env:H3_TELA_URL -and $env:H3_TELA_URL.TrimEnd('/') -ne "http://127.0.0.1:$telaPort") {
+    throw 'DWD 本地启动使用 8767。外部引擎请直接启动 uvicorn。'
+  }
+  if (Test-Listening 8870) {
+    $webHealth=Invoke-RestMethod 'http://127.0.0.1:8870/api/health' -TimeoutSec 8
+    if (!$webHealth.dwd) { throw '8870 正在运行普通版 Web，请在独立目录和端口测试 DWD。' }
+  }
+  $dwdArgs=& $python -c 'import json, subprocess; from app import engine; print(json.dumps(subprocess.list2cmdline(engine.args(engine.load())[1:])))'
+  if ($LASTEXITCODE -ne 0) { throw 'DWD 参数错误，请检查 H3_DWD_ADAPTER。' }
+}
+if (-not (Test-Listening $telaPort)) {
   $freeText=& nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits -i 0
   if($LASTEXITCODE -ne 0 -or -not($freeText -match '^\s*\d+\s*$')){throw '无法读取空闲显存，未启动 Tela。'}
   $freeMb=[int]$freeText.Trim()
   . (Join-Path $PSScriptRoot 'vram-guard.ps1')
   Assert-TelaVram $freeMb
 
-  $null=Start-Owned 'tela' $engine @('serve','--listen','127.0.0.1:8766','--checkpoint',('"{0}"' -f $env:H3_CHECKPOINT),'--text-encoder',('"{0}"' -f $TextEncoder),'--lora','D:/AI/models/loras/h3/minimax_h3_fl2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors:1:fold','--quant',"dit=$DitQuant",'--quant',"text=$TextQuant",'--quant',"vae-video-dec=$VaeDecoder",'--quant',"vae-video-enc=$VaeEncoder",'--steps','4','--cfg','1','--sampler','euler','--shift','6/3','--vram-budget',$VramBudget,'--preview','off','--ram-budget',$RamBudget)
+  if ($dwd) {
+    $null=Start-Owned 'tela' $engine @((ConvertFrom-Json -InputObject $dwdArgs))
+  } else {
+    $null=Start-Owned 'tela' $engine @('serve','--listen','127.0.0.1:8766','--checkpoint',('"{0}"' -f $env:H3_CHECKPOINT),'--text-encoder',('"{0}"' -f $TextEncoder),'--lora','D:/AI/models/loras/h3/minimax_h3_fl2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors:1:fold','--quant',"dit=$DitQuant",'--quant',"text=$TextQuant",'--quant',"vae-video-dec=$VaeDecoder",'--quant',"vae-video-enc=$VaeEncoder",'--steps','4','--cfg','1','--sampler','euler','--shift','6/3','--vram-budget',$VramBudget,'--preview','off','--ram-budget',$RamBudget)
+  }
 } else {
-  $h=Invoke-RestMethod 'http://127.0.0.1:8766/health' -TimeoutSec 3
-  if($h.version -ne '0.5.19'){throw '8766 已被其他服务占用，未改动该进程。'}
-  Write-Host '复用现有 Tela 8766；未重启或重新加载模型。'
+  $h=Invoke-RestMethod $telaHealthUrl -TimeoutSec 3
+  if($h.version -ne '0.5.19' -or ($dwd -and !$h.dwd_single_pass)){throw "$telaPort 已被其他服务占用，未改动该进程。"}
+  Write-Host "复用现有 Tela $telaPort；未重启或重新加载模型。"
 }
 if ($env:H3_EXTERNAL_LLM -ne '1' -and -not (Test-Listening 8871)) {
   $runtimeFolder=if($LlmGpuLayers -gt 0){'tools/llama-cuda'}else{'tools/llama'}
@@ -93,7 +115,7 @@ if ($env:H3_EXTERNAL_LLM -ne '1' -and -not (Test-Listening 8871)) {
     $telaDeadline=(Get-Date).AddMinutes(15)
     do {
       $telaReady=$false
-      try {$telaHealth=Invoke-RestMethod 'http://127.0.0.1:8766/health' -TimeoutSec 3;$telaReady=$telaHealth.ready} catch {}
+      try {$telaHealth=Invoke-RestMethod $telaHealthUrl -TimeoutSec 3;$telaReady=$telaHealth.ready} catch {}
       if(-not $telaReady){Start-Sleep -Milliseconds 500}
     } until($telaReady -or (Get-Date) -gt $telaDeadline)
     if(-not $telaReady){throw 'Tela 未就绪，未启动 GPU 文本模型。'}
