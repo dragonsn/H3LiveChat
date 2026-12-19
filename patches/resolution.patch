@@ -1,0 +1,643 @@
+--- a/releases/latent-20261214-live/app/engine.py
++++ b/releases/latent-20261214-live/app/engine.py
+@@ -1,6 +1,7 @@
+ """Tela 引擎启动参数管理：保存配置、查看运行态、重启、重置。
+ 
+ 启动级参数（改动后必须重启 Tela 才生效）：
++  width / height   输出宽高，32 的倍数
+   vae_dec     int8 | int4        视频 VAE 解码精度
+   cuda_graph  off | on | auto     CUDA Graph
+   spark       off | on            稀疏注意力默认值
+@@ -29,6 +30,7 @@
+ DEBUG_KEYS = {'spark','spark_min_rows','spark_topk','spark_warmup','step_cache','ref_cache','steps','sampler','crf','swiglu_quant'}
+ 
+ DEFAULTS = {
++    'width': 320, 'height': 512,
+     'comfyui_path': loras.DEFAULT_COMFYUI,
+     'loras': [dict(path=loras.BASELINE, strength=1, mode='fold')],
+     'debug': {}, 'anchor': dict(enabled=False, strength=0.25),
+@@ -51,7 +53,33 @@
+         cfg.update(json.loads(CONF.read_text(encoding='utf-8')))
+     except Exception:
+         pass
++    try:
++        dimensions(cfg)
++    except ValueError:
++        cfg.update(width=DEFAULTS['width'], height=DEFAULTS['height'])
+     return cfg
++
++
++def dimensions(cfg):
++    pair = cfg['width'], cfg['height']
++    if any(type(n) is not int or not 256 <= n <= 1280 or n % 32 for n in pair):
++        raise ValueError('宽和高必须为 256 到 1280 之间的 32 的倍数')
++    return pair
++
++
++# Tela takes width x height on every request, not on the serve command.
++# Keep a single immutable pair until the next successful engine start.
++def activate(cfg):
++    global resolution
++    resolution = dimensions(cfg)
++
++
++def size():
++    w, h = resolution
++    return f'{w}x{h}'
++
++
++activate(load())
+ 
+ 
+ def validate_debug(options):
+@@ -108,6 +136,7 @@
+             if 'loras' in data:
+                 data['loras'] = loras.validate(data['loras'], files, current['loras'])
+         cfg = {**current, **data}
++        dimensions(cfg)
+         CONF.parent.mkdir(exist_ok=True)
+         storage.atomic_json(CONF, cfg)
+     return cfg
+@@ -173,12 +202,14 @@
+ 
+ 
+ def start(cfg=None):
++    cfg = cfg or load()
+     proc = launch(cfg)
+     for _ in range(240):
+         if proc.poll() is not None:
+             raise RuntimeError(f"Tela 启动失败，请查看 {LOG}")
+         h = health()
+         if h and h.get('ready'):
++            activate(cfg)
+             return h
+         time.sleep(0.5)
+     raise TimeoutError('Tela 未在 120 秒内就绪')
+@@ -192,6 +223,6 @@
+ 
+ def status():
+     h = health()
+-    return {'port': PORT, 'pid': pid_on_port(), 'ready': bool(h and h.get('ready')), 'health': h,
++    return {'resolution': size(), 'port': PORT, 'pid': pid_on_port(), 'ready': bool(h and h.get('ready')), 'health': h,
+             'config': load(), 'defaults': DEFAULTS, 'comfyui_paths': loras.suggestions(),
+             'choices': {k: list(v) for k, v in CHOICES.items()}, 'log': str(LOG)}
+--- a/releases/latent-20261214-live/app/handoff.py
++++ b/releases/latent-20261214-live/app/handoff.py
+@@ -166,8 +166,25 @@
+     saved = json.loads(marker.read_bytes())
+     if saved['kind'] != kind:
+         raise ValueError('context mode changed, reset the shot to start a new chain')
+-    if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != saved['sha256']:
++    data = path.read_bytes() if path.is_file() else None
++    if not data or hashlib.sha256(data).hexdigest() != saved['sha256']:
+         raise ValueError('missing or corrupt handoff for selected parent')
++    # A resumed call can have a different grid after an engine restart.
++    # Earlier markers omitted geometry, so read it from the tensor header.
++    previous = saved.get('size')
++    if kind == 'latent' and not previous:
++        length = int.from_bytes(data[:8], 'little')
++        if not 0 < length <= 65536:
++            raise ValueError('invalid tail header')
++        _, _, rows, cols = json.loads(data[8:8+length])['video']['shape']
++        previous = f'{cols*16}x{rows*16}'
++    if previous and previous != payload['size']:
++        from .latent import portrait_path
++        ref = str(portrait_path(anchor, tuple(map(int, payload['size'].split('x')))))
++        payload['refs'] = [ref]
++        if 'first_frame' in payload:
++            payload['first_frame'] = ref
++        return 'bootstrap'
+     payload['_context'] = str(path)
+     payload['_digest'] = saved['sha256']
+     payload.pop('first_frame', None)
+@@ -214,4 +231,4 @@
+     else:
+         video_tail(src, path)
+     storage.atomic_json(Path(anchor).with_suffix('.handoff'),
+-                        dict(kind=kind, sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
++                        dict(kind=kind, size=size, sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
+--- a/releases/latent-20261214-live/app/idle.py
++++ b/releases/latent-20261214-live/app/idle.py
+@@ -8,7 +8,7 @@
+ import cv2,httpx
+ from fastapi import HTTPException,Request
+ from fastapi.responses import Response
+-from . import media,director,lifecycle,postprocess
++from . import engine,latent,media,director,lifecycle,postprocess
+ from .gpu_guard import guard
+ 
+ ROOT=Path(__file__).resolve().parents[1]
+@@ -61,12 +61,7 @@
+  cap=cv2.VideoCapture(str(video));cap.set(cv2.CAP_PROP_POS_FRAMES,max(0,int(cap.get(cv2.CAP_PROP_FRAME_COUNT))-1))
+  ok,frame=cap.read();cap.release()
+  if not ok:raise ValueError('无法读取待机尾帧')
+- # Match the player's centered cover crop. The bundled loops are landscape,
+- # whereas the dialogue and generated idle clips are already portrait.
+- h,w=frame.shape[:2]
+- if w*512>h*320:
+-  width=round(h*320/512);left=(w-width)//2
+-  frame=cv2.resize(frame[:,left:left+width],(320,512),interpolation=cv2.INTER_LINEAR)
++ frame=latent.fit_reference(frame,engine.resolution)
+  if not cv2.imwrite(str(dest),frame):raise OSError('写入视频尾帧失败')
+ 
+ def cached(token,cid):
+@@ -82,7 +77,7 @@
+  directory=CACHE/cid;directory.mkdir(exist_ok=True)
+  version=record['version']
+  parent=cached(token,cid)
+- if parent and parent.get('version')==version and parent.get('session') in (None,s.id):
++ if parent and parent.get('size','320x512')==engine.size() and parent.get('version')==version and parent.get('session') in (None,s.id):
+   first=directory/(parent['id']+'.tail.png')
+   if first.is_file():return first,parent,version
+  first=director.tail(record)
+@@ -90,7 +85,7 @@
+  kind=fallback if fallback in ('breathe','glance','settle','listen') else 'breathe'
+  src=ROOT/'characters/motion'/cid/(kind+'.mp4')
+  if not src.is_file():src=src.with_name('breathe.mp4')
+- first=directory/('fallback-'+src.stem+'.png')
++ first=directory/('fallback-'+engine.size()+'-'+src.stem+'.png')
+  if not first.exists():await asyncio.to_thread(tail,src,first)
+  return first,None,version
+ 
+@@ -128,7 +123,7 @@
+     payload = {
+         'prompt': f'The {subject} in <Picture 1>. {held} {visual}',
+         'refs': [str(first)], 'first_frame': str(first), 'audio': audio,
+-        'size': f"{os.getenv('H3_WIDTH','320')}x{os.getenv('H3_HEIGHT','512')}",
++        'size': engine.size(),
+         'frames': 124, 'steps': int(os.getenv('H3_CONTINUATION_STEPS','3')) if continuing else 4,
+         'cfg': 1, 'seed': int.from_bytes(os.urandom(4),'big') % 2147483647, 'sampler': 'euler_ancestral',
+     }
+@@ -286,7 +281,7 @@
+    if use_context:
+     await asyncio.to_thread(handoff.save,directory/(key+'.tail.png'),kind,directory/(key+'.raw.mp4'),result,payload['size'])
+    if cancelled():raise media.Superseded()
+-   item=dict(id=key,kind='h3idle',beat=beat,character=cid,version=latest_seq,session=s.id if latest_seq else None,parent=source,segment_index=(parent.get('segment_index',0)+1 if parent else 1),
++   item=dict(id=key,size=payload['size'],kind='h3idle',beat=beat,character=cid,version=latest_seq,session=s.id if latest_seq else None,parent=source,segment_index=(parent.get('segment_index',0)+1 if parent else 1),
+      url=f'/media/einstein-idle/{cid}/{key}.mp4',seed=payload['seed'],duration=frames/fps,frames=frames,audible=audible,volume=.12 if audible else 0,render_s=time.perf_counter()-start)
+    if '_publish_fps' in payload:item.update(fps=fps,native_frames=payload['frames'],skip_frames=skip)
+    if skip:item.update(native_frames=payload['frames'],skip_frames=skip,prefix_steps=handoff.PREFIX_STEPS)
+--- a/releases/latent-20261214-live/app/latent.py
++++ b/releases/latent-20261214-live/app/latent.py
+@@ -64,28 +64,38 @@
+             'frames': WINDOW + STRIDE * (len(parts)-1) if parts else 0}
+ 
+ 
+-def portrait_path(reference, ratio=None):
+-    """Use the same center crop as the browser's portrait video and idle anchor."""
+-    ratio = ratio or (int(os.getenv('H3_WIDTH','320'))/int(os.getenv('H3_HEIGHT','512')))
++def fit_reference(img, size):
++    import cv2
++    w, h = size
++    ih, iw = img.shape[:2]
++    if (iw, ih) == size:
++        return img
++    cw, ch = min(iw, max(1, round(ih*w/h))), min(ih, max(1, round(iw*h/w)))
++    x, y = (iw-cw)//2, (ih-ch)//2
++    return cv2.resize(img[y:y+ch, x:x+cw], size, interpolation=cv2.INTER_LINEAR)
++
++
++def portrait_path(reference, size=None):
++    from . import engine
+     from pathlib import Path
+     import cv2
+     src = Path(reference)
+-    dst = src.with_name(f'cover_{src.stem}.png')
++    original = size is None
++    size = size or engine.resolution
++    dst = src.with_name(f'cover_{size[0]}x{size[1]}_{src.stem}.png')
+     if dst.exists() and dst.stat().st_mtime >= src.stat().st_mtime:
+         return dst
+     img = cv2.imread(str(src))
+-    if img is None:
++    if img is None or img.shape[1::-1] == size:
+         return reference
+-    h, w = img.shape[:2]
+-    width = round(h * ratio)
+-    if width >= w:
++    # Preserve full reference detail for the original portrait path.
++    if original and size == (320, 512) and round(img.shape[0]*size[0]/size[1]) >= img.shape[1]:
+         return reference
+-    left = (w - width) // 2
+-    if not cv2.imwrite(str(dst), cv2.resize(img[:,left:left+width], (int(os.getenv('H3_WIDTH','320')),int(os.getenv('H3_HEIGHT','512'))))):
+-        raise OSError('Portrait reference unavailable')
++    if not cv2.imwrite(str(dst), fit_reference(img, size)):
++        raise OSError('Reference unavailable')
+     return dst
+ 
+-def request(texts, reference, visual='', persona='', seed=43, size='512x320', subject='person', directions=None, character=None):
++def request(texts, reference, visual='', persona='', seed=43, size=None, subject='person', directions=None, character=None):
+     if not 1 <= len(texts) <= 3 or sum(map(len, texts)) > 100:
+         raise ValueError('台词必须在 100 字、三个窗口以内')
+     shots = directions or [{} for _ in texts]
+@@ -125,8 +135,9 @@
+             vocal_cue(shot, silent, speaker)
+         ) if x)
+         prompts.append(description if silent else description+f' <d>[{language.TAGS[codes[i]]}] {t}</d>')
++    from . import engine
+     payload = {'prompt': ' || '.join(prompts), 'refs': [str(reference)] if reference else [],
+-               'audio': 'none' if silent else 'generate', 'size': size, 'frames': WINDOW+STRIDE*(len(texts)-1),
++               'audio': 'none' if silent else 'generate', 'size': size or engine.size(), 'frames': WINDOW+STRIDE*(len(texts)-1),
+                'steps': int(os.getenv('H3_STEPS','4')), 'cfg': 1, 'seed': seed, 'sampler': os.getenv('H3_SAMPLER','euler_ancestral')}
+     if len(texts)>1:
+         payload.update(window_frames=WINDOW, window_overlap=OVERLAP, window_blend='warmup:2:22')
+--- a/releases/latent-20261214-live/app/lifecycle.py
++++ b/releases/latent-20261214-live/app/lifecycle.py
+@@ -59,10 +59,11 @@
+         started = time.monotonic()
+         if child and child.poll() is not None:
+             child = None
++        cfg = engine.load()
+         if child is None and not await asyncio.to_thread(engine.pid_on_port):
+             if s.closed:
+                 return
+-            child = engine.launch()
++            child = engine.launch(cfg)
+             log('start', pid=child.pid, sid=s.id)
+         while not s.closed and time.monotonic()-started < 120:
+             if child and child.poll() is not None:
+@@ -70,6 +71,7 @@
+                 raise RuntimeError('Tela exited during startup')
+             h = await asyncio.to_thread(engine.health, 1)
+             if h and h.get('ready'):
++                engine.activate(cfg)
+                 ready = True
+                 log('ready', sid=s.id, seconds=round(time.monotonic()-started, 3))
+                 return
+--- a/releases/latent-20261214-live/app/media.py
++++ b/releases/latent-20261214-live/app/media.py
+@@ -110,7 +110,7 @@
+     before['novel_saturated_area_peak']=max(novelty)
+     # A forced keyframe should already be close; large mismatches are regenerated.
+     reasons=[]
+-    if w<512 or h<320:reasons.append('below verified face resolution floor (512x320)')
++    if min(w,h)<320 or max(w,h)<512:reasons.append('below face floor (short side 320, long side 512)')
+     if before['entry']['mae']>.115:reasons.append('entry appearance mismatch')
+     if before['exit']['mae']>.115:reasons.append('exit appearance mismatch')
+     if before['frame_diff_peak']>.15:reasons.append('internal cut / abrupt pose change')
+@@ -361,7 +361,7 @@
+ 
+ 
+ def publish_video(src, dst, target=None, *, plate=None, skip=0, fps=FPS, post=None):
+-    """Keep the 512x320 face floor; cap bitrate and put MP4 metadata first."""
++    """Preserve native frame geometry; cap bitrate and put MP4 metadata first."""
+     import os
+     temp=storage.temporary(dst)
+     try:
+@@ -382,8 +382,11 @@
+     if not target and os.getenv('H3_TRANSCODE', '1') != '1':
+         shutil.copyfile(src, dst)
+         return {'transcoded': False}
+-    w = str(max(256,int(os.getenv('H3_PUBLISH_WIDTH', '320'))))
+-    h = str(max(320,int(os.getenv('H3_PUBLISH_HEIGHT', '512'))))
++    # Publish at the decoded size even if settings change during a render.
++    import av
++    with av.open(str(src)) as source:
++        stream = source.streams.video[0]
++        w, h = stream.width, stream.height
+     crf = os.getenv('H3_PUBLISH_CRF', '27')
+     br = os.getenv('H3_PUBLISH_AUDIO_KBPS', '48')
+     vf='';audio=[];info={};drop=[]
+@@ -422,7 +425,13 @@
+                 audio=['-af',','.join([*filters,'apad',f'atrim=duration={target/FPS}'])]
+     maxrate = os.getenv('H3_PUBLISH_MAXRATE', '480k')
+     info.update(transcoded=True, width=int(w), height=int(h), crf=int(crf))
+-    if fps==FPS and os.getenv('H3_SUBTITLE_REPAIR', '1') == '1':
++    repair = fps==FPS and os.getenv('H3_SUBTITLE_REPAIR', '1') == '1'
++    if fps==FPS and not repair and (w,h)!=(320,512):
++        info['subtitle_repair'] = {'skipped': 'disabled', 'size': f'{w}x{h}'}
++    if repair and (w,h) != (512,320):
++        info['subtitle_repair'] = {'skipped': 'calibrated for landscape 512x320 only', 'size': f'{w}x{h}'}
++        logging.getLogger(__name__).info('subtitle_repair_skip %s %sx%s', src, w, h)
++    elif repair:
+         started = time.perf_counter()
+         try:
+             from . import adaptive
+@@ -524,7 +533,7 @@
+             kept = (row for i, row in enumerate(frames) if i not in drop)
+             for i, row in enumerate(kept):
+                 frame = av.VideoFrame.from_numpy_buffer(row, format='yuv420p')
+-                if (video.width, video.height) != (512, 320):
++                if (video.width, video.height) != (frame.width, frame.height):
+                     frame = frame.reformat(video.width, video.height, interpolation='LANCZOS')
+                 frame.pts, frame.time_base = i, Fraction(1, FPS)
+                 out.mux(video.encode(frame))
+--- a/releases/latent-20261214-live/app/native_worker.py
++++ b/releases/latent-20261214-live/app/native_worker.py
+@@ -47,7 +47,7 @@
+     except Exception as e:s.emit('diagnostic_error',sequence=seq,revision=revision,message=str(e),blocking=False)
+ 
+ async def worker(s):
+-    from .server import ROOT,TELA,WIDTH,HEIGHT,gpu_lock,character,stamp
++    from .server import ROOT,TELA,gpu_lock,character,stamp
+     from . import pipeline,timeline
+     while not s.closed:
+         if not s.texts or not s.done or len(s.pipeline_outstanding)>=2:
+@@ -108,7 +108,7 @@
+                                     'with even syllable spacing and natural phrasing.')
+                     payload=latent.request(texts,reference,subject=subject,visual=delivery,
+                         seed=s.seed if s.seed is not None else int.from_bytes(os.urandom(4),'big') % 2147483647,
+-                        size=f'{WIDTH}x{HEIGHT}',directions=[shot],character=c)
++                        directions=[shot],character=c)
+                     dbg=getattr(s,'debug',{}) or {}
+                     for _k,_v in dbg.items():
+                         if _k in ('steps','crf','spark_min_rows'):
+--- a/releases/latent-20261214-live/app/server.py
++++ b/releases/latent-20261214-live/app/server.py
+@@ -27,8 +27,6 @@
+ TELA = os.getenv('H3_TELA_URL', 'http://127.0.0.1:8766')
+ LLM = os.getenv('H3_LLM_URL', 'http://127.0.0.1:8871/v1')
+ FRAMES = latent.head_frames()
+-WIDTH = int(os.getenv('H3_WIDTH', '320'))
+-HEIGHT = int(os.getenv('H3_HEIGHT', '512'))
+ FPS = 24
+ DURATION = FRAMES / FPS
+ 
+@@ -341,7 +339,7 @@
+ @app.get('/api/health')
+ async def health():
+     async with httpx.AsyncClient(timeout=3,trust_env=False) as c:
+-        result={'resolution':f'{WIDTH}x{HEIGHT}','frames':FRAMES,'duration':DURATION,'audio':'generate','tts_enabled':False,'continuity':os.getenv('H3_WINDOW_MODE','chain124'),'cross_chunk_continuity':'raw_tail_anchor','microphone_enabled':os.getenv('H3_MIC_ENABLED','0')=='1','asr_error':getattr(app.state,'asr_error',None),'gpu_guard':dict(guard.state)}
++        result={'resolution':engine.size(),'frames':FRAMES,'duration':DURATION,'audio':'generate','tts_enabled':False,'continuity':os.getenv('H3_WINDOW_MODE','chain124'),'cross_chunk_continuity':'raw_tail_anchor','microphone_enabled':os.getenv('H3_MIC_ENABLED','0')=='1','asr_error':getattr(app.state,'asr_error',None),'gpu_guard':dict(guard.state)}
+         mode=handoff.mode()
+         if mode=='latent':
+             if postprocess.enabled():result['postprocess']=postprocess.VERSION.decode()
+--- a/releases/latent-20261214-live/Start-Web.ps1
++++ b/releases/latent-20261214-live/Start-Web.ps1
+@@ -14,13 +14,8 @@
+ if(Get-NetTCPConnection -State Listen -LocalPort ([int]$Port) -LocalAddress $BindAddress,'0.0.0.0','::' -ErrorAction SilentlyContinue){throw "Port $Port already in use"}
+ $python=Join-Path $main '.venv\Scripts\python.exe'
+ $env:H3_CPU_PARTITION='0'
+-$env:H3_WIDTH='320'
+-$env:H3_HEIGHT='512'
+-$env:H3_STEPS='4'
+-$env:H3_SAMPLER='euler_ancestral'
+-$env:H3_DIALOGUE_STEPS='3'
+-$env:H3_PUBLISH_WIDTH='320'
+-$env:H3_PUBLISH_HEIGHT='512'
++$env:H3_STEPS='4'
++$env:H3_SAMPLER='euler_ancestral'
+ $env:H3_HEAD_FRAMES='100'
+ $env:H3_DIALOGUE_STEPS='3'
+ $env:H3_CONTINUATION_STEPS='4'
+--- a/releases/latent-20261214-live/static/app.css
++++ b/releases/latent-20261214-live/static/app.css
+@@ -70,7 +70,7 @@
+ /* H3 transport additions; original call layout retained. */
+ #scene{display:block;width:100%;height:auto}select,textarea{font:inherit;width:100%;padding:10px;box-sizing:border-box}#chat{display:flex;gap:8px;margin:16px 0}#chat input{min-width:0;flex:1}#phase{max-width:90%;bottom:8px;top:auto}#networkQuality[hidden]{display:none}#prompt{margin-top:8px}
+ 
+-#call .stage{aspect-ratio:320/512;max-width:calc(76vh * 320 / 512);margin:0 auto}
++
+ 
+ #connectionNotice{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:10px;background:#fff7e8;border:1px solid #e5cd9d;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:13px}#connectionNotice:has(#error:empty){display:none}#connectionNotice #error{margin:0;flex:1}
+ 
+@@ -84,8 +84,8 @@
+ #joinForm strong{font-size:14px;color:#284d3b}
+ #joinForm button{min-height:40px!important;padding:8px 14px!important;font-size:14px}
+ #joinHint{display:none}
+-.stage{aspect-ratio:320/512!important;width:min(97vw, calc(93vh * 320 / 512))!important;max-width:100%!important;margin:0 auto!important;border-radius:14px!important;max-height:none!important}
+-#scene{width:100%!important;height:100%!important;object-fit:cover!important}
++.stage{aspect-ratio:var(--video-ratio,.625)!important;width:min(97vw, calc(93vh * var(--video-ratio,.625)))!important;max-width:100%!important;margin:0 auto!important;border-radius:14px!important;max-height:none!important}
++#scene{width:100%!important;height:100%!important;object-fit:contain!important}
+ #conversation{margin-top:8px!important;padding-top:6px!important;font-size:11px!important}
+ #conversation h2{font-size:11px!important;font-weight:400;color:#8b9a95}
+ #conversation h2 span{display:none}
+--- a/releases/latent-20261214-live/static/app.js
++++ b/releases/latent-20261214-live/static/app.js
+@@ -1,4 +1,4 @@
+-import {CharacterPlayer} from './player.js?v=20261216-resume1';
++import {CharacterPlayer} from './player.js?v=20261216-resolution';
+ import {ConnectionState} from './connection.js?v=20261215-close1';
+ const {label,translate,setLanguage}=window.callUI;
+ const $=id=>document.getElementById(id);
+@@ -34,7 +34,7 @@
+ const rejectedRevisions=new Set();
+ function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','audio_session','input_submit','snapshot_failed','connection_retry','connection_restored','media','clip_start','speech_end','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
+ // Diagnostic delivery cannot change the call's connection state or block media.
+-setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261216-resume3',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
++setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261216-resolution',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
+ const noticeBar=document.createElement('aside');noticeBar.id='connectionNotice';noticeBar.append($('error'));document.querySelector('main').prepend(noticeBar);$('error').setAttribute('role','status');
+ function chineseError(e){
+  const m=e?.message||String(e);
+@@ -100,7 +100,7 @@
+  else if(serviceDown)label($('error'),'连接暂时中断，正在自动恢复；文字已保留。');
+  syncBlocked();
+ }});
+-window.h3={get language(){return window.callUI.code},idlePrefetch,build:'20261216-resume3',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
++window.h3={get language(){return window.callUI.code},idlePrefetch,build:'20261216-resolution',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
+ mark('app_build',{build:window.h3.build,direct_audio:player.directAudio});
+ audioMark('load',{platform:/Android/.test(navigator.userAgent)?'android':
+  /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':'other'});
+--- a/releases/latent-20261214-live/static/i18n.js
++++ b/releases/latent-20261214-live/static/i18n.js
+@@ -77,6 +77,11 @@
+     "默认 spark": ["Default spark", "既定の spark", "기본 spark"],
+     "默认 step-cache": ["Default step-cache", "既定の step-cache", "기본 step-cache"],
+     "默认 ref-cache": ["Default ref-cache", "既定の ref-cache", "기본 ref-cache"],
++    "分辨率": ["Resolution", "解像度", "해상도"],
++    "自定义": ["Custom", "カスタム", "사용자 지정"],
++    "宽度 (px)": ["Width (px)", "幅 (px)", "너비 (px)"],
++    "高度 (px)": ["Height (px)", "高さ (px)", "높이 (px)"],
++    "默认 320 × 512，宽高须为 32 的倍数。提高分辨率可能导致段间停顿。": ["Default 320 × 512. Use multiples of 32. Higher resolutions may cause pauses between clips.", "既定は 320 × 512。32 の倍数を指定してください。高解像度では再生が途切れることがあります。", "기본값 320 × 512. 32의 배수를 입력하세요. 해상도가 높으면 구간 사이에 끊길 수 있습니다."],
+     "默认步数": ["Default steps", "既定のステップ数", "기본 단계 수"],
+     "默认采样器": ["Default sampler", "既定のサンプラー", "기본 샘플러"],
+     "重启引擎": ["Restart engine", "エンジンを再起動", "엔진 재시작"],
+--- a/releases/latent-20261214-live/static/index.html
++++ b/releases/latent-20261214-live/static/index.html
+@@ -1,6 +1,6 @@
+ <!doctype html>
+ <html lang="en" data-speech="en">
+-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261216-comfy"><script type="module" src="/static/app.js?v=20261216-resume3"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
++<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261216-resolution"><script type="module" src="/static/app.js?v=20261216-resolution"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
+ <body>
+ <main>
+   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">
+@@ -100,6 +100,14 @@
+ </details>
+ <details id="enginePanel"><summary>引擎启动参数（改动后需重启）</summary>
+ <div class="dbg-grid">
++<label>分辨率 <select id="engSize">
++  <option value="320x512">320 × 512</option><option value="352x544">352 × 544</option><option value="384x640">384 × 640</option>
++  <option value="448x640">448 × 640</option><option value="512x640">512 × 640</option>
++  <option value="">自定义</option>
++</select></label>
++<small>默认 320 × 512，宽高须为 32 的倍数。提高分辨率可能导致段间停顿。</small>
++<label>宽度 (px) <input id="engWidth" required type="number" min="256" max="1280" step="32"></label>
++<label>高度 (px) <input id="engHeight" required type="number" min="256" max="1280" step="32"></label>
+ <label>VAE 解码 <select id="engVae"><option value="int8">int8</option><option value="int4">int4</option></select></label>
+ <label>CUDA Graph <select id="engGraph"><option value="off">off</option><option value="auto">auto</option><option value="on">on</option></select></label>
+ <label>默认 spark <select id="engSpark"><option value="off">off</option><option value="on">on</option></select></label>
+@@ -149,7 +157,7 @@
+ <button id="lpRefresh" type="button">刷新</button> <span id="lpStatus"></span>
+ </div>
+ </details>
+-<script src="/static/i18n.js?v=20261216-comfy"></script>
++<script src="/static/i18n.js?v=20261216-resolution"></script>
+ <script>
+ (function(){
+   const {label,translate}=window.callUI;
+@@ -202,5 +210,5 @@
+   },200);
+ })();
+ </script>
+-<script src="/static/settings.js?v=20261216-comfy"></script>
++<script src="/static/settings.js?v=20261216-resolution"></script>
+ </body></html>
+--- a/releases/latent-20261214-live/static/player.js
++++ b/releases/latent-20261214-live/static/player.js
+@@ -3,7 +3,7 @@
+ export class CharacterPlayer {
+   constructor(canvas,onEvent){
+     this.canvas=canvas;this.ctx=canvas.getContext('2d',{alpha:false});this.emit=onEvent;
+-    this.scene=document.createElement('canvas');this.scene.width=320;this.scene.height=512;
++    this.scene=document.createElement('canvas');this.scene.width=canvas.width;this.scene.height=canvas.height;
+     this.sc=this.scene.getContext('2d',{alpha:false});
+     this.outgoing=document.createElement('canvas');
+     this.outgoing.width=this.scene.width;this.outgoing.height=this.scene.height;
+@@ -337,7 +337,8 @@
+       try{
+         await image.decode();
+         if(this.stopped||cid!==this.character||this.current)return;
+-        this.sc.drawImage(image,0,0,this.scene.width,this.scene.height);
++        this.resizeScene(image.naturalWidth,image.naturalHeight);
++        this.sc.drawImage(image,0,0);
+         this.canvas.style.visibility='visible';
+         this.hasFrame=true;
+         const item={kind:'tail-breathe',character:cid,url:preview,shot_version:version};
+@@ -712,13 +713,24 @@
+     }
+     finally{if(generation===this.playGeneration){this.switching=false;this.loadingEntry=null;this.startingIdle=null}}
+   }
++  resizeScene(width,height){
++    if(this.scene.width===width && this.scene.height===height){
++      if(!this.hasFrame)this.canvas.parentElement?.style.setProperty('--video-ratio',String(width/height));
++      return false;
++    }
++    for(const surface of [this.canvas,this.scene,this.outgoing]){
++      surface.width=width;surface.height=height;
++    }
++    this.canvas.parentElement?.style.setProperty('--video-ratio',String(width/height));
++    this.previousPixels=null;
++    return true;
++  }
+   present(current,now){
+     const v=current.entry.video;
+     if(v.readyState<2||v.seeking||!v.videoWidth||!v.videoHeight||v.h3Entry!==current.entry)return false;
+-    const {width,height}=this.scene;
+-    const scale=Math.max(width/v.videoWidth,height/v.videoHeight);
+-    const w=width/scale,h=height/scale;
+-    this.sc.drawImage(v,(v.videoWidth-w)/2,(v.videoHeight-h)/2,w,h,0,0,width,height);
++    // Different geometries cannot share the outgoing dissolve buffer.
++    if(this.resizeScene(v.videoWidth,v.videoHeight))current.fadeMs=0;
++    this.sc.drawImage(v,0,0);
+     // Start the dissolve at the first drawable frame, independent of play()
+     // latency. Only the incoming element owns the audio clock.
+     if(current.fadeMs){
+@@ -794,7 +806,6 @@
+       current.firstFrame=true;this.emit('first_frame',{sequence:current.item.sequence,at_ms:now,
+         media_time:this.mediaTime(current),method:'requestAnimationFrame canvas draw'});
+     }
+-    this.drawLabels(now);
+     if(shouldAdvance&&current===this.current){
+       if(current.state==='speech'&&current.item.revision===this.revision&&
+           (current.item.final_segment??this.drained)&&!this.queue.length)this.thinking=false;
+@@ -826,17 +837,6 @@
+         if(now-b.at_ms>=650){this.boundaryLog.push(b);this.emit('boundary',b);this.boundaryPending=null}}
+     }else this.stillAt=now;
+     this.previousPixels=new Uint8ClampedArray(pixels);
+-  }
+-  drawLabels(now){
+-    const c=this.ctx;c.fillStyle='#111a1fee';c.fillRect(0,512,768,88);
+-    c.fillStyle='#e8eee5';c.font='18px "Microsoft YaHei", sans-serif';c.textAlign='left';
+-    const name=this.characters.find(x=>x.id===(this.current?.item.character||this.character))?.name||'H3';
+-    c.fillText(name,20,540);c.fillStyle='#b9d59f';c.font='14px "Microsoft YaHei", sans-serif';
+-    const labels={idle:'待机',listening:'倾听',thinking:'思考',buffering:'正在准备回应',speech:'回应',ack:'即时应答'};
+-    c.textAlign='right';c.fillText(`${labels[this.state]||this.state} · 缓冲 ${(this.queue.reduce((sum,item)=>sum+item.duration,0)).toFixed(1)} 秒`,748,540);
+-    c.textAlign='left';c.fillStyle='#cdd6d5';c.font='16px "Microsoft YaHei", sans-serif';
+-    c.fillText(this.caption.slice(0,39),20,571);
+-    if(this.recording){c.font='12px monospace';c.textAlign='right';c.fillStyle='#a3b4b6';c.fillText(`REC ${((now-this.recording.started)/1000).toFixed(1)}s`,748,590)}
+   }
+   async startRecording(){
+     await this.unlock();this.motionSamples=[];this.boundaryLog=[];this.maxStatic=0;this.stillAt=performance.now();this.fallbackSeconds=0;
+--- a/releases/latent-20261214-live/static/settings.js
++++ b/releases/latent-20261214-live/static/settings.js
+@@ -1,7 +1,24 @@
+ (() => {
+   const $ = id => document.getElementById(id);
+   const {translate:t,label} = window.callUI;
+-  const engine = {vae_dec:'engVae',cuda_graph:'engGraph',spark:'engSpark',step_cache:'engStep',
++  const preset=$('engSize'), width=$('engWidth'), height=$('engHeight');
++  function syncSize(){
++    const value=width.value+'x'+height.value;
++    preset.value=[...preset.options].some(o=>o.value===value)?value:'';
++  }
++  function saveSize(){
++    syncSize();
++    if(width.reportValidity() && height.reportValidity())
++      save({width:width.valueAsNumber,height:height.valueAsNumber},status);
++    else label(status,'未保存，请检查宽高','Not saved · check dimensions','未保存・サイズを確認','저장 안 됨 · 크기 확인');
++  }
++  preset.onchange=()=>{
++    if(!preset.value){width.focus();width.select();return;}
++    [width.value,height.value]=preset.value.split('x');
++    saveSize();
++  };
++  width.onchange=height.onchange=saveSize;
++  const engine = {width:'engWidth',height:'engHeight',vae_dec:'engVae',cuda_graph:'engGraph',spark:'engSpark',step_cache:'engStep',
+     ref_cache:'engRef',steps:'engSteps',sampler:'engSampler'};
+   const debug = {spark:'dbgSpark',spark_min_rows:'dbgRows',spark_topk:'dbgTopk',
+     spark_warmup:'dbgWarm',step_cache:'dbgStep',ref_cache:'dbgRef',steps:'dbgSteps',sampler:'dbgSampler'};
+@@ -26,7 +43,7 @@
+     for(const [key,id] of Object.entries(map)){
+       const field=$(id);
+       if(!field.reportValidity()) throw Error(t('请检查参数','Check the values'));
+-      if(field.value!=='') data[key]=field.value;
++      if(field.value!=='') data[key]=field===width||field===height?field.valueAsNumber:field.value;
+     }
+     return data;
+   }
+@@ -191,11 +208,19 @@
+     grid.append(row);
+     if(item)choose(item);else input.focus();
+   }
++  function previewSize(size){
++    if(!size)return;
++    const [w,h]=size.split('x').map(Number);
++    const canvas=$('scene');
++    if(canvas && canvas.style.visibility==='hidden' && w && h)
++      canvas.parentElement.style.setProperty('--video-ratio',String(w/h));
++  }
+   function display(cfg){
+     showPath(cfg.comfyui_path);
+     for(const [map,source] of [[engine,cfg],[debug,cfg.debug]]){
+       for(const [k,id] of Object.entries(map))$(id).value=source[k]??'';
+     }
++    syncSize();
+     toggle.checked=cfg.anchor.enabled;
+     strength.value=cfg.anchor.strength;
+     anchorState();
+@@ -219,6 +244,7 @@
+       }
+       label(status,'重启中…（约 40 秒）');
+       const d=await request('/restart',body);
++      previewSize(d.resolution);
+       if(!d.ready)throw Error(t('重启失败，看日志'));
+       label(status,reset?'已重置为默认并重启':'已重启',reset?'Defaults restored · restarted':'Restarted',
+         reset?'リセットして再起動しました':'再起動しました',reset?'초기화 및 재시작 완료':'재시작 완료');
+@@ -229,7 +255,7 @@
+   $('dbgApply').onclick=saveDebug;
+   $('dbgAnchorReset').onclick=()=>{toggle.checked=false;strength.value=0.25;saveDebug();};
+   $('debugPanel').onchange=saveDebug;
+-  for(const [key,id] of Object.entries(engine))$(id).onchange=()=>{
++  for(const [key,id] of Object.entries(engine))if(!$(id).onchange)$(id).onchange=()=>{
+     if($(id).reportValidity())save({[key]:$(id).value},status);
+   };
+   $('engRestart').onclick=()=>restart(false);
+@@ -243,6 +269,7 @@
+       choices.length=1;
+       for(const path of data.comfyui_paths)choices.add(new Option(path,path));
+       display(data.config);
++      previewSize(data.resolution);
+       loaded=true;lock(false);
+       if(data.ready)label(status,'运行中 PID '+data.pid,'Running · PID '+data.pid,'実行中 · PID '+data.pid,'실행 중 · PID '+data.pid);
+       else label(status,'未运行');

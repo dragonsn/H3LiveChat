@@ -1,0 +1,152 @@
+{
+  "chrome": "156.0.8078.35",
+  "trials": [
+    {
+      "build": "20261215-net3",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          575,
+          0
+        ],
+        [
+          2,
+          5621,
+          6
+        ],
+        [
+          2,
+          5986,
+          173
+        ],
+        [
+          3,
+          11312,
+          0
+        ],
+        [
+          4,
+          16370,
+          15
+        ],
+        [
+          4,
+          16718,
+          175
+        ],
+        [
+          5,
+          21807,
+          0
+        ],
+        [
+          6,
+          26850,
+          270
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          5621,
+          4964
+        ],
+        [
+          2,
+          10854,
+          4990
+        ],
+        [
+          3,
+          16370,
+          4973
+        ],
+        [
+          4,
+          21570,
+          4990
+        ],
+        [
+          5,
+          26837,
+          4959
+        ],
+        [
+          6,
+          31635,
+          4959
+        ]
+      ],
+      "stalled": [
+        [
+          2,
+          "playback stalled after append",
+          5971
+        ],
+        [
+          4,
+          "playback stalled after append",
+          16703
+        ]
+      ],
+      "repairs": [],
+      "routes": [
+        [
+          1,
+          "keyframes",
+          false
+        ],
+        [
+          3,
+          "keyframes",
+          true
+        ],
+        [
+          5,
+          "native",
+          true
+        ]
+      ],
+      "recovered": [
+        [
+          5986,
+          0.173
+        ]
+      ],
+      "interruptions": [],
+      "error": [],
+      "queued": [],
+      "last": 6,
+      "mode": "turns",
+      "requests": [
+        [
+          1,
+          "gop"
+        ],
+        [
+          2,
+          "gop"
+        ],
+        [
+          3,
+          "gop"
+        ],
+        [
+          4,
+          "gop"
+        ],
+        [
+          5,
+          "native"
+        ],
+        [
+          6,
+          "native"
+        ]
+      ]
+    }
+  ],
+  "source": "closed-excerpt",
+  "after_append_throttle": false
+}

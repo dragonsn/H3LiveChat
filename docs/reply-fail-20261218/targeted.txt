@@ -1,0 +1,11 @@
+test_field_feedback_repairs_real_rejections (scripts.test_reply_fail.SustainedMotion.test_field_feedback_repairs_real_rejections) ... Executing <Task finished name='Task-2' coro=<SustainedMotion.test_field_feedback_repairs_real_rejections() done, defined at D:\GITHUB\H3LiveChat\scripts\test_reply_fail.py:72> result=None created at C:\Users\<user>\AppData\Local\hermes\hermes-agent\.hermes-runtime\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\runners.py:100> took 0.125 seconds
+ok
+test_fresh_director_answers (scripts.test_reply_fail.SustainedMotion.test_fresh_director_answers) ... ok
+test_invalid_motion_is_still_rejected (scripts.test_reply_fail.SustainedMotion.test_invalid_motion_is_still_rejected) ... ok
+test_repeat_failure_records_both_attempts_without_fallback (scripts.test_reply_fail.SustainedMotion.test_repeat_failure_records_both_attempts_without_fallback) ... ok
+test_schema_rejection_reports_path_without_echoing_instance (scripts.test_reply_fail.SustainedMotion.test_schema_rejection_reports_path_without_echoing_instance) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.240s
+
+OK

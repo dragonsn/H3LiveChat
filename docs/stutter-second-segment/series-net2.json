@@ -1,0 +1,138 @@
+{
+  "chrome": "156.0.8078.35",
+  "trials": [
+    {
+      "build": "20261215-net2",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          917,
+          0
+        ],
+        [
+          2,
+          5956,
+          11
+        ],
+        [
+          2,
+          8313,
+          178
+        ],
+        [
+          5,
+          13342,
+          380
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          5956,
+          4969
+        ],
+        [
+          2,
+          10109,
+          1927
+        ],
+        [
+          5,
+          17273,
+          4250
+        ]
+      ],
+      "stalled": [
+        [
+          2,
+          "playback stalled after append",
+          7657
+        ]
+      ],
+      "repairs": [],
+      "recovered": [
+        [
+          8313,
+          0.178
+        ]
+      ],
+      "interruptions": [
+        [
+          "connection_retry",
+          10109
+        ],
+        [
+          "connection_restored",
+          11034
+        ]
+      ],
+      "error": [],
+      "queued": [],
+      "last": 5,
+      "mode": "series",
+      "cursors": [
+        0,
+        8
+      ],
+      "acks": [
+        1,
+        2,
+        2,
+        5
+      ],
+      "position": [
+        6123.699999809265,
+        0.17766666666666708
+      ],
+      "removed": {
+        "offset": 4.958333333333333,
+        "ranges": [
+          [
+            0,
+            5.208332
+          ],
+          [
+            5.982333,
+            19.833343
+          ]
+        ]
+      },
+      "cut_at": [
+        10107.39999961853,
+        1.925258
+      ],
+      "requests": [
+        [
+          1,
+          "fmp4"
+        ],
+        [
+          2,
+          "fmp4"
+        ],
+        [
+          3,
+          "fmp4"
+        ],
+        [
+          4,
+          "fmp4"
+        ],
+        [
+          2,
+          "native"
+        ],
+        [
+          5,
+          "native"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [],
+      "resume_ms": 2189
+    }
+  ],
+  "source": "closed-excerpt",
+  "after_append_throttle": true
+}

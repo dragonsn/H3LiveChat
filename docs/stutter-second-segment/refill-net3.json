@@ -1,0 +1,263 @@
+{
+  "chrome": "156.0.8078.35",
+  "trials": [
+    {
+      "build": "20261215-net3",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          1185,
+          0
+        ],
+        [
+          2,
+          6226,
+          6
+        ],
+        [
+          3,
+          11375,
+          12
+        ],
+        [
+          4,
+          16326,
+          3
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          6226,
+          4965
+        ],
+        [
+          2,
+          11375,
+          4970
+        ],
+        [
+          3,
+          16325,
+          4962
+        ],
+        [
+          4,
+          21309,
+          4958
+        ]
+      ],
+      "stalled": [],
+      "repairs": [
+        [
+          2,
+          "append",
+          6576,
+          5.135991
+        ],
+        [
+          2,
+          "progress",
+          6592,
+          5.214
+        ]
+      ],
+      "recovered": [
+        [
+          6581,
+          5.214
+        ]
+      ],
+      "interruptions": [],
+      "error": [],
+      "queued": [],
+      "last": 4,
+      "mode": "repair",
+      "cursors": [
+        0
+      ],
+      "acks": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "position": [
+        6396.800000190735,
+        0.17766666666666708
+      ],
+      "removed": {
+        "offset": 4.958333333333333,
+        "ranges": [
+          [
+            0,
+            5.208332
+          ],
+          [
+            5.982333,
+            9.916665
+          ]
+        ]
+      },
+      "cut_at": null,
+      "requests": [
+        [
+          1,
+          "gop"
+        ],
+        [
+          2,
+          "gop"
+        ],
+        [
+          3,
+          "gop"
+        ],
+        [
+          4,
+          "gop"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [
+        "input_submit",
+        "speech_route"
+      ],
+      "resume_ms": 195
+    },
+    {
+      "build": "20261215-net3",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          847,
+          0
+        ],
+        [
+          2,
+          5887,
+          16
+        ],
+        [
+          2,
+          6236,
+          177
+        ],
+        [
+          3,
+          11686,
+          0
+        ],
+        [
+          4,
+          16737,
+          570
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          5887,
+          4974
+        ],
+        [
+          2,
+          11071,
+          4990
+        ],
+        [
+          3,
+          16721,
+          4959
+        ],
+        [
+          4,
+          21204,
+          4959
+        ]
+      ],
+      "stalled": [
+        [
+          2,
+          "playback stalled after append",
+          6220
+        ]
+      ],
+      "repairs": [
+        [
+          2,
+          "append",
+          6204,
+          5.135254
+        ]
+      ],
+      "recovered": [
+        [
+          6236,
+          0.177
+        ]
+      ],
+      "interruptions": [],
+      "error": [],
+      "queued": [],
+      "last": 4,
+      "mode": "repair_fail",
+      "cursors": [
+        0
+      ],
+      "acks": [
+        1,
+        2,
+        2,
+        3,
+        4
+      ],
+      "position": [
+        6047.5,
+        0.17666666666666675
+      ],
+      "removed": {
+        "offset": 4.958333333333333,
+        "ranges": [
+          [
+            0,
+            5.208332
+          ],
+          [
+            5.982333,
+            9.916665
+          ]
+        ]
+      },
+      "cut_at": null,
+      "requests": [
+        [
+          1,
+          "gop"
+        ],
+        [
+          2,
+          "gop"
+        ],
+        [
+          3,
+          "native"
+        ],
+        [
+          4,
+          "native"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [
+        "input_submit",
+        "speech_route"
+      ],
+      "resume_ms": 188
+    }
+  ],
+  "source": "closed-excerpt",
+  "after_append_throttle": true
+}

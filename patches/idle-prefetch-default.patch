@@ -1,0 +1,477 @@
+diff --git a/releases/latent-20261214-live/static/player.js b/releases/latent-20261214-live/static/player.js
+--- a/releases/latent-20261214-live/static/player.js
++++ b/releases/latent-20261214-live/static/player.js
+@@ -91,9 +91,12 @@
+     // invoked even if iOS never emits loadeddata during preload.
+     entry.ready=(async()=>{
+       if(item.kind){
+-        const r=await fetch(item.url);if(!r.ok)throw Error('待机视频读取失败');
++        entry.download=new AbortController();
++        const r=await fetch(item.url,{signal:entry.download.signal});if(!r.ok)throw Error('待机视频读取失败');
+         const blob=await r.blob();
+-        if(this.pool.get(item.url)!==entry)throw Error('待机已取消');
++        // A cancelled download can finish after the same URL has been retried.
++        if(entry.disposed||this.pool.get(item.url)!==entry)throw new DOMException('Idle discarded','AbortError');
++        entry.download=null;
+         entry.blobUrl=URL.createObjectURL(blob);video.src=entry.blobUrl;
+         video.loop=!item.id;
+       }
+@@ -104,12 +107,16 @@
+     catch(error){this.dispose(entry);throw error}
+   }
+   dispose(entry){
++    if(entry.disposed)return;
++    entry.disposed=true;
++    entry.download?.abort();
+     if(this.pool.get(entry.item.url)===entry)this.pool.delete(entry.item.url);
+     entry.node?.disconnect();entry.gain?.disconnect();
+     if(entry.blobUrl)URL.revokeObjectURL(entry.blobUrl);
+-    if(!entry.persistent){
++    if(!entry.persistent||(entry.item.kind==='h3idle'&&entry.video.h3Entry===entry)){
+       entry.video.h3Entry=null;entry.video.pause();
+-      entry.video.removeAttribute('src');entry.video.load();entry.video.remove();
++      entry.video.removeAttribute('src');entry.video.load();
++      if(!entry.persistent)entry.video.remove();
+     }
+   }
+   discardIdle(item=this.dynamicIdle){
+@@ -118,6 +125,25 @@
+     const entry=this.pool.get(item.url);
+     if(entry&&entry!==this.current?.entry)this.dispose(entry);
+     if(item.afterIdle)this.discardIdle(item.afterIdle);
++  }
++  interruptIdle(stopCurrent=false){
++    // playIdle consumes dynamicIdle before play() confirms the new endpoint.
++    // Cancel only that transition, never a speech startup on the same player.
++    if(this.startingIdle){
++      const item=this.startingIdle;
++      this.cancelPending();
++      this.discardIdle(item);
++    }
++    this.discardIdle();
++    const current=this.current;
++    if(current?.item.afterIdle){
++      this.discardIdle(current.item.afterIdle);
++      delete current.item.afterIdle;
++    }
++    if(stopCurrent&&current?.item.kind==='h3idle'){
++      current.entry.video.muted=true;
++      this.hold();
++    }
+   }
+   async warmCharacter(cid){
+     const entries=Object.values(this.assets).filter(a=>a.character===cid&&['breathe','listen'].includes(a.kind));
+@@ -149,7 +175,7 @@
+   cancelPending(){
+     if(!this.buffering&&!this.switching)return;
+     this.playGeneration++;this.loadingEntry?.cancelWait?.();this.loadingEntry?.video.pause();
+-    this.loadingEntry=null;this.buffering=null;this.switching=false;this.failedItem=null;
++    this.loadingEntry=null;this.startingIdle=null;this.buffering=null;this.switching=false;this.failedItem=null;
+     this.state=this.current?.held?'idle':this.current?.state||'idle';this.emit('speech_gate',{blocked:false});
+   }
+   beginRevision(revision,{reset=false}={}){
+@@ -198,7 +224,10 @@
+     let item;
+     if(!this.thinking&&!this.listen){
+       item=current?.item.afterIdle||this.dynamicIdle;
+-      if(item?.parent&&item.parent!==this.lastEndpoint){this.discardIdle(item);item=null}
++      if(item&&(item.parent!==this.lastEndpoint||item.character!==this.character||
++          (item.shot_version&&item.shot_version!==current?.item.shot_version))){
++        this.discardIdle(item);item=null;
++      }
+     }
+     // A missing, late or cancelled GPU beat never owns the playback clock.
+     // Stock loops are only for the initial scene.
+@@ -318,6 +347,7 @@
+     if(this.unlocked)this.resumeOutput();
+     if(this.switching&&!force){if(state==='speech')this.emit('play_deferred',{sequence:item.sequence,reason:'transition_in_progress'});return;}
+     this.switching=true;
++    this.startingIdle=state==='idle'&&item.kind==='h3idle'?item:null;
+     if(state==='speech'||item.audible)this.emit('speech_gate',{blocked:true});
+     const generation=++this.playGeneration;
+     if(state==='speech'){
+@@ -388,6 +418,7 @@
+       const bridged=!!this.standby;
+       this.clearStandby(entry);
+       const now=performance.now();this.current={entry,item,state,started:now};
++      this.startingIdle=null;
+       this.state=state==='idle'?(this.listen?'listening':this.thinking?'thinking':'idle'):state;
+       this.lastEndpoint=item.id||(item.sequence?'speech:'+item.sequence:null);
+       if(from&&from.entry!==entry&&(from.item.sequence||from.item.id||from.breath)){
+@@ -414,7 +445,7 @@
+       this.emit('speech_gate',{blocked:false});
+       this.emit('player_error',{message:e.message,sequence:item.sequence,revision:item.revision});
+     }
+-    finally{if(generation===this.playGeneration){this.switching=false;this.loadingEntry=null}}
++    finally{if(generation===this.playGeneration){this.switching=false;this.loadingEntry=null;this.startingIdle=null}}
+   }
+   present(current,now){
+     const v=current.entry.video;
+diff --git a/releases/latent-20261214-live/static/app.js b/releases/latent-20261214-live/static/app.js
+--- a/releases/latent-20261214-live/static/app.js
++++ b/releases/latent-20261214-live/static/app.js
+@@ -1,6 +1,7 @@
+-import {CharacterPlayer} from './player.js?v=20261215-close1';
++import {CharacterPlayer} from './player.js?v=20261215-idle2';
+ import {ConnectionState} from './connection.js?v=20261215-close1';
+ const $=id=>document.getElementById(id);
++const idlePrefetch=new URLSearchParams(location.search).get('idlePrefetch')!=='0';
+ const phases={listening:'对方正在听',capturing:'对方正在听',transcribing:'正在识别…',thinking:'对方正在想',buffering:'正在准备回应…',speaking:'对方正在说',error:'本轮未完成，可以继续说话'};
+ let sid=sessionStorage.getItem('h3-session'),events,ws,mic,ctx,node,source,muted=false,locked=false,revision=0,characters=[],recording=false,active=false,capturing=false;
+ let ended=false,callEpoch=0;
+@@ -12,7 +13,7 @@
+ const rejectedRevisions=new Set();
+ function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','media','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
+ // Diagnostic delivery cannot change the call's connection state or block media.
+-setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261213-vk10-01',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
++setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261215-idle2',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
+ const noticeBar=document.createElement('aside');noticeBar.id='connectionNotice';noticeBar.append($('error'));document.querySelector('main').prepend(noticeBar);$('error').setAttribute('role','status');
+ function chineseError(e){
+  const m=e?.message||String(e);
+@@ -35,6 +36,7 @@
+  if(ended)return;
+  if(['boundary','clip_start','first_frame','first_sound','buffered','heartbeat','player_error','media','speech_end','buffer_slow','preparing','audio_route','enqueue_received','enqueue_dropped','player_revision','play_deferred','play_abandoned','revision_sync','recording_start','held_visual_fallback'].includes(type))mark(type,d);
+  if(type==='preparing'){phase('buffering');lock(true)}
++ if(type==='first_frame'&&idlePrefetch&&idlePool.length)queueMicrotask(prefetchIdle);
+  if(type==='speech_end'&&d.revision===revision&&!player.queue.length){
+   if(d.final_segment??player.drained){lock(false);phase('listening')}
+   else{lock(true);phase('thinking')}
+@@ -42,12 +44,17 @@
+  if(type==='buffer_slow'){phase('buffering');$('error').textContent='缓冲较慢，正在继续加载。'}
+  if(type==='speech_gate'){if(speechPending&&!d.blocked){echoUntil=performance.now()+350;clearTimeout(gateTimer);gateTimer=setTimeout(()=>syncBlocked(),360)}speechPending=d.blocked;syncBlocked()}
+  if(type==='clip_start'){
+-  if(d.id||['breathe','listen'].includes(d.motion))idleActivity(false,d.id);
+-  if(d.id||d.kind==='speech')queueMicrotask(prefetchIdle);
++  if(d.id||['breathe','listen'].includes(d.motion))notifyIdle(false,d.id);
++  if(d.id||d.kind==='speech'){
++   if(idlePool[0]?.item===player.current.item)idlePool.shift();
++   else if(idlePool.length)cancelIdle('endpoint');
++   queueMicrotask(prefetchIdle);
++  }
+   if(d.kind!=='speech'&&gateBlocked){echoUntil=performance.now()+350;clearTimeout(gateTimer);gateTimer=setTimeout(()=>syncBlocked(),360)}
+   syncBlocked();if(d.kind==='speech'){if($('error').textContent==='缓冲较慢，正在继续加载。')$('error').textContent='';api(`/api/sessions/${sid}/played/${d.sequence}`,{}).catch(report);phase('speaking')}
+  }
+  if(type==='player_error'){
++  if(player.startingIdle)cancelIdle('play_error',true);
+   if(d.sequence&&d.revision===revision&&!player.queue.length){clearWait();lock(false);phase('listening')}
+   report(Error(d.message));
+  }
+@@ -55,6 +62,7 @@
+ });
+ const connection=new ConnectionState({recover:recoverConnection,mark,changed:(s,notice)=>{
+  const serviceDown=s.service==='down';
++ if(s.status!=='online'&&idlePool.length)cancelIdle('disconnect',true);
+  if(!!player.disconnected!==serviceDown)player.setDisconnected(serviceDown);
+  $('connection').textContent=ended?'已挂断':serviceDown?'正在自动重连':s.microphone==='requesting'?'正在接入麦克风':active?(s.voice==='open'?'已加入':'文字可用 · 麦克风重连中'):'文字对话';
+  $('join').disabled=joining||active;
+@@ -63,7 +71,7 @@
+  else if(serviceDown)$('error').textContent='连接暂时中断，正在自动恢复；文字已保留。';
+  syncBlocked();
+ }});
+-window.h3={build:'20261213-vk10-01',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
++window.h3={idlePrefetch,build:'20261215-idle2',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
+ mark('app_build',{build:window.h3.build,direct_audio:player.directAudio});
+ // All server revisions pass through this one monotonic update. Local text
+ // history is not a session revision; a restored player must adopt the snapshot.
+@@ -71,6 +79,7 @@
+  if(!Number.isInteger(next)||next<0){mark('event_dropped',{reason:'invalid_revision',source,next});return false}
+  if(!reset&&next<revision){mark('event_dropped',{reason:'stale_acknowledgement',source,event_revision:next,app_revision:revision});return false}
+  const changed=revision!==next||player.revision!==next||reset;
++ if(changed)cancelIdle('revision');
+  if(changed)mark('revision_sync',{source,previous:revision,player_previous:player.revision,next,reset});
+  revision=next;player.beginRevision(next,{reset});
+  if(waiting)waiting.revision=next;
+@@ -139,6 +148,7 @@
+  if(['settings','segment','generating','reply_delta'].includes(d.event))mark('event_received',{event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});
+  if(d.revision<revision||rejectedRevisions.has(d.revision)){mark('event_dropped',{reason:rejectedRevisions.has(d.revision)?'rejected_revision':'stale_revision',event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});return;}
+  if(Number.isInteger(d.revision))adoptRevision(d.revision,'sse:'+d.event);
++ if(d.event==='segment'||d.event==='generating')cancelIdle('foreground');
+  if(d.event==='segment'){clearWait();mark('segment_received',{sequence:d.sequence,role:d.role,frames:d.frames});player.enqueue(d).catch(report)}
+  if(d.event==='generating'&&(!player.directAudio||d.role==='head'&&player.state!=='speech'&&!player.current?.item.audible&&!player.buffering)){
+   const item={...d,url:`/api/sessions/${sid}/segments/${d.sequence}.mp4?revision=${d.revision}`,duration:124/24};
+@@ -178,7 +188,7 @@
+  try{await initialize();if(epoch!==callEpoch)return;await ensure();if(epoch!==callEpoch||ended||!sid)return;connection.update({service:'up'});await openEvents();if(epoch!==callEpoch)return;if(active)await openVoice();else connection.update({voice:'off'});}
+  catch(e){if(e.network)failConnection('http');throw e}
+ }
+-async function submit(text){if(!text?.trim())return;const epoch=callEpoch;const restarting=resumeCall();idleActivity(true);player.inputAt=mark('input_submit',{source:'typed'}).at_ms;await player.unlock();await restarting;await initialize();if(epoch!==callEpoch)return;if(!sid||connection.state.service!=='up')await ensure();await openEvents();if(epoch!==callEpoch||!sid)return;clearWait();player.queue=[];player.thinking=true;showTurn(text);lock(true);phase('thinking');startWait();
++async function submit(text){if(!text?.trim())return;const epoch=callEpoch;const restarting=resumeCall();idleInput(true);player.inputAt=mark('input_submit',{source:'typed'}).at_ms;await player.unlock();await restarting;await initialize();if(epoch!==callEpoch)return;if(!sid||connection.state.service!=='up')await ensure();await openEvents();if(epoch!==callEpoch||!sid)return;clearWait();player.queue=[];player.thinking=true;showTurn(text);lock(true);phase('thinking');startWait();
+  try{const r=await api(`/api/sessions/${sid}/messages`,{text,idle_anchor:player.current?.item.id,idle_fallback:player.current?.item.kind});adoptRevision(r.revision,'http_ack');if(waiting)waiting.revision=revision;saveText()}catch(e){clearWait();lock(false);if(e.network)failConnection('http');throw e}}
+ function voiceMessage(e){
+  let d;try{d=JSON.parse(e.data)}catch{return}
+@@ -190,7 +200,7 @@
+   clearWait();capturing=false;player.thinking=false;lock(false);
+   phase('listening');mark('voice_ignored');return;
+  }
+- if(d.phase==='capturing')idleActivity(true);
++ if(d.phase==='capturing')idleInput(true);
+  if(d.phase==='transcribing'){player.inputAt=mark('input_submit',{source:'microphone',at_ms:lastCaptureSound??performance.now(),method:'last voiced captured block; includes VAD and ASR wait'}).at_ms;mark('vad_end_received');if(lastCaptureSound!==null)mark('speech_end',{at_ms:lastCaptureSound,method:'last captured 100ms block RMS > 0.008 before server VAD end'});lock(true);startWait()}
+  if(d.error){clearWait();report(Error(d.error));lock(false);syncBlocked(true);return}
+  if(d.phase)phase(d.phase);
+@@ -224,7 +234,7 @@
+   if(ctx.state!=='running')await ctx.resume();if(!ctx.audioWorklet||!window.AudioWorkletNode)throw Error('当前浏览器不支持语音采集模块，请使用文字对话。');await ctx.audioWorklet.addModule('/static/pcm-worklet.js?v=20261212d');source=ctx.createMediaStreamSource(mic);node=new AudioWorkletNode(ctx,'pcm');
+   node.port.onmessage=e=>{
+    if(epoch!==callEpoch)return;
+-   const d=e.data;if(d?.type==='level'){if(!micBlocked()&&d.epoch===voiceEpoch&&d.rms>.008){lastCaptureSound=performance.now();if(performance.now()-idleInputAt>300){idleInputAt=performance.now();idleActivity(true)}}return}
++   const d=e.data;if(d?.type==='level'){if(!micBlocked()&&d.epoch===voiceEpoch&&d.rms>.008){lastCaptureSound=performance.now();idleInput()}return}
+    if(d?.type!=='pcm')return;
+    if(ws?.readyState!==WebSocket.OPEN||micBlocked()||gateBlocked||voiceAck!==voiceEpoch||d.epoch!==voiceEpoch){voiceStats.discarded++;return}
+    const packet=new Uint8Array(d.buffer.byteLength+4);new DataView(packet.buffer).setUint32(0,voiceEpoch,true);packet.set(new Uint8Array(d.buffer),4);ws.send(packet);voiceStats.sent++;
+@@ -236,7 +246,7 @@
+  }catch(e){if(epoch!==callEpoch)return;await releaseMic();connection.update({microphone:'failed'});$('joinHint').textContent=chineseError(e)+' 文字对话仍可使用。';report(e)}
+  finally{joining=false;connection.update({})}
+ }
+-async function stop(){capturing=false;clearWait();turnToken++;if(sid){try{const r=await api(`/api/sessions/${sid}/cancel`,{revision});adoptRevision(r.revision,'http_ack')}catch(e){report(e)}}player.stopPlayback();player.drained=true;lock(false);phase('listening')}
++async function stop(){cancelIdle('stop',true);capturing=false;clearWait();turnToken++;if(sid){try{const r=await api(`/api/sessions/${sid}/cancel`,{revision});adoptRevision(r.revision,'http_ack')}catch(e){report(e)}}player.stopPlayback();player.drained=true;lock(false);phase('listening')}
+ function notifyClose(id,leaving=false){
+  const url='/api/sessions/'+id;
+  if(leaving&&navigator.sendBeacon?.(url+'/hangup'))return;
+@@ -246,7 +256,8 @@
+ }
+ async function hangup(reason='manual'){
+  const old=sid;
+- ended=true;callEpoch++;idleEpoch++;sid=null;
++ ended=true;callEpoch++;sid=null;
++ cancelIdle('hangup');
+  connection.stop();closeEvents();clearWait();clearTimeout(gateTimer);
+  const notification=old&&reason!=='server'?notifyClose(old,reason==='pagehide'):null;
+  const cleanup=releaseMic();
+@@ -275,7 +286,11 @@
+  if(!sid||pollBusy||connection.state.status!=='online'||connection.running)return;pollBusy=true;
+  try{
+   const snapshot=await api(`/api/sessions/${sid}?lite=1`,undefined,'GET');
+-  if(ended||snapshot.id!==sid||snapshot.revision!==revision)return;
++  if(ended||snapshot.id!==sid)return;
++  if(snapshot.revision!==revision){
++   if(snapshot.revision>revision)adoptRevision(snapshot.revision,'poll');
++   return;
++  }
+   player.drained=snapshot.drained;
+   if(!waiting&&snapshot.drained&&!snapshot.pending&&!player.queue.length&&!player.buffering&&player.state!=='speech'){
+    lock(false);player.thinking=false;phase('listening');
+@@ -290,6 +305,11 @@
+ $('mute').onclick=()=>{muted=!muted;syncBlocked();$('mute').textContent=muted?'麦克风已关':'麦克风已开';$('mute').setAttribute('aria-pressed',String(muted))};
+ $('camera').onclick=()=>camera.stream?camera.disable():camera.enable();$('switchCamera').onclick=()=>camera.switchCamera();
+ async function settings(){
++ changingSettings++;
++ cancelIdle('settings',true);
++ try{await applySettings()}finally{changingSettings--}
++}
++async function applySettings(){
+  await resumeCall();await ensure();if(ended||!sid)return;
+  const old=$('after').textContent,character=$('character').value;
+  const r=await api(`/api/sessions/${sid}/settings`,{character,prompt:$('prompt').value});
+@@ -305,7 +325,8 @@
+  settings().catch(report);
+ };
+ $('record').onclick=async()=>{try{if(!recording){await player.startRecording();recording=true;$('record').textContent='停止并保存录制'}else{const r=await player.stopRecording('call-'+Date.now());recording=false;$('record').textContent='录制画面';$('recordStatus').textContent=`已保存 ${r.duration_s.toFixed(1)} 秒`}}catch(e){report(e)}};
+-window.addEventListener('offline',()=>failConnection('http'));window.addEventListener('online',()=>{if(!ended)connection.connect()});
++document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelIdle('hidden',true)});
++window.addEventListener('offline',()=>{cancelIdle('offline',true);failConnection('http')});window.addEventListener('online',()=>{if(!ended)connection.connect()});
+ window.addEventListener('pagehide',()=>{hangup('pagehide');saveText();saveSettings()});
+ async function initialize(){
+  if(initialized)return;if(initPromise)return initPromise;
+@@ -328,56 +349,149 @@
+   $('joinHint').textContent='加入通话后可使用麦克风，也可直接在下方输入文字。';initialized=true;
+  })();try{await initPromise}finally{initPromise=null}
+ }
+-connection.connect();
++// One direct child and at most one metadata-only successor. A slot stays
++// occupied through POST, preload and play(), until clip_start confirms it.
++const idlePool=[];
++const idleBeats=['breathe','glance','hum','collar','hair','stretch','cup','smile'];
++let idleEpoch=0,idleIndex=0,idleSilence=performance.now(),idleEgg=false;
++let changingSettings=0,idleRetryAt=0,idleInputAt=-Infinity;
+ 
+-// Idle uses the same browser and server session; no independent GPU queue.
+-let idleEpoch=0,idleBusy=false,idleIndex=0,idleSilence=performance.now(),idleEgg=false;
+-const idleBeats=['breathe','glance','hum','collar','hair','stretch','cup','smile'];
+-function idleActivity(interrupt=false,anchor=null){
+- if(interrupt){idleEpoch++;idleSilence=performance.now();idleEgg=false;player.discardIdle();if(player.current?.item.audible)player.current.entry.video.muted=true}
+- if(!sid||ended)return;
+- return fetch(`/api/sessions/${sid}/idle/activity`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':interrupt?'0':'1'},body:JSON.stringify({interrupt,revision,anchor:anchor||player.current?.item.id,fallback:player.current?.item.kind})}).catch(()=>{});
+-}
+-async function prefetchIdle(){
++function notifyIdle(interrupt,anchor,background=!interrupt){
++ if(ended||!sid)return;
++ return fetch(`/api/sessions/${sid}/idle/activity`,{method:'POST',keepalive:interrupt,
++  headers:{'Content-Type':'application/json','X-H3-Background':background?'1':'0'},
++  body:JSON.stringify({interrupt,revision,anchor:anchor||player.current?.item.id,fallback:player.current?.item.kind})}).catch(()=>{});
++}
++function cancelIdle(reason,yieldServer=false){
++ idleEpoch++;
++ const pending=idlePool.splice(0);
++ player.interruptIdle(reason==='input'||reason==='settings');
++ for(const ticket of pending){
++  ticket.controller.abort();
++  if(ticket.item)player.discardIdle(ticket.item);
++ }
++ if(pending.length)mark('idle_discarded',{reason,count:pending.length});
++ // Aborting fetch alone cannot stop a server job. The existing activity
++ // endpoint checks revision and bumps the server epoch for interruptions.
++ if(yieldServer&&pending.some(t=>t.requesting))notifyIdle(true,null,true);
++}
++function idleInput(force=false){
++ // Only the server notification is throttled, never the local interruption.
++ const now=performance.now();
++ const notify=force||now-idleInputAt>=300||idlePool.length>0;
++ cancelIdle('input');
++ idleSilence=now;idleEgg=false;idleRetryAt=now+300;
++ if(notify){idleInputAt=now;notifyIdle(true)}
++}
++function idleAllowed(){
+  const current=player.current?.item;
+- if(ended||!current||!sid||idleBusy||player.dynamicIdle||player.switching||player.queue.length||
+-    connection.state.status!=='online'||capturing||waiting||player.listen||document.hidden)return;
+- const parent=player.lastEndpoint,version=current.shot_version;
+- // Keep the opening beats until a published shot or restored tail owns the scene.
+- if(!version&&(current.kind==='h3idle'||performance.now()-idleSilence<10000))return;
+- const finalSpeech=version&&player.state==='speech'&&current.final_segment&&current.revision===revision;
+- if(!finalSpeech&&(locked||player.thinking||player.state==='speech'))return;
++ if(ended||!current||!sid||changingSettings||connection.stopped||player.disconnected||player.buffering||player.queue.length||
++    connection.state.status!=='online'||document.hidden||navigator.onLine===false||
++    capturing||waiting||player.listen||$('input').value.trim())return false;
++ const finalSpeech=current.shot_version&&player.state==='speech'&&current.final_segment&&current.revision===revision;
++ return finalSpeech||(!locked&&!player.thinking&&player.state!=='speech');
++}
++function validTicket(t){
++ const index=idlePool.indexOf(t);
++ return index>=0&&t.epoch===idleEpoch&&t.session===sid&&t.rev===revision&&t.rev===player.revision&&
++  t.cid===player.character&&t.version===player.current?.item.shot_version&&
++  t.parent===(index===0?player.lastEndpoint:idlePool[0].item.id)&&idleAllowed();
++}
++function validChild(t,item,parent){
++ return item?.kind==='h3idle'&&!!item.id&&!!item.url&&item.id!==parent&&item.id!==player.lastEndpoint&&
++  item.parent===parent&&item.character===t.cid&&
++  (!t.version||(item.version===t.version&&item.audible===false));
++}
++function dropIdle(t,reason){
++ const index=idlePool.indexOf(t);
++ if(index<0)return;
++ idleRetryAt=performance.now()+250;
++ if(index===0)cancelIdle(reason,true);
++ else{
++  idlePool.pop();
++  mark('idle_discarded',{reason,parent:t.parent});
++ }
++}
++async function postIdle(t,body){
++ t.requesting=true;
++ try{
++  const r=await fetch(`/api/sessions/${t.session}/idle/next`,{method:'POST',
++   headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify(body),signal:t.controller.signal});
++  if(r.status===410&&t.session===sid){hangup('server');return null}
++  if(r.status===204)return null;
++  if(!r.ok)throw Error('待机片段暂未准备好');
++  return await r.json();
++ }finally{t.requesting=false}
++}
++async function requestIdle(parent,version,fallback){
+  const egg=!version&&!idleEgg&&performance.now()-idleSilence>=30000;
+  const beat=version?'breathe':egg?'egg':idleBeats[idleIndex%idleBeats.length];
+- // The final clip may end during inference. Its local breathing bridge still
+- // represents the same endpoint, so accept that successor after the handoff.
+- const token=idleEpoch,cid=player.character,rev=revision,session=sid;
+- const stale=()=>token!==idleEpoch||sid!==session||rev!==revision||cid!==player.character||
+-    parent!==player.lastEndpoint||capturing||waiting||player.queue.length||player.disconnected;
+- idleBusy=true;
+- try{
+-  const r=await fetch(`/api/sessions/${sid}/idle/next`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},
+-   body:JSON.stringify({beat,parent,version,fallback:current.kind})});
+-  if(r.status===410&&session===sid){hangup('server');return}
+-  if(stale()||r.status===204)return;
+-  if(!r.ok)throw Error('待机片段暂未准备好');
+-  const item=await r.json();
+-  if(stale()||item.parent!==parent||item.character!==cid)return;
+-  if(version&&(item.version!==version||item.audible))return;
+-  if(version)item.shot_version=version;
+-  if(egg){
+-   const follow=await fetch(`/api/sessions/${session}/idle/next`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({beat:'breathe',parent:item.id})});
+-   if(follow.status!==200||stale())return;
+-   item.afterIdle=await follow.json();await player.preload(item.afterIdle);
++ const t={parent,version,egg,session:sid,rev:revision,cid:player.character,epoch:idleEpoch,
++  controller:new AbortController()};
++ idlePool.push(t);
++ mark('idle_request',{parent,version,lookahead:idlePool.length===2});
++ try{
++  const item=await postIdle(t,{beat,parent,version,fallback});
++  if(!item)return dropIdle(t,'deferred');
++  if(!validTicket(t)||!validChild(t,item,parent))return dropIdle(t,'chain');
++  onIdleJSON(t,item);
++ }catch(e){
++  if(t.controller.signal.aborted)return;
++  mark('idle_fallback',{message:e.message});
++  dropIdle(t,'request_error');
++ }
++}
++function onIdleJSON(t,item){
++ if(t.version)item.shot_version=t.version;
++ t.item=item;
++ mark('idle_json',{id:item.id,parent:t.parent});
++ // An early grandchild stays JSON-only, even on an immediate cache hit.
++ if(t===idlePool[0])prefetchIdle();
++}
++async function pumpPlayback(t){
++ if(t.loading||!validTicket(t)||t!==idlePool[0])return;
++ t.loading=true;
++ const item=t.item;
++ try{
++  if(t.egg){
++   // Legacy opening beat pair, outside the versioned lookahead path.
++   const follow=await postIdle(t,{beat:'breathe',parent:item.id});
++   if(!validTicket(t)||!validChild(t,follow,item.id))return dropIdle(t,'egg');
++   item.afterIdle=follow;
++   await player.preload(follow);
++   if(!validTicket(t))return dropIdle(t,'egg');
+   }
+   await player.preload(item);
+-  if(stale()){player.discardIdle(item);return}
++  if(!validTicket(t)||t!==idlePool[0]||item.parent!==player.lastEndpoint)return dropIdle(t,'stale');
+   player.dynamicIdle=item;
+-  if(egg){idleEgg=true;idleIndex=0}else if(!version)idleIndex++;
+-  mark('idle_ready',{id:item.id,parent,beat:item.beat});
+- }catch(e){mark('idle_fallback',{message:e.message})}finally{idleBusy=false}
++  if(t.egg){idleEgg=true;idleIndex=0}else if(!t.version)idleIndex++;
++  mark('idle_ready',{id:item.id,parent:t.parent,beat:item.beat});
++ }catch(e){
++  if(t.controller.signal.aborted)return;
++  mark('idle_fallback',{message:e.message});
++  dropIdle(t,'preload_error');
++ }
++}
++function prefetchIdle(){
++ const head=idlePool[0];
++ if(head&&!validTicket(head))return cancelIdle('stale',true);
++ if(!idleAllowed()||player.switching)return;
++ const current=player.current.item,version=current.shot_version;
++ if(!head){
++  if(player.dynamicIdle||performance.now()<idleRetryAt)return;
++  if(!version&&(current.kind==='h3idle'||performance.now()-idleSilence<10000))return;
++  return requestIdle(player.lastEndpoint,version,current.kind);
++ }
++ if(!head.item)return;
++ // Start the direct MP4 first, without waiting for its Blob or playback.
++ pumpPlayback(head);
++ // A cache hit can arrive even before the final speech frame reaches canvas.
++ if(player.state==='speech'&&!player.current.firstFrame)return;
++ if(idlePrefetch&&version&&idlePool.length===1&&performance.now()>=idleRetryAt&&
++    head.item.parent===player.lastEndpoint&&head.item.audible===false){
++  requestIdle(head.item.id,version,head.item.kind);
++ }
+ }
+ setInterval(prefetchIdle,250);
+-
+-let idleInputAt=0;
+-$('input').addEventListener('input',()=>{if(performance.now()-idleInputAt>300){idleInputAt=performance.now();idleActivity(true)}});
++$('input').addEventListener('input',()=>idleInput());
++connection.connect();
+diff --git a/releases/latent-20261214-live/static/index.html b/releases/latent-20261214-live/static/index.html
+--- a/releases/latent-20261214-live/static/index.html
++++ b/releases/latent-20261214-live/static/index.html
+@@ -1,6 +1,6 @@
+ <!doctype html>
+ <html lang="zh-CN">
+-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="stylesheet" href="/static/app.css?v=20261213-vk10-03"><script src="/static/face-camera.js" defer></script><script type="module" src="/static/app.js?v=20261215-close1"></script><script src="/static/embedded-browser.js" defer></script></head>
++<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="stylesheet" href="/static/app.css?v=20261213-vk10-03"><script src="/static/face-camera.js" defer></script><script type="module" src="/static/app.js?v=20261215-idle2"></script><script src="/static/embedded-browser.js" defer></script></head>
+ <body>
+ <main>
+   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><span id="connection" role="status">未加入</span></header>

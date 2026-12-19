@@ -1,0 +1,39 @@
+--- a/app/voice.py
++++ b/app/voice.py
+@@ -56,4 +56,18 @@
+   blocked=True;epoch=-1;busy=False;pending=None;cancel_generation=0
+   stats={'accepted_blocks':0,'discarded_blocks':0,'submitted':0}
++  # Only the v2 client opts in. Preview the current VAD buffer on the same
++  # CPU recognizer. Never queue partials behind another session or publish
++  # them to the conversation. The normal final pass owns submission.
++  dictation=ws.query_params.get('dictation')=='1'
++  preview=None
++  async def show_partial(parts,gate,revision):
++   try:
++    text=await transcribe(np.concatenate(parts))
++    if (text and not blocked and not busy and gate==epoch and not s.closed
++        and vad.active and vad.parts is parts and s.revision==revision):
++     await ws.send_json({'partial':text,'epoch':gate,'revision':revision})
++   except Exception:
++    # Best effort only. Final recognition still reports its normal errors.
++    pass
+   async def recognize_utterance(samples,generation,revision):
+    nonlocal busy,blocked
+@@ -113,9 +127,16 @@
+       idle.interrupt('voice_onset');s.idle_hold_until=time.time()+25
+      await ws.send_json({'phase':'capturing'})
+-    if samples is None:continue
++    if samples is None:
++     if (dictation and vad.active and not vad.silence and len(vad.parts)%7==0
++         and not lock.locked() and (preview is None or preview.done())):
++      preview=asyncio.create_task(show_partial(vad.parts,epoch,s.revision))
++     continue
+     busy=True;vad.reset()
+     pending=s.track(recognize_utterance(samples,cancel_generation,getattr(s,'revision',0)))
+   except WebSocketDisconnect:pass
+   finally:
++   if preview is not None and not preview.done():
++    preview.cancel()
++    await asyncio.gather(preview,return_exceptions=True)
+    # The recognizer may itself be closing this call following a voice command.
+    # Do not cancel its session cleanup when the socket disconnects.

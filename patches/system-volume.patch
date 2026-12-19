@@ -1,0 +1,266 @@
+diff --git a/releases/latent-20261214-live/static/player.js b/releases/latent-20261214-live/static/player.js
+index 1f444da..86ee7da 100644
+--- a/releases/latent-20261214-live/static/player.js
++++ b/releases/latent-20261214-live/static/player.js
+@@ -16,8 +16,12 @@ export class CharacterPlayer {
+     this.buffering=null;this.failedItem=null;this.videoSerial=0;
+     this.character=null;this.current=null;this.queue=[];this.listen=false;this.thinking=false;
+     this.revision=0;this.drained=false;this.startedReply=false;this.hasFrame=false;
+-    this.switching=false;this.playGeneration=0;this.audio=null;this.master=null;this.recordDest=null;this.unlocked=false;
+-    if(typeof window!=='undefined'&&window.addEventListener){['pointerdown','touchend','keydown'].forEach(t=>window.addEventListener(t,()=>{if(this.unlocked)this.resumeOutput()},{passive:true}))}
++    this.switching=false;this.playGeneration=0;this.audio=null;this.recordDest=null;this.unlocked=false;
++    this.interacted=false;this.autoplayVideo=null;
++    if(typeof window!=='undefined'&&window.addEventListener){
++      const interact=()=>{this.interacted=true;this.resumeOutput()};
++      for(const t of ['pointerdown','touchend','keydown','click'])window.addEventListener(t,interact,{passive:true});
++    }
+     this.caption='说一句话，开启今天的对话。';this.state='idle';this.lastSample=0;
+     this.previousPixels=null;this.stillAt=performance.now();this.maxStatic=0;this.boundaryLog=[];
+     this.motionSamples=[];this.lastHeartbeat=0;this.lastNow=performance.now();this.lastDecode=0;
+@@ -27,6 +31,9 @@ export class CharacterPlayer {
+   async setup(characters,assets){
+     this.characters=characters;this.assets=assets;
+   }
++  get beforeInteraction(){
++    return !this.interacted&&!this.unlocked&&!navigator.userActivation?.hasBeenActive;
++  }
+   resumeOutput(activate=false){
+     if(this.stopped)return;
+     if(this.audio&&(activate||this.audio.state!=='running'))this.audio.resume().catch(()=>{});
+@@ -36,11 +43,11 @@ export class CharacterPlayer {
+     // Run the activation-sensitive calls before yielding to permission or network requests.
+     this.unlocked=true;
+     if(this.directAudio){
+-      if(!this.directVideo){
+-        this.directVideo=this.makeVideo();
++      if(!this.directVideo)this.directVideo=this.makeVideo();
++      if(!this.directVideo.hasAttribute('src')){
++        this.directVideo.h3Entry=null;
+         this.directVideo.src='/static/media-unlock.mp4';
+         this.directVideo.loop=true;
+-        this.directVideo.muted=false;
+       }
+       if(!this.directVideo.h3Entry)this.directVideo.play()?.catch(()=>{});
+       this.resumeOutput();
+@@ -49,24 +56,22 @@ export class CharacterPlayer {
+     if(!this.audio){
+       const OutputAudioContext=window.AudioContext||window.webkitAudioContext;
+       if(!OutputAudioContext){this.directAudio=true;return this.unlock()}
+-      this.audio=new OutputAudioContext();this.master=this.audio.createGain();this.master.connect(this.audio.destination);
+-      this.analyser=this.audio.createAnalyser();this.analyser.fftSize=256;this.master.connect(this.analyser);
+-      this.audioSamples=new Float32Array(this.analyser.fftSize);
+-      this.recordDest=this.audio.createMediaStreamDestination();this.master.connect(this.recordDest);
++      this.audio=new OutputAudioContext();
++      this.recordDest=this.audio.createMediaStreamDestination();
+     }
+     this.resumeOutput(true);
+   }
+   connect(entry){
+     if(this.directAudio||entry.node||!this.audio)return;
+-    entry.node=this.audio.createMediaElementSource(entry.video);entry.gain=this.audio.createGain();
+-    entry.node.connect(entry.gain);entry.gain.connect(this.master);
+-    // Measure this clip, not the master bus: outgoing idle humming must never
+-    // be mistaken for the incoming dialogue's first audible sample.
++    entry.node=this.audio.createMediaElementSource(entry.video);
++    entry.node.connect(this.audio.destination);
++    entry.node.connect(this.recordDest);
++    // Measure only this clip, in parallel with playback and recording.
+     entry.analyser=this.audio.createAnalyser();entry.analyser.fftSize=256;
+-    entry.gain.connect(entry.analyser);entry.audioSamples=new Float32Array(256);
++    entry.node.connect(entry.analyser);entry.audioSamples=new Float32Array(256);
+   }
+   makeVideo(){
+-    const video=document.createElement('video');video.preload='auto';video.playsInline=true;video.muted=true;
++    const video=document.createElement('video');video.preload='auto';video.playsInline=true;
+     video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');
+     video.dataset.mediaId=String(++this.videoSerial);
+     video.style.cssText='position:fixed;width:2px;height:2px;opacity:0.01;pointer-events:none;bottom:0;left:0';document.body.append(video);
+@@ -241,7 +246,7 @@ export class CharacterPlayer {
+       this.pool.delete(previous.item.url);
+       if(previous!==this.current?.entry)this.dispose(previous);
+     }
+-    const entry={video,item,persistent,node:null,gain:null,decodedAt:0};this.pool.set(item.url,entry);video.h3Entry=entry;
++    const entry={video,item,persistent,node:null,decodedAt:0};this.pool.set(item.url,entry);video.h3Entry=entry;
+     // Readiness here means source assigned, NOT loadeddata. play() must be
+     // invoked even if iOS never emits loadeddata during preload.
+     entry.ready=(async()=>{
+@@ -286,7 +291,7 @@ export class CharacterPlayer {
+     }
+     entry.download?.abort();
+     if(this.pool.get(entry.item.url)===entry)this.pool.delete(entry.item.url);
+-    entry.node?.disconnect();entry.gain?.disconnect();
++    entry.node?.disconnect();
+     if(entry.blobUrl)URL.revokeObjectURL(entry.blobUrl);
+     if(!entry.persistent||(entry.item.kind==='h3idle'&&entry.video.h3Entry===entry)){
+       entry.video.h3Entry=null;entry.video.pause();
+@@ -315,10 +320,7 @@ export class CharacterPlayer {
+       this.discardIdle(current.item.afterIdle);
+       delete current.item.afterIdle;
+     }
+-    if(stopCurrent&&current?.item.kind==='h3idle'){
+-      current.entry.video.muted=true;
+-      this.hold();
+-    }
++    if(stopCurrent&&current?.item.kind==='h3idle')this.hold();
+   }
+   async warmCharacter(cid){
+     const entries=Object.values(this.assets).filter(a=>a.character===cid&&['breathe','listen'].includes(a.kind));
+@@ -366,7 +368,7 @@ export class CharacterPlayer {
+   }
+   releaseCurrent(){
+     const entry=this.current?.entry;
+-    if(entry){entry.video.pause();entry.video.muted=true}
++    entry?.video.pause();
+     this.current=null;
+     this.state='idle';
+     this.emit('speech_gate',{blocked:false});
+@@ -374,7 +376,6 @@ export class CharacterPlayer {
+   setDisconnected(value){
+     if(this.disconnected===value)return;
+     this.disconnected=value;
+-    if(this.master)this.master.gain.setValueAtTime(value?0:1,this.audio.currentTime);
+     if(value){
+       // EventSource has already advanced its cursor for queued segments.
+       // Pause immediately, but don't acknowledge an interrupted clip as ended.
+@@ -512,7 +513,6 @@ export class CharacterPlayer {
+       if(!entry||entry===this.loadingEntry)return;
+       this.outCtx.drawImage(this.scene,0,0);
+       this.standby={entry,fadeMs:320};
+-      entry.video.muted=true;
+       entry.video.play()?.catch(()=>{});
+       this.emit('held_visual_fallback',{motion:item.kind});
+     }
+@@ -532,11 +532,12 @@ export class CharacterPlayer {
+     this.queue=[];this.discardIdle();this.thinking=false;this.listen=false;
+     this.releaseCurrent();this.lastEndpoint=null;this.standby=null;
+     for(const entry of [...this.pool.values()]){
+-      entry.video.pause();entry.video.muted=true;
++      entry.video.pause();
+       if(entry.persistent){entry.video.removeAttribute('src');entry.video.load()}
+       this.dispose(entry);
+     }
+-    if(this.directVideo){this.directVideo.pause();this.directVideo.muted=true}
++    this.directVideo?.pause();
++    this.autoplayVideo?.remove();this.autoplayVideo=null;
+     this.audio?.suspend().catch(()=>{});
+   }
+   resumeCall(){
+@@ -582,10 +583,10 @@ export class CharacterPlayer {
+     if(this.switching&&!force){if(state==='speech')this.emit('play_deferred',{sequence:item.sequence,reason:'transition_in_progress'});return;}
+     this.switching=true;
+     this.startingIdle=state==='idle'&&item.kind==='h3idle'?item:null;
++    if(state==='speech'&&this.current?.item.audible)this.hold();
+     if(state==='speech'||item.audible)this.emit('speech_gate',{blocked:true});
+     const generation=++this.playGeneration;
+     if(state==='speech'){
+-      if(this.current?.item.audible)this.current.entry.video.muted=true;
+       this.buffering={item,generation,started:performance.now()};this.state='buffering';
+       this.emit('preparing',{sequence:item.sequence,revision:item.revision});
+     }
+@@ -599,12 +600,16 @@ export class CharacterPlayer {
+       }
+       const entry=await this.preload(item,download);
+       if(generation!==this.playGeneration){this.emit('play_abandoned',{sequence:item.sequence,reason:'superseded_before_source_ready'});return;}
+-      if(this.directAudio&&item.audible&&this.directVideo&&entry.blobUrl){
+-        // Dynamic idle audio needs the same gesture-authorized element as speech.
+-        const video=this.directVideo;
+-        if(video.h3Entry)this.pool.delete(video.h3Entry.item.url);
+-        entry.video.remove();entry.video=video;entry.persistent=true;
+-        video.h3Entry=entry;video.loop=false;video.src=entry.blobUrl;video.load();
++      // Reuse the one autoplay preview until interaction. It never carries speech.
++      // Safari plays audible idle clips on its gesture-authorized speech element.
++      const video=state==='idle'&&this.beforeInteraction?this.autoplayVideo:
++        this.directAudio&&item.audible&&entry.blobUrl?this.directVideo:null;
++      if(video&&entry.video!==video){
++        const previous=video.h3Entry;
++        const {loop,src}=entry.video;
++        entry.video.h3Entry=null;entry.video.remove();entry.video=video;entry.persistent=true;
++        video.h3Entry=entry;video.loop=loop;video.src=src;video.load();
++        if(previous)this.dispose(previous);
+       }
+       this.loadingEntry=entry;
+       if(state==='speech'&&item.revision!==this.revision){this.emit('enqueue_dropped',{sequence:item.sequence,item_revision:item.revision,player_revision:this.revision,reason:'revision_changed_before_play'});return;}
+@@ -628,8 +633,6 @@ export class CharacterPlayer {
+         const trim=state==='speech'?Math.max(0,Math.min(onset-preRoll,limit,runway)):0;
+         entry.video.currentTime=item.startAt??trim;
+       }
+-      entry.video.muted=!(state==='speech'||state==='ack'||item.audible)||!this.unlocked;entry.video.volume=item.audible?.12:1;
+-      if(entry.gain){entry.gain.gain.cancelScheduledValues(this.audio.currentTime);entry.gain.gain.setValueAtTime(1,this.audio.currentTime)}
+       await new Promise((resolve,reject)=>{
+         const video=entry.video,start=video.currentTime;
+         let interval,timer;
+@@ -647,6 +650,12 @@ export class CharacterPlayer {
+           entry.retryPlay=null;
+           video.play()?.catch(err=>{
+             if(generation!==this.playGeneration||!entry.cancelWait)return;
++            // Only a rejected, pre-gesture preview may need muted autoplay.
++            if(err.name==='NotAllowedError'&&state==='idle'&&this.beforeInteraction&&!this.autoplayVideo){
++              this.autoplayVideo=video;entry.persistent=true;
++              video.muted=true;
++              return attempt();
++            }
+             if(err.name==='NotAllowedError'||err.name==='AbortError'){
+               entry.retryPlay=attempt;
+               clearTimeout(timer);
+@@ -658,7 +667,7 @@ export class CharacterPlayer {
+         attempt();
+       });
+       if(generation!==this.playGeneration)return;
+-      if(from&&from.entry.video!==entry.video){from.entry.video.pause();if(!from.entry.persistent)from.entry.video.muted=true}
++      if(from&&from.entry.video!==entry.video)from.entry.video.pause();
+       // Safari keeps direct element audio. Other browsers can attach an analyser
+       // only AFTER direct playback succeeded; this is never a playback precondition.
+       if(!this.directAudio&&(state==='speech'||item.audible)&&this.audio){try{this.connect(entry)}catch(e){this.emit('audio_route',{route:'direct',message:'继续使用直接播放'})}}
+diff --git a/releases/latent-20261214-live/static/face-camera.js b/releases/latent-20261214-live/static/face-camera.js
+index 0f7e991..63f92fb 100644
+--- a/releases/latent-20261214-live/static/face-camera.js
++++ b/releases/latent-20261214-live/static/face-camera.js
+@@ -4,7 +4,7 @@ class FaceCamera {
+   constructor(status, unavailable, ui={}) {
+     this.status=status;this.stream=null;this.channel=null;this.version=0;this.encoding=false;this.busy=false;
+     this.unavailable=unavailable;this.ui=ui;this.devices=[];this.timer=null;this.lastSample=-Infinity;
+-    this.video=document.createElement('video');this.video.muted=true;this.video.playsInline=true;
++    this.video=document.createElement('video');this.video.playsInline=true;
+     this.canvas=document.createElement('canvas');
+     this.deviceChanged=()=>this.enumerate().catch(()=>{});
+   }
+diff --git a/releases/latent-20261214-live/static/app.js b/releases/latent-20261214-live/static/app.js
+index 3d82ec6..5e0298f 100644
+--- a/releases/latent-20261214-live/static/app.js
++++ b/releases/latent-20261214-live/static/app.js
+@@ -1,4 +1,4 @@
+-import {CharacterPlayer} from './player.js?v=20261215-net3';
++import {CharacterPlayer} from './player.js?v=20261215-system-volume';
+ import {ConnectionState} from './connection.js?v=20261215-close1';
+ const $=id=>document.getElementById(id);
+ const idlePrefetch=new URLSearchParams(location.search).get('idlePrefetch')!=='0';
+@@ -20,7 +20,7 @@ const mediaTelemetry=[];let telemetryBusy=false;
+ const rejectedRevisions=new Set();
+ function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','input_submit','connection_retry','connection_restored','media','clip_start','speech_end','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
+ // Diagnostic delivery cannot change the call's connection state or block media.
+-setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261215-net3',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
++setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261215-system-volume',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
+ const noticeBar=document.createElement('aside');noticeBar.id='connectionNotice';noticeBar.append($('error'));document.querySelector('main').prepend(noticeBar);$('error').setAttribute('role','status');
+ function chineseError(e){
+  const m=e?.message||String(e);
+@@ -84,7 +84,7 @@ const connection=new ConnectionState({recover:recoverConnection,mark,changed:(s,
+  else if(serviceDown)$('error').textContent='连接暂时中断，正在自动恢复；文字已保留。';
+  syncBlocked();
+ }});
+-window.h3={idlePrefetch,build:'20261215-net3',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
++window.h3={idlePrefetch,build:'20261215-system-volume',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
+ mark('app_build',{build:window.h3.build,direct_audio:player.directAudio});
+ // All server revisions pass through this one monotonic update. Local text
+ // history is not a session revision; a restored player must adopt the snapshot.
+diff --git a/releases/latent-20261214-live/static/index.html b/releases/latent-20261214-live/static/index.html
+index 6c42811..9855f00 100644
+--- a/releases/latent-20261214-live/static/index.html
++++ b/releases/latent-20261214-live/static/index.html
+@@ -1,6 +1,6 @@
+ <!doctype html>
+ <html lang="zh-CN">
+-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261215-anchor1"><script src="/static/face-camera.js" defer></script><script type="module" src="/static/app.js?v=20261215-net3"></script><script src="/static/embedded-browser.js" defer></script></head>
++<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261215-anchor1"><script src="/static/face-camera.js?v=20261215-system-volume" defer></script><script type="module" src="/static/app.js?v=20261215-system-volume"></script><script src="/static/embedded-browser.js" defer></script></head>
+ <body>
+ <main>
+   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><span id="connection" role="status">未加入</span></header>

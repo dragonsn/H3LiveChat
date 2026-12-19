@@ -1,0 +1,288 @@
+diff --git a/releases/latent-20261214-live/app/gpu_guard.py b/releases/latent-20261214-live/app/gpu_guard.py
+--- a/releases/latent-20261214-live/app/gpu_guard.py
++++ b/releases/latent-20261214-live/app/gpu_guard.py
+@@ -1,5 +1,5 @@
+ """Yield only this project's LLM to CPU when shared GPU headroom is low."""
+-import asyncio, json, os, subprocess, time
++import asyncio, atexit, ctypes as ct, functools, json, os, subprocess, time
+ from pathlib import Path
+ import httpx
+ 
+@@ -11,6 +11,42 @@
+     values=[snapshot[k] for k in ('tela_free_mb','driver_free_mb') if isinstance(snapshot.get(k),(int,float))]
+     if values and min(values)<threshold: return f'free VRAM {min(values)} MiB < {threshold} MiB'
+     return None
++
++def _checked(rc):
++    if rc:
++        raise OSError(f"NVML error {rc}")
++
++
++@functools.lru_cache(maxsize=1)
++def _driver():
++    # Only successful loads are cached. Balance each init at process exit.
++    lib = ct.WinDLL("nvml.dll", winmode=0x800)  # System32
++    _checked(lib.nvmlInit_v2())
++    atexit.register(lib.nvmlShutdown)
++    return lib
++
++
++def _sample_nvml(field):
++    lib = _driver()
++    device = ct.c_void_p()
++    _checked(lib.nvmlDeviceGetHandleByIndex_v2(0, ct.byref(device)))
++    if field == "free":
++        memory = (ct.c_ulonglong * 3)()
++        _checked(lib.nvmlDeviceGetMemoryInfo(device, ct.byref(memory)))
++        return memory[1] // 1048576
++    rates = (ct.c_uint * 2)()
++    _checked(lib.nvmlDeviceGetUtilizationRates(device, ct.byref(rates)))
++    return rates[0]
++
++
++async def nvml_sample(field):
++    if os.name == "nt" and os.getenv("H3_NVML") == "1":
++        try:
++            return await asyncio.wait_for(asyncio.to_thread(_sample_nvml, field), 3)
++        except (AttributeError, OSError, TimeoutError):
++            pass
++    return None
++
+ 
+ class Guard:
+     def __init__(self):
+@@ -29,11 +65,14 @@
+     async def sample(self):
+         async with httpx.AsyncClient(timeout=3,trust_env=False) as c:
+             r=await c.get(os.environ.get('H3_TELA_URL','http://127.0.0.1:18880')+'/health');r.raise_for_status();h=r.json()
+-        p=await asyncio.create_subprocess_exec('nvidia-smi','--query-gpu=memory.free','--format=csv,noheader,nounits','-i','0',
+-            stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE,creationflags=subprocess.CREATE_NO_WINDOW)
+-        out,err=await asyncio.wait_for(p.communicate(),5)
+-        if p.returncode:raise RuntimeError('Cannot read GPU memory: '+err.decode(errors='replace')[:100])
+-        return {'tela_free_mb':h.get('vram_free_mb'),'driver_free_mb':int(out.strip()),
++        free = await nvml_sample("free")
++        if free is None:
++            p=await asyncio.create_subprocess_exec('nvidia-smi','--query-gpu=memory.free','--format=csv,noheader,nounits','-i','0',
++                stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE,creationflags=subprocess.CREATE_NO_WINDOW)
++            out,err=await asyncio.wait_for(p.communicate(),5)
++            if p.returncode:raise RuntimeError('Cannot read GPU memory: '+err.decode(errors='replace')[:100])
++            free = int(out.strip())
++        return {'tela_free_mb':h.get('vram_free_mb'),'driver_free_mb':free,
+             'degraded_reason':h.get('residency',{}).get('degraded_reason',''),
+             'aux_resident':h.get('residency',{}).get('aux_resident'),'sample_at':time.time()}
+     async def demote(self, reason):
+diff --git a/releases/latent-20261214-live/app/idle.py b/releases/latent-20261214-live/app/idle.py
+--- a/releases/latent-20261214-live/app/idle.py
++++ b/releases/latent-20261214-live/app/idle.py
+@@ -9,7 +9,7 @@
+ from fastapi import HTTPException,Request
+ from fastapi.responses import Response
+ from . import engine,latent,media,director,lifecycle,postprocess
+-from .gpu_guard import guard
++from .gpu_guard import guard, nvml_sample
+ 
+ ROOT=Path(__file__).resolve().parents[1]
+ CACHE=ROOT/'runtime/einstein-idle';CACHE.mkdir(exist_ok=True)
+@@ -258,7 +258,9 @@
+   try:
+    for attempt in range(5 if flow else 1):
+     if cancelled() or gpu_lock.locked():return Response(status_code=204)
+-    usage=int((await media.command(['nvidia-smi','--query-gpu=utilization.gpu','--format=csv,noheader,nounits','-i','0'])).decode().strip())
++    usage=await nvml_sample("usage")
++    if usage is None:
++     usage=int((await media.command(['nvidia-smi','--query-gpu=utilization.gpu','--format=csv,noheader,nounits','-i','0'])).decode().strip())
+     if usage<=10:break
+     if flow:await asyncio.sleep(.045)
+    if usage>10:log('idle_deferred_gpu_busy',utilization=usage);return Response(status_code=204)
+diff --git a/releases/latent-20261214-live/app/handoff.py b/releases/latent-20261214-live/app/handoff.py
+--- a/releases/latent-20261214-live/app/handoff.py
++++ b/releases/latent-20261214-live/app/handoff.py
+@@ -214,7 +214,7 @@
+     return kind
+ 
+ 
+-def prepare(wire):
++def prepare(wire, *, binary=False):
+     kind = wire.pop('_handoff')
+     anchor = wire.pop('_anchor', None)
+     path = wire.pop('_context', None)
+@@ -234,7 +234,7 @@
+         if not idle and (wire['frames'], wire.pop('_publish_frames')) not in WINDOWS.values():
+             raise ValueError('invalid live publication window')
+         raw = canvas(data, wire['size'], wire['frames'], speech=wire['audio'] == 'generate', anchor=anchor)
+-        wire['canvas'] = 'data:application/x-safetensors;base64,' + base64.b64encode(raw).decode()
++        wire['canvas'] = raw if binary else 'data:application/x-safetensors;base64,' + base64.b64encode(raw).decode()
+     else:
+         wire['refs'] = ['data:video/mp4;base64,' + base64.b64encode(data).decode()]
+ 
+diff --git a/releases/latent-20261214-live/app/media.py b/releases/latent-20261214-live/app/media.py
+--- a/releases/latent-20261214-live/app/media.py
++++ b/releases/latent-20261214-live/app/media.py
+@@ -3,6 +3,7 @@
+ import base64
+ import json
+ import logging
++import os
+ import re
+ import subprocess
+ import time
+@@ -179,18 +180,18 @@
+ 
+ class Superseded(Exception):pass
+ 
+-async def render(tela,payload,out,on_health=None,cancelled=None,timeout_s=100,priority='dialogue',session_id=None):
++async def render(tela,payload,out,on_health=None,cancelled=None,timeout_s=100,priority='dialogue',session_id=None,*,early=False):
+     prompt=payload['prompt']
+     visual=re.sub(r'<d>[^<>]*</d>','',prompt)
+     if not visual.isascii() or re.search(r'subtitle|quoted',prompt,re.I):
+         raise ValueError('Invalid video prompt')
+     try:
+         async with asyncio.timeout(timeout_s):
+-            return await _render(tela,payload,out,on_health,cancelled,priority,session_id)
++            return await _render(tela,payload,out,on_health,cancelled,priority,session_id,early=early)
+     except TimeoutError as e:
+         raise TimeoutError('Tela 请求超过 100 秒，已放弃等待；可以重说或直接发送下一句。') from e
+ 
+-async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialogue',session_id=None):
++async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialogue',session_id=None,*,early=False):
+     timing={};entry=time.perf_counter()
+     entry_epoch=time.time();stage_timestamps=[]
+     def stage(name,a,b):
+@@ -201,7 +202,13 @@
+         wire=engine.resolve_spark(dict(payload))
+         if '_handoff' in wire:
+             from . import handoff
+-            handoff.prepare(wire)
++            if (os.getenv('H3_BINARY_CANVAS')=='1' and wire.get('_context')
++                    and wire['_handoff']=='latent' and wire.get('audio')=='generate'
++                    and not any(wire.get(k) for k in ('refs','first_frame','last_frame','audio_file'))
++                    and all(type(v) in (str,int,float) for k,v in wire.items() if not k.startswith('_'))):
++                handoff.prepare(wire,binary=True)
++            else:
++                handoff.prepare(wire)
+         if wire.get('refs'):
+             wire['refs']=[('data:image/png;base64,'+base64.b64encode(Path(ref).read_bytes()).decode()) if not ref.startswith(('data:','http:','https:')) else ref for ref in wire['refs']]
+         for name in ('first_frame','last_frame'):
+@@ -239,7 +246,12 @@
+             if cancelled and cancelled():raise Superseded('session closed before submit')
+             lifecycle.log('submit',sid=session_id,priority=priority)
+             headers={'X-H3-Tail':'7'} if export_tail else {}
++            if early and export_tail:headers['X-H3-Early-Tail']='1'
+             if capture:headers['X-H3-Anchor']='capture'
++            if isinstance(wire.get('canvas'),bytes):
++                fields={k:str(v) for k,v in wire.items() if k!='canvas'}
++                files={'canvas':('canvas.safetensors',wire['canvas'],'application/x-safetensors')}
++                return await client.post(tela+'/v1/videos',data=fields,files=files,headers=headers)
+             return await client.post(tela+'/v1/videos',json=wire,headers=headers)
+ 
+         # Keep the acknowledgement alive long enough to DELETE our own job,
+@@ -267,7 +279,7 @@
+                   frames=wire['frames'],publish_frames=published,skip_frames=skip,
+                   prefix_steps=handoff.PREFIX_STEPS if skip else 0,
+                   handoff=payload.get('_handoff','off'),tail_header=r.request.headers.get('X-H3-Tail'),
+-                  canvas='canvas' in wire,refs=bool(wire.get('refs')),first_frame='first_frame' in wire,
++                  canvas='canvas' in wire,binary_canvas=isinstance(wire.get('canvas'),bytes),refs=bool(wire.get('refs')),first_frame='first_frame' in wire,
+                   parent_sha256=payload.get('_digest'))
+         if anchor:
+             info['anchor']=dict(mode='capture' if capture else 'apply',strength=anchor['strength'])
+@@ -288,6 +300,7 @@
+             observe(job)
+             while job['status'] not in ('completed','failed','cancelled'):
+                 if cancelled and cancelled():raise Superseded('newer revision or foreground ready')
++                if early and job['status']=='encoding':break
+                 # Poll more closely near the end of a warm short dialogue render.
+                 fast_after=3.0 if skip and published==100 else 3.5
+                 await asyncio.sleep(.02 if priority=='idle' else (.005 if job['status']=='queued' else (.1 if time.perf_counter()-ready_at<fast_after else .02)))
+@@ -303,7 +316,8 @@
+             lifecycle.log('cancel',sid=session_id,job=job['id'],status=status)
+             timeline.emit('tela_cancel_request',cancel_at,time.time(),'net',job=job['id'],priority=priority,http_status=status,ack_is_not_gpu_completion=True)
+             raise
+-        if job['status']!='completed':raise RuntimeError(json.dumps(job,ensure_ascii=False)[:1500])
++        encoding=early and job['status']=='encoding'
++        if not encoding and job['status']!='completed':raise RuntimeError(json.dumps(job,ensure_ascii=False)[:1500])
+         native=job.setdefault('tela',{})
+         steps=native.get('attention_steps') or []
+         native['attention']=dict(**spark_config,source='native_block0' if steps else 'wire_only',
+@@ -312,12 +326,16 @@
+         logging.getLogger('uvicorn.error').info("job=%s attention=%s steps=%s", job['id'],native['attention'],steps)
+         done_at=time.perf_counter();timing['job_wait_s']=done_at-ready_at-timing['post_s']
+         stage('job_queue_and_execution_observed',posted_at,done_at)
+-        r=await client.get(tela+'/v1/videos/'+job['id']+'/content');r.raise_for_status()
+-        timing['download_s']=time.perf_counter()-done_at;disk_at=time.perf_counter()
+-        await settle(storage.run(storage.atomic_bytes,out,r.content))
+-        timing['write_s']=time.perf_counter()-disk_at
+-        stage('download',done_at,disk_at);stage('write_mp4',disk_at,time.perf_counter())
+         extra={}
++        if encoding:
++            extra['pending_media']=True
++            native['early_io_ms']=native['io_ms']
++        else:
++            r=await client.get(tela+'/v1/videos/'+job['id']+'/content');r.raise_for_status()
++            timing['download_s']=time.perf_counter()-done_at;disk_at=time.perf_counter()
++            await settle(storage.run(storage.atomic_bytes,out,r.content))
++            timing['write_s']=time.perf_counter()-disk_at
++            stage('download',done_at,disk_at);stage('write_mp4',disk_at,time.perf_counter())
+         if export_tail:
+             tail_at=time.perf_counter()
+             tail=await client.get(tela+'/v1/videos/'+job['id']+'/content?variant=h3-tail')
+@@ -337,6 +355,31 @@
+         stage('health_after',after_at,time.perf_counter())
+     return {**extra,'http_wall_s':time.perf_counter()-started,'job':job,'timing':timing,'health_before':health_before,'health_after':health_after,
+             'queue_observation':queue_observation,'stage_timestamps':stage_timestamps}
++
++async def finish_native_media(tela, result, out):
++    """Called only on the owning worker, before any publication or commit."""
++    from .pipeline import settle
++    job = result['job']
++    url = tela + '/v1/videos/' + job['id']
++    start = time.perf_counter()
++    async with asyncio.timeout(30), httpx.AsyncClient(timeout=5, trust_env=False) as client:
++        while True:
++            response = await client.get(url)
++            response.raise_for_status()
++            final = response.json()
++            if final['status'] != 'encoding':
++                break
++            await asyncio.sleep(.01)
++        if final['status'] != 'completed' or final['id'] != job['id']:
++            raise RuntimeError(f"Native writer failed: {final.get('error')}")
++        response = await client.get(url+'/content')
++        response.raise_for_status()
++        await settle(storage.run(storage.atomic_bytes, out, response.content))
++    job['tela'].update(final.pop('tela'))
++    job.update(final)
++    result['timing']['writer_wait_s'] = time.perf_counter()-start
++    result['pending_media'] = False
++
+ 
+ async def finish_video(silent,audio,dest,duration):
+     args=['ffmpeg','-hide_banner','-loglevel','error','-y','-i',silent]
+diff --git a/releases/latent-20261214-live/app/native_worker.py b/releases/latent-20261214-live/app/native_worker.py
+--- a/releases/latent-20261214-live/app/native_worker.py
++++ b/releases/latent-20261214-live/app/native_worker.py
+@@ -178,7 +178,11 @@
+                 with trace.span('gpu_guard_preflight',sequence=seq):snapshot=await guard.ensure()
+                 report('gpu_guard',**snapshot)
+                 rendered=time.perf_counter()
+-                result=await media.render(TELA,payload,out,lambda stage,h:report('render_health',sequence=seq,stage=stage,vram_free_mb=h.get('vram_free_mb'),degraded_reason=h.get('residency',{}).get('degraded_reason'),health=h),session_id=s.id,cancelled=lambda:s.closed or s.revision!=revision or director.load(s)['version']!=version)
++                options={}
++                if (overlap and os.getenv('H3_EARLY_TAIL')=='1' and index+1<len(chunks)
++                        and pipeline.same_shot(shot,chunks[index+1][0]['shot'])):
++                    options['early']=True
++                result=await media.render(TELA,payload,out,lambda stage,h:report('render_health',sequence=seq,stage=stage,vram_free_mb=h.get('vram_free_mb'),degraded_reason=h.get('residency',{}).get('degraded_reason'),health=h),session_id=s.id,cancelled=lambda:s.closed or s.revision!=revision or director.load(s)['version']!=version,**options)
+             trace.add('tela_http_total',rendered,time.perf_counter(),sequence=seq,device='net',tela=result['job'].get('tela'))
+             payload.pop('_candidate',None)
+             return start,payload,result,transcript_hash,reference,directed,continuity,deferred
+@@ -225,6 +229,12 @@
+                         and pipeline.same_shot(shot,chunks[index+1][0]['shot'])):
+                     ref=result.get('anchor_reference',s.anchor_refs.get(payload.get('_context')))
+                     ahead=asyncio.create_task(render(index+1,seq+1,tail_path,(result['tail_bytes'],ref)))
++                if result.get('pending_media'):
++                    # Start the next inference from the verified candidate, then
++                    # join the native writer. A failure cancels ahead in finally.
++                    with trace.span('native_writer_wait',sequence=seq):
++                        await media.finish_native_media(TELA,result,out)
++                    if s.closed or s.revision!=revision:break
+                 if stage:
+                     uncommitted=tail_path
+                 _,prepared=await pipeline.settle(

@@ -1,0 +1,41 @@
+[
+  {
+    "at": "2026-12-18T02:51:50.6324692+08:00",
+    "seconds": 2.1773204,
+    "release": "latent-20261214-live",
+    "active_sessions": 0,
+    "llm": {
+      "ok": true,
+      "model": "deepseek-chat",
+      "base": "https://api.deepseek.com/v1"
+    },
+    "asr_error": null,
+    "resolution": "384x384"
+  },
+  {
+    "at": "2026-12-18T02:51:52.8140926+08:00",
+    "seconds": 2.2188851,
+    "release": "latent-20261214-live",
+    "active_sessions": 0,
+    "llm": {
+      "ok": true,
+      "model": "deepseek-chat",
+      "base": "https://api.deepseek.com/v1"
+    },
+    "asr_error": null,
+    "resolution": "384x384"
+  },
+  {
+    "at": "2026-12-18T02:51:55.0331382+08:00",
+    "seconds": 2.1416096,
+    "release": "latent-20261214-live",
+    "active_sessions": 0,
+    "llm": {
+      "ok": true,
+      "model": "deepseek-chat",
+      "base": "https://api.deepseek.com/v1"
+    },
+    "asr_error": null,
+    "resolution": "384x384"
+  }
+]

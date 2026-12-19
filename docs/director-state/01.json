@@ -1,0 +1,41 @@
+{
+  "user": "持续开始跳舞",
+  "model": "qwen3.8-flash-next-iq3_s",
+  "responses": [
+    "{\"shots\":[{\"reply\":\"好，跟着节奏一起动起来。\",\"action_mode\":\"ongoing\",\"conflicts_active\":false,\"action_name\":\"Dancing\",\"action\":\"Full-body view. The dancer moves rhythmically, arms sweeping in wide arcs while feet step and pivot in sync with the beat, body swaying gently.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+  ],
+  "before": {
+    "version": 0,
+    "preset": null,
+    "fields": {},
+    "tail": null
+  },
+  "snapshot": {
+    "version": 1,
+    "preset": "studio",
+    "fields": {
+      "active_action": "Dancing. Full-body view. The dancer moves rhythmically, arms sweeping in wide arcs while feet step and pivot in sync with the beat, body swaying gently."
+    },
+    "tail": "e189e0b207cd/0001.tail.png"
+  },
+  "panel": {
+    "prompt": "Dancing. Full-body view. The dancer moves rhythmically, arms sweeping in wide arcs while feet step and pivot in sync with the beat, body swaying gently. One woman. Lan, a fictional adult female performer in blue sportswear and white sneakers in a bright studio. Clean live-action footage, natural realistic movement, unobstructed picture. The person speaks in Chinese: <d>[Chinese] 好，跟着节奏一起动起来。</d>",
+    "size": "320x512",
+    "steps": 4,
+    "sampler": "euler_ancestral",
+    "frames": 124,
+    "sequence": 1,
+    "role": "head",
+    "state": {
+      "active_action": "Dancing. Full-body view. The dancer moves rhythmically, arms sweeping in wide arcs while feet step and pivot in sync with the beat, body swaying gently."
+    },
+    "action_mode": "ongoing",
+    "conflicts_active": false,
+    "action_source": "new"
+  },
+  "successor_prompt": "The person in <Picture 1>. Lan, a fictional adult female performer in blue sportswear and white sneakers in a bright studio. Same framing. Dancing. Full-body view. The dancer moves rhythmically, arms sweeping in wide arcs while feet step and pivot in sync with the beat, body swaying gently. Natural continuous motion, soft blinks.",
+  "job_id": "vid_00008351_9436e914",
+  "submitted_at": 1797178471.2563467,
+  "source": "runtime/e189e0b207cd/0001.attempt0.h3.mp4",
+  "sha256": "af0459cfc7f0f48dd3684eea471af1ecc95f599eb75ece54d06cd57bedfb48db"
+}

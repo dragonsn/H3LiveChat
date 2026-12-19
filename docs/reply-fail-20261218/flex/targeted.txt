@@ -1,0 +1,17 @@
+test_broken_response_never_commits_untrusted_state (scripts.test_reply_fail.SustainedMotion.test_broken_response_never_commits_untrusted_state) ... ok
+test_failed_translation_or_partial_world_cannot_change_cast (scripts.test_reply_fail.SustainedMotion.test_failed_translation_or_partial_world_cannot_change_cast) ... ok
+test_fresh_director_answers (scripts.test_reply_fail.SustainedMotion.test_fresh_director_answers) ... ok
+test_inherit_one_off_stop_and_silence (scripts.test_reply_fail.SustainedMotion.test_inherit_one_off_stop_and_silence) ... ok
+test_invalid_motion_is_still_rejected (scripts.test_reply_fail.SustainedMotion.test_invalid_motion_is_still_rejected) ... ok
+test_local_label_repair_or_translation_of_real_rejections (scripts.test_reply_fail.SustainedMotion.test_local_label_repair_or_translation_of_real_rejections) ... ok
+test_motion_variants_are_repaired_in_one_call (scripts.test_reply_fail.SustainedMotion.test_motion_variants_are_repaired_in_one_call) ... ok
+test_name_only_movement_and_quiet_shot_do_not_latch_silence (scripts.test_reply_fail.SustainedMotion.test_name_only_movement_and_quiet_shot_do_not_latch_silence) ... ok
+test_repeat_failure_records_both_attempts_and_keeps_dialogue (scripts.test_reply_fail.SustainedMotion.test_repeat_failure_records_both_attempts_and_keeps_dialogue) ... ok
+test_schema_rejection_reports_path_without_echoing_instance (scripts.test_reply_fail.SustainedMotion.test_schema_rejection_reports_path_without_echoing_instance) ... ok
+test_slots_edits_and_protocol_fields (scripts.test_reply_fail.SustainedMotion.test_slots_edits_and_protocol_fields) ... ok
+test_superseded_repair_cannot_queue_a_fallback (scripts.test_reply_fail.SustainedMotion.test_superseded_repair_cannot_queue_a_fallback) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.351s
+
+OK

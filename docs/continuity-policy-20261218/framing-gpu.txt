@@ -1,0 +1,9 @@
+Fri Dec 18 08:39:49 2026 isolated renderer 95504 active_sessions=0 sleeping=true
+frame0 continue vid_00000011_27c2ba54 4.922
+riseOld1 cut vid_00000082_f69950d2 3.672
+rise1 continue vid_00000121_a844a1f0 4.0
+frame1 continue vid_00000167_20bb5bdc 4.063
+riseOld2 cut vid_00000213_b92d77d8 3.5
+rise2 continue vid_00000251_6ebd9fe3 3.984
+frame2 continue vid_00000297_b8e5d13b 4.281
+Fri Dec 18 08:40:40 2026 isolated renderer closed

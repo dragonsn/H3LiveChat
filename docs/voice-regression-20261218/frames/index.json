@@ -1,0 +1,52 @@
+[
+  {
+    "file": "01-microphone.png",
+    "video": "promo.mp4",
+    "seconds": 6.04
+  },
+  {
+    "file": "02-portrait.png",
+    "video": "promo.mp4",
+    "seconds": 46.08
+  },
+  {
+    "file": "03-landscape.png",
+    "video": "promo-landscape.mp4",
+    "seconds": 25.56
+  },
+  {
+    "file": "04-platform.png",
+    "video": "story/story.mp4",
+    "seconds": 38.76
+  },
+  {
+    "file": "05-fight.png",
+    "video": "story/story.mp4",
+    "seconds": 81.92
+  },
+  {
+    "file": "06-japanese.png",
+    "video": "story/story.mp4",
+    "seconds": 149.06
+  },
+  {
+    "file": "07-settings.png",
+    "video": "story/story.mp4",
+    "seconds": 99.8
+  },
+  {
+    "file": "08-request.png",
+    "video": "story/story.mp4",
+    "seconds": 76.56
+  },
+  {
+    "file": "09-tifa.png",
+    "video": "story/story.mp4",
+    "seconds": 107.34
+  },
+  {
+    "file": "10-cover.png",
+    "video": "story/story.mp4",
+    "seconds": 1.6
+  }
+]

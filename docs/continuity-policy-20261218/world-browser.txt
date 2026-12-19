@@ -1,0 +1,2 @@
+C:\H3lab_perf\continuity1218\play\chrome-stream.json starts 4 elapsed 19.846 s
+C:\H3lab_perf\continuity1218\play\chrome-native.json starts 4 elapsed 19.864 s

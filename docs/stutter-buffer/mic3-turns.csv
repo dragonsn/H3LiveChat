@@ -1,0 +1,2 @@
+﻿seq,submit_ms,parse_ms,feedback_ms,reserve_wait_ms,guard_ms,gpu_queue_ms,render_ms,publish_ms,audio_check_ms,server_ms,frames,fps,first_frame_ms,first_sound_ms,segment_to_frame_ms,held_during_wait_ms,ended_ms,start_child_ms,child_render_ms,margin_ms,gap_ms,native_ms,http_residual_ms,steps,native_frames,recording_replay_ms,calls,tokens
+1,7032.6,376.9,,,0.0,0.0,3607.9,139.2,74.2,4239.6,100,24,4745.5,4862.1,178.9,0,15912.9,37.3,3637.1,0.1,19.0,3535.0,72.9,3,124,0,1,46

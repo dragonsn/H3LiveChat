@@ -1,0 +1,3470 @@
+{
+  "build": "20261215-net2",
+  "recording_s": 83.9,
+  "streams": [
+    {
+      "codec_type": "video",
+      "width": 540,
+      "height": 1168,
+      "r_frame_rate": "30/1",
+      "start_time": "0.000000",
+      "duration": "83.900000"
+    },
+    {
+      "codec_type": "audio",
+      "r_frame_rate": "0/0",
+      "start_time": "0.000000",
+      "duration": "83.869002"
+    }
+  ],
+  "decoded_audio_s": 83.869,
+  "rms10ms_gaps_over_1s_ms": {
+    "0.0001": [
+      [
+        11920,
+        13640
+      ],
+      [
+        18420,
+        53040
+      ],
+      [
+        57960,
+        59360
+      ],
+      [
+        75670,
+        76940
+      ],
+      [
+        81100,
+        82490
+      ]
+    ],
+    "0.001": [
+      [
+        11830,
+        13750
+      ],
+      [
+        17930,
+        53200
+      ],
+      [
+        57640,
+        59490
+      ],
+      [
+        69680,
+        70850
+      ],
+      [
+        75240,
+        77160
+      ],
+      [
+        81060,
+        82640
+      ]
+    ],
+    "0.008": [
+      [
+        11750,
+        13760
+      ],
+      [
+        17910,
+        53220
+      ],
+      [
+        57590,
+        59500
+      ],
+      [
+        64080,
+        65240
+      ],
+      [
+        69650,
+        70860
+      ],
+      [
+        75220,
+        77180
+      ],
+      [
+        81010,
+        82640
+      ]
+    ],
+    "0.02": [
+      [
+        11730,
+        13770
+      ],
+      [
+        17900,
+        53220
+      ],
+      [
+        57570,
+        59510
+      ],
+      [
+        64070,
+        65250
+      ],
+      [
+        69630,
+        70870
+      ],
+      [
+        75200,
+        77190
+      ],
+      [
+        80990,
+        82650
+      ]
+    ]
+  },
+  "form": {
+    "transcript_updated": {
+      "frame": 1309,
+      "seconds": 43.6333
+    },
+    "input_cleared": {
+      "frame": 1314,
+      "seconds": 43.8
+    }
+  },
+  "low_ms": 35310,
+  "before_submit_ms": 25723,
+  "submit_to_sound_ms": 9587,
+  "turns": [
+    {
+      "revision": 1,
+      "sequence": null,
+      "event": "user",
+      "server": "2026-12-15T11:03:29.035+08:00",
+      "model_calls": null,
+      "count": null
+    },
+    {
+      "revision": 1,
+      "sequence": null,
+      "event": "direction",
+      "server": "2026-12-15T11:03:31.725+08:00",
+      "model_calls": 1,
+      "count": 9
+    },
+    {
+      "revision": 2,
+      "sequence": null,
+      "event": "user",
+      "server": "2026-12-15T11:04:54.916+08:00",
+      "model_calls": null,
+      "count": null
+    },
+    {
+      "revision": 2,
+      "sequence": null,
+      "event": "direction",
+      "server": "2026-12-15T11:04:56.114+08:00",
+      "model_calls": 1,
+      "count": 9
+    }
+  ],
+  "clips": [
+    {
+      "seq": 1,
+      "revision": 1,
+      "index": 1,
+      "final": false,
+      "generated_at": "2026-12-15T11:03:31.727+08:00",
+      "published": "2026-12-15T11:03:36.653+08:00",
+      "bytes": 340811,
+      "frames": 119,
+      "render_ms": 4732,
+      "total_ms": 4926,
+      "alignment": {
+        "rho": 0.1824,
+        "source_first_ms": 380,
+        "source_last_ms": 4630
+      }
+    },
+    {
+      "seq": 2,
+      "revision": 1,
+      "index": 2,
+      "final": false,
+      "generated_at": "2026-12-15T11:03:36.654+08:00",
+      "published": "2026-12-15T11:03:41.419+08:00",
+      "bytes": 342764,
+      "frames": 119,
+      "render_ms": 4571,
+      "total_ms": 4765,
+      "alignment": {
+        "rho": 0.1103,
+        "source_first_ms": 410,
+        "source_last_ms": 4780
+      }
+    },
+    {
+      "seq": 3,
+      "revision": 1,
+      "index": 3,
+      "final": false,
+      "generated_at": "2026-12-15T11:03:41.421+08:00",
+      "published": "2026-12-15T11:03:46.238+08:00",
+      "bytes": 345028,
+      "frames": 119,
+      "render_ms": 4561,
+      "total_ms": 4817,
+      "alignment": {
+        "rho": 0.0911,
+        "source_first_ms": 110,
+        "source_last_ms": 4640
+      }
+    },
+    {
+      "seq": 4,
+      "revision": 1,
+      "index": 4,
+      "final": false,
+      "generated_at": "2026-12-15T11:03:46.239+08:00",
+      "published": "2026-12-15T11:03:50.524+08:00",
+      "bytes": 338850,
+      "frames": 119,
+      "render_ms": 4102,
+      "total_ms": 4285,
+      "alignment": {
+        "rho": 0.0977,
+        "source_first_ms": 710,
+        "source_last_ms": 4650
+      }
+    },
+    {
+      "seq": 5,
+      "revision": 1,
+      "index": 5,
+      "final": false,
+      "generated_at": "2026-12-15T11:03:50.530+08:00",
+      "published": "2026-12-15T11:03:54.788+08:00",
+      "bytes": 303767,
+      "frames": 102,
+      "render_ms": 4080,
+      "total_ms": 4258,
+      "alignment": {
+        "rho": 0.1145,
+        "source_first_ms": 520,
+        "source_last_ms": 4250
+      }
+    },
+    {
+      "seq": 6,
+      "revision": 1,
+      "index": 6,
+      "final": false,
+      "generated_at": "2026-12-15T11:03:54.791+08:00",
+      "published": "2026-12-15T11:03:59.523+08:00",
+      "bytes": 344383,
+      "frames": 119,
+      "render_ms": 4555,
+      "total_ms": 4732,
+      "alignment": {
+        "rho": 0.1004,
+        "source_first_ms": 30,
+        "source_last_ms": 4940
+      }
+    },
+    {
+      "seq": 7,
+      "revision": 1,
+      "index": 7,
+      "final": false,
+      "generated_at": "2026-12-15T11:03:59.527+08:00",
+      "published": "2026-12-15T11:04:04.235+08:00",
+      "bytes": 341708,
+      "frames": 119,
+      "render_ms": 4524,
+      "total_ms": 4708,
+      "alignment": {
+        "rho": 0.9748,
+        "source_first_ms": 40,
+        "source_last_ms": 4960,
+        "movie_zero_ms": 1415.2,
+        "movie_first_ms": 1455.2,
+        "movie_last_ms": 6375.2
+      }
+    },
+    {
+      "seq": 8,
+      "revision": 1,
+      "index": 8,
+      "final": false,
+      "generated_at": "2026-12-15T11:04:04.238+08:00",
+      "published": "2026-12-15T11:04:09.253+08:00",
+      "bytes": 337151,
+      "frames": 119,
+      "render_ms": 4835,
+      "total_ms": 5015,
+      "alignment": {
+        "rho": 0.9761,
+        "source_first_ms": 20,
+        "source_last_ms": 4780,
+        "movie_zero_ms": 6961.9,
+        "movie_first_ms": 6981.9,
+        "movie_last_ms": 11741.9
+      }
+    },
+    {
+      "seq": 9,
+      "revision": 1,
+      "index": 9,
+      "final": true,
+      "generated_at": "2026-12-15T11:04:09.258+08:00",
+      "published": "2026-12-15T11:04:13.987+08:00",
+      "bytes": 342844,
+      "frames": 119,
+      "render_ms": 4547,
+      "total_ms": 4729,
+      "alignment": {
+        "rho": 0.9916,
+        "source_first_ms": 310,
+        "source_last_ms": 4450,
+        "movie_zero_ms": 13457.9,
+        "movie_first_ms": 13767.9,
+        "movie_last_ms": 17907.9
+      }
+    },
+    {
+      "seq": 10,
+      "revision": 2,
+      "index": 1,
+      "final": false,
+      "generated_at": "2026-12-15T11:04:56.120+08:00",
+      "published": "2026-12-15T11:05:00.868+08:00",
+      "bytes": 325648,
+      "frames": 119,
+      "render_ms": 4571,
+      "total_ms": 4747,
+      "alignment": {
+        "rho": 0.9363,
+        "source_first_ms": 220,
+        "source_last_ms": 4580,
+        "movie_zero_ms": 53001.9,
+        "movie_first_ms": 53221.9,
+        "movie_last_ms": 57581.9
+      }
+    },
+    {
+      "seq": 11,
+      "revision": 2,
+      "index": 2,
+      "final": false,
+      "generated_at": "2026-12-15T11:05:00.869+08:00",
+      "published": "2026-12-15T11:05:05.580+08:00",
+      "bytes": 326916,
+      "frames": 119,
+      "render_ms": 4535,
+      "total_ms": 4711,
+      "alignment": {
+        "rho": 0.9852,
+        "source_first_ms": 140,
+        "source_last_ms": 4720,
+        "movie_zero_ms": 59356.6,
+        "movie_first_ms": 59496.6,
+        "movie_last_ms": 64076.6
+      }
+    },
+    {
+      "seq": 12,
+      "revision": 2,
+      "index": 3,
+      "final": false,
+      "generated_at": "2026-12-15T11:05:05.582+08:00",
+      "published": "2026-12-15T11:05:10.300+08:00",
+      "bytes": 329912,
+      "frames": 119,
+      "render_ms": 4537,
+      "total_ms": 4719,
+      "alignment": {
+        "rho": 0.9918,
+        "source_first_ms": 260,
+        "source_last_ms": 4660,
+        "movie_zero_ms": 64988.6,
+        "movie_first_ms": 65248.6,
+        "movie_last_ms": 69648.6
+      }
+    },
+    {
+      "seq": 13,
+      "revision": 2,
+      "index": 4,
+      "final": false,
+      "generated_at": "2026-12-15T11:05:10.303+08:00",
+      "published": "2026-12-15T11:05:15.031+08:00",
+      "bytes": 331877,
+      "frames": 119,
+      "render_ms": 4552,
+      "total_ms": 4728,
+      "alignment": {
+        "rho": 0.9645,
+        "source_first_ms": 160,
+        "source_last_ms": 4500,
+        "movie_zero_ms": 70705.9,
+        "movie_first_ms": 70865.9,
+        "movie_last_ms": 75205.9
+      }
+    },
+    {
+      "seq": 14,
+      "revision": 2,
+      "index": 5,
+      "final": false,
+      "generated_at": "2026-12-15T11:05:15.038+08:00",
+      "published": "2026-12-15T11:05:19.314+08:00",
+      "bytes": 298970,
+      "frames": 102,
+      "render_ms": 4104,
+      "total_ms": 4276,
+      "alignment": {
+        "rho": 0.9933,
+        "source_first_ms": 240,
+        "source_last_ms": 4070,
+        "movie_zero_ms": 76935.2,
+        "movie_first_ms": 77175.2,
+        "movie_last_ms": 81005.2
+      }
+    },
+    {
+      "seq": 15,
+      "revision": 2,
+      "index": 6,
+      "final": false,
+      "generated_at": "2026-12-15T11:05:19.317+08:00",
+      "published": "2026-12-15T11:05:24.060+08:00",
+      "bytes": 331232,
+      "frames": 119,
+      "render_ms": 4559,
+      "total_ms": 4743,
+      "alignment": {
+        "rho": 0.1286,
+        "source_first_ms": 160,
+        "source_last_ms": 4910
+      }
+    },
+    {
+      "seq": 16,
+      "revision": 2,
+      "index": 7,
+      "final": false,
+      "generated_at": "2026-12-15T11:05:24.063+08:00",
+      "published": "2026-12-15T11:05:28.793+08:00",
+      "bytes": 329663,
+      "frames": 119,
+      "render_ms": 4544,
+      "total_ms": 4730,
+      "alignment": {
+        "rho": 0.0986,
+        "source_first_ms": 500,
+        "source_last_ms": 4880
+      }
+    },
+    {
+      "seq": 17,
+      "revision": 2,
+      "index": 8,
+      "final": false,
+      "generated_at": "2026-12-15T11:05:28.796+08:00",
+      "published": "2026-12-15T11:05:33.530+08:00",
+      "bytes": 325739,
+      "frames": 119,
+      "render_ms": 4550,
+      "total_ms": 4732,
+      "alignment": {
+        "rho": 0.1826,
+        "source_first_ms": 90,
+        "source_last_ms": 4960
+      }
+    },
+    {
+      "seq": 18,
+      "revision": 2,
+      "index": 9,
+      "final": true,
+      "generated_at": "2026-12-15T11:05:33.532+08:00",
+      "published": "2026-12-15T11:05:38.274+08:00",
+      "bytes": 327365,
+      "frames": 119,
+      "render_ms": 4560,
+      "total_ms": 4742,
+      "alignment": {
+        "rho": 0.0984,
+        "source_first_ms": 30,
+        "source_last_ms": 4610
+      }
+    }
+  ],
+  "mobile_clock": {
+    "method": "median(timeupdate.at_ms - mediaTime*1000), native 0.3 to 4.4 s",
+    "rows": [
+      {
+        "seq": 2,
+        "points": 7,
+        "zero_ms": 39853.0,
+        "playing_ms": 37984,
+        "estimated_first_ms": 40263.0,
+        "estimated_last_ms": 44633.0
+      },
+      {
+        "seq": 7,
+        "points": 18,
+        "zero_ms": 60028.0,
+        "playing_ms": 58602,
+        "estimated_first_ms": 60068.0,
+        "estimated_last_ms": 64988.0,
+        "offset_ms": 58612.8
+      },
+      {
+        "seq": 8,
+        "points": 16,
+        "zero_ms": 65574.0,
+        "playing_ms": 65277,
+        "estimated_first_ms": 65594.0,
+        "estimated_last_ms": 70354.0,
+        "offset_ms": 58612.1
+      },
+      {
+        "seq": 9,
+        "points": 17,
+        "zero_ms": 72069.0,
+        "playing_ms": 70878,
+        "estimated_first_ms": 72379.0,
+        "estimated_last_ms": 76519.0,
+        "offset_ms": 58611.1
+      },
+      {
+        "seq": 10,
+        "points": 16,
+        "zero_ms": 111610.0,
+        "playing_ms": 111039,
+        "estimated_first_ms": 111830.0,
+        "estimated_last_ms": 116190.0,
+        "offset_ms": 58608.1
+      },
+      {
+        "seq": 11,
+        "points": 17,
+        "zero_ms": 117964.0,
+        "playing_ms": 117547,
+        "estimated_first_ms": 118104.0,
+        "estimated_last_ms": 122684.0,
+        "offset_ms": 58607.4
+      },
+      {
+        "seq": 12,
+        "points": 16,
+        "zero_ms": 123596.0,
+        "playing_ms": 123253,
+        "estimated_first_ms": 123856.0,
+        "estimated_last_ms": 128256.0,
+        "offset_ms": 58607.4
+      },
+      {
+        "seq": 13,
+        "points": 17,
+        "zero_ms": 129312.0,
+        "playing_ms": 128930,
+        "estimated_first_ms": 129472.0,
+        "estimated_last_ms": 133812.0,
+        "offset_ms": 58606.1
+      },
+      {
+        "seq": 14,
+        "points": 16,
+        "zero_ms": 135541.0,
+        "playing_ms": 134901,
+        "estimated_first_ms": 135781.0,
+        "estimated_last_ms": 139611.0,
+        "offset_ms": 58605.8
+      },
+      {
+        "seq": 15,
+        "points": 16,
+        "zero_ms": 141087.5,
+        "playing_ms": 140275,
+        "estimated_first_ms": 141247.5,
+        "estimated_last_ms": 145997.5
+      },
+      {
+        "seq": 16,
+        "points": 16,
+        "zero_ms": 146719.0,
+        "playing_ms": 146355,
+        "estimated_first_ms": 147219.0,
+        "estimated_last_ms": 151599.0
+      },
+      {
+        "seq": 17,
+        "points": 16,
+        "zero_ms": 152862.0,
+        "playing_ms": 152553,
+        "estimated_first_ms": 152952.0,
+        "estimated_last_ms": 157822.0
+      },
+      {
+        "seq": 18,
+        "points": 16,
+        "zero_ms": 159006.0,
+        "playing_ms": 158695,
+        "estimated_first_ms": 159036.0,
+        "estimated_last_ms": 163616.0
+      }
+    ],
+    "phone_minus_movie_ms": 58607.75,
+    "spread_ms": 7.0
+  },
+  "estimated_submit_split_ms": {
+    "submit_to_settings": 123.0,
+    "settings_to_preparing": 5958,
+    "preparing_to_downloaded": 2284,
+    "downloaded_to_playing": 433,
+    "playing_to_clock_zero": 571.0,
+    "lead_to_voice": 220.0
+  },
+  "native_handoffs_ms": [
+    {
+      "seq": 11,
+      "previous_tail": 378,
+      "preloaded_by": 1274,
+      "end_to_playing": 963,
+      "clock_gap": 1396,
+      "lead": 140.0,
+      "audible_gap": 1914.0
+    },
+    {
+      "seq": 12,
+      "previous_tail": 238,
+      "preloaded_by": 2848,
+      "end_to_playing": 313,
+      "clock_gap": 674,
+      "lead": 260.0,
+      "audible_gap": 1172.0
+    },
+    {
+      "seq": 13,
+      "previous_tail": 298,
+      "preloaded_by": 3427,
+      "end_to_playing": 352,
+      "clock_gap": 758,
+      "lead": 160.0,
+      "audible_gap": 1216.0
+    },
+    {
+      "seq": 14,
+      "previous_tail": 458,
+      "preloaded_by": 5577,
+      "end_to_playing": 611,
+      "clock_gap": 1271,
+      "lead": 240.0,
+      "audible_gap": 1969.0
+    },
+    {
+      "seq": 15,
+      "previous_tail": 180,
+      "preloaded_by": 5342,
+      "end_to_playing": 461,
+      "clock_gap": 1296,
+      "lead": 160.0,
+      "audible_gap": 1636.5
+    },
+    {
+      "seq": 16,
+      "previous_tail": 48,
+      "preloaded_by": 7357,
+      "end_to_playing": 285,
+      "clock_gap": 673,
+      "lead": 500.0,
+      "audible_gap": 1221.5
+    },
+    {
+      "seq": 17,
+      "previous_tail": 78,
+      "preloaded_by": 8063,
+      "end_to_playing": 870,
+      "clock_gap": 1185,
+      "lead": 90.0,
+      "audible_gap": 1353.0
+    },
+    {
+      "seq": 18,
+      "previous_tail": -2,
+      "preloaded_by": 9531,
+      "end_to_playing": 862,
+      "clock_gap": 1186,
+      "lead": 30.0,
+      "audible_gap": 1214.0
+    }
+  ],
+  "pipeline": [
+    {
+      "revision": 1,
+      "seq": null,
+      "stage": "unified_model",
+      "start": "2026-12-15T11:03:29.865+08:00",
+      "end": "2026-12-15T11:03:31.708+08:00",
+      "ms": 1843.6
+    },
+    {
+      "revision": 1,
+      "seq": null,
+      "stage": "llm_total",
+      "start": "2026-12-15T11:03:29.864+08:00",
+      "end": "2026-12-15T11:03:31.725+08:00",
+      "ms": 1861.3
+    },
+    {
+      "revision": 1,
+      "seq": 1,
+      "stage": "tela_http_total",
+      "start": "2026-12-15T11:03:31.738+08:00",
+      "end": "2026-12-15T11:03:36.480+08:00",
+      "ms": 4742.4
+    },
+    {
+      "revision": 1,
+      "seq": 1,
+      "stage": "tela_job_active",
+      "start": "2026-12-15T11:03:31.985+08:00",
+      "end": "2026-12-15T11:03:36.465+08:00",
+      "ms": 4479.7
+    },
+    {
+      "revision": 1,
+      "seq": 1,
+      "stage": "publish_transcode",
+      "start": "2026-12-15T11:03:36.482+08:00",
+      "end": "2026-12-15T11:03:36.628+08:00",
+      "ms": 146.6
+    },
+    {
+      "revision": 1,
+      "seq": 1,
+      "stage": "audio_presence_check",
+      "start": "2026-12-15T11:03:36.629+08:00",
+      "end": "2026-12-15T11:03:36.643+08:00",
+      "ms": 14.6
+    },
+    {
+      "revision": 1,
+      "seq": 2,
+      "stage": "tela_http_total",
+      "start": "2026-12-15T11:03:36.673+08:00",
+      "end": "2026-12-15T11:03:41.255+08:00",
+      "ms": 4581.7
+    },
+    {
+      "revision": 1,
+      "seq": 2,
+      "stage": "tela_job_active",
+      "start": "2026-12-15T11:03:36.761+08:00",
+      "end": "2026-12-15T11:03:41.238+08:00",
+      "ms": 4477.7
+    },
+    {
+      "revision": 1,
+      "seq": 2,
+      "stage": "publish_transcode",
+      "start": "2026-12-15T11:03:41.256+08:00",
+      "end": "2026-12-15T11:03:41.393+08:00",
+      "ms": 137.3
+    },
+    {
+      "revision": 1,
+      "seq": 2,
+      "stage": "audio_presence_check",
+      "start": "2026-12-15T11:03:41.394+08:00",
+      "end": "2026-12-15T11:03:41.408+08:00",
+      "ms": 13.6
+    },
+    {
+      "revision": 1,
+      "seq": 3,
+      "stage": "tela_http_total",
+      "start": "2026-12-15T11:03:41.511+08:00",
+      "end": "2026-12-15T11:03:46.082+08:00",
+      "ms": 4571.7
+    },
+    {
+      "revision": 1,
+      "seq": 3,
+      "stage": "tela_job_active",
+      "start": "2026-12-15T11:03:41.593+08:00",
+      "end": "2026-12-15T11:03:46.059+08:00",
+      "ms": 4465.8
+    },
+    {
+      "revision": 1,
+      "seq": 3,
+      "stage": "publish_transcode",
+      "start": "2026-12-15T11:03:46.083+08:00",
+      "end": "2026-12-15T11:03:46.214+08:00",
+      "ms": 131.0
+    },
+    {
+      "revision": 1,
+      "seq": 3,
+      "stage": "audio_presence_check",
+      "start": "2026-12-15T11:03:46.215+08:00",
+      "end": "2026-12-15T11:03:46.229+08:00",
+      "ms": 13.9
+    },
+    {
+      "revision": 1,
+      "seq": 4,
+      "stage": "tela_http_total",
+      "start": "2026-12-15T11:03:46.256+08:00",
+      "end": "2026-12-15T11:03:50.368+08:00",
+      "ms": 4111.8
+    },
+    {
+      "revision": 1,
+      "seq": 4,
+      "stage": "tela_job_active",
+      "start": "2026-12-15T11:03:46.344+08:00",
+      "end": "2026-12-15T11:03:50.354+08:00",
+      "ms": 4010.2
+    },
+    {
+      "revision": 1,
+      "seq": 4,
+      "stage": "publish_transcode",
+      "start": "2026-12-15T11:03:50.369+08:00",
+      "end": "2026-12-15T11:03:50.504+08:00",
+      "ms": 134.5
+    },
+    {
+      "revision": 1,
+      "seq": 4,
+      "stage": "audio_presence_check",
+      "start": "2026-12-15T11:03:50.504+08:00",
+      "end": "2026-12-15T11:03:50.515+08:00",
+      "ms": 10.5
+    },
+    {
+      "revision": 1,
+      "seq": 5,
+      "stage": "tela_http_total",
+      "start": "2026-12-15T11:03:50.549+08:00",
+      "end": "2026-12-15T11:03:54.638+08:00",
+      "ms": 4089.4
+    },
+    {
+      "revision": 1,
+      "seq": 5,
+      "stage": "tela_job_active",
+      "start": "2026-12-15T11:03:50.634+08:00",
+      "end": "2026-12-15T11:03:54.622+08:00",
+      "ms": 3988.3
+    },
+    {
+      "revision": 1,
+      "seq": 5,
+      "stage": "publish_transcode",
+      "start": "2026-12-15T11:03:54.639+08:00",
+      "end": "2026-12-15T11:03:54.771+08:00",
+      "ms": 132.0
+    },
+    {
+      "revision": 1,
+      "seq": 5,
+      "stage": "audio_presence_check",
+      "start": "2026-12-15T11:03:54.771+08:00",
+      "end": "2026-12-15T11:03:54.781+08:00",
+      "ms": 9.7
+    },
+    {
+      "revision": 1,
+      "seq": 6,
+      "stage": "tela_http_total",
+      "start": "2026-12-15T11:03:54.807+08:00",
+      "end": "2026-12-15T11:03:59.372+08:00",
+      "ms": 4564.8
+    },
+    {
+      "revision": 1,
+      "seq": 6,
+      "stage": "tela_job_active",
+      "start": "2026-12-15T11:03:54.899+08:00",
+      "end": "2026-12-15T11:03:59.354+08:00",
+      "ms": 4454.5
+    },
+    {
+      "revision": 1,
+      "seq": 6,
+      "stage": "publish_transcode",
+      "start": "2026-12-15T11:03:59.373+08:00",
+      "end": "2026-12-15T11:03:59.503+08:00",
+      "ms": 130.7
+    },
+    {
+      "revision": 1,
+      "seq": 6,
+      "stage": "audio_presence_check",
+      "start": "2026-12-15T11:03:59.504+08:00",
+      "end": "2026-12-15T11:03:59.516+08:00",
+      "ms": 11.5
+    },
+    {
+      "revision": 1,
+      "seq": 7,
+      "stage": "tela_http_total",
+      "start": "2026-12-15T11:03:59.546+08:00",
+      "end": "2026-12-15T11:04:04.079+08:00",
+      "ms": 4533.7
+    },
+    {
+      "revision": 1,
+      "seq": 7,
+      "stage": "tela_job_active",
+      "start": "2026-12-15T11:03:59.626+08:00",
+      "end": "2026-12-15T11:04:04.065+08:00",
+      "ms": 4438.7
+    },
+    {
+      "revision": 1,
+      "seq": 7,
+      "stage": "publish_transcode",
+      "start": "2026-12-15T11:04:04.080+08:00",
+      "end": "2026-12-15T11:04:04.215+08:00",
+      "ms": 135.3
+    },
+    {
+      "revision": 1,
+      "seq": 7,
+      "stage": "audio_presence_check",
+      "start": "2026-12-15T11:04:04.216+08:00",
+      "end": "2026-12-15T11:04:04.226+08:00",
+      "ms": 9.8
+    },
+    {
+      "revision": 1,
+      "seq": 8,
+      "stage": "tela_http_total",
+      "start": "2026-12-15T11:04:04.257+08:00",
+      "end": "2026-12-15T11:04:09.102+08:00",
+      "ms": 4845.2
+    },
+    {
+      "revision": 1,
+      "seq": 8,
+      "stage": "tela_job_active",
+      "start": "2026-12-15T11:04:04.332+08:00",
+      "end": "2026-12-15T11:04:09.086+08:00",
+      "ms": 4753.8
+    },
+    {
+      "revision": 1,
+      "seq": 8,
+      "stage": "publish_transcode",
+      "start": "2026-12-15T11:04:09.103+08:00",
+      "end": "2026-12-15T11:04:09.235+08:00",
+      "ms": 132.8
+    },
+    {
+      "revision": 1,
+      "seq": 8,
+      "stage": "audio_presence_check",
+      "start": "2026-12-15T11:04:09.236+08:00",
+      "end": "2026-12-15T11:04:09.246+08:00",
+      "ms": 9.7
+    },
+    {
+      "revision": 1,
+      "seq": 9,
+      "stage": "tela_http_total",
+      "start": "2026-12-15T11:04:09.276+08:00",
+      "end": "2026-12-15T11:04:13.833+08:00",
+      "ms": 4557.0
+    },
+    {
+      "revision": 1,
+      "seq": 9,
+      "stage": "tela_job_active",
+      "start": "2026-12-15T11:04:09.362+08:00",
+      "end": "2026-12-15T11:04:13.819+08:00",
+      "ms": 4456.8
+    },
+    {
+      "revision": 1,
+      "seq": 9,
+      "stage": "publish_transcode",
+      "start": "2026-12-15T11:04:13.834+08:00",
+      "end": "2026-12-15T11:04:13.965+08:00",
+      "ms": 131.6
+    },
+    {
+      "revision": 1,
+      "seq": 9,
+      "stage": "audio_presence_check",
+      "start": "2026-12-15T11:04:13.966+08:00",
+      "end": "2026-12-15T11:04:13.977+08:00",
+      "ms": 10.6
+    },
+    {
+      "revision": 2,
+      "seq": null,
+      "stage": "unified_model",
+      "start": "2026-12-15T11:04:54.916+08:00",
+      "end": "2026-12-15T11:04:56.101+08:00",
+      "ms": 1185.0
+    },
+    {
+      "revision": 2,
+      "seq": null,
+      "stage": "llm_total",
+      "start": "2026-12-15T11:04:54.915+08:00",
+      "end": "2026-12-15T11:04:56.119+08:00",
+      "ms": 1204.1
+    },
+    {
+      "revision": 2,
+      "seq": 10,
+      "stage": "tela_http_total",
+      "start": "2026-12-15T11:04:56.131+08:00",
+      "end": "2026-12-15T11:05:00.711+08:00",
+      "ms": 4580.5
+    },
+    {
+      "revision": 2,
+      "seq": 10,
+      "stage": "tela_job_active",
+      "start": "2026-12-15T11:04:56.211+08:00",
+      "end": "2026-12-15T11:05:00.696+08:00",
+      "ms": 4485.1
+    },
+    {
+      "revision": 2,
+      "seq": 10,
+      "stage": "publish_transcode",
+      "start": "2026-12-15T11:05:00.712+08:00",
+      "end": "2026-12-15T11:05:00.847+08:00",
+      "ms": 135.0
+    },
+    {
+      "revision": 2,
+      "seq": 10,
+      "stage": "audio_presence_check",
+      "start": "2026-12-15T11:05:00.847+08:00",
+      "end": "2026-12-15T11:05:00.857+08:00",
+      "ms": 9.9
+    },
+    {
+      "revision": 2,
+      "seq": 11,
+      "stage": "tela_http_total",
+      "start": "2026-12-15T11:05:00.887+08:00",
+      "end": "2026-12-15T11:05:05.432+08:00",
+      "ms": 4545.0
+    },
+    {
+      "revision": 2,
+      "seq": 11,
+      "stage": "tela_job_active",
+      "start": "2026-12-15T11:05:00.968+08:00",
+      "end": "2026-12-15T11:05:05.417+08:00",
+      "ms": 4449.5
+    },
+    {
+      "revision": 2,
+      "seq": 11,
+      "stage": "publish_transcode",
+      "start": "2026-12-15T11:05:05.433+08:00",
+      "end": "2026-12-15T11:05:05.557+08:00",
+      "ms": 123.7
+    },
+    {
+      "revision": 2,
+      "seq": 11,
+      "stage": "audio_presence_check",
+      "start": "2026-12-15T11:05:05.557+08:00",
+      "end": "2026-12-15T11:05:05.569+08:00",
+      "ms": 12.2
+    },
+    {
+      "revision": 2,
+      "seq": 12,
+      "stage": "tela_http_total",
+      "start": "2026-12-15T11:05:05.599+08:00",
+      "end": "2026-12-15T11:05:10.147+08:00",
+      "ms": 4547.6
+    },
+    {
+      "revision": 2,
+      "seq": 12,
+      "stage": "tela_job_active",
+      "start": "2026-12-15T11:05:05.683+08:00",
+      "end": "2026-12-15T11:05:10.133+08:00",
+      "ms": 4449.9
+    },
+    {
+      "revision": 2,
+      "seq": 12,
+      "stage": "publish_transcode",
+      "start": "2026-12-15T11:05:10.147+08:00",
+      "end": "2026-12-15T11:05:10.279+08:00",
+      "ms": 131.9
+    },
+    {
+      "revision": 2,
+      "seq": 12,
+      "stage": "audio_presence_check",
+      "start": "2026-12-15T11:05:10.280+08:00",
+      "end": "2026-12-15T11:05:10.291+08:00",
+      "ms": 11.4
+    },
+    {
+      "revision": 2,
+      "seq": 13,
+      "stage": "tela_http_total",
+      "start": "2026-12-15T11:05:10.323+08:00",
+      "end": "2026-12-15T11:05:14.885+08:00",
+      "ms": 4562.2
+    },
+    {
+      "revision": 2,
+      "seq": 13,
+      "stage": "tela_job_active",
+      "start": "2026-12-15T11:05:10.406+08:00",
+      "end": "2026-12-15T11:05:14.872+08:00",
+      "ms": 4465.8
+    },
+    {
+      "revision": 2,
+      "seq": 13,
+      "stage": "publish_transcode",
+      "start": "2026-12-15T11:05:14.887+08:00",
+      "end": "2026-12-15T11:05:15.011+08:00",
+      "ms": 124.7
+    },
+    {
+      "revision": 2,
+      "seq": 13,
+      "stage": "audio_presence_check",
+      "start": "2026-12-15T11:05:15.012+08:00",
+      "end": "2026-12-15T11:05:15.023+08:00",
+      "ms": 11.5
+    },
+    {
+      "revision": 2,
+      "seq": 14,
+      "stage": "tela_http_total",
+      "start": "2026-12-15T11:05:15.055+08:00",
+      "end": "2026-12-15T11:05:19.168+08:00",
+      "ms": 4113.9
+    },
+    {
+      "revision": 2,
+      "seq": 14,
+      "stage": "tela_job_active",
+      "start": "2026-12-15T11:05:15.128+08:00",
+      "end": "2026-12-15T11:05:19.157+08:00",
+      "ms": 4028.9
+    },
+    {
+      "revision": 2,
+      "seq": 14,
+      "stage": "publish_transcode",
+      "start": "2026-12-15T11:05:19.169+08:00",
+      "end": "2026-12-15T11:05:19.293+08:00",
+      "ms": 124.1
+    },
+    {
+      "revision": 2,
+      "seq": 14,
+      "stage": "audio_presence_check",
+      "start": "2026-12-15T11:05:19.294+08:00",
+      "end": "2026-12-15T11:05:19.305+08:00",
+      "ms": 11.0
+    },
+    {
+      "revision": 2,
+      "seq": 15,
+      "stage": "tela_http_total",
+      "start": "2026-12-15T11:05:19.334+08:00",
+      "end": "2026-12-15T11:05:23.903+08:00",
+      "ms": 4569.1
+    },
+    {
+      "revision": 2,
+      "seq": 15,
+      "stage": "tela_job_active",
+      "start": "2026-12-15T11:05:19.404+08:00",
+      "end": "2026-12-15T11:05:23.878+08:00",
+      "ms": 4473.9
+    },
+    {
+      "revision": 2,
+      "seq": 15,
+      "stage": "publish_transcode",
+      "start": "2026-12-15T11:05:23.904+08:00",
+      "end": "2026-12-15T11:05:24.031+08:00",
+      "ms": 126.8
+    },
+    {
+      "revision": 2,
+      "seq": 15,
+      "stage": "audio_presence_check",
+      "start": "2026-12-15T11:05:24.040+08:00",
+      "end": "2026-12-15T11:05:24.050+08:00",
+      "ms": 9.9
+    },
+    {
+      "revision": 2,
+      "seq": 16,
+      "stage": "tela_http_total",
+      "start": "2026-12-15T11:05:24.088+08:00",
+      "end": "2026-12-15T11:05:28.642+08:00",
+      "ms": 4554.1
+    },
+    {
+      "revision": 2,
+      "seq": 16,
+      "stage": "tela_job_active",
+      "start": "2026-12-15T11:05:24.163+08:00",
+      "end": "2026-12-15T11:05:28.628+08:00",
+      "ms": 4465.0
+    },
+    {
+      "revision": 2,
+      "seq": 16,
+      "stage": "publish_transcode",
+      "start": "2026-12-15T11:05:28.644+08:00",
+      "end": "2026-12-15T11:05:28.773+08:00",
+      "ms": 129.4
+    },
+    {
+      "revision": 2,
+      "seq": 16,
+      "stage": "audio_presence_check",
+      "start": "2026-12-15T11:05:28.774+08:00",
+      "end": "2026-12-15T11:05:28.783+08:00",
+      "ms": 9.5
+    },
+    {
+      "revision": 2,
+      "seq": 17,
+      "stage": "tela_http_total",
+      "start": "2026-12-15T11:05:28.814+08:00",
+      "end": "2026-12-15T11:05:33.375+08:00",
+      "ms": 4560.5
+    },
+    {
+      "revision": 2,
+      "seq": 17,
+      "stage": "tela_job_active",
+      "start": "2026-12-15T11:05:28.891+08:00",
+      "end": "2026-12-15T11:05:33.358+08:00",
+      "ms": 4466.2
+    },
+    {
+      "revision": 2,
+      "seq": 17,
+      "stage": "publish_transcode",
+      "start": "2026-12-15T11:05:33.376+08:00",
+      "end": "2026-12-15T11:05:33.509+08:00",
+      "ms": 133.8
+    },
+    {
+      "revision": 2,
+      "seq": 17,
+      "stage": "audio_presence_check",
+      "start": "2026-12-15T11:05:33.510+08:00",
+      "end": "2026-12-15T11:05:33.519+08:00",
+      "ms": 9.4
+    },
+    {
+      "revision": 2,
+      "seq": 18,
+      "stage": "tela_http_total",
+      "start": "2026-12-15T11:05:33.552+08:00",
+      "end": "2026-12-15T11:05:38.122+08:00",
+      "ms": 4570.0
+    },
+    {
+      "revision": 2,
+      "seq": 18,
+      "stage": "tela_job_active",
+      "start": "2026-12-15T11:05:33.644+08:00",
+      "end": "2026-12-15T11:05:38.112+08:00",
+      "ms": 4468.0
+    },
+    {
+      "revision": 2,
+      "seq": 18,
+      "stage": "publish_transcode",
+      "start": "2026-12-15T11:05:38.123+08:00",
+      "end": "2026-12-15T11:05:38.253+08:00",
+      "ms": 130.2
+    },
+    {
+      "revision": 2,
+      "seq": 18,
+      "stage": "audio_presence_check",
+      "start": "2026-12-15T11:05:38.254+08:00",
+      "end": "2026-12-15T11:05:38.265+08:00",
+      "ms": 11.5
+    }
+  ],
+  "browser": [
+    {
+      "name": "revision_sync",
+      "at_ms": 1109,
+      "at_iso": "2026-12-15T03:03:16.505Z",
+      "source": "new_session"
+    },
+    {
+      "name": "player_revision",
+      "at_ms": 1109,
+      "at_iso": "2026-12-15T03:03:16.505Z"
+    },
+    {
+      "name": "revision_sync",
+      "at_ms": 16479,
+      "at_iso": "2026-12-15T03:03:31.876Z",
+      "source": "http_ack"
+    },
+    {
+      "name": "player_revision",
+      "at_ms": 16479,
+      "at_iso": "2026-12-15T03:03:31.876Z"
+    },
+    {
+      "name": "event_received",
+      "event": "settings",
+      "event_revision": 1,
+      "at_ms": 16481,
+      "at_iso": "2026-12-15T03:03:31.878Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 1,
+      "event": "generating",
+      "event_revision": 1,
+      "at_ms": 19178,
+      "at_iso": "2026-12-15T03:03:34.575Z"
+    },
+    {
+      "name": "event_received",
+      "event": "reply_delta",
+      "event_revision": 1,
+      "at_ms": 24164,
+      "at_iso": "2026-12-15T03:03:39.561Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 1,
+      "event": "segment",
+      "event_revision": 1,
+      "at_ms": 24164,
+      "at_iso": "2026-12-15T03:03:39.561Z"
+    },
+    {
+      "name": "enqueue_received",
+      "sequence": 1,
+      "at_ms": 24164,
+      "at_iso": "2026-12-15T03:03:39.561Z"
+    },
+    {
+      "name": "preparing",
+      "sequence": 1,
+      "revision": 1,
+      "at_ms": 24165,
+      "at_iso": "2026-12-15T03:03:39.562Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 2,
+      "event": "generating",
+      "event_revision": 1,
+      "at_ms": 24167,
+      "at_iso": "2026-12-15T03:03:39.564Z"
+    },
+    {
+      "name": "media",
+      "sequence": 1,
+      "revision": 1,
+      "at_ms": 25421,
+      "at_iso": "2026-12-15T03:03:40.818Z",
+      "rs": 3,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "sequence": 1,
+      "kind": "speech",
+      "revision": 1,
+      "at_ms": 25422,
+      "at_iso": "2026-12-15T03:03:40.819Z",
+      "media_time": 0
+    },
+    {
+      "name": "first_frame",
+      "sequence": 1,
+      "at_ms": 25437,
+      "at_iso": "2026-12-15T03:03:40.834Z",
+      "media_time": 0
+    },
+    {
+      "name": "speech_download",
+      "sequence": 1,
+      "at_ms": 27355,
+      "at_iso": "2026-12-15T03:03:42.752Z",
+      "stream": true,
+      "headers_ms": 4984,
+      "body_ms": 3186,
+      "bytes": 343140
+    },
+    {
+      "name": "event_received",
+      "event": "reply_delta",
+      "event_revision": 1,
+      "at_ms": 28867,
+      "at_iso": "2026-12-15T03:03:44.264Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 2,
+      "event": "segment",
+      "event_revision": 1,
+      "at_ms": 28867,
+      "at_iso": "2026-12-15T03:03:44.264Z"
+    },
+    {
+      "name": "enqueue_received",
+      "sequence": 2,
+      "at_ms": 28867,
+      "at_iso": "2026-12-15T03:03:44.264Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 3,
+      "event": "generating",
+      "event_revision": 1,
+      "at_ms": 28867,
+      "at_iso": "2026-12-15T03:03:44.264Z"
+    },
+    {
+      "name": "speech_end",
+      "sequence": 1,
+      "revision": 1,
+      "at_ms": 30574,
+      "at_iso": "2026-12-15T03:03:45.971Z",
+      "media_time": 4.965086699,
+      "final_segment": false
+    },
+    {
+      "name": "clip_start",
+      "sequence": 2,
+      "kind": "speech",
+      "revision": 1,
+      "at_ms": 30574,
+      "at_iso": "2026-12-15T03:03:45.971Z",
+      "media_time": 0.006868070666667059,
+      "stream": true
+    },
+    {
+      "name": "first_frame",
+      "sequence": 2,
+      "at_ms": 30590,
+      "at_iso": "2026-12-15T03:03:45.987Z",
+      "media_time": 0.023450285666666737
+    },
+    {
+      "name": "media",
+      "sequence": 2,
+      "revision": 1,
+      "at_ms": 30805,
+      "at_iso": "2026-12-15T03:03:46.202Z",
+      "rs": 3,
+      "paused": false,
+      "media_event": "timeupdate",
+      "t": 5.196,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 2,
+      "revision": 1,
+      "at_ms": 30889,
+      "at_iso": "2026-12-15T03:03:46.286Z",
+      "rs": 2,
+      "paused": false,
+      "media_event": "timeupdate",
+      "t": 5.208,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 2,
+      "revision": 1,
+      "at_ms": 30889,
+      "at_iso": "2026-12-15T03:03:46.286Z",
+      "rs": 2,
+      "paused": false,
+      "media_event": "waiting",
+      "t": 5.208,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "speech_download",
+      "sequence": 2,
+      "at_ms": 31937,
+      "at_iso": "2026-12-15T03:03:47.334Z",
+      "stream": true,
+      "headers_ms": 4705,
+      "body_ms": 3064,
+      "bytes": 345069
+    },
+    {
+      "name": "stream_fallback",
+      "sequence": 2,
+      "at_ms": 33453,
+      "at_iso": "2026-12-15T03:03:48.850Z",
+      "rs": 2,
+      "t": 5.208333333333333,
+      "buffered": [
+        [
+          0,
+          5.208333333333333
+        ],
+        [
+          5.958333333333333,
+          9.916666666666666
+        ]
+      ],
+      "reason": "playback stalled after append",
+      "source": "ManagedMediaSource",
+      "completed": 2
+    },
+    {
+      "name": "preparing",
+      "sequence": 2,
+      "revision": 1,
+      "at_ms": 33454,
+      "at_iso": "2026-12-15T03:03:48.851Z"
+    },
+    {
+      "name": "media",
+      "sequence": 2,
+      "revision": 1,
+      "at_ms": 33546,
+      "at_iso": "2026-12-15T03:03:48.943Z",
+      "rs": 0,
+      "paused": false,
+      "media_event": "waiting",
+      "t": 0.25,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "event_received",
+      "event": "reply_delta",
+      "event_revision": 1,
+      "at_ms": 33684,
+      "at_iso": "2026-12-15T03:03:49.081Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 3,
+      "event": "segment",
+      "event_revision": 1,
+      "at_ms": 33684,
+      "at_iso": "2026-12-15T03:03:49.081Z"
+    },
+    {
+      "name": "enqueue_received",
+      "sequence": 3,
+      "at_ms": 33684,
+      "at_iso": "2026-12-15T03:03:49.081Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 4,
+      "event": "generating",
+      "event_revision": 1,
+      "at_ms": 33684,
+      "at_iso": "2026-12-15T03:03:49.081Z"
+    },
+    {
+      "name": "media",
+      "sequence": 2,
+      "revision": 1,
+      "at_ms": 33864,
+      "at_iso": "2026-12-15T03:03:49.261Z",
+      "rs": 1,
+      "paused": false,
+      "media_event": "loadedmetadata",
+      "t": 0.25,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "speech_download",
+      "sequence": 3,
+      "at_ms": 37930,
+      "at_iso": "2026-12-15T03:03:53.327Z",
+      "headers_ms": 74,
+      "body_ms": 4172,
+      "bytes": 345028
+    },
+    {
+      "name": "media",
+      "sequence": 2,
+      "revision": 1,
+      "at_ms": 37936,
+      "at_iso": "2026-12-15T03:03:53.333Z",
+      "rs": 2,
+      "paused": false,
+      "media_event": "loadeddata",
+      "t": 0.25,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 2,
+      "revision": 1,
+      "at_ms": 37938,
+      "at_iso": "2026-12-15T03:03:53.335Z",
+      "rs": 2,
+      "paused": false,
+      "media_event": "timeupdate",
+      "t": 0.25,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "event_received",
+      "event": "reply_delta",
+      "event_revision": 1,
+      "at_ms": 37970,
+      "at_iso": "2026-12-15T03:03:53.367Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 4,
+      "event": "segment",
+      "event_revision": 1,
+      "at_ms": 37970,
+      "at_iso": "2026-12-15T03:03:53.367Z"
+    },
+    {
+      "name": "enqueue_received",
+      "sequence": 4,
+      "at_ms": 37970,
+      "at_iso": "2026-12-15T03:03:53.367Z"
+    },
+    {
+      "name": "media",
+      "sequence": 2,
+      "revision": 1,
+      "at_ms": 37984,
+      "at_iso": "2026-12-15T03:03:53.381Z",
+      "rs": 3,
+      "paused": false,
+      "media_event": "canplay",
+      "t": 0.25,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 2,
+      "revision": 1,
+      "at_ms": 37984,
+      "at_iso": "2026-12-15T03:03:53.381Z",
+      "rs": 3,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0.25,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "sequence": 2,
+      "kind": "speech",
+      "revision": 1,
+      "at_ms": 37984,
+      "at_iso": "2026-12-15T03:03:53.381Z",
+      "media_time": 0.25
+    },
+    {
+      "name": "first_frame",
+      "sequence": 2,
+      "at_ms": 38011,
+      "at_iso": "2026-12-15T03:03:53.408Z",
+      "media_time": 0.25
+    },
+    {
+      "name": "event_received",
+      "sequence": 5,
+      "event": "generating",
+      "event_revision": 1,
+      "at_ms": 38266,
+      "at_iso": "2026-12-15T03:03:53.663Z"
+    },
+    {
+      "name": "media",
+      "sequence": 2,
+      "revision": 1,
+      "at_ms": 40238,
+      "at_iso": "2026-12-15T03:03:55.635Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "timeupdate",
+      "t": 0.385,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 2,
+      "revision": 1,
+      "at_ms": 40489,
+      "at_iso": "2026-12-15T03:03:55.886Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "timeupdate",
+      "t": 0.636,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 2,
+      "revision": 1,
+      "at_ms": 40740,
+      "at_iso": "2026-12-15T03:03:56.137Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "timeupdate",
+      "t": 0.887,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 2,
+      "revision": 1,
+      "at_ms": 40990,
+      "at_iso": "2026-12-15T03:03:56.387Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "timeupdate",
+      "t": 1.137,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 2,
+      "revision": 1,
+      "at_ms": 41244,
+      "at_iso": "2026-12-15T03:03:56.641Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "timeupdate",
+      "t": 1.391,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 2,
+      "revision": 1,
+      "at_ms": 41494,
+      "at_iso": "2026-12-15T03:03:56.891Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "timeupdate",
+      "t": 1.642,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 2,
+      "revision": 1,
+      "at_ms": 41744,
+      "at_iso": "2026-12-15T03:03:57.141Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "timeupdate",
+      "t": 1.892,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "speech_end",
+      "sequence": 2,
+      "revision": 1,
+      "at_ms": 41789,
+      "at_iso": "2026-12-15T03:03:57.186Z",
+      "media_time": 1.9350639573733863,
+      "final_segment": false
+    },
+    {
+      "name": "media",
+      "sequence": 2,
+      "revision": 1,
+      "at_ms": 41790,
+      "at_iso": "2026-12-15T03:03:57.187Z",
+      "rs": 4,
+      "paused": true,
+      "media_event": "timeupdate",
+      "t": 1.935,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "kind": "idle",
+      "at_ms": 42839,
+      "at_iso": "2026-12-15T03:03:58.236Z"
+    },
+    {
+      "name": "event_received",
+      "event": "reply_delta",
+      "event_revision": 1,
+      "at_ms": 42888,
+      "at_iso": "2026-12-15T03:03:58.285Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 5,
+      "event": "segment",
+      "event_revision": 1,
+      "at_ms": 42888,
+      "at_iso": "2026-12-15T03:03:58.285Z"
+    },
+    {
+      "name": "enqueue_received",
+      "sequence": 5,
+      "at_ms": 42888,
+      "at_iso": "2026-12-15T03:03:58.285Z"
+    },
+    {
+      "name": "preparing",
+      "sequence": 5,
+      "revision": 1,
+      "at_ms": 42888,
+      "at_iso": "2026-12-15T03:03:58.285Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 6,
+      "event": "generating",
+      "event_revision": 1,
+      "at_ms": 42888,
+      "at_iso": "2026-12-15T03:03:58.285Z"
+    },
+    {
+      "name": "media",
+      "sequence": 2,
+      "revision": 1,
+      "at_ms": 43499,
+      "at_iso": "2026-12-15T03:03:58.896Z",
+      "rs": 4,
+      "paused": true,
+      "media_event": "suspend",
+      "t": 1.935,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "speech_download",
+      "sequence": 5,
+      "at_ms": 47000,
+      "at_iso": "2026-12-15T03:04:02.398Z",
+      "headers_ms": 285,
+      "body_ms": 3827,
+      "bytes": 303767
+    },
+    {
+      "name": "media",
+      "sequence": 5,
+      "revision": 1,
+      "at_ms": 47013,
+      "at_iso": "2026-12-15T03:04:02.411Z",
+      "rs": 0,
+      "paused": false,
+      "media_event": "waiting",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "event_received",
+      "event": "reply_delta",
+      "event_revision": 1,
+      "at_ms": 47029,
+      "at_iso": "2026-12-15T03:04:02.427Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 6,
+      "event": "segment",
+      "event_revision": 1,
+      "at_ms": 47029,
+      "at_iso": "2026-12-15T03:04:02.427Z"
+    },
+    {
+      "name": "enqueue_received",
+      "sequence": 6,
+      "at_ms": 47029,
+      "at_iso": "2026-12-15T03:04:02.427Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 7,
+      "event": "generating",
+      "event_revision": 1,
+      "at_ms": 47029,
+      "at_iso": "2026-12-15T03:04:02.427Z"
+    },
+    {
+      "name": "media",
+      "sequence": 5,
+      "revision": 1,
+      "at_ms": 47147,
+      "at_iso": "2026-12-15T03:04:02.545Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "sequence": 5,
+      "kind": "speech",
+      "revision": 1,
+      "at_ms": 47147,
+      "at_iso": "2026-12-15T03:04:02.545Z",
+      "media_time": 0
+    },
+    {
+      "name": "first_frame",
+      "sequence": 5,
+      "at_ms": 47163,
+      "at_iso": "2026-12-15T03:04:02.561Z",
+      "media_time": 0
+    },
+    {
+      "name": "speech_download",
+      "sequence": 6,
+      "at_ms": 50715,
+      "at_iso": "2026-12-15T03:04:06.113Z",
+      "headers_ms": 4134,
+      "body_ms": 3693,
+      "bytes": 344383
+    },
+    {
+      "name": "event_received",
+      "event": "reply_delta",
+      "event_revision": 1,
+      "at_ms": 51683,
+      "at_iso": "2026-12-15T03:04:07.081Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 7,
+      "event": "segment",
+      "event_revision": 1,
+      "at_ms": 51683,
+      "at_iso": "2026-12-15T03:04:07.081Z"
+    },
+    {
+      "name": "enqueue_received",
+      "sequence": 7,
+      "at_ms": 51683,
+      "at_iso": "2026-12-15T03:04:07.081Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 8,
+      "event": "generating",
+      "event_revision": 1,
+      "at_ms": 51684,
+      "at_iso": "2026-12-15T03:04:07.082Z"
+    },
+    {
+      "name": "speech_end",
+      "sequence": 5,
+      "revision": 1,
+      "at_ms": 51806,
+      "at_iso": "2026-12-15T03:04:07.204Z",
+      "media_time": 4.25,
+      "final_segment": false
+    },
+    {
+      "name": "preparing",
+      "sequence": 6,
+      "revision": 1,
+      "at_ms": 51806,
+      "at_iso": "2026-12-15T03:04:07.204Z"
+    },
+    {
+      "name": "media",
+      "sequence": 6,
+      "revision": 1,
+      "at_ms": 52283,
+      "at_iso": "2026-12-15T03:04:07.681Z",
+      "rs": 0,
+      "paused": false,
+      "media_event": "waiting",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 6,
+      "revision": 1,
+      "at_ms": 52498,
+      "at_iso": "2026-12-15T03:04:07.896Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "sequence": 6,
+      "kind": "speech",
+      "revision": 1,
+      "at_ms": 52499,
+      "at_iso": "2026-12-15T03:04:07.897Z",
+      "media_time": 0
+    },
+    {
+      "name": "first_frame",
+      "sequence": 6,
+      "at_ms": 52520,
+      "at_iso": "2026-12-15T03:04:07.918Z",
+      "media_time": 0
+    },
+    {
+      "name": "speech_download",
+      "sequence": 7,
+      "at_ms": 54862,
+      "at_iso": "2026-12-15T03:04:10.260Z",
+      "headers_ms": 4665,
+      "body_ms": 3168,
+      "bytes": 341708
+    },
+    {
+      "name": "event_received",
+      "event": "reply_delta",
+      "event_revision": 1,
+      "at_ms": 56699,
+      "at_iso": "2026-12-15T03:04:12.097Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 8,
+      "event": "segment",
+      "event_revision": 1,
+      "at_ms": 56700,
+      "at_iso": "2026-12-15T03:04:12.098Z"
+    },
+    {
+      "name": "enqueue_received",
+      "sequence": 8,
+      "at_ms": 56700,
+      "at_iso": "2026-12-15T03:04:12.098Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 9,
+      "event": "generating",
+      "event_revision": 1,
+      "at_ms": 56702,
+      "at_iso": "2026-12-15T03:04:12.100Z"
+    },
+    {
+      "name": "speech_end",
+      "sequence": 6,
+      "revision": 1,
+      "at_ms": 57785,
+      "at_iso": "2026-12-15T03:04:13.183Z",
+      "media_time": 4.959,
+      "final_segment": false
+    },
+    {
+      "name": "preparing",
+      "sequence": 7,
+      "revision": 1,
+      "at_ms": 57785,
+      "at_iso": "2026-12-15T03:04:13.183Z"
+    },
+    {
+      "name": "media",
+      "sequence": 7,
+      "revision": 1,
+      "at_ms": 58247,
+      "at_iso": "2026-12-15T03:04:13.645Z",
+      "rs": 0,
+      "paused": false,
+      "media_event": "waiting",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 7,
+      "revision": 1,
+      "at_ms": 58602,
+      "at_iso": "2026-12-15T03:04:14.000Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "sequence": 7,
+      "kind": "speech",
+      "revision": 1,
+      "at_ms": 58602,
+      "at_iso": "2026-12-15T03:04:14.000Z",
+      "media_time": 0
+    },
+    {
+      "name": "speech_download",
+      "sequence": 8,
+      "at_ms": 59635,
+      "at_iso": "2026-12-15T03:04:15.033Z",
+      "headers_ms": 5014,
+      "body_ms": 2937,
+      "bytes": 337151
+    },
+    {
+      "name": "first_frame",
+      "sequence": 7,
+      "at_ms": 59637,
+      "at_iso": "2026-12-15T03:04:15.035Z",
+      "media_time": 0.028555833327118307
+    },
+    {
+      "name": "event_received",
+      "event": "reply_delta",
+      "event_revision": 1,
+      "at_ms": 61433,
+      "at_iso": "2026-12-15T03:04:16.831Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 9,
+      "event": "segment",
+      "event_revision": 1,
+      "at_ms": 61433,
+      "at_iso": "2026-12-15T03:04:16.831Z"
+    },
+    {
+      "name": "enqueue_received",
+      "sequence": 9,
+      "at_ms": 61434,
+      "at_iso": "2026-12-15T03:04:16.832Z"
+    },
+    {
+      "name": "speech_download",
+      "sequence": 9,
+      "at_ms": 64298,
+      "at_iso": "2026-12-15T03:04:19.696Z",
+      "headers_ms": 4741,
+      "body_ms": 2855,
+      "bytes": 342844
+    },
+    {
+      "name": "speech_end",
+      "sequence": 7,
+      "revision": 1,
+      "at_ms": 65004,
+      "at_iso": "2026-12-15T03:04:20.402Z",
+      "media_time": 4.959,
+      "final_segment": false
+    },
+    {
+      "name": "preparing",
+      "sequence": 8,
+      "revision": 1,
+      "at_ms": 65004,
+      "at_iso": "2026-12-15T03:04:20.402Z"
+    },
+    {
+      "name": "media",
+      "sequence": 8,
+      "revision": 1,
+      "at_ms": 65142,
+      "at_iso": "2026-12-15T03:04:20.540Z",
+      "rs": 0,
+      "paused": false,
+      "media_event": "waiting",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 8,
+      "revision": 1,
+      "at_ms": 65277,
+      "at_iso": "2026-12-15T03:04:20.675Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "sequence": 8,
+      "kind": "speech",
+      "revision": 1,
+      "at_ms": 65277,
+      "at_iso": "2026-12-15T03:04:20.675Z",
+      "media_time": 0
+    },
+    {
+      "name": "first_frame",
+      "sequence": 8,
+      "at_ms": 65299,
+      "at_iso": "2026-12-15T03:04:20.697Z",
+      "media_time": 0
+    },
+    {
+      "name": "speech_end",
+      "sequence": 8,
+      "revision": 1,
+      "at_ms": 70548,
+      "at_iso": "2026-12-15T03:04:25.946Z",
+      "media_time": 4.959,
+      "final_segment": false
+    },
+    {
+      "name": "preparing",
+      "sequence": 9,
+      "revision": 1,
+      "at_ms": 70548,
+      "at_iso": "2026-12-15T03:04:25.946Z"
+    },
+    {
+      "name": "media",
+      "sequence": 9,
+      "revision": 1,
+      "at_ms": 70686,
+      "at_iso": "2026-12-15T03:04:26.084Z",
+      "rs": 0,
+      "paused": false,
+      "media_event": "waiting",
+      "t": 0.16,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 9,
+      "revision": 1,
+      "at_ms": 70878,
+      "at_iso": "2026-12-15T03:04:26.276Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0.16,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "sequence": 9,
+      "kind": "speech",
+      "revision": 1,
+      "at_ms": 70878,
+      "at_iso": "2026-12-15T03:04:26.276Z",
+      "media_time": 0.1599999
+    },
+    {
+      "name": "first_frame",
+      "sequence": 9,
+      "at_ms": 71903,
+      "at_iso": "2026-12-15T03:04:27.301Z",
+      "media_time": 0.17677415001980737
+    },
+    {
+      "name": "speech_end",
+      "sequence": 9,
+      "revision": 1,
+      "at_ms": 77042,
+      "at_iso": "2026-12-15T03:04:32.440Z",
+      "media_time": 4.959,
+      "final_segment": true
+    },
+    {
+      "name": "media",
+      "at_ms": 77045,
+      "at_iso": "2026-12-15T03:04:32.443Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "kind": "idle",
+      "at_ms": 77045,
+      "at_iso": "2026-12-15T03:04:32.443Z",
+      "media_time": 0
+    },
+    {
+      "name": "media",
+      "sequence": 9,
+      "revision": 1,
+      "at_ms": 77046,
+      "at_iso": "2026-12-15T03:04:32.444Z",
+      "rs": 4,
+      "paused": true,
+      "media_event": "ended",
+      "t": 4.959,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "at_ms": 81421,
+      "at_iso": "2026-12-15T03:04:36.819Z",
+      "rs": 4,
+      "paused": true,
+      "media_event": "ended",
+      "t": 4.25,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "at_ms": 81427,
+      "at_iso": "2026-12-15T03:04:36.825Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "kind": "idle",
+      "at_ms": 81428,
+      "at_iso": "2026-12-15T03:04:36.826Z",
+      "media_time": 0
+    },
+    {
+      "name": "media",
+      "at_ms": 86753,
+      "at_iso": "2026-12-15T03:04:42.152Z",
+      "rs": 4,
+      "paused": true,
+      "media_event": "ended",
+      "t": 5.313,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "at_ms": 86767,
+      "at_iso": "2026-12-15T03:04:42.166Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "kind": "idle",
+      "at_ms": 86767,
+      "at_iso": "2026-12-15T03:04:42.166Z",
+      "media_time": 0
+    },
+    {
+      "name": "media",
+      "at_ms": 92094,
+      "at_iso": "2026-12-15T03:04:47.493Z",
+      "rs": 4,
+      "paused": true,
+      "media_event": "ended",
+      "t": 5.313,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "at_ms": 92113,
+      "at_iso": "2026-12-15T03:04:47.512Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "kind": "idle",
+      "at_ms": 92113,
+      "at_iso": "2026-12-15T03:04:47.512Z",
+      "media_time": 0
+    },
+    {
+      "name": "media",
+      "at_ms": 97441,
+      "at_iso": "2026-12-15T03:04:52.840Z",
+      "rs": 4,
+      "paused": true,
+      "media_event": "ended",
+      "t": 5.312,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "at_ms": 97449,
+      "at_iso": "2026-12-15T03:04:52.848Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "kind": "idle",
+      "at_ms": 97450,
+      "at_iso": "2026-12-15T03:04:52.849Z",
+      "media_time": 0
+    },
+    {
+      "name": "event_received",
+      "event": "settings",
+      "event_revision": 2,
+      "at_ms": 102364,
+      "at_iso": "2026-12-15T03:04:57.763Z"
+    },
+    {
+      "name": "revision_sync",
+      "at_ms": 102364,
+      "at_iso": "2026-12-15T03:04:57.763Z",
+      "source": "sse:settings"
+    },
+    {
+      "name": "player_revision",
+      "at_ms": 102364,
+      "at_iso": "2026-12-15T03:04:57.763Z"
+    },
+    {
+      "name": "media",
+      "at_ms": 102778,
+      "at_iso": "2026-12-15T03:04:58.177Z",
+      "rs": 4,
+      "paused": true,
+      "media_event": "ended",
+      "t": 5.312,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "at_ms": 102796,
+      "at_iso": "2026-12-15T03:04:58.195Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "kind": "idle",
+      "at_ms": 102797,
+      "at_iso": "2026-12-15T03:04:58.196Z",
+      "media_time": 0
+    },
+    {
+      "name": "event_received",
+      "sequence": 10,
+      "event": "generating",
+      "event_revision": 2,
+      "at_ms": 103564,
+      "at_iso": "2026-12-15T03:04:58.963Z"
+    },
+    {
+      "name": "media",
+      "at_ms": 108124,
+      "at_iso": "2026-12-15T03:05:03.523Z",
+      "rs": 4,
+      "paused": true,
+      "media_event": "ended",
+      "t": 5.313,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "at_ms": 108160,
+      "at_iso": "2026-12-15T03:05:03.559Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "kind": "idle",
+      "at_ms": 108160,
+      "at_iso": "2026-12-15T03:05:03.559Z",
+      "media_time": 0
+    },
+    {
+      "name": "event_received",
+      "event": "reply_delta",
+      "event_revision": 2,
+      "at_ms": 108321,
+      "at_iso": "2026-12-15T03:05:03.720Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 10,
+      "event": "segment",
+      "event_revision": 2,
+      "at_ms": 108322,
+      "at_iso": "2026-12-15T03:05:03.721Z"
+    },
+    {
+      "name": "enqueue_received",
+      "sequence": 10,
+      "at_ms": 108322,
+      "at_iso": "2026-12-15T03:05:03.721Z"
+    },
+    {
+      "name": "preparing",
+      "sequence": 10,
+      "revision": 2,
+      "at_ms": 108322,
+      "at_iso": "2026-12-15T03:05:03.721Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 11,
+      "event": "generating",
+      "event_revision": 2,
+      "at_ms": 108323,
+      "at_iso": "2026-12-15T03:05:03.722Z"
+    },
+    {
+      "name": "speech_download",
+      "sequence": 10,
+      "at_ms": 110606,
+      "at_iso": "2026-12-15T03:05:06.005Z",
+      "headers_ms": 4760,
+      "body_ms": 2282,
+      "bytes": 325648
+    },
+    {
+      "name": "media",
+      "sequence": 10,
+      "revision": 2,
+      "at_ms": 110663,
+      "at_iso": "2026-12-15T03:05:06.062Z",
+      "rs": 0,
+      "paused": false,
+      "media_event": "waiting",
+      "t": 0.04,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 10,
+      "revision": 2,
+      "at_ms": 111038,
+      "at_iso": "2026-12-15T03:05:06.437Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0.04,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "sequence": 10,
+      "kind": "speech",
+      "revision": 2,
+      "at_ms": 111039,
+      "at_iso": "2026-12-15T03:05:06.438Z",
+      "media_time": 0.04
+    },
+    {
+      "name": "first_frame",
+      "sequence": 10,
+      "at_ms": 111066,
+      "at_iso": "2026-12-15T03:05:06.465Z",
+      "media_time": 0.04
+    },
+    {
+      "name": "event_received",
+      "event": "reply_delta",
+      "event_revision": 2,
+      "at_ms": 113035,
+      "at_iso": "2026-12-15T03:05:08.434Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 11,
+      "event": "segment",
+      "event_revision": 2,
+      "at_ms": 113036,
+      "at_iso": "2026-12-15T03:05:08.435Z"
+    },
+    {
+      "name": "enqueue_received",
+      "sequence": 11,
+      "at_ms": 113036,
+      "at_iso": "2026-12-15T03:05:08.435Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 12,
+      "event": "generating",
+      "event_revision": 2,
+      "at_ms": 113036,
+      "at_iso": "2026-12-15T03:05:08.435Z"
+    },
+    {
+      "name": "speech_download",
+      "sequence": 11,
+      "at_ms": 115310,
+      "at_iso": "2026-12-15T03:05:10.709Z",
+      "headers_ms": 4712,
+      "body_ms": 2275,
+      "bytes": 326916
+    },
+    {
+      "name": "speech_end",
+      "sequence": 10,
+      "revision": 2,
+      "at_ms": 116584,
+      "at_iso": "2026-12-15T03:05:11.983Z",
+      "media_time": 4.958,
+      "final_segment": false
+    },
+    {
+      "name": "preparing",
+      "sequence": 11,
+      "revision": 2,
+      "at_ms": 116584,
+      "at_iso": "2026-12-15T03:05:11.983Z"
+    },
+    {
+      "name": "media",
+      "sequence": 11,
+      "revision": 2,
+      "at_ms": 117373,
+      "at_iso": "2026-12-15T03:05:12.772Z",
+      "rs": 0,
+      "paused": false,
+      "media_event": "waiting",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 11,
+      "revision": 2,
+      "at_ms": 117547,
+      "at_iso": "2026-12-15T03:05:12.946Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "sequence": 11,
+      "kind": "speech",
+      "revision": 2,
+      "at_ms": 117547,
+      "at_iso": "2026-12-15T03:05:12.946Z",
+      "media_time": 0
+    },
+    {
+      "name": "first_frame",
+      "sequence": 11,
+      "at_ms": 117567,
+      "at_iso": "2026-12-15T03:05:12.966Z",
+      "media_time": 0
+    },
+    {
+      "name": "event_received",
+      "event": "reply_delta",
+      "event_revision": 2,
+      "at_ms": 117743,
+      "at_iso": "2026-12-15T03:05:13.142Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 12,
+      "event": "segment",
+      "event_revision": 2,
+      "at_ms": 117744,
+      "at_iso": "2026-12-15T03:05:13.143Z"
+    },
+    {
+      "name": "enqueue_received",
+      "sequence": 12,
+      "at_ms": 117744,
+      "at_iso": "2026-12-15T03:05:13.143Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 13,
+      "event": "generating",
+      "event_revision": 2,
+      "at_ms": 117745,
+      "at_iso": "2026-12-15T03:05:13.144Z"
+    },
+    {
+      "name": "speech_download",
+      "sequence": 12,
+      "at_ms": 120092,
+      "at_iso": "2026-12-15T03:05:15.492Z",
+      "headers_ms": 4708,
+      "body_ms": 2348,
+      "bytes": 329912
+    },
+    {
+      "name": "event_received",
+      "event": "reply_delta",
+      "event_revision": 2,
+      "at_ms": 122474,
+      "at_iso": "2026-12-15T03:05:17.874Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 13,
+      "event": "segment",
+      "event_revision": 2,
+      "at_ms": 122474,
+      "at_iso": "2026-12-15T03:05:17.874Z"
+    },
+    {
+      "name": "enqueue_received",
+      "sequence": 13,
+      "at_ms": 122474,
+      "at_iso": "2026-12-15T03:05:17.874Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 14,
+      "event": "generating",
+      "event_revision": 2,
+      "at_ms": 122480,
+      "at_iso": "2026-12-15T03:05:17.880Z"
+    },
+    {
+      "name": "speech_end",
+      "sequence": 11,
+      "revision": 2,
+      "at_ms": 122940,
+      "at_iso": "2026-12-15T03:05:18.340Z",
+      "media_time": 4.959,
+      "final_segment": false
+    },
+    {
+      "name": "preparing",
+      "sequence": 12,
+      "revision": 2,
+      "at_ms": 122940,
+      "at_iso": "2026-12-15T03:05:18.340Z"
+    },
+    {
+      "name": "media",
+      "sequence": 12,
+      "revision": 2,
+      "at_ms": 123075,
+      "at_iso": "2026-12-15T03:05:18.475Z",
+      "rs": 0,
+      "paused": false,
+      "media_event": "waiting",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 12,
+      "revision": 2,
+      "at_ms": 123253,
+      "at_iso": "2026-12-15T03:05:18.653Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "sequence": 12,
+      "kind": "speech",
+      "revision": 2,
+      "at_ms": 123253,
+      "at_iso": "2026-12-15T03:05:18.653Z",
+      "media_time": 0
+    },
+    {
+      "name": "first_frame",
+      "sequence": 12,
+      "at_ms": 123275,
+      "at_iso": "2026-12-15T03:05:18.675Z",
+      "media_time": 0
+    },
+    {
+      "name": "speech_download",
+      "sequence": 13,
+      "at_ms": 125151,
+      "at_iso": "2026-12-15T03:05:20.551Z",
+      "headers_ms": 4730,
+      "body_ms": 2675,
+      "bytes": 331877
+    },
+    {
+      "name": "event_received",
+      "event": "reply_delta",
+      "event_revision": 2,
+      "at_ms": 126767,
+      "at_iso": "2026-12-15T03:05:22.167Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 14,
+      "event": "segment",
+      "event_revision": 2,
+      "at_ms": 126767,
+      "at_iso": "2026-12-15T03:05:22.167Z"
+    },
+    {
+      "name": "enqueue_received",
+      "sequence": 14,
+      "at_ms": 126767,
+      "at_iso": "2026-12-15T03:05:22.167Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 15,
+      "event": "generating",
+      "event_revision": 2,
+      "at_ms": 126767,
+      "at_iso": "2026-12-15T03:05:22.167Z"
+    },
+    {
+      "name": "speech_end",
+      "sequence": 12,
+      "revision": 2,
+      "at_ms": 128578,
+      "at_iso": "2026-12-15T03:05:23.978Z",
+      "media_time": 4.959,
+      "final_segment": false
+    },
+    {
+      "name": "preparing",
+      "sequence": 13,
+      "revision": 2,
+      "at_ms": 128578,
+      "at_iso": "2026-12-15T03:05:23.978Z"
+    },
+    {
+      "name": "media",
+      "sequence": 13,
+      "revision": 2,
+      "at_ms": 128712,
+      "at_iso": "2026-12-15T03:05:24.112Z",
+      "rs": 0,
+      "paused": false,
+      "media_event": "waiting",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "speech_download",
+      "sequence": 14,
+      "at_ms": 128713,
+      "at_iso": "2026-12-15T03:05:24.113Z",
+      "headers_ms": 4287,
+      "body_ms": 1945,
+      "bytes": 298970
+    },
+    {
+      "name": "media",
+      "sequence": 13,
+      "revision": 2,
+      "at_ms": 128930,
+      "at_iso": "2026-12-15T03:05:24.330Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "sequence": 13,
+      "kind": "speech",
+      "revision": 2,
+      "at_ms": 128930,
+      "at_iso": "2026-12-15T03:05:24.330Z",
+      "media_time": 0
+    },
+    {
+      "name": "first_frame",
+      "sequence": 13,
+      "at_ms": 128950,
+      "at_iso": "2026-12-15T03:05:24.350Z",
+      "media_time": 0
+    },
+    {
+      "name": "event_received",
+      "event": "reply_delta",
+      "event_revision": 2,
+      "at_ms": 131504,
+      "at_iso": "2026-12-15T03:05:26.904Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 15,
+      "event": "segment",
+      "event_revision": 2,
+      "at_ms": 131505,
+      "at_iso": "2026-12-15T03:05:26.905Z"
+    },
+    {
+      "name": "enqueue_received",
+      "sequence": 15,
+      "at_ms": 131505,
+      "at_iso": "2026-12-15T03:05:26.905Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 16,
+      "event": "generating",
+      "event_revision": 2,
+      "at_ms": 131505,
+      "at_iso": "2026-12-15T03:05:26.905Z"
+    },
+    {
+      "name": "speech_end",
+      "sequence": 13,
+      "revision": 2,
+      "at_ms": 134290,
+      "at_iso": "2026-12-15T03:05:29.690Z",
+      "media_time": 4.959,
+      "final_segment": false
+    },
+    {
+      "name": "preparing",
+      "sequence": 14,
+      "revision": 2,
+      "at_ms": 134290,
+      "at_iso": "2026-12-15T03:05:29.690Z"
+    },
+    {
+      "name": "media",
+      "sequence": 14,
+      "revision": 2,
+      "at_ms": 134470,
+      "at_iso": "2026-12-15T03:05:29.870Z",
+      "rs": 0,
+      "paused": false,
+      "media_event": "waiting",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "speech_download",
+      "sequence": 15,
+      "at_ms": 134472,
+      "at_iso": "2026-12-15T03:05:29.872Z",
+      "headers_ms": 4738,
+      "body_ms": 2966,
+      "bytes": 331232
+    },
+    {
+      "name": "media",
+      "sequence": 14,
+      "revision": 2,
+      "at_ms": 134901,
+      "at_iso": "2026-12-15T03:05:30.301Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "sequence": 14,
+      "kind": "speech",
+      "revision": 2,
+      "at_ms": 134901,
+      "at_iso": "2026-12-15T03:05:30.301Z",
+      "media_time": 0
+    },
+    {
+      "name": "first_frame",
+      "sequence": 14,
+      "at_ms": 134946,
+      "at_iso": "2026-12-15T03:05:30.346Z",
+      "media_time": 0
+    },
+    {
+      "name": "event_received",
+      "event": "reply_delta",
+      "event_revision": 2,
+      "at_ms": 136234,
+      "at_iso": "2026-12-15T03:05:31.634Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 16,
+      "event": "segment",
+      "event_revision": 2,
+      "at_ms": 136236,
+      "at_iso": "2026-12-15T03:05:31.636Z"
+    },
+    {
+      "name": "enqueue_received",
+      "sequence": 16,
+      "at_ms": 136236,
+      "at_iso": "2026-12-15T03:05:31.636Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 17,
+      "event": "generating",
+      "event_revision": 2,
+      "at_ms": 136237,
+      "at_iso": "2026-12-15T03:05:31.637Z"
+    },
+    {
+      "name": "speech_download",
+      "sequence": 16,
+      "at_ms": 138713,
+      "at_iso": "2026-12-15T03:05:34.113Z",
+      "headers_ms": 4731,
+      "body_ms": 2477,
+      "bytes": 329663
+    },
+    {
+      "name": "speech_end",
+      "sequence": 14,
+      "revision": 2,
+      "at_ms": 139814,
+      "at_iso": "2026-12-15T03:05:35.214Z",
+      "media_time": 4.25,
+      "final_segment": false
+    },
+    {
+      "name": "preparing",
+      "sequence": 15,
+      "revision": 2,
+      "at_ms": 139814,
+      "at_iso": "2026-12-15T03:05:35.214Z"
+    },
+    {
+      "name": "media",
+      "sequence": 15,
+      "revision": 2,
+      "at_ms": 139996,
+      "at_iso": "2026-12-15T03:05:35.396Z",
+      "rs": 0,
+      "paused": false,
+      "media_event": "waiting",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 15,
+      "revision": 2,
+      "at_ms": 140274,
+      "at_iso": "2026-12-15T03:05:35.674Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "sequence": 15,
+      "kind": "speech",
+      "revision": 2,
+      "at_ms": 140275,
+      "at_iso": "2026-12-15T03:05:35.675Z",
+      "media_time": 0
+    },
+    {
+      "name": "first_frame",
+      "sequence": 15,
+      "at_ms": 140303,
+      "at_iso": "2026-12-15T03:05:35.703Z",
+      "media_time": 0
+    },
+    {
+      "name": "event_received",
+      "event": "reply_delta",
+      "event_revision": 2,
+      "at_ms": 140973,
+      "at_iso": "2026-12-15T03:05:36.373Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 17,
+      "event": "segment",
+      "event_revision": 2,
+      "at_ms": 140974,
+      "at_iso": "2026-12-15T03:05:36.374Z"
+    },
+    {
+      "name": "enqueue_received",
+      "sequence": 17,
+      "at_ms": 140974,
+      "at_iso": "2026-12-15T03:05:36.374Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 18,
+      "event": "generating",
+      "event_revision": 2,
+      "at_ms": 140976,
+      "at_iso": "2026-12-15T03:05:36.376Z"
+    },
+    {
+      "name": "speech_download",
+      "sequence": 17,
+      "at_ms": 143620,
+      "at_iso": "2026-12-15T03:05:39.020Z",
+      "headers_ms": 4739,
+      "body_ms": 2644,
+      "bytes": 325739
+    },
+    {
+      "name": "event_received",
+      "event": "reply_delta",
+      "event_revision": 2,
+      "at_ms": 145795,
+      "at_iso": "2026-12-15T03:05:41.195Z"
+    },
+    {
+      "name": "event_received",
+      "sequence": 18,
+      "event": "segment",
+      "event_revision": 2,
+      "at_ms": 145795,
+      "at_iso": "2026-12-15T03:05:41.195Z"
+    },
+    {
+      "name": "enqueue_received",
+      "sequence": 18,
+      "at_ms": 145796,
+      "at_iso": "2026-12-15T03:05:41.196Z"
+    },
+    {
+      "name": "speech_end",
+      "sequence": 15,
+      "revision": 2,
+      "at_ms": 146070,
+      "at_iso": "2026-12-15T03:05:41.470Z",
+      "media_time": 4.959,
+      "final_segment": false
+    },
+    {
+      "name": "preparing",
+      "sequence": 16,
+      "revision": 2,
+      "at_ms": 146070,
+      "at_iso": "2026-12-15T03:05:41.470Z"
+    },
+    {
+      "name": "media",
+      "sequence": 16,
+      "revision": 2,
+      "at_ms": 146202,
+      "at_iso": "2026-12-15T03:05:41.602Z",
+      "rs": 0,
+      "paused": false,
+      "media_event": "waiting",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 16,
+      "revision": 2,
+      "at_ms": 146355,
+      "at_iso": "2026-12-15T03:05:41.755Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "sequence": 16,
+      "kind": "speech",
+      "revision": 2,
+      "at_ms": 146355,
+      "at_iso": "2026-12-15T03:05:41.755Z",
+      "media_time": 0
+    },
+    {
+      "name": "first_frame",
+      "sequence": 16,
+      "at_ms": 146374,
+      "at_iso": "2026-12-15T03:05:41.774Z",
+      "media_time": 0
+    },
+    {
+      "name": "speech_download",
+      "sequence": 18,
+      "at_ms": 148302,
+      "at_iso": "2026-12-15T03:05:43.702Z",
+      "headers_ms": 4752,
+      "body_ms": 2574,
+      "bytes": 327365
+    },
+    {
+      "name": "speech_end",
+      "sequence": 16,
+      "revision": 2,
+      "at_ms": 151683,
+      "at_iso": "2026-12-15T03:05:47.083Z",
+      "media_time": 4.959,
+      "final_segment": false
+    },
+    {
+      "name": "preparing",
+      "sequence": 17,
+      "revision": 2,
+      "at_ms": 151683,
+      "at_iso": "2026-12-15T03:05:47.083Z"
+    },
+    {
+      "name": "media",
+      "sequence": 17,
+      "revision": 2,
+      "at_ms": 152439,
+      "at_iso": "2026-12-15T03:05:47.839Z",
+      "rs": 0,
+      "paused": false,
+      "media_event": "waiting",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 17,
+      "revision": 2,
+      "at_ms": 152553,
+      "at_iso": "2026-12-15T03:05:47.953Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "sequence": 17,
+      "kind": "speech",
+      "revision": 2,
+      "at_ms": 152553,
+      "at_iso": "2026-12-15T03:05:47.953Z",
+      "media_time": 0
+    },
+    {
+      "name": "first_frame",
+      "sequence": 17,
+      "at_ms": 152564,
+      "at_iso": "2026-12-15T03:05:47.964Z",
+      "media_time": 0
+    },
+    {
+      "name": "speech_end",
+      "sequence": 17,
+      "revision": 2,
+      "at_ms": 157833,
+      "at_iso": "2026-12-15T03:05:53.234Z",
+      "media_time": 4.959,
+      "final_segment": false
+    },
+    {
+      "name": "preparing",
+      "sequence": 18,
+      "revision": 2,
+      "at_ms": 157833,
+      "at_iso": "2026-12-15T03:05:53.234Z"
+    },
+    {
+      "name": "media",
+      "sequence": 18,
+      "revision": 2,
+      "at_ms": 158581,
+      "at_iso": "2026-12-15T03:05:53.982Z",
+      "rs": 0,
+      "paused": false,
+      "media_event": "waiting",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "media",
+      "sequence": 18,
+      "revision": 2,
+      "at_ms": 158695,
+      "at_iso": "2026-12-15T03:05:54.096Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "sequence": 18,
+      "kind": "speech",
+      "revision": 2,
+      "at_ms": 158695,
+      "at_iso": "2026-12-15T03:05:54.096Z",
+      "media_time": 0
+    },
+    {
+      "name": "first_frame",
+      "sequence": 18,
+      "at_ms": 158721,
+      "at_iso": "2026-12-15T03:05:54.122Z",
+      "media_time": 0.018978708307258785
+    },
+    {
+      "name": "speech_end",
+      "sequence": 18,
+      "revision": 2,
+      "at_ms": 163994,
+      "at_iso": "2026-12-15T03:05:59.395Z",
+      "media_time": 4.959,
+      "final_segment": true
+    },
+    {
+      "name": "media",
+      "at_ms": 163996,
+      "at_iso": "2026-12-15T03:05:59.397Z",
+      "rs": 4,
+      "paused": false,
+      "media_event": "playing",
+      "t": 0,
+      "route": "direct",
+      "error_code": null
+    },
+    {
+      "name": "clip_start",
+      "kind": "idle",
+      "at_ms": 163996,
+      "at_iso": "2026-12-15T03:05:59.397Z",
+      "media_time": 0
+    },
+    {
+      "name": "media",
+      "sequence": 18,
+      "revision": 2,
+      "at_ms": 164208,
+      "at_iso": "2026-12-15T03:05:59.609Z",
+      "rs": 4,
+      "paused": true,
+      "media_event": "ended",
+      "t": 4.959,
+      "route": "direct",
+      "error_code": null
+    }
+  ],
+  "phone_wall_minus_server_at_event_ms": [
+    2908,
+    2844,
+    2843,
+    2842,
+    3497,
+    2903,
+    2846,
+    2844,
+    2844,
+    2853,
+    2854,
+    2842,
+    2842,
+    2853,
+    2845,
+    2843,
+    2844,
+    2921
+  ]
+}

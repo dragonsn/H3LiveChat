@@ -1,0 +1,248 @@
+[
+  {
+    "id": "intro",
+    "group": "landscape",
+    "say": "Switch to Tifa.",
+    "prompt": "Switch to Tifa.",
+    "asr": "tifa",
+    "title": "Meet Tifa",
+    "expect": "Switch from the default character to Tifa and greet the caller in English.",
+    "language": "en",
+    "switch_role": true,
+    "criteria": [
+      "One English mic transcript with matching keywords and at most 20% word edits",
+      "Tifa guest identity in session, director, rendered segments and player",
+      "Ordered frames, correct aspect ratio and no playback interruption",
+      "Change guest ID via speech",
+      "English director decision and speech prompt"
+    ]
+  },
+  {
+    "id": "sky",
+    "group": "landscape",
+    "say": "As Tifa enter a side scrolling platform game and describe the floating islands in English.",
+    "prompt": "As Tifa enter a side scrolling platform game and describe the floating islands in English.",
+    "asr": "platform.*island",
+    "title": "Cloud runner",
+    "expect": "Start a side-scrolling game among floating islands with an English introduction.",
+    "language": "en",
+    "world": "sky|island|floating|cloud|platform",
+    "side": true,
+    "opening": true,
+    "criteria": [
+      "One English mic transcript with matching keywords and at most 20% word edits",
+      "Tifa guest identity in session, director, rendered segments and player",
+      "Ordered frames, correct aspect ratio and no playback interruption",
+      "New world, rules and camera matching sky|island|floating|cloud|platform",
+      "Compare first frame time with arrival of the final segment",
+      "English director decision and speech prompt"
+    ]
+  },
+  {
+    "id": "leap",
+    "group": "landscape",
+    "say": "As Tifa on the floating islands jump across the gap and shout here we go in English.",
+    "prompt": "As Tifa on the floating islands jump across the gap and shout here we go in English.",
+    "asr": "jump.*gap",
+    "title": "Leap across the gap",
+    "expect": "Jump across a gap in the same game while calling out in English.",
+    "language": "en",
+    "action": "jump|leap|vault|hop",
+    "criteria": [
+      "One English mic transcript with matching keywords and at most 20% word edits",
+      "Tifa guest identity in session, director, rendered segments and player",
+      "Ordered frames, correct aspect ratio and no playback interruption",
+      "Keep the same world and guest, require action cues matching jump|leap|vault|hop",
+      "English director decision and speech prompt"
+    ]
+  },
+  {
+    "id": "coin",
+    "group": "landscape",
+    "say": "As Tifa on the next island collect a gold coin and cheer in English.",
+    "prompt": "As Tifa on the next island collect a gold coin and cheer in English.",
+    "asr": "gold.*coin",
+    "title": "Find the gold coin",
+    "expect": "Reach for the gold coin and celebrate in English.",
+    "language": "en",
+    "action": "coin|collect|pick up",
+    "criteria": [
+      "One English mic transcript with matching keywords and at most 20% word edits",
+      "Tifa guest identity in session, director, rendered segments and player",
+      "Ordered frames, correct aspect ratio and no playback interruption",
+      "Keep the same world and guest, require action cues matching coin|collect|pick up",
+      "English director decision and speech prompt"
+    ]
+  },
+  {
+    "id": "duel",
+    "group": "landscape",
+    "say": "As Tifa enter a side view fighting game in a lava arena and challenge your rival in English.",
+    "prompt": "As Tifa enter a side view fighting game in a lava arena and challenge your rival in English.",
+    "asr": "fight.*lava",
+    "title": "The lava arena",
+    "expect": "Change to a side-view fighting game and challenge an opponent in English.",
+    "language": "en",
+    "world": "lava|volcan|fight|magma|arena",
+    "side": true,
+    "criteria": [
+      "One English mic transcript with matching keywords and at most 20% word edits",
+      "Tifa guest identity in session, director, rendered segments and player",
+      "Ordered frames, correct aspect ratio and no playback interruption",
+      "New world, rules and camera matching lava|volcan|fight|magma|arena",
+      "Compare first frame time with arrival of the final segment",
+      "English director decision and speech prompt"
+    ]
+  },
+  {
+    "id": "kick",
+    "group": "landscape",
+    "say": "As Tifa in the lava arena spin and kick your rival while shouting in English.",
+    "prompt": "As Tifa in the lava arena spin and kick your rival while shouting in English.",
+    "asr": "kick",
+    "title": "Spinning kick",
+    "expect": "Spin into a kick in the arena while calling out in English.",
+    "language": "en",
+    "action": "kick|spin",
+    "criteria": [
+      "One English mic transcript with matching keywords and at most 20% word edits",
+      "Tifa guest identity in session, director, rendered segments and player",
+      "Ordered frames, correct aspect ratio and no playback interruption",
+      "Keep the same world and guest, require action cues matching kick|spin",
+      "English director decision and speech prompt"
+    ]
+  },
+  {
+    "id": "ice",
+    "group": "landscape",
+    "say": "In the lava arena keep firing blue energy blasts and count to three in English.",
+    "prompt": "In the lava arena keep firing blue energy blasts and count to three in English.",
+    "asr": "energy.*blast",
+    "title": "Blue against red",
+    "expect": "Fire energy blasts and count aloud in the same arena.",
+    "language": "en",
+    "action": "energy|blast|blue",
+    "criteria": [
+      "One English mic transcript with matching keywords and at most 20% word edits",
+      "Tifa guest identity in session, director, rendered segments and player",
+      "Ordered frames, correct aspect ratio and no playback interruption",
+      "Keep the same world and guest, require action cues matching energy|blast|blue",
+      "English director decision and speech prompt"
+    ]
+  },
+  {
+    "id": "recast",
+    "group": "portrait",
+    "say": "Switch to Tifa Lockhart in silver armor and greet me in English.",
+    "prompt": "Switch to Tifa Lockhart in silver armor and greet me in English.",
+    "asr": "tifa",
+    "title": "A new frame",
+    "expect": "Reconnect in portrait with Tifa wearing silver armor, as in the reference clip.",
+    "language": "en",
+    "switch_role": true,
+    "criteria": [
+      "One English mic transcript with matching keywords and at most 20% word edits",
+      "Tifa guest identity in session, director, rendered segments and player",
+      "Ordered frames, correct aspect ratio and no playback interruption",
+      "Change guest ID via speech",
+      "English director decision and speech prompt"
+    ]
+  },
+  {
+    "id": "film",
+    "group": "portrait",
+    "say": "Enter the movie Orbital Dawn as Tifa on a space station and speak English.",
+    "prompt": "Enter the movie Orbital Dawn as Tifa on a space station and speak English.",
+    "asr": "movie.*(orbital|orbit).*station",
+    "title": "Orbital Dawn",
+    "expect": "Enter the original sci-fi film Orbital Dawn aboard a space station and speak English.",
+    "language": "en",
+    "world": "orbit|space|station|earth|sci.fi",
+    "opening": true,
+    "criteria": [
+      "One English mic transcript with matching keywords and at most 20% word edits",
+      "Tifa guest identity in session, director, rendered segments and player",
+      "Ordered frames, correct aspect ratio and no playback interruption",
+      "New world, rules and camera matching orbit|space|station|earth|sci.fi",
+      "Compare first frame time with arrival of the final segment",
+      "English director decision and speech prompt"
+    ]
+  },
+  {
+    "id": "window",
+    "group": "portrait",
+    "say": "On the space station point at Earth and say blue planet in English.",
+    "prompt": "On the space station point at Earth and say blue planet in English.",
+    "asr": "point.*earth",
+    "title": "The blue planet",
+    "expect": "Point at Earth and say blue planet in the same film.",
+    "language": "en",
+    "action": "point|gesture|extend|raise",
+    "criteria": [
+      "One English mic transcript with matching keywords and at most 20% word edits",
+      "Tifa guest identity in session, director, rendered segments and player",
+      "Ordered frames, correct aspect ratio and no playback interruption",
+      "Keep the same world and guest, require action cues matching point|gesture|extend|raise",
+      "English director decision and speech prompt"
+    ]
+  },
+  {
+    "id": "japan",
+    "group": "portrait",
+    "say": "As Tifa on the station look at the camera and say good morning in Japanese.",
+    "prompt": "As Tifa on the station look at the camera and say good morning in Japanese.",
+    "asr": "morning.*japanese",
+    "title": "Good morning • Japanese",
+    "expect": "Face the camera and greet the viewer in Japanese.",
+    "language": "ja",
+    "action": "camera|lens|look|face|gaze",
+    "meaning": "おはよう",
+    "subtitle": "Good morning.",
+    "criteria": [
+      "One English mic transcript with matching keywords and at most 20% word edits",
+      "Tifa guest identity in session, director, rendered segments and player",
+      "Ordered frames, correct aspect ratio and no playback interruption",
+      "Keep the same world and guest, require action cues matching camera|lens|look|face|gaze",
+      "Japanese prompt, visible Japanese caption, audio onset and independent Japanese speech transcript matching the greeting"
+    ]
+  },
+  {
+    "id": "thanks",
+    "group": "portrait",
+    "say": "On the space station bow to the camera and say thank you in Japanese.",
+    "prompt": "On the space station bow to the camera and say thank you in Japanese.",
+    "asr": "thank.*japanese",
+    "title": "Thank you • Japanese",
+    "expect": "Bow on the station and thank the viewer in Japanese.",
+    "language": "ja",
+    "action": "bow|bend|incline|dip",
+    "meaning": "ありがと|有難",
+    "subtitle": "Thank you.",
+    "criteria": [
+      "One English mic transcript with matching keywords and at most 20% word edits",
+      "Tifa guest identity in session, director, rendered segments and player",
+      "Ordered frames, correct aspect ratio and no playback interruption",
+      "Keep the same world and guest, require action cues matching bow|bend|incline|dip",
+      "Japanese prompt, visible Japanese caption, audio onset and independent Japanese speech transcript matching the greeting"
+    ]
+  },
+  {
+    "id": "home",
+    "group": "portrait",
+    "say": "As Tifa on the station wave to the camera and switch back to English to say goodbye.",
+    "prompt": "As Tifa on the station wave to the camera and switch back to English to say goodbye.",
+    "asr": "english.*goodbye",
+    "title": "Back to English",
+    "expect": "Return to English and wave to the viewer on the station.",
+    "language": "en",
+    "action": "wav|hand",
+    "restore_en": true,
+    "criteria": [
+      "One English mic transcript with matching keywords and at most 20% word edits",
+      "Tifa guest identity in session, director, rendered segments and player",
+      "Ordered frames, correct aspect ratio and no playback interruption",
+      "Keep the same world and guest, require action cues matching wav|hand",
+      "English director decision and speech prompt"
+    ]
+  }
+]

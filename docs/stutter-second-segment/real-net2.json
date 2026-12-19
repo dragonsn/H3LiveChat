@@ -1,0 +1,241 @@
+{
+  "chrome": "156.0.8078.35",
+  "trials": [
+    {
+      "build": "20261215-net2",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          999,
+          0
+        ],
+        [
+          2,
+          6036,
+          6
+        ],
+        [
+          2,
+          8385,
+          179
+        ],
+        [
+          3,
+          13857,
+          0
+        ],
+        [
+          4,
+          19733,
+          570
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          6036,
+          4964
+        ],
+        [
+          2,
+          13219,
+          4959
+        ],
+        [
+          3,
+          18870,
+          4959
+        ],
+        [
+          4,
+          24220,
+          4959
+        ]
+      ],
+      "stalled": [
+        [
+          2,
+          "playback stalled after append",
+          7720
+        ]
+      ],
+      "interruptions": [],
+      "error": [],
+      "queued": [],
+      "last": 4,
+      "mode": "hole",
+      "cursors": [
+        0
+      ],
+      "acks": [
+        1,
+        2,
+        2,
+        3,
+        4
+      ],
+      "position": [
+        6209.300000190735,
+        0.17966666666666686
+      ],
+      "removed": {
+        "offset": 4.958333333333333,
+        "ranges": [
+          [
+            0,
+            5.208332
+          ],
+          [
+            5.982333,
+            19.833343
+          ]
+        ]
+      },
+      "cut_at": null,
+      "requests": [
+        [
+          1,
+          "fmp4"
+        ],
+        [
+          2,
+          "fmp4"
+        ],
+        [
+          3,
+          "fmp4"
+        ],
+        [
+          4,
+          "fmp4"
+        ],
+        [
+          2,
+          "native"
+        ],
+        [
+          3,
+          "native"
+        ],
+        [
+          4,
+          "native"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [],
+      "resume_ms": 2176
+    },
+    {
+      "build": "20261215-net2",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          868,
+          0
+        ],
+        [
+          2,
+          5908,
+          6
+        ],
+        [
+          2,
+          8270,
+          179
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          5907,
+          4965
+        ],
+        [
+          2,
+          10060,
+          1928
+        ]
+      ],
+      "stalled": [
+        [
+          2,
+          "playback stalled after append",
+          7608
+        ]
+      ],
+      "interruptions": [
+        [
+          "connection_retry",
+          10060
+        ],
+        [
+          "connection_restored",
+          10982
+        ]
+      ],
+      "error": [],
+      "queued": [],
+      "last": 2,
+      "mode": "both",
+      "cursors": [
+        0,
+        8
+      ],
+      "acks": [
+        1,
+        2,
+        2
+      ],
+      "position": [
+        6080.199999809265,
+        0.17866666666666653
+      ],
+      "removed": {
+        "offset": 4.958333333333333,
+        "ranges": [
+          [
+            0,
+            5.208332
+          ],
+          [
+            5.982333,
+            19.833343
+          ]
+        ]
+      },
+      "cut_at": [
+        10059,
+        1.927175
+      ],
+      "requests": [
+        [
+          1,
+          "fmp4"
+        ],
+        [
+          2,
+          "fmp4"
+        ],
+        [
+          3,
+          "fmp4"
+        ],
+        [
+          4,
+          "fmp4"
+        ],
+        [
+          2,
+          "native"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": []
+    }
+  ],
+  "source": "closed-excerpt",
+  "after_append_throttle": true
+}

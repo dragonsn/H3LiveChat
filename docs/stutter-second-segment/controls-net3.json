@@ -1,0 +1,376 @@
+{
+  "chrome": "156.0.8078.35",
+  "trials": [
+    {
+      "build": "20261215-net3",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          1579,
+          0
+        ],
+        [
+          2,
+          6631,
+          0
+        ],
+        [
+          3,
+          11681,
+          0
+        ],
+        [
+          4,
+          16734,
+          570
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          6619,
+          4959
+        ],
+        [
+          2,
+          11670,
+          4959
+        ],
+        [
+          3,
+          16720,
+          4959
+        ],
+        [
+          4,
+          21219,
+          4959
+        ]
+      ],
+      "stalled": [],
+      "repairs": [],
+      "recovered": [
+        [
+          6631,
+          0
+        ]
+      ],
+      "interruptions": [
+        [
+          "speech_interrupted",
+          1060
+        ],
+        [
+          "connection_retry",
+          1060
+        ],
+        [
+          "speech_resumed",
+          1563
+        ],
+        [
+          "connection_restored",
+          1568
+        ]
+      ],
+      "error": [],
+      "queued": [],
+      "last": 4,
+      "mode": "loading",
+      "cursors": [
+        0,
+        8
+      ],
+      "acks": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "position": [
+        1058.3000001907349,
+        0.24784
+      ],
+      "removed": null,
+      "cut_at": null,
+      "requests": [
+        [
+          1,
+          "gop"
+        ],
+        [
+          2,
+          "native"
+        ],
+        [
+          3,
+          "native"
+        ],
+        [
+          4,
+          "native"
+        ],
+        [
+          1,
+          "native"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [
+        "connection_restored",
+        "connection_retry",
+        "input_submit",
+        "speech_interrupted",
+        "speech_resumed",
+        "speech_route"
+      ]
+    },
+    {
+      "build": "20261215-net3",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          944,
+          0
+        ],
+        [
+          2,
+          5983,
+          3
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          5983,
+          4961
+        ]
+      ],
+      "stalled": [],
+      "repairs": [],
+      "recovered": [],
+      "interruptions": [
+        [
+          "speech_interrupted",
+          6235
+        ],
+        [
+          "connection_retry",
+          6235
+        ]
+      ],
+      "error": [],
+      "queued": [],
+      "last": 2,
+      "mode": "hung",
+      "cursors": [
+        0
+      ],
+      "acks": [
+        1,
+        2
+      ],
+      "position": [
+        6233.5,
+        0.25346566666666703
+      ],
+      "removed": null,
+      "cut_at": null,
+      "requests": [
+        [
+          1,
+          "gop"
+        ],
+        [
+          2,
+          "gop"
+        ],
+        [
+          3,
+          "gop"
+        ],
+        [
+          4,
+          "gop"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [
+        "input_submit",
+        "speech_route"
+      ]
+    },
+    {
+      "build": "20261215-net3",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          946,
+          0
+        ],
+        [
+          2,
+          5987,
+          15
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          5987,
+          4973
+        ]
+      ],
+      "stalled": [],
+      "repairs": [],
+      "recovered": [],
+      "interruptions": [
+        [
+          "speech_interrupted",
+          6237
+        ],
+        [
+          "connection_retry",
+          6238
+        ],
+        [
+          "connection_restored",
+          6754
+        ]
+      ],
+      "error": [],
+      "queued": [],
+      "last": 0,
+      "mode": "stopped",
+      "cursors": [
+        0,
+        8
+      ],
+      "acks": [
+        1,
+        2
+      ],
+      "position": [
+        6236.10000038147,
+        0.264051666666667
+      ],
+      "removed": null,
+      "cut_at": null,
+      "requests": [
+        [
+          1,
+          "gop"
+        ],
+        [
+          2,
+          "gop"
+        ],
+        [
+          3,
+          "gop"
+        ],
+        [
+          4,
+          "gop"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [
+        "connection_restored",
+        "connection_retry",
+        "input_submit",
+        "speech_interrupted",
+        "speech_route"
+      ]
+    },
+    {
+      "build": "20261215-net3",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          942,
+          0
+        ],
+        [
+          2,
+          5982,
+          14
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          5982,
+          4972
+        ]
+      ],
+      "stalled": [],
+      "repairs": [],
+      "recovered": [],
+      "interruptions": [
+        [
+          "speech_interrupted",
+          6233
+        ],
+        [
+          "connection_retry",
+          6233
+        ],
+        [
+          "connection_restored",
+          6749
+        ]
+      ],
+      "error": [],
+      "queued": [],
+      "last": 0,
+      "mode": "stale",
+      "cursors": [
+        0,
+        8
+      ],
+      "acks": [
+        1,
+        2
+      ],
+      "position": [
+        6231.10000038147,
+        0.2634456666666667
+      ],
+      "removed": null,
+      "cut_at": null,
+      "requests": [
+        [
+          1,
+          "gop"
+        ],
+        [
+          2,
+          "gop"
+        ],
+        [
+          3,
+          "gop"
+        ],
+        [
+          4,
+          "gop"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [
+        "connection_restored",
+        "connection_retry",
+        "input_submit",
+        "speech_interrupted",
+        "speech_route"
+      ]
+    }
+  ],
+  "source": "closed-excerpt",
+  "after_append_throttle": false
+}

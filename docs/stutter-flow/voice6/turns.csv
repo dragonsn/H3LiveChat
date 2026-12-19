@@ -1,0 +1,4 @@
+﻿kind,id,parent,seed,steps,size,native,frames,fps,render_s,start_ms,ended_ms,gap_ms,dropped,revision,submit_ms,intent,feedback_ms,parse_s,lead_s,reserve_s,total_s,server_s,frame_ms,sound_ms,audio_onset_s,hold_ms
+speech,1,,1309595927,3,320x512,124,100,24,4.1222,13197.4,17366.6,20.2,0,1,7675.3,,,0.3011,7.234,0.0,4.3443,4.7436,5551.8,5651.9,0.13,0
+speech,2,,1623398418,4,320x512,124,124,24,5.7396,32086.1,37275.3,9.8,0,2,25375.4,,,0.6126,6.034,0.0,5.8962,6.5198,6734.3,6734.3,0.0,0
+speech,3,,1949407848,3,320x512,124,100,24,4.1033,49596.2,53765.4,20.5,0,3,44566.6,,,0.4818,6.951,0.0,4.2757,4.788,5059.1,5159.0,0.13,0

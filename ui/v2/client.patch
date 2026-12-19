@@ -1,0 +1,206 @@
+--- a/static/index.html
++++ b/static/index.html
+@@ -14,5 +14,5 @@
+     <option value="en-US" data-locale="en" data-command="Speak English with an American accent">美式英语</option>
+     <option value="ko" data-locale="ko" data-command="한국어로 말해 주세요">한국어</option>
+-  </select><span id="connection" role="status">未加入</span></header>
++  </select><span id="connection" role="status">文字对话</span></header>
+   <aside id="embeddedBrowserHint" hidden aria-label="浏览器建议" style="margin:8px 0;padding:10px 12px;border:1px solid #dcb66a;border-radius:10px;background:#fff7df;color:#553b16">
+     当前是<span id="embeddedBrowserName"></span>内置浏览器，通话可能卡顿。建议复制链接，用 Chrome 或 Safari 打开。
+@@ -28,5 +28,5 @@
+     <form method="dialog"><button autofocus>知道了</button></form>
+   </dialog>
+-  <form id="joinForm"><strong id="roleName">Albert Einstein · AI</strong><button id="join">加入通话</button><p id="joinHint">可直接在下方输入文字；麦克风需单独启用。</p></form>
++  <strong id="roleName">Albert Einstein · AI</strong>
+   
+   <section id="call">
+--- a/static/app.js
++++ b/static/app.js
+@@ -1,4 +1,4 @@
+-import {CharacterPlayer} from './player.js?v=20261219-smooth1';
+-import {ConnectionState} from './connection.js?v=20261215-close1';
++import {CharacterPlayer} from '/static/player.js?v=20261219-smooth1';
++import {ConnectionState} from '/static/connection.js?v=20261215-close1';
+ const {label,translate,setLanguage}=window.callUI;
+ const $=id=>document.getElementById(id);
+@@ -58,2 +58,6 @@
+ const player=new CharacterPlayer($('scene'),(type,d)=>{
++ // A segment can arrive several clips early. Only playback owns the caption.
++ if(type==='clip_start')window.callUI.showCaption(d.kind==='speech'?player.current:null);
++ if(type==='speech_end'||type==='speech_interrupted'||type==='player_revision'||
++    (type==='speech_gate'&&!d.blocked&&!player.current))window.callUI.showCaption(null);
+  if(ended)return;
+@@ -104,7 +108,6 @@
+  if(!grace&&!!player.disconnected!==serviceDown)player.setDisconnected(serviceDown);
+  if(player.interrupted||cutscene)$('stop').disabled=false;
+- label($('connection'),ended?'已挂断':serviceDown?'正在自动重连':s.microphone==='requesting'?'正在接入麦克风':active?(s.voice==='open'?'已加入':'文字可用 · 麦克风重连中'):'文字对话');
+- $('join').disabled=joining||active;
+- label($('join'),joining?'正在接入…':active?(s.voice==='open'?'已加入通话':'麦克风重连中'):'加入通话');
++ label($('connection'),ended?'已挂断':serviceDown?'正在自动重连':s.microphone==='requesting'?'正在接入麦克风':active?(s.voice==='open'?'麦克风已开':'麦克风重连中'):'文字对话');
++ renderMic();
+  if(notice){label($('error'),notice);mark('notice',{message:notice})}
+  else if(serviceDown)label($('error'),'连接暂时中断，正在自动恢复；文字已保留。');
+@@ -142,8 +141,9 @@
+  return true;
+ }
+-function closeVoice(){const old=ws;ws=null;voiceAck=-1;node?.port.postMessage({enabled:false,epoch:++voiceEpoch});if(old){old.onclose=old.onerror=old.onmessage=null;old.close()}}
++function closeVoice(){const old=ws;ws=null;voiceAck=-1;node?.port.postMessage({enabled:false,epoch:++voiceEpoch});if(old){old.cancelOpen?.();old.onclose=old.onerror=old.onmessage=null;old.close()}}
+ function closeEvents(){events?.close();events=null;connection.update({events:'closed'})}
+ function failConnection(channel){
+  if(ended)return;
++ if(capturing||recognitionPending)abandonRecognition();
+  if(channel!=='voice'){closeEvents();closeVoice();connection.update({voice:active?'connecting':'off'});capturing=false;clearWait();lock(false)}
+  else closeVoice();
+@@ -271,5 +271,5 @@
+  if(d.event==='generating'&&d.role==='continuation')startWait();
+  if(d.event==='reply_delta'){$('reply').textContent+=d.text;}
+- if(d.event==='transcript'){$('transcript').textContent=d.text;}
++ if(d.event==='transcript' && !recognitionPending){$('transcript').textContent=d.text;}
+  if(d.event==='error'){
+   if(cutscene)stop().catch(report);
+@@ -366,4 +366,16 @@
+  }
+  if(d.control==='ready')return;
++ if(typeof d.partial==='string'){
++  if(capturing && !gateBlocked && d.epoch===voiceEpoch && d.revision===revision)echoDictation(d.partial);
++  return;
++ }
++ if(d.phase==='capturing')echoDictation('');
++ if(d.phase==='transcribing')recognitionPending=true;
++ if(d.text && d.revision<revision){abandonRecognition();return}
++ if(d.error||d.ignored||d.control==='playback')abandonRecognition();
++ if(d.text && d.revision>=revision){
++  recognitionPending=false;
++  echoDictation(d.text,true);
++ }
+  if(d.ignored&&d.phase==='listening'){
+   clearWait();capturing=false;player.thinking=false;lock(false);
+@@ -393,7 +405,8 @@
+ async function openVoice(){
+  if(!active||ws?.readyState===WebSocket.OPEN)return;
+- closeVoice();connection.update({voice:'connecting'});const session=sid,socket=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/api/sessions/${session}/voice`);ws=socket;
++ closeVoice();connection.update({voice:'connecting'});const session=sid,socket=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/api/sessions/${session}/voice?dictation=1`);ws=socket;
+  await new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>{socket.close();reject(Error('麦克风连接超时，正在自动重连；文字对话可用。'))},8000);
++  socket.cancelOpen=()=>{clearTimeout(timer);resolve()};
+   socket.onopen=()=>{clearTimeout(timer);if(ws!==socket)return;connection.update({voice:'open'});syncBlocked(true);mark('ws_open',{session});resolve()};
+   socket.onmessage=e=>{if(ws===socket&&session===sid)voiceMessage(e)};
+@@ -429,8 +442,4 @@
+  }catch(e){audioMark('request_failed',{requested:type,error:e.name})}
+ }
+-function showMic(){
+- $('mute').setAttribute('aria-pressed',String(muted));
+- label($('mute'),muted?'麦克风已关':!active?'麦克风未接入':reopening?'正在开麦':mic?'麦克风已开':'麦克风暂停');
+-}
+ function stopCapture(){
+  ++captureTicket;reopening=false;
+@@ -452,9 +461,9 @@
+  mic=stream;
+  const track=stream.getAudioTracks()[0];
+- if(!track||track.readyState!=='live')throw Error('麦克风已断开，请重新加入通话。');
++ if(!track||track.readyState!=='live')throw deviceError({name:'NotFoundError'});
+  if(!active)observations.devices.push({kind:'microphone',permission:'granted',label:track.label,settings:track.getSettings()});
+  track.onended=()=>{
+   if(mic!==stream)return;
+-  audioMark('ended');releaseMic();report(Error('麦克风已断开，文字通话仍可继续；连接设备后点击加入通话。'));
++  audioMark('ended');releaseMic();report(deviceError({name:'NotFoundError'}));
+  };
+  source=input.createMediaStreamSource(stream);
+@@ -474,5 +483,5 @@
+   reopenCapture(ctx);
+  }
+- showMic();
++ renderMic();
+ }
+ async function reopenCapture(input){
+@@ -491,5 +500,5 @@
+  }catch(e){
+   if(ticket!==captureTicket)return;
+-  releaseMic();report(Error('麦克风未能恢复，请点“加入通话”重试。文字对话仍可用。'));
++  releaseMic();report(e);
+  }finally{clearTimeout(timer)}
+ }
+@@ -536,13 +545,16 @@
+ function deviceError(e){return Error(({NotAllowedError:'麦克风权限被拒绝，请在浏览器及系统设置中允许麦克风。',NotFoundError:'未找到麦克风，请连接录音设备。',NotReadableError:'麦克风被占用或系统无法读取，请检查设备。',OverconstrainedError:'录音设备不支持请求参数，请更换设备。'})[e.name]||'麦克风接入失败，请检查权限和设备；文字对话仍可使用。')}
+ async function releaseMic(){
++ ++micAttempt;joining=false;
+  active=false;capturing=false;closeVoice();stopCapture();
++ abandonRecognition();
+  if(playbackRequested)setSession('auto');
+  node?.disconnect();const closed=ctx?.close().catch(()=>{});ctx=null;node=null;
+  $('audioOptions').hidden=true;label($('audioNotice'),'');
+- connection.update({voice:'off',microphone:'off'});label($('mute'),'麦克风未接入');
++ connection.update({voice:'off',microphone:'off'});
+  await closed;
+ }
+ async function join(){
+  if(active||joining)return;const epoch=callEpoch;const restarting=resumeCall();joining=true;connection.update({microphone:'requesting'});
++ const attempt=++micAttempt;
+  // Renew immediately, before health checks and the microphone permission prompt.
+  notifyIdle(false,null,false);
+@@ -552,5 +564,5 @@
+   if(!InputAudioContext)throw Error('当前浏览器不支持麦克风音频处理，请使用文字对话。');
+   ctx=new InputAudioContext();ctx.resume().catch(()=>{});
+-  await restarting;await initialize();if(epoch!==callEpoch)return;await ensure();const health=await api('/api/health',undefined,'GET');if(epoch!==callEpoch)return;if(!health.microphone_enabled)throw Error('麦克风未启用，请先使用文字对话。');
++  await restarting;await initialize();if(attempt!==micAttempt)return;await ensure();const health=await api('/api/health',undefined,'GET');if(attempt!==micAttempt)return;if(!health.microphone_enabled)throw Error('麦克风未启用，请先使用文字对话。');
+   if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Error('当前连接无法访问麦克风，请使用安全连接；文字对话仍可使用。');
+   const input=ctx;
+@@ -572,11 +584,16 @@
+   source.connect(node);node.connect(ctx.destination);active=true;$('audioOptions').hidden=false;
+   connection.update({microphone:'ready'});
+-  const connected=await connection.connect();if(epoch!==callEpoch||!active)return;if(!connected)report(Error('麦克风连接未完成，正在自动重连；文字对话仍可使用。'));else{label($('error'),'');label($('joinHint'),'麦克风已接入，也可继续使用文字对话。')}
+-  phase('listening');
+- }catch(e){if(epoch!==callEpoch)return;await releaseMic();connection.update({microphone:'failed'});label($('joinHint'),chineseError(e)+' 文字对话仍可使用。','Mic unavailable. You can still type.','マイクなしで文字入力できます。','마이크 없이 채팅할 수 있습니다.');report(e)}
+- finally{joining=false;connection.update({})}
++  await connection.connect();
++  if(attempt!==micAttempt)return;
++  if(connection.state.voice!=='open' && !connection.running)await connection.connect();
++  if(attempt!==micAttempt)return;
++  if(connection.state.voice==='open')label($('error'),'');
++  if(!locked)phase('listening');
++ }catch(e){if(attempt!==micAttempt)return;releaseMic();connection.update({microphone:'failed'});report(e)}
++ finally{if(attempt===micAttempt){joining=false;connection.update({})}}
+ }
+ let stoppedRevision=-1;
+ function finishStop(){
++ if(recognitionPending || capturing)abandonRecognition();
+  if(stoppedRevision===revision)return;
+  stoppedRevision=revision;
+@@ -619,5 +636,4 @@
+  connection.update({status:'closed',events:'closed',voice:'off',service:'unknown'});
+  label($('phase'),reason==='server'?'通话已结束':'已挂断');
+- label($('joinHint'),'重新加入通话或发送文字即可继续。');
+  label($('error'),'');
+  mark('hangup',{reason});
+@@ -657,6 +673,4 @@
+  finally{e.target.value=window.callUI.code}
+ };
+-$('joinForm').onsubmit=e=>{e.preventDefault();join().catch(report)};
+-$('chat').onsubmit=async e=>{e.preventDefault();try{await submit($('input').value);$('input').value=''}catch(e){if(e.network)failConnection('http');report(e)}};
+ $('redraw').onclick=async()=>{
+  if(!sid||ended||redrawBusy||redrawQueued)return;
+@@ -679,5 +693,4 @@
+ };
+ $('stop').onclick=()=>stop().catch(report);$('hangup').onclick=()=>hangup().catch(report);
+-$('mute').onclick=()=>{muted=!muted;syncBlocked();if(!active)showMic()};
+ async function settings(){
+  changingSettings++;
+@@ -712,5 +725,5 @@
+   characters=await rawApi('/api/characters',undefined,'GET');const assets=await rawApi('/api/assets',undefined,'GET');
+   await player.setup(characters,assets);
+-  label($('joinHint'),'加入通话后可使用麦克风，也可直接在下方输入文字。');initialized=true;
++  initialized=true;
+  })();try{await initPromise}finally{initPromise=null}
+ }
+@@ -756,5 +769,5 @@
+     connection.state.status!=='online'||document.hidden||navigator.onLine===false)return false;
+  if(rolling())return true;
+- if(capturing||waiting||player.listen||$('input').value.trim())return false;
++ if(capturing||waiting||player.listen||(!active&&$('input').value.trim()))return false;
+  const finalSpeech=current.shot_version&&player.state==='speech'&&current.final_segment&&current.revision===revision;
+  return finalSpeech||(!locked&&!player.thinking&&player.state!=='speech');
+@@ -867,3 +880,4 @@
+ setInterval(prefetchIdle,250);
+ $('input').addEventListener('input',()=>idleInput());
++// INCLUDE_V2_MICROPHONE
+ connection.connect();

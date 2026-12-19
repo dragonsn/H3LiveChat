@@ -1,0 +1,398 @@
+{
+  "clips": [
+    {
+      "seq": 1,
+      "packets": 275,
+      "equal_payload_and_pts_dts": true,
+      "frames": 119,
+      "old_pieces": 20,
+      "old_non_key": 15,
+      "new_pieces": 5,
+      "new_non_key": 0,
+      "before_bytes": 343140,
+      "after_bytes": 339815,
+      "remux_ms": 3.33
+    },
+    {
+      "seq": 2,
+      "packets": 275,
+      "equal_payload_and_pts_dts": true,
+      "frames": 119,
+      "old_pieces": 20,
+      "old_non_key": 15,
+      "new_pieces": 5,
+      "new_non_key": 0,
+      "before_bytes": 345069,
+      "after_bytes": 341744,
+      "remux_ms": 3.45,
+      "old_video_ranges": [
+        {
+          "idr": true,
+          "frames": 6,
+          "start": 0.0,
+          "end": 0.25
+        },
+        {
+          "idr": false,
+          "frames": 6,
+          "start": 0.25,
+          "end": 0.583333
+        },
+        {
+          "idr": false,
+          "frames": 6,
+          "start": 0.416667,
+          "end": 0.833333
+        },
+        {
+          "idr": false,
+          "frames": 6,
+          "start": 0.708333,
+          "end": 1.0
+        },
+        {
+          "idr": true,
+          "frames": 6,
+          "start": 1.0,
+          "end": 1.375
+        },
+        {
+          "idr": false,
+          "frames": 6,
+          "start": 1.208333,
+          "end": 1.541667
+        },
+        {
+          "idr": false,
+          "frames": 6,
+          "start": 1.458333,
+          "end": 1.875
+        },
+        {
+          "idr": false,
+          "frames": 6,
+          "start": 1.708333,
+          "end": 2.0
+        },
+        {
+          "idr": true,
+          "frames": 6,
+          "start": 2.0,
+          "end": 2.375
+        },
+        {
+          "idr": false,
+          "frames": 6,
+          "start": 2.208333,
+          "end": 2.583333
+        },
+        {
+          "idr": false,
+          "frames": 6,
+          "start": 2.416667,
+          "end": 2.791667
+        },
+        {
+          "idr": false,
+          "frames": 6,
+          "start": 2.708333,
+          "end": 3.0
+        },
+        {
+          "idr": true,
+          "frames": 6,
+          "start": 3.0,
+          "end": 3.375
+        },
+        {
+          "idr": false,
+          "frames": 6,
+          "start": 3.208333,
+          "end": 3.5
+        },
+        {
+          "idr": false,
+          "frames": 6,
+          "start": 3.5,
+          "end": 3.833333
+        },
+        {
+          "idr": false,
+          "frames": 6,
+          "start": 3.666667,
+          "end": 4.0
+        },
+        {
+          "idr": true,
+          "frames": 6,
+          "start": 4.0,
+          "end": 4.375
+        },
+        {
+          "idr": false,
+          "frames": 6,
+          "start": 4.208333,
+          "end": 4.541667
+        },
+        {
+          "idr": false,
+          "frames": 6,
+          "start": 4.458333,
+          "end": 4.875
+        },
+        {
+          "idr": false,
+          "frames": 5,
+          "start": 4.708333,
+          "end": 4.958333
+        }
+      ],
+      "new_video_ranges": [
+        {
+          "idr": true,
+          "frames": 24,
+          "start": 0.0,
+          "end": 1.0
+        },
+        {
+          "idr": true,
+          "frames": 24,
+          "start": 1.0,
+          "end": 2.0
+        },
+        {
+          "idr": true,
+          "frames": 24,
+          "start": 2.0,
+          "end": 3.0
+        },
+        {
+          "idr": true,
+          "frames": 24,
+          "start": 3.0,
+          "end": 4.0
+        },
+        {
+          "idr": true,
+          "frames": 23,
+          "start": 4.0,
+          "end": 4.958333
+        }
+      ]
+    },
+    {
+      "seq": 3,
+      "packets": 275,
+      "equal_payload_and_pts_dts": true,
+      "frames": 119,
+      "old_pieces": 20,
+      "old_non_key": 15,
+      "new_pieces": 5,
+      "new_non_key": 0,
+      "before_bytes": 347349,
+      "after_bytes": 344024,
+      "remux_ms": 3.53
+    },
+    {
+      "seq": 4,
+      "packets": 275,
+      "equal_payload_and_pts_dts": true,
+      "frames": 119,
+      "old_pieces": 20,
+      "old_non_key": 15,
+      "new_pieces": 5,
+      "new_non_key": 0,
+      "before_bytes": 341171,
+      "after_bytes": 337846,
+      "remux_ms": 3.28
+    },
+    {
+      "seq": 5,
+      "packets": 236,
+      "equal_payload_and_pts_dts": true,
+      "frames": 102,
+      "old_pieces": 17,
+      "old_non_key": 12,
+      "new_pieces": 5,
+      "new_non_key": 0,
+      "before_bytes": 305738,
+      "after_bytes": 302979,
+      "remux_ms": 3.18
+    },
+    {
+      "seq": 6,
+      "packets": 275,
+      "equal_payload_and_pts_dts": true,
+      "frames": 119,
+      "old_pieces": 20,
+      "old_non_key": 15,
+      "new_pieces": 5,
+      "new_non_key": 0,
+      "before_bytes": 346712,
+      "after_bytes": 343387,
+      "remux_ms": 3.14
+    },
+    {
+      "seq": 7,
+      "packets": 275,
+      "equal_payload_and_pts_dts": true,
+      "frames": 119,
+      "old_pieces": 20,
+      "old_non_key": 15,
+      "new_pieces": 5,
+      "new_non_key": 0,
+      "before_bytes": 344021,
+      "after_bytes": 340696,
+      "remux_ms": 3.66
+    },
+    {
+      "seq": 8,
+      "packets": 275,
+      "equal_payload_and_pts_dts": true,
+      "frames": 119,
+      "old_pieces": 20,
+      "old_non_key": 15,
+      "new_pieces": 5,
+      "new_non_key": 0,
+      "before_bytes": 339456,
+      "after_bytes": 336131,
+      "remux_ms": 3.46
+    },
+    {
+      "seq": 9,
+      "packets": 275,
+      "equal_payload_and_pts_dts": true,
+      "frames": 119,
+      "old_pieces": 20,
+      "old_non_key": 15,
+      "new_pieces": 5,
+      "new_non_key": 0,
+      "before_bytes": 345157,
+      "after_bytes": 341832,
+      "remux_ms": 3.22
+    },
+    {
+      "seq": 10,
+      "packets": 275,
+      "equal_payload_and_pts_dts": true,
+      "frames": 119,
+      "old_pieces": 20,
+      "old_non_key": 15,
+      "new_pieces": 5,
+      "new_non_key": 0,
+      "before_bytes": 327921,
+      "after_bytes": 324596,
+      "remux_ms": 2.9
+    },
+    {
+      "seq": 11,
+      "packets": 275,
+      "equal_payload_and_pts_dts": true,
+      "frames": 119,
+      "old_pieces": 20,
+      "old_non_key": 15,
+      "new_pieces": 5,
+      "new_non_key": 0,
+      "before_bytes": 329269,
+      "after_bytes": 325944,
+      "remux_ms": 2.74
+    },
+    {
+      "seq": 12,
+      "packets": 275,
+      "equal_payload_and_pts_dts": true,
+      "frames": 119,
+      "old_pieces": 20,
+      "old_non_key": 15,
+      "new_pieces": 5,
+      "new_non_key": 0,
+      "before_bytes": 332217,
+      "after_bytes": 328892,
+      "remux_ms": 2.91
+    },
+    {
+      "seq": 13,
+      "packets": 275,
+      "equal_payload_and_pts_dts": true,
+      "frames": 119,
+      "old_pieces": 20,
+      "old_non_key": 15,
+      "new_pieces": 5,
+      "new_non_key": 0,
+      "before_bytes": 334190,
+      "after_bytes": 330865,
+      "remux_ms": 2.8
+    },
+    {
+      "seq": 14,
+      "packets": 236,
+      "equal_payload_and_pts_dts": true,
+      "frames": 102,
+      "old_pieces": 17,
+      "old_non_key": 12,
+      "new_pieces": 5,
+      "new_non_key": 0,
+      "before_bytes": 300973,
+      "after_bytes": 298214,
+      "remux_ms": 2.83
+    },
+    {
+      "seq": 15,
+      "packets": 275,
+      "equal_payload_and_pts_dts": true,
+      "frames": 119,
+      "old_pieces": 20,
+      "old_non_key": 15,
+      "new_pieces": 5,
+      "new_non_key": 0,
+      "before_bytes": 333553,
+      "after_bytes": 330228,
+      "remux_ms": 2.88
+    },
+    {
+      "seq": 16,
+      "packets": 275,
+      "equal_payload_and_pts_dts": true,
+      "frames": 119,
+      "old_pieces": 20,
+      "old_non_key": 15,
+      "new_pieces": 5,
+      "new_non_key": 0,
+      "before_bytes": 331960,
+      "after_bytes": 328635,
+      "remux_ms": 3.21
+    },
+    {
+      "seq": 17,
+      "packets": 275,
+      "equal_payload_and_pts_dts": true,
+      "frames": 119,
+      "old_pieces": 20,
+      "old_non_key": 15,
+      "new_pieces": 5,
+      "new_non_key": 0,
+      "before_bytes": 328100,
+      "after_bytes": 324775,
+      "remux_ms": 2.76
+    },
+    {
+      "seq": 18,
+      "packets": 275,
+      "equal_payload_and_pts_dts": true,
+      "frames": 119,
+      "old_pieces": 20,
+      "old_non_key": 15,
+      "new_pieces": 5,
+      "new_non_key": 0,
+      "before_bytes": 329670,
+      "after_bytes": 326345,
+      "remux_ms": 3.03
+    }
+  ],
+  "api": {
+    "legacy": true,
+    "keyframes": true,
+    "range": 206,
+    "obsolete": 409
+  }
+}

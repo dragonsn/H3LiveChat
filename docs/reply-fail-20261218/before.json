@@ -1,0 +1,254 @@
+[
+  {
+    "revision": 367,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": 6040,
+        "completion_tokens": 164,
+        "input_sha256": "bb0ea9f585a2d09b8bb93a5a207de0ce48b46b130cd8702d4874a06bac7f9ff6",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6223,
+        "completion_tokens": 164,
+        "input_sha256": "be70e61f3d707e8432094bd8f0a29e9e04a5c30c99bb0e321afa82be88d8696e",
+        "repair": "Regenerate the JSON. Correct this error: Visual instruction must be plain English",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "error": "ValueError('Visual instruction must be plain English')"
+  },
+  {
+    "revision": 338,
+    "message": "你和机器人持续战斗",
+    "calls": [
+      {
+        "prompt_tokens": 6059,
+        "completion_tokens": 177,
+        "input_sha256": "e5e6b66315c2e504b82644cfa6bf8242029d9f738ea7c00ae7db56e283e42422",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":[\"它又站起来了，别停火！\",\"我绕到车后，引它过来！\",\"趁现在，打它的关节！\"],\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续与终结者交火\",\"action\":\"玩家在湿滑街道上边后退边举枪射击，侧身绕向废弃警车作掩体，枪口始终对准前方逼近的金属机器人，脚下溅起雨水。\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6255,
+        "completion_tokens": 177,
+        "input_sha256": "5ac175956e8296ed12aabab96a2c2631cabedc13e081fbdd6684dbd8e11cd03d",
+        "repair": "Regenerate the JSON. Correct this error: Visual instruction must be plain English",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":[\"它又站起来了，别停火！\",\"我绕到车后，引它过来！\",\"趁现在，打它的关节！\"],\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续与终结者交火\",\"action\":\"玩家在湿滑街道上边后退边举枪射击，侧身绕向废弃警车作掩体，枪口始终对准前方逼近的金属机器人，脚下溅起雨水。\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "error": "ValueError('Visual instruction must be plain English')"
+  },
+  {
+    "revision": 368,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": 6040,
+        "completion_tokens": 164,
+        "input_sha256": "bb0ea9f585a2d09b8bb93a5a207de0ce48b46b130cd8702d4874a06bac7f9ff6",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6223,
+        "completion_tokens": 164,
+        "input_sha256": "be70e61f3d707e8432094bd8f0a29e9e04a5c30c99bb0e321afa82be88d8696e",
+        "repair": "Regenerate the JSON. Correct this error: Visual instruction must be plain English",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "error": "ValueError('Visual instruction must be plain English')"
+  },
+  {
+    "revision": 367,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": 6040,
+        "completion_tokens": 164,
+        "input_sha256": "bb0ea9f585a2d09b8bb93a5a207de0ce48b46b130cd8702d4874a06bac7f9ff6",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6223,
+        "completion_tokens": 164,
+        "input_sha256": "be70e61f3d707e8432094bd8f0a29e9e04a5c30c99bb0e321afa82be88d8696e",
+        "repair": "Regenerate the JSON. Correct this error: Visual instruction must be plain English",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "error": "ValueError('Visual instruction must be plain English')"
+  },
+  {
+    "revision": 338,
+    "message": "你和机器人持续战斗",
+    "calls": [
+      {
+        "prompt_tokens": 6059,
+        "completion_tokens": 181,
+        "input_sha256": "e5e6b66315c2e504b82644cfa6bf8242029d9f738ea7c00ae7db56e283e42422",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":[\"它又站起来了，别停火！\",\"我绕到车后，引它过来！\",\"趁现在，打它的关节！\"],\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续战斗\",\"action\":\"The player keeps moving in a low crouch around the wrecked police car, firing the shotgun at the chrome endoskeleton, then ducks behind cover and pops up to fire again, full body visible and feet on the wet street.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6259,
+        "completion_tokens": 181,
+        "input_sha256": "743404467203d9e941a78cf75248d3fdaf8e167db9735c2bcd75b1992818ec31",
+        "repair": "Regenerate the JSON. Correct this error: Visual instruction must be plain English",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":[\"它又站起来了，别停火！\",\"我绕到车后，引它过来！\",\"趁现在，打它的关节！\"],\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续战斗\",\"action\":\"The player keeps moving in a low crouch around the wrecked police car, firing the shotgun at the chrome endoskeleton, then ducks behind cover and pops up to fire again, full body visible and feet on the wet street.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "error": "ValueError('Visual instruction must be plain English')"
+  },
+  {
+    "revision": 368,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": 6040,
+        "completion_tokens": 151,
+        "input_sha256": "bb0ea9f585a2d09b8bb93a5a207de0ce48b46b130cd8702d4874a06bac7f9ff6",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风与剑，随我一同落下。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands full-body on the cliff, both hands gripping the long steel sword, repeatedly sweeping it in wide arcs as wind and golden light burst outward toward the Hilichurl.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6210,
+        "completion_tokens": 151,
+        "input_sha256": "7639758fd8db82da61846a9d41813fdd53e8ae406d784d70b794f77a8b21c4b8",
+        "repair": "Regenerate the JSON. Correct this error: Visual instruction must be plain English",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风与剑，随我一同落下。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands full-body on the cliff, both hands gripping the long steel sword, repeatedly sweeping it in wide arcs as wind and golden light burst outward toward the Hilichurl.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "error": "ValueError('Visual instruction must be plain English')"
+  },
+  {
+    "revision": 367,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": 6040,
+        "completion_tokens": 155,
+        "input_sha256": "bb0ea9f585a2d09b8bb93a5a207de0ce48b46b130cd8702d4874a06bac7f9ff6",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands with feet planted, both hands gripping the long steel sword as she swings it in a wide continuous arc, sending repeated bursts of wind and lightning forward while her body turns with each strike.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6214,
+        "completion_tokens": 155,
+        "input_sha256": "6f1cb7bb635014549f78d755d4d7804aed23ef26b720f7025a87dab3dafdd9a0",
+        "repair": "Regenerate the JSON. Correct this error: Visual instruction must be plain English",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands with feet planted, both hands gripping the long steel sword as she swings it in a wide continuous arc, sending repeated bursts of wind and lightning forward while her body turns with each strike.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "error": "ValueError('Visual instruction must be plain English')"
+  },
+  {
+    "revision": 338,
+    "message": "你和机器人持续战斗",
+    "calls": [
+      {
+        "prompt_tokens": 6059,
+        "completion_tokens": 199,
+        "input_sha256": "e5e6b66315c2e504b82644cfa6bf8242029d9f738ea7c00ae7db56e283e42422",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":[\"它又冲过来了，先躲到车后面！\",\"趁它转身，我瞄准它的关节。\",\"这一枪打中了，可它还没倒下。\",\"别停，继续压制它，别让它靠近！\"],\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续与终结者交火\",\"action\":\"玩家在湿滑街道上边后退边举枪射击，利用报废警车作掩体，侧身探头瞄准机器人的腿部关节，开火后迅速缩回，反复换位并保持双脚可见。\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6277,
+        "completion_tokens": 199,
+        "input_sha256": "854efc7ff6230ab65b6c5b457afacb4cf5778954487a4c138097279af19b0a6b",
+        "repair": "Regenerate the JSON. Correct this error: Visual instruction must be plain English",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":[\"它又冲过来了，先躲到车后面！\",\"趁它转身，我瞄准它的关节。\",\"这一枪打中了，可它还没倒下。\",\"别停，继续压制它，别让它靠近！\"],\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续与终结者交火\",\"action\":\"玩家在湿滑街道上边后退边举枪射击，利用报废警车作掩体，侧身探头瞄准机器人的腿部关节，开火后迅速缩回，反复换位并保持双脚可见。\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "error": "ValueError('Visual instruction must be plain English')"
+  },
+  {
+    "revision": 368,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": 6040,
+        "completion_tokens": 200,
+        "input_sha256": "bb0ea9f585a2d09b8bb93a5a207de0ce48b46b130cd8702d4874a06bac7f9ff6",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风与剑，都听我号令。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player plants both armored boots on the cliff, raises the long steel sword overhead with both hands, then sweeps it in a wide arc again and again, each swing sending a crescent of wind and golden light forward while her body turns with the follow-through.\",\"camera\":\"The camera stays behind the visible player at full-body scale, tracking her turns and the sweeping sword arcs while keeping the cliff and the Hilichurl in frame.\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6259,
+        "completion_tokens": 200,
+        "input_sha256": "7377321360b9cd4f92c5e9cf61b80cd4ae04d956cbb1eda85a018b54cfe2057b",
+        "repair": "Regenerate the JSON. Correct this error: Visual instruction must be plain English",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风与剑，都听我号令。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player plants both armored boots on the cliff, raises the long steel sword overhead with both hands, then sweeps it in a wide arc again and again, each swing sending a crescent of wind and golden light forward while her body turns with the follow-through.\",\"camera\":\"The camera stays behind the visible player at full-body scale, tracking her turns and the sweeping sword arcs while keeping the cliff and the Hilichurl in frame.\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "error": "ValueError('Visual instruction must be plain English')"
+  },
+  {
+    "revision": 367,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": 6040,
+        "completion_tokens": 164,
+        "input_sha256": "bb0ea9f585a2d09b8bb93a5a207de0ce48b46b130cd8702d4874a06bac7f9ff6",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6223,
+        "completion_tokens": 164,
+        "input_sha256": "be70e61f3d707e8432094bd8f0a29e9e04a5c30c99bb0e321afa82be88d8696e",
+        "repair": "Regenerate the JSON. Correct this error: Visual instruction must be plain English",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "error": "ValueError('Visual instruction must be plain English')"
+  },
+  {
+    "revision": 338,
+    "message": "你和机器人持续战斗",
+    "calls": [
+      {
+        "prompt_tokens": 6059,
+        "completion_tokens": 173,
+        "input_sha256": "e5e6b66315c2e504b82644cfa6bf8242029d9f738ea7c00ae7db56e283e42422",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":[\"它又站起来了，别停火！\",\"我绕到车后，引它转身！\",\"趁现在，打它的关节！\"],\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续与终结者交战\",\"action\":\"The player keeps low behind the wrecked police car, fires the shotgun at the chrome endoskeleton, then sidesteps around the car to draw its turn while firing again.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6251,
+        "completion_tokens": 173,
+        "input_sha256": "2dfa470ae07d45bdd66ba42e2a5fdd2722cbe42ce2e338524b356a84d2b49a2e",
+        "repair": "Regenerate the JSON. Correct this error: Visual instruction must be plain English",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":[\"它又站起来了，别停火！\",\"我绕到车后，引它转身！\",\"趁现在，打它的关节！\"],\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续与终结者交战\",\"action\":\"The player keeps low behind the wrecked police car, fires the shotgun at the chrome endoskeleton, then sidesteps around the car to draw its turn while firing again.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "error": "ValueError('Visual instruction must be plain English')"
+  },
+  {
+    "revision": 368,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": 6040,
+        "completion_tokens": 164,
+        "input_sha256": "bb0ea9f585a2d09b8bb93a5a207de0ce48b46b130cd8702d4874a06bac7f9ff6",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6223,
+        "completion_tokens": 164,
+        "input_sha256": "be70e61f3d707e8432094bd8f0a29e9e04a5c30c99bb0e321afa82be88d8696e",
+        "repair": "Regenerate the JSON. Correct this error: Visual instruction must be plain English",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "error": "ValueError('Visual instruction must be plain English')"
+  }
+]

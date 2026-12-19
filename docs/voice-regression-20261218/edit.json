@@ -1,0 +1,392 @@
+[
+  {
+    "key": "intro",
+    "group": "portrait",
+    "start": 64.17569999999999,
+    "length": 3.0,
+    "title": "",
+    "line": "H3 Live Chat",
+    "at": 0
+  },
+  {
+    "key": "listen",
+    "group": "base",
+    "start": 20.028637499809268,
+    "length": 3.8,
+    "title": "Speak into the mic",
+    "line": "Say hello to me in English.",
+    "at": 3.0,
+    "cue": "hello",
+    "speech": [
+      {
+        "start": 0.09,
+        "end": 2.0310625,
+        "text": "Say hello to me in English."
+      }
+    ]
+  },
+  {
+    "key": "hello",
+    "group": "base",
+    "start": 29.3653,
+    "length": 10.24,
+    "title": "Meet your AI character",
+    "line": "Watch the reply as it happens.",
+    "at": 6.8,
+    "speech": [
+      {
+        "start": 0.05000000000000071,
+        "end": 5.234000000000001,
+        "text": "Hello there! Curiosity is the"
+      },
+      {
+        "start": 5.2169706666666675,
+        "end": 10.176970666666667,
+        "text": "best way to begin any conversation."
+      }
+    ],
+    "original": [
+      "hello-1.wav",
+      "hello-2.wav"
+    ]
+  },
+  {
+    "key": "ask",
+    "group": "base",
+    "start": 50.631099999999996,
+    "length": 3.6,
+    "title": "Live captions",
+    "line": "Turn captions on or off mid-sentence.",
+    "at": 17.04
+  },
+  {
+    "key": "history",
+    "group": "base",
+    "start": 66.47349999999999,
+    "length": 2.36,
+    "title": "Recent conversations",
+    "line": "Review your last two exchanges.",
+    "at": 20.64
+  },
+  {
+    "key": "stop",
+    "group": "base",
+    "start": 80.27280000019074,
+    "length": 2.16,
+    "title": "Stop playback",
+    "line": "Tap Stop to cut a reply short.",
+    "at": 23.0
+  },
+  {
+    "key": "vertical",
+    "group": "base",
+    "start": 88.06019999980926,
+    "length": 2.28,
+    "title": "Portrait mode",
+    "line": "Choose a taller frame in Settings.",
+    "at": 25.16
+  },
+  {
+    "key": "cast",
+    "group": "portrait",
+    "start": 30.243599999999997,
+    "length": 4.04,
+    "title": "Switch characters",
+    "line": "Switch to the archived character.",
+    "at": 27.44,
+    "cue": "cast",
+    "speech": [
+      {
+        "start": 0.09,
+        "end": 1.8204583333333333,
+        "text": "Switch to the archived character."
+      }
+    ]
+  },
+  {
+    "key": "return",
+    "group": "portrait",
+    "start": 45.543000000000006,
+    "length": 3.72,
+    "title": "Bring Einstein back",
+    "line": "Switch back to Albert Einstein.",
+    "at": 31.48,
+    "cue": "return",
+    "speech": [
+      {
+        "start": 0.09,
+        "end": 2.2601666666666667,
+        "text": "Switch back to Albert Einstein."
+      }
+    ]
+  },
+  {
+    "key": "scene",
+    "group": "portrait",
+    "start": 63.225699999999996,
+    "length": 4.24,
+    "title": "Change the setting",
+    "line": "Change the background to a beach at sunset.",
+    "at": 35.2,
+    "cue": "scene",
+    "speech": [
+      {
+        "start": 0.09,
+        "end": 2.7565833333333334,
+        "text": "Change the background to a beach at sunset."
+      }
+    ]
+  },
+  {
+    "key": "outfit",
+    "group": "portrait",
+    "start": 80.6383,
+    "length": 3.84,
+    "title": "Try a new outfit",
+    "line": "Put on a bright red jacket.",
+    "at": 39.44,
+    "cue": "outfit",
+    "speech": [
+      {
+        "start": 0.09,
+        "end": 1.8277708333333333,
+        "text": "Put on a bright red jacket."
+      }
+    ]
+  },
+  {
+    "key": "anime",
+    "group": "portrait",
+    "start": 98.55760000000001,
+    "length": 4.12,
+    "title": "Change the art style",
+    "line": "Make it look like an anime.",
+    "at": 43.28,
+    "cue": "anime",
+    "speech": [
+      {
+        "start": 0.09,
+        "end": 1.7737916666666667,
+        "text": "Make it look like an anime."
+      }
+    ]
+  },
+  {
+    "key": "sing-in",
+    "group": "portrait",
+    "start": 106.87060000038147,
+    "length": 4.56,
+    "title": "Request a song",
+    "line": "Please sing the words, “Stars dance above the sea.”",
+    "at": 47.4,
+    "cue": "sing",
+    "speech": [
+      {
+        "start": 0.09,
+        "end": 3.419,
+        "text": "Please sing the words, “Stars dance above the sea.”"
+      }
+    ]
+  },
+  {
+    "key": "sing",
+    "group": "portrait",
+    "start": 117.5901,
+    "length": 4.28,
+    "title": "Hear it sung",
+    "line": "Stars dance above the sea.",
+    "at": 51.96,
+    "speech": [
+      {
+        "start": 0.017999999999997157,
+        "end": 4.209999999999997,
+        "text": "Stars dance above the sea."
+      }
+    ],
+    "original": [
+      "sing-6.wav"
+    ]
+  },
+  {
+    "key": "long",
+    "group": "portrait",
+    "start": 136.88939999999997,
+    "length": 15.8,
+    "title": "Tell a story",
+    "line": "Follow one story across several clips.",
+    "at": 56.24,
+    "speech": [
+      {
+        "start": 0.031333000000011366,
+        "end": 4.991333000000012,
+        "text": "A small star slipped from the sky one evening."
+      },
+      {
+        "start": 5.270800333333367,
+        "end": 10.230800333333367,
+        "text": "It sank into the sea and glowed beneath the waves."
+      },
+      {
+        "start": 10.736644666666692,
+        "end": 15.696644666666693,
+        "text": "The ocean kept it warm, and the fish called it home."
+      }
+    ],
+    "original": [
+      "long-7.wav",
+      "long-8.wav",
+      "long-9.wav"
+    ]
+  },
+  {
+    "key": "horizontal",
+    "group": "portrait",
+    "start": 153.62019999980924,
+    "length": 2.32,
+    "title": "Switch to landscape",
+    "line": "Choose the wider frame in Settings.",
+    "at": 72.04
+  },
+  {
+    "key": "city",
+    "group": "landscape",
+    "start": 48.618900000000004,
+    "length": 5.0,
+    "title": "Enter the game",
+    "line": "A neon city comes to life.",
+    "at": 74.36,
+    "speech": [
+      {
+        "start": 0.04999999999999716,
+        "end": 5.0,
+        "text": "Well, this city certainly bends the light."
+      }
+    ],
+    "original": [
+      "city-1.wav"
+    ]
+  },
+  {
+    "key": "streets",
+    "group": "landscape",
+    "start": 53.6354,
+    "length": 4.96,
+    "title": "Explore the city",
+    "line": "The next scene renders as you watch.",
+    "at": 79.36,
+    "speech": [
+      {
+        "start": 0,
+        "end": 4.947666333333333,
+        "text": "A moving frame changes what we see."
+      }
+    ],
+    "original": [
+      "city-2.wav"
+    ]
+  },
+  {
+    "key": "sit",
+    "group": "landscape",
+    "start": 95.5338,
+    "length": 4.52,
+    "title": "Take a seat",
+    "line": "Sit down on that bench and stay seated.",
+    "at": 84.32,
+    "cue": "sit",
+    "speech": [
+      {
+        "start": 0.09,
+        "end": 2.5319583333333333,
+        "text": "Sit down on that bench and stay seated."
+      }
+    ]
+  },
+  {
+    "key": "stand",
+    "group": "landscape",
+    "start": 120.5827,
+    "length": 3.84,
+    "title": "Back on the street",
+    "line": "Now stand up, please.",
+    "at": 88.84,
+    "cue": "stand",
+    "speech": [
+      {
+        "start": 0.09,
+        "end": 2.2824375,
+        "text": "Now stand up, please."
+      }
+    ]
+  },
+  {
+    "key": "prop",
+    "group": "landscape",
+    "start": 139.9986,
+    "length": 4.6,
+    "title": "Pick up a prop",
+    "line": "Take out a water pistol and hold it up.",
+    "at": 92.68,
+    "cue": "prop",
+    "speech": [
+      {
+        "start": 0.09,
+        "end": 2.5023125,
+        "text": "Take out a water pistol and hold it up."
+      }
+    ]
+  },
+  {
+    "key": "arena",
+    "group": "landscape",
+    "start": 162.08110000000002,
+    "length": 5.52,
+    "title": "Step into the ring",
+    "line": "Switch to a side-view arcade fighting game on a rooftop.",
+    "at": 97.28,
+    "cue": "arena",
+    "speech": [
+      {
+        "start": 0.09,
+        "end": 3.5540208333333334,
+        "text": "Switch to a side-view arcade fighting game on a rooftop."
+      }
+    ]
+  },
+  {
+    "key": "power",
+    "group": "landscape",
+    "start": 180.6636,
+    "length": 5.44,
+    "title": "Keep the action going",
+    "line": "Keep firing blue energy blasts.",
+    "at": 102.8,
+    "cue": "power",
+    "speech": [
+      {
+        "start": 0.09,
+        "end": 2.523041666666667,
+        "text": "Keep firing blue energy blasts."
+      }
+    ]
+  },
+  {
+    "key": "wave",
+    "group": "back",
+    "start": 31.160400000000006,
+    "length": 5.32,
+    "title": "Back to portrait",
+    "line": "Wave goodbye.",
+    "at": 108.24,
+    "speech": [
+      {
+        "start": 0.0679999999999983,
+        "end": 5.251999999999999,
+        "text": "Goodbye, and keep asking questions."
+      }
+    ],
+    "original": [
+      "wave-1.wav"
+    ]
+  }
+]

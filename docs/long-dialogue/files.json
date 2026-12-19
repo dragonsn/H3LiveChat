@@ -1,0 +1,7 @@
+{
+  "app\\conversation.py": "0d6acc788c13ad23d574c4ac83bdd57c0382c499e4067d463337a395d540a557",
+  "app\\dialogue.py": "5e31f509e973873540814039af780a1d6607151a50d3427cf978223e9b9c5962",
+  "app\\native_worker.py": "d7fdafbe5bac9323299695dee7a8a262fb9ec9a1677cdb4f343fca063cf44810",
+  "app\\playout.py": "a1877cad2ba93a328b3de0b252da894c643f8c3cc0f61ff172ae904e65798e94",
+  "app\\server.py": "9629a9a7316f65ed41d090f0c723b9ef2bbe0e2fad0248a9f37dd625e693253d"
+}

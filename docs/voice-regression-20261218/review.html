@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en-US"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>H3 Live Chat · Voice review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08121c;color:#eef6ff;font:16px/1.6 "Segoe UI",sans-serif}
+main{max-width:1250px;margin:auto;padding:2vw}header,.nav{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+h1{margin:0;font-size:1.65rem}h2{font-size:1.28rem;line-height:1.4;margin:12px 0}
+small,footer{color:#acc0cf}a,.pass{color:#73f4d2;text-decoration:none}.fail{color:#ff997d}
+section{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(330px,1fr);gap:26px;margin-top:20px}
+video{display:block;margin:auto;width:min(100%,calc(73vh * var(--ratio,1)));height:auto;border-radius:12px;background:#091622}
+#stage{background:linear-gradient(130deg,#0d2630,#111b2a);border-radius:14px}
+#stage.wide{background:transparent}
+#pip[hidden]{display:none}
+button:disabled{opacity:.48}#mode{font-size:.92rem;color:#73f4d2;margin-bottom:8px}
+button{border:1px solid #244154;background:#112332;color:inherit;padding:10px 16px;font:inherit;cursor:pointer;border-radius:10px}
+button:hover,button.active{background:#175355;border-color:#61dbc3}
+nav{display:grid;gap:7px;max-height:78vh;overflow:auto;padding-right:6px}
+nav button{text-align:left;display:flex;gap:12px;align-items:center;font-size:.93rem}
+nav button span:first-child{font:600 .77rem monospace;min-width:35px}
+.nav{margin:10px 0;gap:12px}.nav a{font-size:.92rem}p{margin:8px 0}audio{width:100%;height:42px;margin-top:8px}
+footer{margin:22px 0;font-size:.9rem}
+@media(max-width:800px){section{grid-template-columns:1fr}main{padding:16px}nav{max-height:none}video{width:min(100%,calc(64vh * var(--ratio,1)))}}
+</style>
+<main>
+<header><h1>H3 Live Chat · Voice review</h1><small id="summary"></small><a href="report.md">Live report</a></header>
+<section><div>
+<div id="mode"></div><div id="stage"><video id="recording" playsinline controls preload="auto"></video></div>
+<div class="nav"><button id="play">Play close-up</button><button id="pip">Picture in picture</button><button id="voice">Full UI from mic on</button><button id="frame">UI at first frame</button>
+<a id="shot">Screenshot</a><a id="log">Events</a><a id="full">Full recording</a></div>
+<h2 id="name"></h2><small>Spoken request</small><audio id="command" controls></audio>
+<p id="visual" class="fail"></p><a href="screens/continuity.jpg" id="strip" hidden>Bench sequence · timestamped frames</a><p id="result"></p><p id="info"></p><small id="metrics"></small>
+</div><nav id="list"></nav></section>
+<footer>Close-ups use the generated clips with their own sound. Full UI recordings are silent. The audio player holds the original microphone request. The live report also covers settings and hang-up checks.</footer>
+</main>
+<script>
+const report={"title": "Live run · Automated voice tests 18 / 18", "rows": [{"id": "hello", "focus": "focus/hello.mp4", "control": false, "ok": true, "path": "raw/base.webm", "audio": "audio/hello.wav", "review": null, "start": 17.992099999427797, "first": 29.415300000000002, "end": 40.260800000190734, "say": "Say hello to me in English.", "heard": "Say hello to me in English.", "expect": "Show live dictation, then play the greeting with English captions.", "metrics": "22.45 s · First frame 7486 ms · Longest join 16 ms"}, {"id": "ask", "focus": "focus/ask.mp4", "control": false, "ok": true, "path": "raw/base.webm", "audio": "audio/ask.wav", "review": null, "start": 40.61219999980926, "first": 50.781099999999995, "end": 68.6505, "say": "What's your favorite color?", "heard": "What's your favorite color?", "expect": "Toggle captions during the answer and verify the last two exchanges in order.", "metrics": "28.19 s · First frame 7059 ms · Longest join 16 ms"}, {"id": "stop", "focus": "focus/stop.mp4", "control": false, "ok": true, "path": "raw/base.webm", "audio": "audio/stop.wav", "review": null, "start": 68.96280000019074, "first": 80.48, "end": 82.62680000019073, "say": "Tell me a twenty second story about outer space.", "heard": "Tell me a twenty-second story about outer space.", "expect": "Press Stop during playback. Verify cancellation, an empty queue and no further frames from the old reply.", "metrics": "13.81 s · First frame 6915 ms · Stop latency 30 ms"}, {"id": "stopvoice", "focus": "focus/stopvoice.mp4", "control": true, "ok": true, "path": "raw/base.webm", "audio": "audio/stopvoice.wav", "review": null, "start": 82.98489999961853, "first": 82.98489999961853, "end": 87.741, "say": "Please stop reading.", "heard": "Please stop reading.", "expect": "Recognize the English playback control while listening. Verify cancellation without creating a new reply.", "metrics": "4.89 s · First frame — ms · Playback control · True"}, {"id": "cast", "focus": "focus/cast.mp4", "control": false, "ok": true, "path": "raw/portrait.webm", "audio": "audio/cast.wav", "review": null, "start": 19.099800000190733, "first": 30.493599999999997, "end": 35.335300000190735, "say": "Switch to the archived character.", "heard": "Switch to the archived character.", "expect": "Switch to the archived character. Check the director, session and player.", "metrics": "16.36 s · First frame 8177 ms · archived-cast · 384x640 · 1 clip(s)"}, {"id": "return", "focus": "focus/return.mp4", "control": false, "ok": true, "path": "raw/portrait.webm", "audio": "audio/return.wav", "review": null, "start": 35.653000000000006, "first": 46.093, "end": 50.88289999961853, "say": "Switch back to Albert Einstein.", "heard": "Switch back to Albert Einstein.", "expect": "Switch back to Einstein and play the new character.", "metrics": "15.34 s · First frame 6879 ms · einstein · 384x640 · 1 clip(s)"}, {"id": "scene", "focus": "focus/scene.mp4", "control": false, "ok": true, "path": "raw/portrait.webm", "audio": "audio/scene.wav", "review": null, "start": 51.230399999618534, "first": 63.8257, "end": 69.68950000000001, "say": "Change the background to a beach at sunset.", "heard": "Change the background to a beach at sunset.", "expect": "Change the background to a beach at sunset without entering a game world.", "metrics": "18.61 s · First frame 8497 ms · einstein · 384x640 · 1 clip(s)"}, {"id": "outfit", "focus": "focus/outfit.mp4", "control": false, "ok": true, "path": "raw/portrait.webm", "audio": "audio/outfit.wav", "review": null, "start": 70.061, "first": 80.8583, "end": 86.70930000019074, "say": "Put on a bright red jacket.", "heard": "Put on a bright red jacket.", "expect": "Show a new red outfit.", "metrics": "16.8 s · First frame 7593 ms · einstein · 384x640 · 1 clip(s)"}, {"id": "anime", "focus": "focus/anime.mp4", "control": false, "ok": true, "path": "raw/portrait.webm", "audio": "audio/anime.wav", "review": null, "start": 87.10110000038148, "first": 99.1076, "end": 105.03460000038147, "say": "Make it look like an anime.", "heard": "Make it look like an anime.", "expect": "Apply an anime or cartoon style.", "metrics": "18.09 s · First frame 8831 ms · einstein · 384x640 · 1 clip(s)"}, {"id": "sing", "focus": "focus/sing.mp4", "control": false, "ok": true, "path": "raw/portrait.webm", "audio": "audio/sing.wav", "review": null, "start": 105.36430000019074, "first": 117.6401, "end": 122.5665, "say": "Please sing the words, stars dance above the sea.", "heard": "Please sing the words: \"Stars dance above the sea.\"", "expect": "Check the singing prompt, audio onset, captions and playback through the last frame.", "metrics": "17.36 s · First frame 7480 ms · einstein · 384x640 · 1 clip(s)"}, {"id": "long", "focus": "focus/long.mp4", "control": false, "ok": true, "path": "raw/portrait.webm", "audio": "audio/long.wav", "review": null, "start": 122.97660000038147, "first": 136.93939999999998, "end": 153.30780000019072, "say": "Tell me a fifteen second story about a star in the ocean.", "heard": "Tell me a fifteen-second story about a star in the ocean.", "expect": "Play at least two story segments in order without a stall.", "metrics": "30.56 s · First frame 8966 ms · Longest join 16 ms"}, {"id": "city", "focus": "focus/city.mp4", "control": false, "ok": true, "path": "raw/landscape.webm", "audio": "audio/city.wav", "review": null, "start": 18.16339999961853, "first": 48.6689, "end": 80.99430000019073, "say": "Enter a neon city in an open world game like G T A five.", "heard": "Enter a neon city in an open-world game like GTA 5.", "expect": "Enter an original city game with rules and a camera. Start the cutscene before the last segment arrives.", "metrics": "63.02 s · First frame 24154 ms · Playback began 18484 ms before the final segment arrived"}, {"id": "sit", "focus": "focus/sit.mp4", "control": false, "ok": true, "path": "raw/landscape.webm", "audio": "audio/sit.wav", "review": {"result": "FAIL", "note": "At 01:39.9 the character is seated on the bench. By 01:42.6 he has left it and at 01:47.8 he sits on a car. The director still specifies the bench."}, "start": 81.5010999994278, "first": 94.6838, "end": 107.40630000019074, "say": "Sit down on that bench and stay seated.", "heard": "Sit down on that bench and stay seated.", "expect": "Stay in the city and sit on the bench. Check motion across the transition.", "metrics": "26.08 s · First frame 9251 ms · Wait loops 1, peak image delta 45.453"}, {"id": "stand", "focus": "focus/stand.mp4", "control": false, "ok": true, "path": "raw/landscape.webm", "audio": "audio/stand.wav", "review": {"result": "INCONCLUSIVE", "note": "The character is already moving at 01:53.1, before the new clip starts at 02:00.6. The recording cannot establish that the command caused him to stand up from the bench."}, "start": 107.89469999980926, "first": 120.5827, "end": 127.9895, "say": "Now stand up, please.", "heard": "Now stand up, please.", "expect": "Stand up in the same world and check playback continuity.", "metrics": "20.25 s · First frame 8986 ms · Wait loops 1, peak image delta 42.789"}, {"id": "prop", "focus": "focus/prop.mp4", "control": false, "ok": true, "path": "raw/landscape.webm", "audio": "audio/prop.wav", "review": null, "start": 128.3715, "first": 139.9986, "end": 147.63630000019074, "say": "Take out a water pistol and hold it up.", "heard": "Take out a water pistol and hold it up.", "expect": "Raise a water pistol in the same world and check continuity.", "metrics": "19.44 s · First frame 7857 ms · Wait loops 1, peak image delta 27.336"}, {"id": "arena", "focus": "focus/arena.mp4", "control": false, "ok": true, "path": "raw/landscape.webm", "audio": "audio/arena.wav", "review": null, "start": 147.9490999994278, "first": 162.08110000000002, "end": 168.05569999980926, "say": "Switch to a side view arcade fighting game on a rooftop.", "heard": "Switch to a side view arcade fighting game on a rooftop.", "expect": "Switch worlds and verify fighting rules, a side view and the landscape canvas.", "metrics": "20.25 s · First frame 9319 ms · einstein · 640x384 · 1 clip(s)"}, {"id": "power", "focus": "focus/power.mp4", "control": false, "ok": true, "path": "raw/landscape.webm", "audio": "audio/power.wav", "review": null, "start": 168.49139999961852, "first": 180.6636, "end": 192.17939999961854, "say": "Keep firing blue energy blasts.", "heard": "Keep firing blue energy blasts.", "expect": "Keep the fighting world, persist the action and play a generated follow-up clip.", "metrics": "23.84 s · First frame 8301 ms · Wait loops 1, peak image delta 42.18"}, {"id": "wave", "focus": "focus/wave.mp4", "control": false, "ok": true, "path": "raw/back.webm", "audio": "audio/wave.wav", "review": null, "start": 19.318300000190735, "first": 31.240400000000005, "end": 38.9745, "say": "Look at the camera and wave goodbye.", "heard": "Look at the camera and wave goodbye.", "expect": "Return to portrait and wave goodbye on the new canvas.", "metrics": "19.8 s · First frame 8322 ms · einstein · 384x640 · 1 clip(s)"}]};
+const el=id=>document.getElementById(id),v=el('recording'),a=el('command');
+let current,end;
+v.onloadedmetadata=()=>{
+ const ratio=v.videoWidth/v.videoHeight;
+ v.style.setProperty('--ratio',ratio);
+ el('stage').classList.toggle('wide',ratio>1);
+};
+function seek(point,play,focus=false){
+ v.pause();a.pause();
+ const src=focus?current.focus:current.path;
+ if(v.getAttribute('src')!==src)v.src=src;
+ v.currentTime=Math.max(0,point);end=focus?null:current.end;
+ el('mode').textContent=focus?(current.control?'Playback control · microphone view':'Close-up · original generated audio'):'Full UI · silent screen recording';
+ el('pip').disabled=!focus;
+ if(play)v.play().catch(()=>{});
+}
+el('pip').hidden=!document.pictureInPictureEnabled;
+el('pip').onclick=async()=>{
+ try{
+  if(document.pictureInPictureElement===v)await document.exitPictureInPicture();
+  else await v.requestPictureInPicture();
+ }catch(e){el('mode').textContent='Picture in picture is unavailable in this browser.'}
+};
+v.ontimeupdate=()=>{if(end && v.currentTime>=end){end=null;v.pause()}};
+function choose(i){
+ const r=report.rows[i];current=r;
+ el('name').textContent=r.say;
+ el('result').textContent='Heard · '+r.heard;
+ el('info').textContent='Expected · '+r.expect;
+ el('metrics').textContent=r.metrics;
+ el('visual').textContent=r.review ? r.review.result+' · '+r.review.note : '';
+ el('strip').hidden=!r.review;
+ a.src=r.audio;el('shot').href='screens/'+r.id+'.jpg';el('log').href='logs/'+r.id+'.json';el('full').href=r.path;
+ el('play').disabled=!r.focus;el('play').onclick=()=>seek(0,true,true);
+ el('voice').onclick=()=>seek(r.start,true);el('frame').disabled=r.control;
+ el('frame').onclick=()=>seek(r.first,true);
+ [...el('list').children].forEach((b,j)=>b.classList.toggle('active',i===j));
+ if(r.focus)seek(.4,false,true);else seek(r.first+.4,false);
+}
+el('summary').textContent=report.title;
+report.rows.forEach((r,i)=>{
+ const b=document.createElement('button'),status=document.createElement('span'),text=document.createElement('span');
+ status.className=r.ok && !r.review?'pass':'fail';status.textContent=r.review?'REVIEW':r.ok?'PASS':'FAIL';
+ text.textContent=r.say;b.append(status,text);b.onclick=()=>choose(i);el('list').append(b);
+});
+choose(Math.max(0,report.rows.findIndex(r=>!r.ok)));
+</script></html>

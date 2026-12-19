@@ -1,0 +1,553 @@
+{
+  "chrome": "156.0.8078.35",
+  "build": "20261215-net1",
+  "direct": true,
+  "latency_ms": 180,
+  "down_bps": 2000000,
+  "errors": [],
+  "turns": [
+    {
+      "director": 1317,
+      "calls": 1,
+      "idle_wait": 0,
+      "first_voice": 7244.9,
+      "playing": 29264.3,
+      "segments": [
+        {
+          "seq": 1,
+          "text": "从前有颗小星星，贪玩时迷了路，",
+          "recognized": "从前有颗小星星贪玩时迷了路",
+          "render": 4670,
+          "render_and_publish": 4951,
+          "request_to_publish": 6354,
+          "received": 6381.3,
+          "transfers": [
+            {
+              "start": 1442,
+              "headers": 6412,
+              "finish": 7807,
+              "bytes": 335856
+            }
+          ],
+          "play": 6980.3,
+          "frame": 7011.6,
+          "voice": 7244.9,
+          "last": 12128,
+          "end": 12145.7,
+          "frames": 124,
+          "prefix": 0,
+          "source_head": 270,
+          "source_tail": -3,
+          "source_gap": null,
+          "audio_match": 0.978,
+          "aligned_minus_expected": 1,
+          "steps": 4,
+          "handoff": null,
+          "gap": null,
+          "wall_excess": -1.3,
+          "waits_after_start": []
+        },
+        {
+          "seq": 2,
+          "text": "在云朵间轻轻打转。它急得一闪一闪，",
+          "recognized": "在云朵间轻轻打转他急得一闪一闪",
+          "render": 4626,
+          "render_and_publish": 4900,
+          "request_to_publish": 11256,
+          "received": 11283.9,
+          "transfers": [
+            {
+              "start": 6384,
+              "headers": 11316,
+              "finish": 12604,
+              "bytes": 316510
+            }
+          ],
+          "play": 12145.8,
+          "frame": 12161.4,
+          "voice": 12144.7,
+          "last": 16877.8,
+          "end": 17111.8,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 50,
+          "source_tail": 228,
+          "source_gap": 47,
+          "audio_match": 0.997,
+          "aligned_minus_expected": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 16.7,
+          "wall_excess": 12.1,
+          "waits_after_start": []
+        },
+        {
+          "seq": 3,
+          "text": "萤火虫们便提着灯，陪它慢慢找方向。",
+          "recognized": "萤火虫们便提着灯陪他慢慢找方向",
+          "render": 4533,
+          "render_and_publish": 4813,
+          "request_to_publish": 16072,
+          "received": 16107.7,
+          "transfers": [
+            {
+              "start": 11286,
+              "headers": 16107,
+              "finish": 17356,
+              "bytes": 304546
+            }
+          ],
+          "play": 17111.9,
+          "frame": 17127.8,
+          "voice": 17127.8,
+          "last": 22044.3,
+          "end": 22079.2,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 30,
+          "source_tail": 8,
+          "source_gap": 258,
+          "audio_match": 0.992,
+          "aligned_minus_expected": 8,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 250.0,
+          "wall_excess": 20.0,
+          "waits_after_start": []
+        },
+        {
+          "seq": 4,
+          "text": "月亮婆婆笑着指路，小星星顺着银河，",
+          "recognized": "月亮婆婆笑着指路小星星顺着银河",
+          "render": 4628,
+          "render_and_publish": 4909,
+          "request_to_publish": 20983,
+          "received": 21013.5,
+          "transfers": [
+            {
+              "start": 16108,
+              "headers": 21020,
+              "finish": 22263,
+              "bytes": 303499
+            }
+          ],
+          "play": 22079.2,
+          "frame": 22094.3,
+          "voice": 22160.9,
+          "last": 27010.8,
+          "end": 27029,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 90,
+          "source_tail": -2,
+          "source_gap": 98,
+          "audio_match": 0.994,
+          "aligned_minus_expected": 6,
+          "steps": 3,
+          "handoff": 0.0,
+          "gap": 116.6,
+          "wall_excess": 8.1,
+          "waits_after_start": []
+        },
+        {
+          "seq": 5,
+          "text": "一路亮亮地飞回家。它落回夜空，",
+          "recognized": "一路亮亮的飞回家他落回夜空",
+          "render": 4091,
+          "render_and_publish": 4347,
+          "request_to_publish": 25334,
+          "received": 25362.1,
+          "transfers": [
+            {
+              "start": 21020,
+              "headers": 25399,
+              "finish": 26595,
+              "bytes": 294308
+            }
+          ],
+          "play": 27029,
+          "frame": 27044.1,
+          "voice": 27027.4,
+          "last": 30960.7,
+          "end": 31277.6,
+          "frames": 102,
+          "prefix": 7,
+          "source_head": 40,
+          "source_tail": 300,
+          "source_gap": 38,
+          "audio_match": 0.992,
+          "aligned_minus_expected": 10,
+          "steps": 3,
+          "handoff": 0,
+          "gap": 16.6,
+          "wall_excess": 8.9,
+          "waits_after_start": []
+        },
+        {
+          "seq": 6,
+          "text": "安心地眨眨眼，从此再也不怕走丢了。",
+          "recognized": "安心的眨眨眼从此再也不怕早丢掉了",
+          "render": 4591,
+          "render_and_publish": 4891,
+          "request_to_publish": 30228,
+          "received": 30265.1,
+          "transfers": [
+            {
+              "start": 25365,
+              "headers": 30265,
+              "finish": 31633,
+              "bytes": 332997
+            }
+          ],
+          "play": 31277.7,
+          "frame": 31294,
+          "voice": 31427.2,
+          "last": 35177.2,
+          "end": 36244.6,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 130,
+          "source_tail": 1058,
+          "source_gap": 430,
+          "audio_match": 0.994,
+          "aligned_minus_expected": 15,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 466.5,
+          "wall_excess": 16.9,
+          "waits_after_start": []
+        }
+      ]
+    },
+    {
+      "director": 690,
+      "calls": 1,
+      "idle_wait": 0,
+      "first_voice": 5636.0,
+      "playing": 4167.7,
+      "segments": [
+        {
+          "seq": 7,
+          "text": "它说：“谢谢你们，我以后会记得回家的路。”",
+          "recognized": "他说谢谢你们我以后会记得回家的路",
+          "render": 4321,
+          "render_and_publish": 4565,
+          "request_to_publish": 5271,
+          "received": 5297.3,
+          "transfers": [
+            {
+              "start": 733,
+              "headers": 5298,
+              "finish": 6481,
+              "bytes": 290536
+            }
+          ],
+          "play": 5569.3,
+          "frame": 5586.0,
+          "voice": 5636.0,
+          "last": 9602.6,
+          "end": 9737.0,
+          "frames": 100,
+          "prefix": 7,
+          "source_head": 60,
+          "source_tail": 127,
+          "source_gap": null,
+          "audio_match": 0.999,
+          "aligned_minus_expected": 4,
+          "steps": 3,
+          "handoff": null,
+          "gap": null,
+          "wall_excess": 1.0,
+          "waits_after_start": []
+        }
+      ]
+    },
+    {
+      "director": 1209,
+      "calls": 1,
+      "idle_wait": 0,
+      "first_voice": 6383.1,
+      "playing": 39822.2,
+      "segments": [
+        {
+          "seq": 8,
+          "text": "第二天一早，小星星又溜出家门去探险。",
+          "recognized": "第二天一早小星星又溜出家门去探险",
+          "render": 4548,
+          "render_and_publish": 4815,
+          "request_to_publish": 6031,
+          "received": 6069.7,
+          "transfers": [
+            {
+              "start": 1247,
+              "headers": 6069,
+              "finish": 7490,
+              "bytes": 341150
+            }
+          ],
+          "play": 6328.2,
+          "frame": 6349.8,
+          "voice": 6383.1,
+          "last": 10582.8,
+          "end": 11383.4,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 60,
+          "source_tail": 688,
+          "source_gap": null,
+          "audio_match": 0.982,
+          "aligned_minus_expected": 0,
+          "steps": 3,
+          "handoff": null,
+          "gap": null,
+          "wall_excess": 96.9,
+          "waits_after_start": [
+            11288.6
+          ]
+        },
+        {
+          "seq": 9,
+          "text": "它飞过彩虹桥，看见一只迷路的小云雀。",
+          "recognized": "他飞过彩虹桥看见一只迷路的小云雀",
+          "render": 4844,
+          "render_and_publish": 5114,
+          "request_to_publish": 11147,
+          "received": 11176.7,
+          "transfers": [
+            {
+              "start": 6071,
+              "headers": 11212,
+              "finish": 12587,
+              "bytes": 337980
+            }
+          ],
+          "play": 11383.7,
+          "frame": 11399.5,
+          "voice": 11482.9,
+          "last": 15732.7,
+          "end": 16384.1,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 30,
+          "source_tail": 648,
+          "source_gap": 718,
+          "audio_match": 0.994,
+          "aligned_minus_expected": 46,
+          "steps": 3,
+          "handoff": 0.3,
+          "gap": 900.1,
+          "wall_excess": 43.7,
+          "waits_after_start": []
+        },
+        {
+          "seq": 10,
+          "text": "小星星挥挥光，替云雀照亮了回家的路。",
+          "recognized": "小星星挥挥光替云雀照亮了回家的路",
+          "render": 4550,
+          "render_and_publish": 4819,
+          "request_to_publish": 15969,
+          "received": 16005.4,
+          "transfers": [
+            {
+              "start": 11179,
+              "headers": 16005,
+              "finish": 17399,
+              "bytes": 339993
+            }
+          ],
+          "play": 16384.2,
+          "frame": 16399.3,
+          "voice": 16549.3,
+          "last": 20732.5,
+          "end": 21349.3,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 150,
+          "source_tail": 598,
+          "source_gap": 798,
+          "audio_match": 0.979,
+          "aligned_minus_expected": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 816.6,
+          "wall_excess": 10.1,
+          "waits_after_start": []
+        },
+        {
+          "seq": 11,
+          "text": "云雀感激地唱起歌，歌声引来了萤火虫。",
+          "recognized": "云雀感激的唱起歌歌声引来了萤火虫",
+          "render": 4527,
+          "render_and_publish": 4827,
+          "request_to_publish": 20799,
+          "received": 20829.5,
+          "transfers": [
+            {
+              "start": 16006,
+              "headers": 20839,
+              "finish": 22228,
+              "bytes": 339601
+            }
+          ],
+          "play": 21349.4,
+          "frame": 21365.8,
+          "voice": 21382.4,
+          "last": 25932.3,
+          "end": 26300.6,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 20,
+          "source_tail": 358,
+          "source_gap": 618,
+          "audio_match": 0.991,
+          "aligned_minus_expected": 13,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 649.9,
+          "wall_excess": 6.9,
+          "waits_after_start": []
+        },
+        {
+          "seq": 12,
+          "text": "它们一起飞进森林，发现一颗沉睡的种子。",
+          "recognized": "他们一起飞进森林发现一颗沉睡的种子",
+          "render": 4545,
+          "render_and_publish": 4837,
+          "request_to_publish": 25639,
+          "received": 25668.7,
+          "transfers": [
+            {
+              "start": 20839,
+              "headers": 25703,
+              "finish": 27100,
+              "bytes": 340401
+            }
+          ],
+          "play": 26300.7,
+          "frame": 26315.6,
+          "voice": 26615.6,
+          "last": 30632.1,
+          "end": 31265.7,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 310,
+          "source_tail": 618,
+          "source_gap": 668,
+          "audio_match": 0.992,
+          "aligned_minus_expected": 13,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 683.3,
+          "wall_excess": 11.4,
+          "waits_after_start": []
+        },
+        {
+          "seq": 13,
+          "text": "小星星轻轻一照，种子便悄悄发了芽。",
+          "recognized": "小星星轻轻一照种子便悄悄发了芽",
+          "render": 4530,
+          "render_and_publish": 4810,
+          "request_to_publish": 30452,
+          "received": 30491.0,
+          "transfers": [
+            {
+              "start": 25671,
+              "headers": 30491,
+              "finish": 31874,
+              "bytes": 340797
+            }
+          ],
+          "play": 31265.8,
+          "frame": 31282.0,
+          "voice": 31448.7,
+          "last": 35465.2,
+          "end": 36216.3,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 170,
+          "source_tail": 748,
+          "source_gap": 788,
+          "audio_match": 0.99,
+          "aligned_minus_expected": 12,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 816.6,
+          "wall_excess": 0.5,
+          "waits_after_start": []
+        },
+        {
+          "seq": 14,
+          "text": "傍晚时，它带着满身星光，慢慢飞回夜空。",
+          "recognized": "傍晚时他带着满身星光慢慢飞回夜空",
+          "render": 4531,
+          "render_and_publish": 4814,
+          "request_to_publish": 35269,
+          "received": 35300.1,
+          "transfers": [
+            {
+              "start": 30491,
+              "headers": 35333,
+              "finish": 36733,
+              "bytes": 339591
+            }
+          ],
+          "play": 36216.4,
+          "frame": 36231.8,
+          "voice": 36398.5,
+          "last": 40731.6,
+          "end": 41183.1,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 160,
+          "source_tail": 438,
+          "source_gap": 908,
+          "audio_match": 0.98,
+          "aligned_minus_expected": 15,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 933.3,
+          "wall_excess": 10.4,
+          "waits_after_start": []
+        },
+        {
+          "seq": 15,
+          "text": "它眨眨眼说，原来帮助别人，就是最好的冒险。",
+          "recognized": "他眨眨眼说原来帮助别人就是最好的冒险",
+          "render": 4521,
+          "render_and_publish": 4807,
+          "request_to_publish": 40081,
+          "received": 40111.4,
+          "transfers": [
+            {
+              "start": 35305,
+              "headers": 40118,
+              "finish": 41521,
+              "bytes": 341680
+            }
+          ],
+          "play": 41183.2,
+          "frame": 41198.3,
+          "voice": 41298.4,
+          "last": 46098.2,
+          "end": 46150.4,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 110,
+          "source_tail": 28,
+          "source_gap": 548,
+          "audio_match": 0.989,
+          "aligned_minus_expected": 18,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 566.8,
+          "wall_excess": 20.5,
+          "waits_after_start": []
+        }
+      ]
+    }
+  ],
+  "fallback_s": 0,
+  "max_static_s": 0.233,
+  "dropped": 4,
+  "issues": []
+}

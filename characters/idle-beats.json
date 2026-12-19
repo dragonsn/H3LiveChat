@@ -1,0 +1,49 @@
+{
+  "einstein": [
+    {
+      "id": "breathe",
+      "visual": "Relaxed breathing, a gentle nod, soft eye contact.",
+      "audible": false
+    },
+    {
+      "id": "glance",
+      "visual": "Glance thoughtfully to one side, tilt the head slightly, then return eyes to the camera.",
+      "audible": false
+    },
+    {
+      "id": "collar",
+      "visual": "Gently straighten the collar or neckline with one hand, then lower the hand naturally.",
+      "audible": false
+    },
+    {
+      "id": "hair",
+      "visual": "Brush a strand of hair gently away from the forehead, then give a warm smile.",
+      "audible": false
+    },
+    {
+      "id": "stretch",
+      "visual": "A small relaxed shoulder stretch, then settle comfortably.",
+      "audible": false
+    },
+    {
+      "id": "cup",
+      "visual": "Lift a small plain cup naturally, briefly take a sip, then lower it.",
+      "audible": false
+    },
+    {
+      "id": "smile",
+      "visual": "Look directly into the camera and smile warmly, with a playful eyebrow lift.",
+      "audible": false
+    },
+    {
+      "id": "hum",
+      "visual": "Quietly hum a gentle tuneful rising and falling melody, relaxed and playful, soft musical humming rather than speaking. <d>[Chinese] 嗯——哼——嗯——</d>",
+      "audible": true
+    },
+    {
+      "id": "egg",
+      "visual": "Give a small sleepy yawn, look at the camera with a teasing smile, softly sing the short phrase on a lilting melody. <d>[Chinese] 你怎么不说话呀。</d>",
+      "audible": true
+    }
+  ]
+}

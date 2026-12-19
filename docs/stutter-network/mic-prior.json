@@ -1,0 +1,257 @@
+{
+  "engine": "chromium",
+  "version": "156.0.8078.35",
+  "source": "net-mic",
+  "continuous_schedule": false,
+  "publish_ms": [
+    6353,
+    11201,
+    16505,
+    21252,
+    26111,
+    30991,
+    35462,
+    40701,
+    45776
+  ],
+  "web-180-2000": {
+    "rows": [
+      {
+        "seq": 1,
+        "bytes": 329113,
+        "ready": 6373,
+        "prepare": 6374,
+        "stream": false,
+        "play": 6989,
+        "frame": 6991,
+        "voice": 7024,
+        "last": 11674,
+        "end": 11958,
+        "switched": null,
+        "gap": null,
+        "excess": 11,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 2,
+        "bytes": 336536,
+        "ready": 11214,
+        "prepare": null,
+        "stream": true,
+        "play": 11958,
+        "frame": 11974,
+        "voice": 12057,
+        "last": 16474,
+        "end": 16926,
+        "switched": 0,
+        "gap": 383,
+        "excess": 10,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 3,
+        "bytes": 340752,
+        "ready": 16526,
+        "prepare": null,
+        "stream": true,
+        "play": 16926,
+        "frame": 16940,
+        "voice": 16990,
+        "last": 21007,
+        "end": 21875,
+        "switched": 0,
+        "gap": 516,
+        "excess": -9,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 4,
+        "bytes": 302303,
+        "ready": 21270,
+        "prepare": null,
+        "stream": true,
+        "play": 21875,
+        "frame": 21890,
+        "voice": 21990,
+        "last": 25873,
+        "end": 26292,
+        "switched": 0,
+        "gap": 983,
+        "excess": 167,
+        "waits": [
+          26128
+        ],
+        "dropped": 0
+      },
+      {
+        "seq": 5,
+        "bytes": 341898,
+        "ready": 26139,
+        "prepare": null,
+        "stream": true,
+        "play": 26292,
+        "frame": 26307,
+        "voice": 26473,
+        "last": 31273,
+        "end": 31290,
+        "switched": 0,
+        "gap": 600,
+        "excess": 40,
+        "waits": [],
+        "dropped": 4
+      },
+      {
+        "seq": 6,
+        "bytes": 343086,
+        "ready": 30997,
+        "prepare": null,
+        "stream": true,
+        "play": 31290,
+        "frame": 31306,
+        "voice": 32256,
+        "last": 35223,
+        "end": 36241,
+        "switched": 0,
+        "gap": 983,
+        "excess": -7,
+        "waits": [],
+        "dropped": 4
+      },
+      {
+        "seq": 7,
+        "bytes": 299556,
+        "ready": 35477,
+        "prepare": null,
+        "stream": true,
+        "play": 36241,
+        "frame": 36256,
+        "voice": 36306,
+        "last": 40056,
+        "end": 40874,
+        "switched": 0,
+        "gap": 1083,
+        "excess": 383,
+        "waits": [
+          40499
+        ],
+        "dropped": 4
+      },
+      {
+        "seq": 8,
+        "bytes": 339834,
+        "ready": 40713,
+        "prepare": null,
+        "stream": true,
+        "play": 40874,
+        "frame": 40890,
+        "voice": 41073,
+        "last": 45523,
+        "end": 45956,
+        "switched": 0,
+        "gap": 1017,
+        "excess": 124,
+        "waits": [
+          45949
+        ],
+        "dropped": 8
+      },
+      {
+        "seq": 9,
+        "bytes": 339845,
+        "ready": 45796,
+        "prepare": null,
+        "stream": true,
+        "play": 45956,
+        "frame": 45973,
+        "voice": 46389,
+        "last": 50722,
+        "end": 51307,
+        "switched": 0,
+        "gap": 866,
+        "excess": 393,
+        "waits": [],
+        "dropped": 12
+      }
+    ],
+    "reserve": [
+      {
+        "sequence": 1,
+        "transfer_ms": 1277,
+        "extra_ms": 394,
+        "name": "speech_reserve",
+        "at": 7452.10000038147,
+        "media": null
+      }
+    ],
+    "network": [
+      [
+        "/segments/web-180-2000/1.mp4",
+        1374,
+        6430,
+        7791,
+        331402
+      ],
+      [
+        "/segments/web-180-2000/2.mp4",
+        6375,
+        11218,
+        12595,
+        338825
+      ],
+      [
+        "/segments/web-180-2000/3.mp4",
+        11214,
+        16530,
+        17919,
+        343041
+      ],
+      [
+        "/segments/web-180-2000/4.mp4",
+        16526,
+        21273,
+        22504,
+        304274
+      ],
+      [
+        "/segments/web-180-2000/5.mp4",
+        21270,
+        26139,
+        27533,
+        344187
+      ],
+      [
+        "/segments/web-180-2000/6.mp4",
+        26140,
+        31002,
+        32402,
+        345375
+      ],
+      [
+        "/segments/web-180-2000/7.mp4",
+        30998,
+        35482,
+        36697,
+        301519
+      ],
+      [
+        "/segments/web-180-2000/8.mp4",
+        35482,
+        40721,
+        42094,
+        342131
+      ],
+      [
+        "/segments/web-180-2000/9.mp4",
+        40713,
+        45800,
+        47185,
+        342126
+      ]
+    ],
+    "fallback_samples": 0,
+    "errors": []
+  }
+}

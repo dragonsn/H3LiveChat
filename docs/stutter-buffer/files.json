@@ -1,0 +1,38 @@
+{
+  "app/gpu_guard.py": {
+    "before": "62d770a8222cd745b8b4bf71fc5017b29f33182270a0b92bf4265b73a23bb0a2",
+    "candidate": "8bb25e7adca5098b9e498dafe270022b008eda75c8685b4b841269cf86f45e70"
+  },
+  "app/idle.py": {
+    "before": "82758d49982fe41c8a669bfd3cb05e5244605506e773b494f364d6746abbeb58",
+    "candidate": "da2dcfbc79ee2ead4ab65eb7fe89126cdceacf8cd1592346e2bf8a4eda9a64b6"
+  },
+  "app/native_asr.py": {
+    "before": "82c94fc214d0bd5021d40f987df1796c53e031af4e92041da55ba33ccfb911c9",
+    "candidate": "11a49836e6e013a8f562123e02c2bbe0ffc8fcd11cf6580cf2d92a758144c604"
+  },
+  "app/native_worker.py": {
+    "before": "eefb694154a5d25ce0797a80e6aa4af5fce29bc46e944e914128d30ad7adba36",
+    "candidate": "4cecdb8ee5c8fce5ef573cd2caca05bf3e8cd6f8bee85bdbf9baa3fb3b96a6da"
+  },
+  "app/server.py": {
+    "before": "abf4526da1989e23f2820b40cb9b1b2f71b8123db993c387698ff385ba993563",
+    "candidate": "cb0f1b32a299a0cbeda726732098a34bc08f3b1b42bd310ea02446d55d8b7311"
+  },
+  "app/voice.py": {
+    "before": "ac8028171ce105a2a74b68289b190510148c80665f802153578e8147e15c9382",
+    "candidate": "ffd5a5455139368c12204055608a2a0dff15c90c2fcf713d4f3e3fb076de1c92"
+  },
+  "static/app.js": {
+    "before": "0bc145bd51999f41667c919ee9a1012a03b272e380917b24f52618d8f2571329",
+    "candidate": "b653434d40f78b335ff6ea658e0457214958591e620a3131c7a72bd0e1d24d7b"
+  },
+  "static/index.html": {
+    "before": "edbf07f36d628fa2f77d35e83f8d790fceda1755f6fc070dbc72fce9689645de",
+    "candidate": "6f78571b7d8495beb2d546f6e74d47c3bd9c718ca4fb37fcf5336314e27601bb"
+  },
+  "static/player.js": {
+    "before": "615870e805b11a3c8ef7ed64f2377bb678b57b0cb7439cf92a483a60e8be6e39",
+    "candidate": "d6bb53f85f4d971b4c03eac24cea382d68698455d685746ff21a4920fd784928"
+  }
+}

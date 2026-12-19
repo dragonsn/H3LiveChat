@@ -1,0 +1,285 @@
+diff --git a/app/handoff.py b/app/handoff.py
+new file mode 100644
+--- /dev/null
++++ b/app/handoff.py
+@@ -0,0 +1,92 @@
++"""Private sibling of runtime/. A preview is a lookup key, never model input."""
++import base64
++import hashlib
++import json
++import os
++from pathlib import Path
++
++import numpy as np
++from . import storage
++
++ROOT = Path(__file__).resolve().parents[1]
++PROTOCOL = "keyframe-v1"
++HEADER = "X-H3-Handoff"
++
++
++def enabled():
++    return os.getenv("H3_LATENT_HANDOFF") == "1"
++
++
++def sidecar(preview):
++    relative = Path(preview).resolve().relative_to((ROOT / "runtime").resolve())
++    if not relative.name.endswith(".tail.png"):
++        raise ValueError("Invalid handoff parent")
++    return ROOT / "cache" / PROTOCOL / relative.with_suffix(".safetensors")
++
++
++def validate(blob, size):
++    width, height = map(int, size.split("x"))
++    if min(width, height) <= 0 or width % 32 or height % 32:
++        raise ValueError("Invalid H3 geometry")
++    shape = [24, 2, height // 16, width // 16]
++    count = 4 * int(np.prod(shape))
++    header = int.from_bytes(blob[:8], "little")
++    if not 0 < header <= 4096 or len(blob) != 8 + header + count:
++        raise ValueError("Invalid H3 tail length")
++    obj = json.loads(blob[8:8+header])
++    if (obj.get("__metadata__", {}).get("h3_handoff") != PROTOCOL or
++            obj.get("video") != dict(dtype="F32", shape=shape, data_offsets=[0, count]) or
++            not np.isfinite(np.frombuffer(blob, "<f4", offset=8+header)).all()):
++        raise ValueError("Invalid H3 tail tensor")
++
++
++def read(preview, size):
++    path = sidecar(preview)
++    if not path.is_file():
++        raise ValueError("父段缺少潜码，请明确重置镜头。禁止回退到 PNG。")
++    return load_tensor(path, size)
++
++
++def load_tensor(path, size):
++    blob = path.read_bytes()
++    validate(blob, size)
++    return blob
++
++
++def bind(payload, parent):
++    if payload["frames"] not in (100, 124) or "window_frames" in payload:
++        raise ValueError("Handoff requires a single 100/124-frame request")
++    payload["handoff"] = PROTOCOL
++    if parent is None:
++        return
++    blob = read(parent, payload["size"])
++    payload.pop("first_frame", None)
++    payload.pop("refs", None)
++    payload["prompt"] = payload["prompt"].replace("The person in <Picture 1>.", "One person.", 1)
++    payload["canvas"] = sidecar(parent).relative_to(ROOT).as_posix()
++    payload["tail_sha256"] = hashlib.sha256(blob).hexdigest()
++
++
++def prepare(wire):
++    if wire.pop("handoff") != PROTOCOL:
++        raise ValueError("Unknown handoff protocol")
++    if "canvas" in wire:
++        if any(k in wire for k in ("first_frame", "last_frame", "refs", "mask")):
++            raise ValueError("Pixel input conflicts with H3 tail")
++        path = (ROOT / wire["canvas"]).resolve()
++        path.relative_to((ROOT / "cache" / PROTOCOL).resolve())
++        blob = load_tensor(path, wire["size"])
++        if hashlib.sha256(blob).hexdigest() != wire.pop("tail_sha256"):
++            raise ValueError("H3 parent changed during submission")
++        wire["canvas"] = "data:application/x-safetensors;base64," + base64.b64encode(blob).decode("ascii")
++
++
++def save(out, size, blob):
++    validate(blob, size)
++    for suffix in (".attempt0.h3.mp4", ".raw.mp4"):
++        if out.name.endswith(suffix):
++            dest = sidecar(out.with_name(out.name.removesuffix(suffix) + ".tail.png"))
++            dest.parent.mkdir(parents=True, exist_ok=True)
++            storage.atomic_bytes(dest, blob)
++            return
++    raise ValueError("Unknown H3 output path")
+diff --git a/app/idle.py b/app/idle.py
+--- a/app/idle.py
++++ b/app/idle.py
+@@ -8,7 +8,7 @@
+ import cv2,httpx
+ from fastapi import HTTPException,Request
+ from fastapi.responses import Response
+-from . import media,director
++from . import media,director,handoff
+ from .gpu_guard import guard
+ 
+ ROOT=Path(__file__).resolve().parents[1]
+@@ -59,7 +59,10 @@
+  if parent and parent.get('version')==version:
+   first=directory/(parent['id']+'.tail.png')
+   if first.is_file():return first,parent,version
++  if handoff.enabled():raise HTTPException(409,'待机父段预览缺失。')
+  first=director.tail(record)
++ if handoff.enabled() and record.get('tail') and not first:
++  raise HTTPException(409,'父段预览缺失，请明确重置镜头。')
+  if first:return first,None,version
+  kind=fallback if fallback in ('breathe','glance','settle','listen') else 'breathe'
+  src=ROOT/'characters/motion'/cid/(kind+'.mp4')
+@@ -131,7 +134,8 @@
+   first,parent,latest_seq=await resolve_anchor(s,body.get('parent'),body.get('fallback'))
+   plate=first
+   soften=None
+-  if os.getenv('H3_IDLE_SOFTEN')=='1' and parent and latest_seq==record['version']:
++  use_tail=handoff.enabled()
++  if not use_tail and os.getenv('H3_IDLE_SOFTEN')=='1' and parent and latest_seq==record['version']:
+    from . import idle_soften
+    # Compare the effective idle description, including any held motion.
+    _,_,preview=idle_request(record,character(cid),first,body.get('beat'))
+@@ -151,8 +155,23 @@
+   def with_prompt(item):
+    info=director.prompt_info(payload,record['fields'],item['id'],'continuation' if continuing else 'idle')
+    return dict(item,director_prompt=info)
+-  key=hashlib.sha256(b"tail-v4"+str(latest_seq).encode()+str(source).encode()+json.dumps(payload,sort_keys=True).encode()+first.read_bytes()).hexdigest()[:24]
++  if use_tail:
++   try:
++    await asyncio.to_thread(handoff.bind,payload,first if parent or continuing else None)
++   except (ValueError,OSError) as exc:
++    log('idle_handoff_failed',parent=source,error=str(exc))
++    return Response(status_code=204)
++   if ticket!=epoch or s.closed or s.revision!=revision or director.load()['version']!=latest_seq:
++    return Response(status_code=204)
++   content=b'' if 'canvas' in payload else first.read_bytes()
++   key=hashlib.sha256(json.dumps([latest_seq,source,payload],sort_keys=True).encode()+content).hexdigest()[:24]
++   plate=None
++  else:
++   key=hashlib.sha256(b"tail-v4"+str(latest_seq).encode()+str(source).encode()+json.dumps(payload,sort_keys=True).encode()+first.read_bytes()).hexdigest()[:24]
+   hit=cached(key,cid)
++  if use_tail and hit:
++   try:await asyncio.to_thread(handoff.read,directory/(key+'.tail.png'),payload['size'])
++   except (ValueError,OSError):return Response(status_code=204)
+   if hit:log('idle_cache_hit',character=cid,beat=beat,id=key);return with_prompt(hit)
+   def busy():
+    # An unacknowledged published clip (including a disconnected tab's)
+diff --git a/app/media.py b/app/media.py
+--- a/app/media.py
++++ b/app/media.py
+@@ -191,6 +191,9 @@
+         raise TimeoutError('Tela 请求超过 100 秒，已放弃等待；可以重说或直接发送下一句。') from e
+ 
+ async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialogue'):
++    export_tail = 'handoff' in payload
++    if export_tail:
++        from . import handoff
+     timing={};entry=time.perf_counter()
+     entry_epoch=time.time();stage_timestamps=[]
+     def stage(name,a,b):
+@@ -198,6 +201,7 @@
+             'start_epoch':entry_epoch+a-entry,'end_epoch':entry_epoch+b-entry})
+     def prepare_wire():
+         wire=dict(payload)
++        if export_tail:handoff.prepare(wire)
+         if wire.get('refs'):
+             wire['refs']=[('data:image/png;base64,'+base64.b64encode(Path(ref).read_bytes()).decode()) if not ref.startswith(('data:','http:','https:')) else ref for ref in wire['refs']]
+         for name in ('first_frame','last_frame'):
+@@ -216,7 +220,7 @@
+         while True:
+             if cancelled and cancelled():raise Superseded('newer revision')
+             try:
+-                health=await client.get(tela+'/health')
++                health=await client.get(tela+('/health?handoff=1' if export_tail else '/health'))
+                 if health.is_success and health.json().get('ready') and not health.json().get('jobs_in_progress') and not health.json().get('jobs_queued'):
+                     health_before=health.json();break
+             except httpx.ConnectError as e:raise RuntimeError('Tela 连接中断，本段未完成；服务恢复后可继续说话。') from e
+@@ -227,7 +231,12 @@
+         degraded=health_before.get('residency',{}).get('degraded_reason','')
+         if degraded:
+             raise RuntimeError(f'Tela 已降级（{degraded}），空闲显存 {health_before.get("vram_free_mb","未测")} MiB；本段未提交，请检查其它进程占用。')
+-        r=await client.post(tela+'/v1/videos',json=wire)
++        if export_tail:
++            if health.headers.get(handoff.HEADER)!=handoff.PROTOCOL:
++                raise RuntimeError('Tela 不支持 keyframe-v1，未提交任务，未回退到 PNG。')
++            r=await client.post(tela+'/v1/videos',json=wire,headers={handoff.HEADER:handoff.PROTOCOL})
++        else:
++            r=await client.post(tela+'/v1/videos',json=wire)
+         timing['post_s']=time.perf_counter()-ready_at
+         if not r.is_success:raise RuntimeError(f'Tela {r.status_code}: '+r.text[:1200])
+         job=r.json()
+@@ -268,6 +277,14 @@
+         await storage.run(storage.atomic_bytes,out,r.content)
+         timing['write_s']=time.perf_counter()-disk_at
+         stage('download',done_at,disk_at);stage('write_mp4',disk_at,time.perf_counter())
++        if export_tail:
++            tail_start=time.perf_counter()
++            tail=await client.get(tela+'/v1/videos/'+job['id']+'/content?variant=latent-tail')
++            tail.raise_for_status()
++            if cancelled and cancelled():raise Superseded('obsolete handoff')
++            await storage.run(handoff.save,out,payload['size'],tail.content)
++            timing['latent_tail_s']=time.perf_counter()-tail_start
++            stage('latent_tail',tail_start,time.perf_counter())
+         after_at=time.perf_counter()
+         try:health_after=(await client.get(tela+'/health')).json()
+         except httpx.HTTPError as e:health_after={'measurement_error':str(e)}
+diff --git a/app/native_worker.py b/app/native_worker.py
+--- a/app/native_worker.py
++++ b/app/native_worker.py
+@@ -2,6 +2,7 @@
+ import asyncio,time,os
+ from . import media,latent,native_asr,idle,director,storage
+ from .gpu_guard import guard
++from . import handoff
+ 
+ def inspect_native(path,count,overlap=latent.OVERLAP):
+     start=time.perf_counter();frames=media.frames_from(path);decoded=time.perf_counter()
+@@ -66,8 +67,12 @@
+         s.active_render=True
+         s.pipeline_error=None
+         published=[]
++        use_tail=handoff.enabled()
+         anchor=director.tail(record)
+-        if anchor and s.idle_anchor and getattr(s,'anchor_version',None)==record['version']:
++        if use_tail and record.get('tail') and not anchor:
++            anchor=ROOT/'runtime'/record['tail']
++        selected_idle=use_tail and str(s.idle_anchor).endswith('.tail.png')
++        if (anchor or selected_idle) and s.idle_anchor and getattr(s,'anchor_version',None)==record['version']:
+             anchor=s.idle_anchor
+         version=record['version']
+         try:
+@@ -90,6 +95,10 @@
+                         reference=latent.portrait_path(ROOT/'characters/images'/c['image'])
+                     if {'identity','age','scene'} & shot['edits'].keys():
+                         reference=None
++                    parent=None
++                    if use_tail and anchor and not shot['reset'] and not {'identity','age','scene'} & shot['edits'].keys():
++                        parent=anchor
++                        reference=None
+                     subject='person' if 'identity' in shot['fields'] else c.get('h3_subject','person')
+                     payload=latent.request(texts,reference,subject=subject,
+                         seed=s.seed if s.seed is not None else 20261212+seq,
+@@ -107,10 +116,12 @@
+                         payload['frames']=latent.head_frames()
+                         payload['steps']=int(os.getenv('H3_DIALOGUE_STEPS','3'))
+                     transcript_hash=latent.validate(payload,texts)
+-                    if not directed and anchor:
++                    if not use_tail and not directed and anchor:
+                         payload['first_frame']=str(anchor)
+                     if not payload['refs']:
+                         payload.pop('refs')
++                    if use_tail:
++                        await storage.run(handoff.bind,payload,parent)
+                     s.emit('speech_anchor',sequence=seq,first_frame=payload.get('first_frame'),
+                            portrait=str(reference) if reference else None)
+                 out=stem.with_suffix('.attempt0.h3.mp4');final=stem.with_suffix('.mp4')
+@@ -158,6 +169,9 @@
+                     outfit_only=False,
+                     final_segment=index+1==len(chunks),
+                     shot_version=version,hold_visual=bool(shot['fields']) or index+1<len(chunks),pipeline_depth=1)
++                if use_tail:
++                    mode='latent_keyframe' if 'canvas' in payload else 'new_shot'
++                    event.update(continuity=mode,cross_chunk_continuity=mode,decoded_frame_feedback_encodes=0)
+                 if 'subtitle_repair' in prepared:
+                     event['subtitle_repair']=prepared['subtitle_repair']
+                     event['pixel_composite']=bool(prepared['subtitle_repair'].get('frames'))
+diff --git a/app/server.py b/app/server.py
+--- a/app/server.py
++++ b/app/server.py
+@@ -250,6 +250,7 @@
+ async def health():
+     async with httpx.AsyncClient(timeout=3,trust_env=False) as c:
+         result={'resolution':f'{WIDTH}x{HEIGHT}','frames':FRAMES,'duration':DURATION,'audio':'generate','tts_enabled':False,'continuity':os.getenv('H3_WINDOW_MODE','chain124'),'cross_chunk_continuity':'raw_tail_anchor','microphone_enabled':os.getenv('H3_MIC_ENABLED','0')=='1','asr_error':getattr(app.state,'asr_error',None),'gpu_guard':dict(guard.state)}
++        if os.getenv('H3_LATENT_HANDOFF')=='1':result['cross_chunk_continuity']='latent_keyframe'
+         from . import providers
+         provider_url,provider_model=providers.configuration(LLM)
+         result['conversation']={'provider_url':provider_url,'model':provider_model,'mode':'structured_direction_with_identity_check',

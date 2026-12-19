@@ -1,0 +1,25 @@
+H3LiveChat
+Copyright 2026 The H3LiveChat contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The Apache license covers H3LiveChat's own application code, UI, scripts,
+tests and documentation. References to external interfaces do not grant
+rights to their implementations.
+
+Third-party components that are NOT covered by this repository's license:
+
+- Tela (https://github.com/sfumato-ai/tela), including the H3LiveChat fork
+  used to render video. Tela is licensed under the Business Source License
+  1.1. The current tree excludes its binaries and native patches, maintained
+  in the private repository dragonsn/tela. Native patches present in older
+  revisions remain subject to Tela's license.
+- MiniMax H3 model weights, LoRA adapters and other model assets. These are
+  not included; obtain them under their own licenses.
+- Python dependencies and third-party sources, including copies of ComfyUI
+  custom nodes in research snapshots, retain their own licenses.
+- Source portraits and third-party reference material retain their own
+  terms. See characters/SOURCES.md for image credits.
+
+Characters and voices in this project are synthetic, AI-generated depictions
+for research and demonstration. See PROJECT_PURPOSE.md.

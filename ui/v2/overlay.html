@@ -1,0 +1,37 @@
+<div id="overlay">
+  <div class="top">
+    <div class="identity">
+      <div class="status"></div>
+    </div>
+    <button id="gear" class="glass icon" type="button" aria-haspopup="dialog" aria-controls="settings" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M10 2h4l.6 2.2 1.7.7 2-1.1 2 2-1.1 2 .7 1.7L22 10v4l-2.1.5-.7 1.7 1.1 2-2 2-2-1.1-1.7.7L14 22h-4l-.6-2.2-1.7-.7-2 1.1-2-2 1.1-2-.7-1.7L2 14v-4l2.1-.5.7-1.7-1.1-2 2-2 2 1.1 1.7-.7Z"/>
+        <circle cx="12" cy="12" r="3.5"/>
+      </svg>
+    </button>
+  </div>
+  <div class="bottom">
+    <div id="dialogue" hidden><span dir="auto"></span></div>
+    <div class="dock"></div>
+  </div>
+</div>
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="settingsTitle"></h2>
+      <button id="closeSettings" type="button" class="icon" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <label class="language-row"><span></span></label>
+      <label class="caption-row">
+        <span></span>
+        <input id="showCaptions" type="checkbox" role="switch" checked>
+      </label>
+      <details id="historyPanel"><summary></summary></details>
+      <details id="livePrompt"><summary></summary></details>
+      <details id="callInfo"><summary></summary></details>
+    </div>
+  </div>
+</dialog>

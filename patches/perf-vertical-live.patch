@@ -1,0 +1,25 @@
+--- a/releases/latent-20261214-live/static/index.html
++++ b/releases/latent-20261214-live/static/index.html
+@@ -101,7 +101,9 @@
+ <details id="enginePanel"><summary>引擎启动参数（改动后需重启）</summary>
+ <div class="dbg-grid">
+ <label>分辨率 <select id="engSize">
+-  <option value="320x512">320 × 512</option><option value="352x544">352 × 544</option><option value="384x640">384 × 640</option>
++  <option value="320x512">320 × 512</option><option value="320x576">320 × 576</option><option value="352x544">352 × 544</option>
++  <option value="384x640">384 × 640</option><option value="384x672">384 × 672</option>
++  <option value="416x704">416 × 704</option><option value="416x736">416 × 736</option><option value="448x800">448 × 800</option>
+   <option value="448x640">448 × 640</option><option value="512x640">512 × 640</option>
+   <option value="">自定义</option>
+ </select></label>
+--- a/releases/latent-20261214-live/Start-Web.ps1
++++ b/releases/latent-20261214-live/Start-Web.ps1
+@@ -14,6 +14,9 @@
+ if(Get-NetTCPConnection -State Listen -LocalPort ([int]$Port) -LocalAddress $BindAddress,'0.0.0.0','::' -ErrorAction SilentlyContinue){throw "Port $Port already in use"}
+ $python=Join-Path $main '.venv\Scripts\python.exe'
+ $env:H3_CPU_PARTITION='0'
++$env:H3_EARLY_TAIL='1'
++$env:H3_BINARY_CANVAS='1'
++$env:H3_NVML='1'
+ $env:H3_STEPS='4'
+ $env:H3_SAMPLER='euler_ancestral'
+ $env:H3_HEAD_FRAMES='100'

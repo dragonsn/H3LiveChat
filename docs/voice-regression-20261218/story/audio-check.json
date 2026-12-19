@@ -1,0 +1,119 @@
+[
+  {
+    "id": "intro",
+    "input": "Switch to Tifa.",
+    "utterances": [
+      "Switch to Tifa."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "sky",
+    "input": "As Tifa enter a side scrolling platform game and describe the floating islands in English.",
+    "utterances": [
+      "As Tifa enters a side scrolling platform game and describes the floating islands in English."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "leap",
+    "input": "As Tifa on the floating islands jump across the gap and shout here we go in English.",
+    "utterances": [
+      "As Tifa on the floating islands jump across the gap and shout, \"Here we go in English.\""
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "coin",
+    "input": "As Tifa on the next island collect a gold coin and cheer in English.",
+    "utterances": [
+      "As Tifa on the next island collects a gold coin and cheers in English."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "duel",
+    "input": "As Tifa enter a side view fighting game in a lava arena and challenge your rival in English.",
+    "utterances": [
+      "As Tifa enters a side view fighting game in a lava arena and challenges your rival in English."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "kick",
+    "input": "As Tifa in the lava arena spin and kick your rival while shouting in English.",
+    "utterances": [
+      "As Tifa in the Lava Arena spin and kick your rival while shouting in English."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "ice",
+    "input": "In the lava arena keep firing blue energy blasts and count to three in English.",
+    "utterances": [
+      "In the lava arena, keep firing blue energy blasts and count to three in English."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "recast",
+    "input": "Switch to Tifa Lockhart in silver armor and greet me in English.",
+    "utterances": [
+      "Switch to Tifa Lockhart in Silver Armor and greet me in English."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "film",
+    "input": "Enter the movie Orbital Dawn as Tifa on a space station and speak English.",
+    "utterances": [
+      "Enter the movie \"Orbital Dawn\" as Tifa on a space station and speak English."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "window",
+    "input": "On the space station point at Earth and say blue planet in English.",
+    "utterances": [
+      "On the space station point at Earth, and say \"blue planet\" in English."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "japan",
+    "input": "As Tifa on the station look at the camera and say good morning in Japanese.",
+    "utterances": [
+      "As Tifa on the station look at the camera and say good morning in Japanese."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "thanks",
+    "input": "On the space station bow to the camera and say thank you in Japanese.",
+    "utterances": [
+      "On the space station, bow to the camera and say thank you in Japanese."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "home",
+    "input": "As Tifa on the station wave to the camera and switch back to English to say goodbye.",
+    "utterances": [
+      "As Tifa on the station waved to the camera and switched back to English to say goodbye."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  }
+]

@@ -1,0 +1,36 @@
+test_dialogue_and_exit (test_policy.Policy.test_dialogue_and_exit) ... ok
+test_edit_uses_only_matching_side_world (test_policy.Policy.test_edit_uses_only_matching_side_world) ... ok
+test_idle_bootstrap (test_policy.Policy.test_idle_bootstrap) ... ok
+test_marker (test_policy.Policy.test_marker) ... ok
+test_old_state_on_reconnect (test_policy.Policy.test_old_state_on_reconnect) ... C:\H3lab_perf/policy1218/test\app\server.py:38: DeprecationWarning: 
+        on_event is deprecated, use lifespan dependencies instead.
+
+        Read more about it in the
+        [FastAPI docs for Lifespan Dependencies](https://fastapi.tiangolo.com/advanced/lifespan/).
+        
+  @app.on_event('startup')
+D:\GITHUB\H3LiveChat\.venv\Lib\site-packages\fastapi\applications.py:5037: DeprecationWarning: 
+        on_event is deprecated, use lifespan dependencies instead.
+
+        Read more about it in the
+        [FastAPI docs for Lifespan Dependencies](https://fastapi.tiangolo.com/advanced/lifespan/).
+        
+  return self.router.on_event(event_type)  # ty: ignore[deprecated]
+C:\H3lab_perf/policy1218/test\app\server.py:55: DeprecationWarning: 
+        on_event is deprecated, use lifespan dependencies instead.
+
+        Read more about it in the
+        [FastAPI docs for Lifespan Dependencies](https://fastapi.tiangolo.com/advanced/lifespan/).
+        
+  @app.on_event('shutdown')
+ok
+test_pending_boundary (test_policy.Policy.test_pending_boundary) ... ok
+PASS missing preview, failed preview, stale revision, listening fallback
+test_player (test_policy.Policy.test_player) ... ok
+test_scope (test_policy.Policy.test_scope) ... ok
+test_world_rigs (test_policy.Policy.test_world_rigs) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.741s
+
+OK

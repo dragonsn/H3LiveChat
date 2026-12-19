@@ -1,0 +1,14 @@
+Fri Dec 18 08:43:09 2026 isolated renderer 5268 active_sessions=0 sleeping=true
+downOld0 cut vid_00000009_7b2af2eb 3.859
+down0 continue vid_00000049_16f7a3db 4.485
+up0 continue vid_00000109_10dbc3ea 3.968
+end0 continue vid_00000154_5af0f5f0 3.907
+downOld1 cut vid_00000196_f2061414 3.844
+down1 continue vid_00000233_299290c9 3.937
+up1 continue vid_00000277_4372bec1 3.922
+end1 continue vid_00000320_9a6a8c5a 4.266
+downOld2 cut vid_00000374_e1e56aba 3.406
+down2 continue vid_00000411_74cf4e05 3.938
+up2 continue vid_00000454_79c12404 3.922
+end2 continue vid_00000497_2a60021c 3.906
+Fri Dec 18 08:44:15 2026 isolated renderer closed

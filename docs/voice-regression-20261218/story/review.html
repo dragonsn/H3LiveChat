@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en-US"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>H3 Live Chat · Voice review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08121c;color:#eef6ff;font:16px/1.6 "Segoe UI",sans-serif}
+main{max-width:1250px;margin:auto;padding:2vw}header,.nav{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+h1{margin:0;font-size:1.65rem}h2{font-size:1.28rem;line-height:1.4;margin:12px 0}
+small,footer{color:#acc0cf}a,.pass{color:#73f4d2;text-decoration:none}.fail{color:#ff997d}
+section{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(330px,1fr);gap:26px;margin-top:20px}
+video{display:block;margin:auto;width:min(100%,calc(73vh * var(--ratio,1)));height:auto;border-radius:12px;background:#091622}
+#stage{background:linear-gradient(130deg,#0d2630,#111b2a);border-radius:14px}
+#stage.wide{background:transparent}
+#pip[hidden]{display:none}
+button:disabled{opacity:.48}#mode{font-size:.92rem;color:#73f4d2;margin-bottom:8px}
+button{border:1px solid #244154;background:#112332;color:inherit;padding:10px 16px;font:inherit;cursor:pointer;border-radius:10px}
+button:hover,button.active{background:#175355;border-color:#61dbc3}
+nav{display:grid;gap:7px;max-height:78vh;overflow:auto;padding-right:6px}
+nav button{text-align:left;display:flex;gap:12px;align-items:center;font-size:.93rem}
+nav button span:first-child{font:600 .77rem monospace;min-width:35px}
+.nav{margin:10px 0;gap:12px}.nav a{font-size:.92rem}p{margin:8px 0}audio{width:100%;height:42px;margin-top:8px}
+footer{margin:22px 0;font-size:.9rem}
+@media(max-width:800px){section{grid-template-columns:1fr}main{padding:16px}nav{max-height:none}video{width:min(100%,calc(64vh * var(--ratio,1)))}}
+</style>
+<main>
+<header><h1>H3 Live Chat · Voice review</h1><small id="summary"></small><a href="report.md">Live report</a></header>
+<section><div>
+<div id="mode"></div><div id="stage"><video id="recording" playsinline controls preload="auto"></video></div>
+<div class="nav"><button id="play">Play close-up</button><button id="pip">Picture in picture</button><button id="voice">Full UI from mic on</button><button id="frame">UI at first frame</button>
+<a id="native" hidden>Original reply</a><a id="story" hidden href="story.mp4">Full portrait story</a><a id="shot">Screenshot</a><a id="log">Events</a><a id="full">Full recording</a></div>
+<h2 id="name"></h2><small>Spoken request</small><audio id="command" controls></audio>
+<p id="visual" class="fail"></p><a href="screens/continuity.jpg" id="strip" hidden>Bench sequence · timestamped frames</a><p id="result"></p><p id="info"></p><small id="metrics"></small>
+</div><nav id="list"></nav></section>
+<footer>Portrait chapters include the microphone input and clip audio. Original replies keep their own sound. Full UI recordings are silent. The audio player holds the original microphone request. The live report also covers settings and hang-up checks.</footer>
+</main>
+<script>
+const report={"title": "Live run · Automated voice tests 10 / 13", "rows": [{"id": "intro", "focus": "story.mp4", "control": false, "ok": false, "path": "raw/landscape.webm", "audio": "audio/intro.wav", "review": null, "start": 18.40120000076294, "first": 29.197699999999998, "end": 34.13610000038147, "say": "Switch to Tifa.", "heard": "切换到TIFA。", "expect": "Switch from the default character to Tifa and greet the caller in English.", "metrics": "15.92 s · First frame 7089 ms · guest-522dfa7cf8d16575 · 640x384 · 1 clip(s) · word_accuracy, english_asr", "native": "focus/intro.mp4", "closeAt": 3.8, "closeEnd": 10.2, "preview": 6.4}, {"id": "sky", "focus": "story.mp4", "control": false, "ok": true, "path": "raw/landscape.webm", "audio": "audio/sky.wav", "review": null, "start": 34.51670000076294, "first": 63.7463, "end": 94.1715, "say": "As Tifa enter a side scrolling platform game and describe the floating islands in English.", "heard": "As Tifa enters a side scrolling platform game and describes the floating islands in English.", "expect": "Start a side-scrolling game among floating islands with an English introduction.", "metrics": "59.8 s · First frame 22527 ms · cutscene · 6 clips · arrival of last clip relative to first frame 18234 ms", "native": "focus/sky.mp4", "closeAt": 10.2, "closeEnd": 31.16, "preview": 16.68}, {"id": "leap", "focus": "story.mp4", "control": false, "ok": true, "path": "raw/landscape.webm", "audio": "audio/leap.wav", "review": null, "start": 94.5225, "first": 110.1445, "end": 115.81910000038147, "say": "As Tifa on the floating islands jump across the gap and shout here we go in English.", "heard": "As Tifas on the floating islands jump across the gap and shout, \"Here we go!\" in English.", "expect": "Jump across a gap in the same game while calling out in English.", "metrics": "21.42 s · First frame 9320 ms · guest-522dfa7cf8d16575 · 640x384 · 1 clip(s)", "native": "focus/leap.mp4", "closeAt": 31.16, "closeEnd": 41.88, "preview": 37.32}, {"id": "coin", "focus": "story.mp4", "control": false, "ok": true, "path": "raw/landscape.webm", "audio": "audio/coin.wav", "review": null, "start": 116.15180000019073, "first": 131.5603, "end": 137.22660000038147, "say": "As Tifa on the next island collect a gold coin and cheer in English.", "heard": "As Tifa on the next island collects a gold coin and cheers in English.", "expect": "Reach for the gold coin and celebrate in English.", "metrics": "21.22 s · First frame 9934 ms · guest-522dfa7cf8d16575 · 640x384 · 1 clip(s)", "native": "focus/coin.mp4", "closeAt": 41.88, "closeEnd": 51.800000000000004, "preview": 47.24}, {"id": "duel", "focus": "story.mp4", "control": false, "ok": false, "path": "raw/landscape.webm", "audio": "audio/duel.wav", "review": null, "start": 137.682, "first": 166.90879999999999, "end": 192.55660000038148, "say": "As Tifa enter a side view fighting game in a lava arena and challenge your rival in English.", "heard": "As Tifa enters a side-view fighting game in a lava arena and challenges your rival in English.", "expect": "Change to a side-view fighting game and challenge an opponent in English.", "metrics": "55.17 s · First frame 22439 ms · cutscene · 5 clips · arrival of last clip relative to first frame 12202 ms · spoken", "native": "focus/duel.mp4", "closeAt": 51.8, "closeEnd": 73.11999999999999, "preview": 58.4}, {"id": "kick", "focus": "story.mp4", "control": false, "ok": true, "path": "raw/landscape.webm", "audio": "audio/kick.wav", "review": null, "start": 192.97860000038148, "first": 207.8406, "end": 213.45640000057222, "say": "As Tifa in the lava arena spin and kick your rival while shouting in English.", "heard": "As Tifa in the Lava Arena spin and kick your rival while shouting in English.", "expect": "Spin into a kick in the arena while calling out in English.", "metrics": "20.64 s · First frame 8861 ms · guest-522dfa7cf8d16575 · 640x384 · 1 clip(s)", "native": "focus/kick.mp4", "closeAt": 73.12, "closeEnd": 83.47999999999999, "preview": 78.92}, {"id": "ice", "focus": "story.mp4", "control": false, "ok": true, "path": "raw/landscape.webm", "audio": "audio/ice.wav", "review": null, "start": 213.789, "first": 229.5397, "end": 240.5325, "say": "In the lava arena keep firing blue energy blasts and count to three in English.", "heard": "In the lava arena, keep firing blue energy blasts and count to three in English.", "expect": "Fire energy blasts and count aloud in the same arena.", "metrics": "26.92 s · First frame 9581 ms · Longest join 16 ms", "native": "focus/ice.mp4", "closeAt": 83.48, "closeEnd": 99.0, "preview": 89.48}, {"id": "recast", "focus": "story.mp4", "control": false, "ok": true, "path": "raw/portrait.webm", "audio": "audio/recast.wav", "review": null, "start": 22.16079999923706, "first": 36.640100000000004, "end": 42.54069999980927, "say": "Switch to Tifa Lockhart in silver armor and greet me in English.", "heard": "Switch to Tifa Lockhart in silver armor and greet me in English.", "expect": "Reconnect in portrait with Tifa wearing silver armor, as in the reference clip.", "metrics": "20.62 s · First frame 9054 ms · guest-498bd0e663a22a90 · 384x640 · 1 clip(s)", "native": "focus/recast.mp4", "closeAt": 101.24, "closeEnd": 111.12, "preview": 106.32000000000001}, {"id": "film", "focus": "story.mp4", "control": false, "ok": false, "path": "raw/portrait.webm", "audio": "audio/film.wav", "review": null, "start": 43.03319999980927, "first": 75.0052, "end": 105.5215, "say": "Enter the movie Orbital Dawn as Tifa on a space station and speak English.", "heard": "Enter the movie Orbital Dawn as Tifa on a space station and speak English.", "expect": "Enter the original sci-fi film Orbital Dawn aboard a space station and speak English.", "metrics": "62.69 s · First frame 26084 ms · cutscene · 6 clips · arrival of last clip relative to first frame 18414 ms · spoken", "native": "focus/film.mp4", "closeAt": 111.12, "closeEnd": 131.24, "preview": 116.76}, {"id": "window", "focus": "story.mp4", "control": false, "ok": true, "path": "raw/portrait.webm", "audio": "audio/window.wav", "review": null, "start": 105.91919999980927, "first": 119.83680000000001, "end": 125.49279999923706, "say": "On the space station point at Earth and say blue planet in English.", "heard": "On the space station point at Earth, and say \"blue planet\" in English.", "expect": "Point at Earth and say blue planet in the same film.", "metrics": "19.72 s · First frame 8596 ms · guest-498bd0e663a22a90 · 384x640 · 1 clip(s)", "native": "focus/window.mp4", "closeAt": 131.24, "closeEnd": 140.92000000000002, "preview": 136.36}, {"id": "japan", "focus": "story.mp4", "control": false, "ok": true, "path": "raw/portrait.webm", "audio": "audio/japan.wav", "review": null, "start": 125.8375999994278, "first": 140.5192, "end": 146.27109999942778, "say": "As Tifa on the station look at the camera and say good morning in Japanese.", "heard": "As Tifa on the station look at the camera and say good morning in Japanese.", "expect": "Face the camera and greet the viewer in Japanese.", "metrics": "20.58 s · First frame 8889 ms · Audio vs first frame 33 ms · check lip motion in the recording", "native": "focus/japan.mp4", "closeAt": 140.92, "closeEnd": 151.16, "preview": 146.6}, {"id": "thanks", "focus": "story.mp4", "control": false, "ok": true, "path": "raw/portrait.webm", "audio": "audio/thanks.wav", "review": null, "start": 146.59169999980926, "first": 161.3185, "end": 166.9780999994278, "say": "On the space station bow to the camera and say thank you in Japanese.", "heard": "On the space station, bow to the camera and say thank you in Japanese.", "expect": "Bow on the station and thank the viewer in Japanese.", "metrics": "20.51 s · First frame 9180 ms · Audio vs first frame 16 ms · check lip motion in the recording", "native": "focus/thanks.mp4", "closeAt": 151.16, "closeEnd": 161.04000000000002, "preview": 156.48000000000002}, {"id": "home", "focus": "story.mp4", "control": false, "ok": true, "path": "raw/portrait.webm", "audio": "audio/home.wav", "review": null, "start": 167.3488999996185, "first": 182.28429999999997, "end": 188.0125, "say": "As Tifa on the station wave to the camera and switch back to English to say goodbye.", "heard": "As Tifa on the station waved to the camera and switched back to English to say goodbye.", "expect": "Return to English and wave to the viewer on the station.", "metrics": "20.84 s · First frame 8762 ms · guest-498bd0e663a22a90 · 384x640 · 1 clip(s)", "native": "focus/home.mp4", "closeAt": 161.04, "closeEnd": 171.6, "preview": 167.04}]};
+const el=id=>document.getElementById(id),v=el('recording'),a=el('command');
+let current,end;
+v.onloadedmetadata=()=>{
+ const ratio=v.videoWidth/v.videoHeight;
+ v.style.setProperty('--ratio',ratio);
+ el('stage').classList.toggle('wide',ratio>1);
+};
+function seek(point,play,focus=false){
+ v.pause();a.pause();
+ const src=focus?current.focus:current.path;
+ if(v.getAttribute('src')!==src)v.src=src;
+ v.currentTime=Math.max(0,point);end=focus?current.closeEnd:current.end;
+ el('mode').textContent=focus?(current.closeEnd?'Portrait · microphone input and clip audio':current.control?'Playback control · microphone view':'Close-up · original generated audio'):'Full UI · silent screen recording';
+ el('pip').disabled=!focus;
+ if(play)v.play().catch(()=>{});
+}
+el('pip').hidden=!document.pictureInPictureEnabled;
+el('pip').onclick=async()=>{
+ try{
+  if(document.pictureInPictureElement===v)await document.exitPictureInPicture();
+  else await v.requestPictureInPicture();
+ }catch(e){el('mode').textContent='Picture in picture is unavailable in this browser.'}
+};
+v.ontimeupdate=()=>{if(end && v.currentTime>=end){end=null;v.pause()}};
+function choose(i){
+ const r=report.rows[i];current=r;
+ el('name').textContent=r.say;
+ el('result').textContent='Heard · '+r.heard;
+ el('info').textContent='Expected · '+r.expect;
+ el('metrics').textContent=r.metrics;
+ el('visual').textContent=r.review ? r.review.result+' · '+r.review.note : '';
+ el('strip').hidden=!r.review;
+ a.src=r.audio;el('shot').href='screens/'+r.id+'.jpg';el('log').href='logs/'+r.id+'.json';el('full').href=r.path;
+ el('native').hidden=!r.native;el('native').href=r.native||'';
+ el('story').hidden=!r.closeEnd;
+ el('play').disabled=!r.focus;el('play').onclick=()=>seek(r.closeAt||0,true,true);
+ el('voice').onclick=()=>seek(r.start,true);el('frame').disabled=r.control;
+ el('frame').onclick=()=>seek(r.first,true);
+ [...el('list').children].forEach((b,j)=>b.classList.toggle('active',i===j));
+ if(r.focus)seek(r.preview||.4,false,true);else seek(r.first+.4,false);
+}
+el('summary').textContent=report.title;
+report.rows.forEach((r,i)=>{
+ const b=document.createElement('button'),status=document.createElement('span'),text=document.createElement('span');
+ status.className=r.ok && !r.review?'pass':'fail';status.textContent=r.review?'REVIEW':r.ok?'PASS':'FAIL';
+ text.textContent=r.say;b.append(status,text);b.onclick=()=>choose(i);el('list').append(b);
+});
+choose(Math.max(0,report.rows.findIndex(r=>!r.ok)));
+</script></html>

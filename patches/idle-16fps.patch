@@ -1,0 +1,156 @@
+--- a/releases/latent-20261214-live/app/handoff.py
++++ b/releases/latent-20261214-live/app/handoff.py
+@@ -15,9 +15,14 @@
+ # Original request -> (native frames, delivered frames). Short dialogue
+ # keeps its 100-frame player contract. A long shot gets 119 new pictures.
+ WINDOWS = {100: (124, 100), 124: (141, 119)}
++# Silent idle only. 119/24 s rounds to 79 frames at 16 fps. H3 adds
++# 17 frames per five positions, so 22 + ceil(79/17)*17 = 107.
++IDLE_WINDOW = (107, 79, 16)
+ 
+ 
+ def publication(payload):
++    if '_publish_fps' in payload:
++        return payload['_publish_frames'], OVERLAP if payload.get('_context') else 0
+     if payload.get('_handoff') == 'latent' and payload.get('_context'):
+         return payload['_publish_frames'], OVERLAP
+     return payload['frames'], 0
+@@ -48,10 +53,11 @@
+ 
+ 
+ def canvas(data, size, frames, *, speech=False):
+-    if frames not in (124, 141):
++    if frames not in (107, 124, 141) or (speech and frames == 107):
+         raise ValueError('unsupported handoff window')
+     tail = read_tail(data, size)
+-    grid = np.zeros((24, 37 if frames == 124 else 42, *tail.shape[2:]), '<f4')
++    positions = PREFIX_STEPS + (frames - OVERLAP) // 17 * 5
++    grid = np.zeros((24, positions, *tail.shape[2:]), '<f4')
+     grid[:, :PREFIX_STEPS] = tail
+     metadata = {'h3_live_prefix_v1': str(PREFIX_STEPS)}
+     if speech:
+@@ -115,13 +121,18 @@
+ def prepare(wire):
+     kind = wire.pop('_handoff')
+     path = wire.pop('_context', None)
++    idle = '_publish_fps' in wire
++    if idle:
++        spec = wire['frames'], wire.pop('_publish_frames'), wire.pop('_publish_fps')
++        if kind != 'latent' or wire['audio'] != 'none' or spec != IDLE_WINDOW:
++            raise ValueError('invalid silent idle window')
+     if not path:
+         return
+     data = Path(path).read_bytes()
+     if hashlib.sha256(data).hexdigest() != wire.pop('_digest'):
+         raise ValueError('parent changed')
+     if kind == 'latent':
+-        if (wire['frames'], wire.pop('_publish_frames')) not in WINDOWS.values():
++        if not idle and (wire['frames'], wire.pop('_publish_frames')) not in WINDOWS.values():
+             raise ValueError('invalid live publication window')
+         raw = canvas(data, wire['size'], wire['frames'], speech=wire['audio'] == 'generate')
+         wire['canvas'] = 'data:application/x-safetensors;base64,' + base64.b64encode(raw).decode()
+--- a/releases/latent-20261214-live/app/idle.py
++++ b/releases/latent-20261214-live/app/idle.py
+@@ -166,6 +166,9 @@
+     log('handoff_failed',parent=source,error=str(exc))
+     return Response(status_code=204)
+    if continuity!='bootstrap':plate=None
++   if kind=='latent' and not audible and payload['audio']=='none':
++    # Apply only here. A wordless director turn still uses dialogue timing.
++    payload['frames'],payload['_publish_frames'],payload['_publish_fps']=handoff.IDLE_WINDOW
+   def with_prompt(item):
+    info=director.prompt_info(payload,record['fields'],item['id'],'continuation' if continuing else 'idle')
+    return dict(item,director_prompt=info)
+@@ -205,14 +208,16 @@
+     result=await media.render(tela,payload,directory/(key+'.raw.mp4'),cancelled=cancelled,priority='idle',session_id=s.id)
+    if cancelled():raise media.Superseded()
+    frames,skip=handoff.publication(payload)
++   fps=payload.get('_publish_fps',media.FPS)
+    await asyncio.to_thread(media.publish_video,directory/(key+'.raw.mp4'),directory/(key+'.mp4'),
+-                           target=frames if skip else None,skip=skip,plate=plate)
++                           target=frames if skip or '_publish_fps' in payload else None,skip=skip,plate=plate,fps=fps)
+    await asyncio.to_thread(tail,directory/(key+'.mp4'),directory/(key+'.tail.png'))
+    if use_context:
+     await asyncio.to_thread(handoff.save,directory/(key+'.tail.png'),kind,directory/(key+'.raw.mp4'),result,payload['size'])
+    if cancelled():raise media.Superseded()
+    item=dict(id=key,kind='h3idle',beat=beat,character=cid,version=latest_seq,session=s.id if latest_seq else None,parent=source,segment_index=(parent.get('segment_index',0)+1 if parent else 1),
+-     url=f'/media/h3idle/{cid}/{key}.mp4',seed=payload['seed'],duration=frames/24,frames=frames,audible=audible,volume=.12 if audible else 0,render_s=time.perf_counter()-start)
++     url=f'/media/h3idle/{cid}/{key}.mp4',seed=payload['seed'],duration=frames/fps,frames=frames,audible=audible,volume=.12 if audible else 0,render_s=time.perf_counter()-start)
++   if '_publish_fps' in payload:item.update(fps=fps,native_frames=payload['frames'],skip_frames=skip)
+    if skip:item.update(native_frames=payload['frames'],skip_frames=skip,prefix_steps=handoff.PREFIX_STEPS)
+    if use_context:item.update(handoff=kind,continuity=continuity)
+    if soften and soften['applied']:item['idle_soften']=soften
+--- a/releases/latent-20261214-live/app/media.py
++++ b/releases/latent-20261214-live/app/media.py
+@@ -330,7 +330,7 @@
+     args+=['-t',str(duration),'-movflags','+faststart',dest]
+     await command(args)
+ 
+-def publish_video(src, dst, target=None, *, plate=None, skip=0):
++def publish_video(src, dst, target=None, *, plate=None, skip=0, fps=FPS):
+     """Keep the 512x320 face floor; cap bitrate and put MP4 metadata first."""
+     import os
+     temp=storage.temporary(dst)
+@@ -338,15 +338,16 @@
+         options={}
+         if target is not None:options['target']=target
+         if skip:options['skip']=skip
++        if fps!=FPS:options['fps']=fps
+         if plate is not None:options['plate']=plate
+         result=_publish_video(src,temp,**options)
+         os.replace(temp,dst)
+         return result
+     finally:temp.unlink(missing_ok=True)
+ 
+-def _publish_video(src,dst,target=None,plate=None,skip=0):
++def _publish_video(src,dst,target=None,plate=None,skip=0,fps=FPS):
+     import os, shutil, subprocess
+-    if skip and not target:raise ValueError('missing publication window')
++    if (skip or fps!=FPS) and not target:raise ValueError('missing publication window')
+     if not target and os.getenv('H3_TRANSCODE', '1') != '1':
+         shutil.copyfile(src, dst)
+         return {'transcoded': False}
+@@ -358,7 +359,11 @@
+     if target:
+         cap=cv2.VideoCapture(str(src))
+         n=int(cap.get(cv2.CAP_PROP_FRAME_COUNT));cap.release()
+-        if skip:
++        if fps!=FPS:
++            from .handoff import IDLE_WINDOW, OVERLAP
++            if (n,target,fps)!=IDLE_WINDOW or skip not in (0,OVERLAP):
++                raise ValueError('unexpected silent idle geometry')
++        elif skip:
+             from .handoff import OVERLAP, WINDOWS
+             if skip!=OVERLAP or (n,target) not in WINDOWS.values():
+                 raise ValueError(f'unexpected continuation geometry {n} - {skip} -> {target}')
+@@ -377,11 +382,15 @@
+             if interior:
+                 vf+="select='not("+'+'.join(f'eq(n,{i})' for i in interior)+")',"
+                 filters.append(f'atempo={fresh/target}')
+-            vf+='setpts=N/(24*TB),'
+-            audio=['-af',','.join([*filters,'apad',f'atrim=duration={target/FPS}'])]
++            if fps!=FPS:
++                vf+=f'settb=expr=1/{fps},setpts=N,'
++                audio=['-an','-r',str(fps)]
++            else:
++                vf+='setpts=N/(24*TB),'
++                audio=['-af',','.join([*filters,'apad',f'atrim=duration={target/FPS}'])]
+     maxrate = os.getenv('H3_PUBLISH_MAXRATE', '480k')
+     info.update(transcoded=True, width=int(w), height=int(h), crf=int(crf))
+-    if os.getenv('H3_SUBTITLE_REPAIR', '1') == '1':
++    if fps==FPS and os.getenv('H3_SUBTITLE_REPAIR', '1') == '1':
+         started = time.perf_counter()
+         try:
+             from . import adaptive
+--- a/releases/latent-20261214-live/app/server.py
++++ b/releases/latent-20261214-live/app/server.py
+@@ -270,6 +270,9 @@
+         result={'resolution':f'{WIDTH}x{HEIGHT}','frames':FRAMES,'duration':DURATION,'audio':'generate','tts_enabled':False,'continuity':os.getenv('H3_WINDOW_MODE','chain124'),'cross_chunk_continuity':'raw_tail_anchor','microphone_enabled':os.getenv('H3_MIC_ENABLED','0')=='1','asr_error':getattr(app.state,'asr_error',None),'gpu_guard':dict(guard.state)}
+         mode=handoff.mode()
+         if mode=='latent':
++            native, published, fps = handoff.IDLE_WINDOW
++            result['silent_idle'] = dict(render_frames=native, publish_frames=published, fps=fps,
++                                         duration=published/fps)
+             result['latent_handoff'] = dict(prefix_steps=handoff.PREFIX_STEPS, skip_frames=handoff.OVERLAP,
+                 render_frames=handoff.WINDOWS[124][0], publish_frames=handoff.WINDOWS[124][1],
+                 head_render_frames=handoff.WINDOWS[FRAMES][0], head_publish_frames=handoff.WINDOWS[FRAMES][1])

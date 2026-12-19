@@ -1,0 +1,365 @@
+--- a/app/conversation.py
++++ b/app/conversation.py
+@@ -263,7 +263,8 @@
+     return world if entering or op == 'exit' else None, cutscene
+ 
+ 
+-def decode(raw, before, *, greeting=False, message='', code='zh', switch_only=False, previous=None, entry_seconds=None):
++def decode(raw, before, *, greeting=False, message='', code='zh', switch_only=False, previous=None, entry_seconds=None,
++           allow_quiet_motion=False):
+     data = json.loads(raw) if isinstance(raw, str) else raw
+     if previous is not None and (not isinstance(data, dict) or 'language' not in data):
+         raise ValueError('缺少必填的 language 语言决策对象。')
+@@ -343,7 +344,9 @@
+             raise ValueError('换衣承诺必须在本段写入 outfit，写出新衣服的颜色和款式')
+         before=shot['fields']
+         text = '' if before.get('active_action_silent') else item['reply'].strip()
+-        if not cutscene and not text and data.get('world', {}).get('op') in ('enter', 'exit', 'style'):
++        if not cutscene and not text and (data.get('world', {}).get('op') in ('enter', 'exit', 'style')
++                or allow_quiet_motion and (shot['action'] or shot['camera'] or shot['edits']
++                                            or shot['action_mode'] == 'ongoing')):
+             shot['quiet_transition'] = True
+         singing = bool(text and not greeting and item['vocal'] != 'speech')
+         # One plan per reply. Distinct visual instructions retain their own
+@@ -459,6 +462,161 @@
+     return json.dumps(dict(requested_seconds=0, shots=[shot]), ensure_ascii=False)
+ 
+ 
++def _choice(value, names):
++    if not isinstance(value, str):
++        return value
++    key = director.model_key(value)
++    return next((name for name in names if director.model_key(name) == key), value)
++
++
++def _reply_lines(value):
++    if isinstance(value, dict) and value and all(re.fullmatch(r'[sS]?[0-9]{1,3}', k) for k in value):
++        value = [value[k] for k in sorted(value, key=lambda k: int(k.lstrip('Ss')))]
++    if isinstance(value, list) and all(isinstance(line, str) for line in value):
++        return [line for line in value if line.strip()] or ''
++    return value
++
++
++def _model_shot(item, message):
++    shot = director.model_fields(item, SHOT['properties'])
++    if not isinstance(shot, dict) or not shot:
++        return shot
++    defaults = dict(reply='', action_mode='keep', action_name='', action='', camera='',
++                    reset=False, conflicts_active=False, changes=[], vocal='speech')
++    for k, default in defaults.items():
++        if shot.get(k) is None:
++            shot[k] = default
++    shot['vocal'] = _choice(shot['vocal'], SHOT['properties']['vocal']['enum'])
++    shot['reply'] = _reply_lines(shot['reply'])
++    for key in ('conflicts_active', 'reset'):
++        shot[key] = director.model_bool(shot[key])
++    for key in ('action_name', 'action', 'camera', 'sound'):
++        if key in shot:
++            shot[key] = director.visual_text(shot[key])
++    shot['changes'] = director.model_changes(shot['changes'])
++    director.normalize_motion(shot, message)
++    return shot
++
++
++def normalize_model_plan(data, previous, message):
++    """Repair provider formatting on a private copy. Schema and semantic checks still run."""
++    if not isinstance(data, dict):
++        return data
++    plan = director.model_fields(data, SCHEMA['properties'])
++    for key in ('world', 'role', 'language'):
++        if plan.get(key) is None:
++            plan.pop(key, None)
++    if 'shots' not in plan:
++        single = director.model_fields(data, SHOT['properties'])
++        if single:
++            plan['shots'] = [single]
++    shots = plan.get('shots')
++    if isinstance(shots, dict):
++        shots = [shots]
++    if isinstance(shots, list):
++        plan['shots'] = [_model_shot(shot, message if len(shots)==1 else '') for shot in shots]
++    seconds = plan.get('requested_seconds')
++    if isinstance(seconds, str) and re.fullmatch(r'[0-9]{1,4}', seconds.strip()):
++        plan['requested_seconds'] = int(seconds)
++    elif seconds is None or (type(seconds) is int and not 0 <= seconds <= 9999):
++        plan['requested_seconds'] = 0
++
++    world = plan.get('world')
++    if isinstance(world, str):
++        world = dict(op=world)
++    if isinstance(world, dict):
++        branches = WORLD['anyOf']
++        op = director.model_fields(world, ('op',)).get('op')
++        op = _choice(op, [o for b in branches for o in b['properties']['op']['enum']])
++        entering = op in ('enter', 'enter_goal')
++        world = director.model_fields(world, branches[1 if entering else 0]['properties'])
++        world['op'] = op
++        if entering:
++            for k in ('lighting', 'color_grade'):
++                world.setdefault(k, '')
++            for k in world.keys() - {'op'}:
++                world[k] = director.visual_text(world[k])
++        elif op == 'goal' and isinstance(shots, list) and len(shots)==1:
++            item = plan['shots'][0]
++            if isinstance(item, dict) and item.get('action_mode') == 'ongoing':
++                world['op'] = 'keep'
++        plan['world'] = world
++
++    role = plan.get('role')
++    if isinstance(role, str):
++        role = dict(target=role)
++    if isinstance(role, dict):
++        target = director.model_fields(role, ('target',)).get('target')
++        if isinstance(target, str):
++            target = target.strip().lower()
++        role = director.model_fields(role, ROLE['anyOf'][1 if target=='guest' else 0]['properties'])
++        role['target'] = target
++        if target == 'guest':
++            for key in ('identity', 'visual'):
++                if key in role:
++                    role[key] = director.visual_text(role[key])
++        else:
++            role['use_default_language'] = director.model_bool(role.get('use_default_language', False))
++        plan['role'] = role
++    lang = plan.get('language')
++    if isinstance(lang, str):
++        lang = dict(target=lang)
++    if isinstance(lang, dict):
++        lang = director.model_fields(lang, LANGUAGE['properties'])
++        target = _choice(lang.get('target', previous['target']), language.PROFILES)
++        if isinstance(target, str) and target in language.PROFILES:
++            changed = target != previous['target']
++            lang['target'] = target
++            ui = language.LOCALES[target] if changed else previous['ui_language']
++            lang['ui_language'] = _choice(lang.get('ui_language', ui), LANGUAGE['properties']['ui_language']['enum'])
++            for k, default in [('pinned', previous['pinned']), ('switch_language', changed), ('switch_only', False)]:
++                lang[k] = director.model_bool(lang.get(k, default))
++        plan['language'] = lang
++
++    # Missing state decisions on a concrete motion can inherit the current session.
++    # With no decision and no motion give the model a chance to supply a language switch.
++    moving = isinstance(shots, list) and any(isinstance(s, dict) and (
++        s.get('action') or s.get('camera') or s.get('changes') or s.get('action_mode') in ('stop', 'silence')
++    ) for s in plan['shots'])
++    if 'language' in plan or moving:
++        plan.setdefault('role', dict(target='keep', use_default_language=False))
++    if isinstance(plan.get('role'), dict) and plan['role'].get('target') == 'keep':
++        plan.setdefault('language', dict(previous, switch_language=False, switch_only=False))
++    return plan
++
++
++def _fallback_parts(candidates, record, previous, verbatim):
++    """Use only spoken text from rejected plans. Do not apply their edits or state decisions."""
++    decision = dict(previous, switch_language=False, switch_only=False)
++    for text in candidates:
++        shot = dict(reply=text, vocal='speech', action_mode='keep', conflicts_active=False,
++                    action_name='', action='', camera='', changes=[], reset=False)
++        try:
++            return decode(dict(language=decision, shots=[shot]), record['fields'], previous=previous), decision, 'dialogue'
++        except ValueError:
++            continue
++    if verbatim:
++        raise ValueError('Missing valid exact dialogue')
++    # No recoverable dialogue. A small reaction never replaces an ongoing or silent state.
++    code = previous['target']
++    reply = {'zh':'嗯。', 'ja':'うん。', 'ko':'음.'}.get(language.LOCALES[code], 'Hmm.')
++    shot = dict(reply=reply, vocal='speech', action_mode='keep', conflicts_active=False,
++                action_name='', action='', camera='', changes=[], reset=False)
++    if not record['fields'].get('active_action'):
++        shot.update(action_mode='once', action='Give a small attentive nod.')
++    return decode(dict(language=decision, shots=[shot]), record['fields'], previous=previous), decision, 'reaction'
++
++
++def _remember_reply(data, candidates):
++    if not isinstance(data, dict) or not isinstance(data.get('shots'), list):
++        return
++    for shot in data['shots']:
++        reply = shot.get('reply') if isinstance(shot, dict) else None
++        if isinstance(reply, list) and all(isinstance(line, str) for line in reply):
++            reply = language.join(reply)
++        if isinstance(reply, str) and reply.strip() and len(reply)<=1200 and reply not in candidates:
++            candidates.append(reply)
++
+ async def prepare(s,message,url,trace,verbatim=False):
+     from .server import character
+     from jsonschema import ValidationError
+@@ -496,17 +654,35 @@
+     s.api_waiting=direct is None
+     calls=[]
+     travel = None
++    candidates = []
++    degraded = None
+     try:
+         for attempt in range(2):
+             if direct is not None:
+                 raw = direct
+             else:
+-                raw,timing=await call(messages,url,trace,**({'schema':schema} if schema is not SCHEMA else {}))
++                try:
++                    raw,timing=await call(messages,url,trace,**({'schema':schema} if schema is not SCHEMA else {}))
++                except (httpx.HTTPError, TimeoutError, RuntimeError, json.JSONDecodeError):
++                    if not attempt:
++                        raise
++                    degraded = 'repair_unavailable'
++                    break
+                 calls.append(timing)
+             if s.closed or s.revision!=revision:
+                 raise asyncio.CancelledError()
+             try:
+-                data=json.loads(raw)
++                if not isinstance(raw, str):
++                    raise ValueError('Expected a JSON object')
++                source = raw.strip().lstrip('\ufeff')
++                fenced = re.fullmatch(r'```(?:json)?\s*(.*?)\s*```', source, re.I | re.S)
++                original = json.loads(fenced[1] if fenced else source)
++                data = normalize_model_plan(original, previous, '' if verbatim or greeting else message)
++                if direct is None:
++                    _remember_reply(data, candidates)
++                    if trace is not None and (fenced or data != original):
++                        now=time.perf_counter()
++                        trace.add('director_normalized',now,now,attempt=attempt+1)
+                 if direct is not None:
+                     data['language']=dict(previous, switch_language=False, switch_only=False)
+                     data['role']=dict(target='keep',use_default_language=False)
+@@ -569,7 +745,8 @@
+                         and travel['op'] == 'enter_goal' and isinstance(data.get('shots'), list)
+                         and len(data['shots']) == 1):
+                     raise ValueError(f"Show the mission and outcome in {context['entry_budget']['shots']} shots.")
+-                parts=decode(data,fields,greeting=greeting,message=message,previous=previous,entry_seconds=entry_seconds)
++                parts=decode(data,fields,greeting=greeting,message=message,previous=previous,
++                             entry_seconds=entry_seconds,allow_quiet_motion=not verbatim)
+                 decision=data['language']
+                 if changing and decision['switch_only']:
+                     raise ValueError('只换语言不能切换角色')
+@@ -592,12 +769,23 @@
+                                     dict(at=time.time(),revision=revision,attempt=attempt+1,stage=stage,
+                                          reason=type(exc).__name__,detail=detail,raw=raw))
+                 if not retry:
+-                    raise
++                    if direct is not None:
++                        raise
++                    degraded = type(exc).__name__
++                    break
+                 preserve = f" Keep world.op={travel['op']}." if travel else ''
+                 messages.extend([{'role':'assistant','content':raw},
+                                  {'role':'user','content':'Regenerate the JSON.'+preserve+' Correct this error: '+feedback}])
+         if s.closed or s.revision!=revision:
+             raise asyncio.CancelledError()
++        if degraded:
++            if record['preset'] != s.cid or not director.valid_cast(s.cid, record.get('guest')):
++                raise ValueError('Cannot recover across a cast change')
++            parts, decision, recovery = _fallback_parts(candidates, record, previous, verbatim)
++            changing, seconds = False, 0
++            if trace is not None:
++                now=time.perf_counter()
++                trace.add('director_degraded',now,now,reason=degraded,recovery=recovery)
+     finally:
+         s.api_waiting=False
+     if director.load(s)['version']!=record['version']:
+--- a/app/director.py
++++ b/app/director.py
+@@ -3,6 +3,8 @@
+ import hashlib
+ import json
+ import os
++import re
++import unicodedata
+ from . import providers, storage, worldcam
+ from .identity import stable_traits
+ 
+@@ -111,6 +113,95 @@
+ 
+ ACTION_MODES = ('keep', 'once', 'ongoing', 'silence', 'stop')
+ REST = 'Relax naturally with quiet breathing and soft blinks.'
++
++
++def model_key(value):
++    """Use only for protocol names, never for dialogue or identity values."""
++    if not isinstance(value, str):
++        return ''
++    return re.sub(r'[_\s-]+', '', value).casefold()
++
++
++def model_fields(data, names):
++    if not isinstance(data, dict):
++        return data
++    keys = {model_key(k): v for k, v in data.items()}
++    return {name: data.get(name, keys[model_key(name)]) for name in names if model_key(name) in keys}
++
++
++def model_bool(value):
++    if isinstance(value, str):
++        return {'true': True, 'false': False, 'yes': True, 'no': False,
++                '1': True, '0': False}.get(value.strip().lower(), value)
++    return bool(value) if type(value) is int and value in (0, 1) else value
++
++
++def visual_text(value):
++    """Normalize typography without stripping arbitrary letters or H3 delimiters."""
++    if not isinstance(value, str):
++        return value
++    value = unicodedata.normalize('NFKC', value).translate(str.maketrans(
++        {'’': "'", '‘': "'", '“': '"', '”': '"', '–': '-', '—': '-', '。': '.', '、': ','}))
++    return ' '.join(value.split())
++
++
++def model_changes(changes):
++    if isinstance(changes, dict):
++        changes = ([changes] if 'field' in model_fields(changes, ('field',)) else
++                   [dict(field=k, value=v) for k, v in changes.items()])
++    if not isinstance(changes, list):
++        return changes
++    allowed = {model_key(k): k for k in FIELDS}
++    edits = {}
++    for change in changes:
++        if not isinstance(change, dict):
++            continue
++        pair = model_fields(change, ('field', 'value'))
++        field = allowed.get(model_key(pair.get('field')))
++        value = pair.get('value')
++        # Only a deliberate empty string can remove an existing visual field.
++        if field and isinstance(value, str):
++            edits[field] = visual_text(value)
++    return [dict(field=k, value=v) for k, v in edits.items()]
++
++
++_MODES = {**{m: m for m in ACTION_MODES}, 'continuous': 'ongoing', 'continuing': 'ongoing',
++          'ongoingaction': 'ongoing', 'onging': 'ongoing', 'ongiong': 'ongoing', 'onoging': 'ongoing',
++          'repeat': 'ongoing', 'repeating': 'ongoing', 'loop': 'ongoing', 'sustained': 'ongoing',
++          'persistent': 'ongoing', '持续': 'ongoing', 'oneshot': 'once', 'single': 'once',
++          'silent': 'silence', '保持': 'keep', '停止': 'stop', '静音': 'silence'}
++_REPEATING = re.compile(r'\b(?:repeatedly|continuously|continually|nonstop|ongoing|sustained|continuous)\b|持续|不停|反复', re.I)
++_SUSTAINED_CUE = re.compile(r'^(?:请)?(?:你(?:和[^，。！？不别停]{1,20})?)?(?:持续|不停地?|一直|反复)')
++
++
++def normalize_motion(shot, message=''):
++    """Repair redundant model fields before strict plan validation."""
++    action = shot['action']
++    name = shot['action_name'] if isinstance(shot['action_name'], str) else ''
++    mode = _MODES.get(model_key(shot['action_mode']))
++    if mode in ('stop', 'silence'):
++        action = name = ''
++    elif not isinstance(action, str):
++        return
++    elif mode in ('once', 'ongoing') and not action and name:
++        action, name = name, ''
++    elif mode in ('keep', None):
++        # An explicit movement wins over an inherited/default mode. Never
++        # invent motion solely because a user mentioned a continuous action.
++        if action:
++            repeated = _REPEATING.search(action + ' ' + name)
++            mode = 'ongoing' if repeated else 'once'
++        elif mode == 'keep' or not name:
++            mode, name = 'keep', ''
++        else:
++            return
++    if mode == 'once' and action and _SUSTAINED_CUE.match(message.strip()):
++        mode = 'ongoing'
++    if mode == 'keep':
++        shot['conflicts_active'] = False
++    if action and (name == action or not name.isascii() or len(name) > 120 or any(c in name for c in '<>|')):
++        name = ''  # Optional label. Never discard or transliterate the movement.
++    shot.update(action_mode=mode, action=action, action_name=name)
+ 
+ 
+ def is_silent(shot, text):

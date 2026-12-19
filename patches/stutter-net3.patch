@@ -1,0 +1,520 @@
+diff --git a/releases/latent-20261214-live/app/media.py b/releases/latent-20261214-live/app/media.py
+--- a/releases/latent-20261214-live/app/media.py
++++ b/releases/latent-20261214-live/app/media.py
+@@ -330,7 +330,7 @@
+     args+=['-t',str(duration),'-movflags','+faststart',dest]
+     await command(args)
+ 
+-def fragment_mp4(path):
++def fragment_mp4(path, keyframes=False):
+     """Repackage a checked speech MP4 for MediaSource. Do not decode or encode."""
+     import av
+     import io
+@@ -338,7 +338,11 @@
+     # Preserve MP4 edit lists for B-frame reordering and AAC priming. The
+     # normal faststart file remains available to native Range clients.
+     options = {'movflags': '+frag_keyframe+delay_moov+default_base_moof',
+-               'frag_duration': '250000', 'use_editlist': '1'}
++               'use_editlist': '1'}
++    # A 250 ms cap splits a one-second GOP into dependent fragments. Keep
++    # complete GOPs for ManagedMediaSource without changing a single packet.
++    if not keyframes:
++        options['frag_duration'] = '250000'
+     with av.open(str(path)) as src, av.open(data, 'w', format='mp4', options=options) as dst:
+         if [s.codec_context.name for s in src.streams] != ['h264','aac']:
+             raise ValueError('Expected AVC and AAC')
+diff --git a/releases/latent-20261214-live/app/server.py b/releases/latent-20261214-live/app/server.py
+--- a/releases/latent-20261214-live/app/server.py
++++ b/releases/latent-20261214-live/app/server.py
+@@ -461,7 +461,7 @@
+     return StreamingResponse(stream(),media_type='text/event-stream',headers={'Cache-Control':'no-cache'})
+ 
+ @app.get('/api/sessions/{sid}/segments/{seq}.mp4')
+-async def early_segment(sid:str,seq:int,revision:int,request:Request,fragmented:bool=False):
++async def early_segment(sid:str,seq:int,revision:int,request:Request,fragmented:bool=False,keyframes:bool=False):
+     """Start the media request during inference. Publish only the checked final file.
+ 
+     This saves a mobile round trip; it does not expose raw/empty/incomplete media.
+@@ -479,7 +479,7 @@
+         await asyncio.sleep(.01)
+     if fragmented:
+         try:
+-            data=await asyncio.to_thread(media.fragment_mp4,path)
++            data=await asyncio.to_thread(media.fragment_mp4,path,keyframes)
+         except (ImportError,ValueError,OSError) as exc:
+             raise HTTPException(415,'Use the ordinary MP4') from exc
+         if s.closed or revision!=s.revision:raise HTTPException(409,'本段已被新的对话替代')
+diff --git a/releases/latent-20261214-live/static/app.js b/releases/latent-20261214-live/static/app.js
+--- a/releases/latent-20261214-live/static/app.js
++++ b/releases/latent-20261214-live/static/app.js
+@@ -1,4 +1,4 @@
+-import {CharacterPlayer} from './player.js?v=20261215-net2';
++import {CharacterPlayer} from './player.js?v=20261215-net3';
+ import {ConnectionState} from './connection.js?v=20261215-close1';
+ const $=id=>document.getElementById(id);
+ const idlePrefetch=new URLSearchParams(location.search).get('idlePrefetch')!=='0';
+@@ -18,9 +18,9 @@
+ const observations={devices:[],errors:[],states:[],marks:[]};window.callDiagnostics=observations;
+ const mediaTelemetry=[];let telemetryBusy=false;
+ const rejectedRevisions=new Set();
+-function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','media','clip_start','speech_end','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','stream_fallback','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
++function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','input_submit','connection_retry','connection_restored','media','clip_start','speech_end','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
+ // Diagnostic delivery cannot change the call's connection state or block media.
+-setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261215-net2',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
++setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261215-net3',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
+ const noticeBar=document.createElement('aside');noticeBar.id='connectionNotice';noticeBar.append($('error'));document.querySelector('main').prepend(noticeBar);$('error').setAttribute('role','status');
+ function chineseError(e){
+  const m=e?.message||String(e);
+@@ -41,8 +41,13 @@
+ function lock(value){locked=value;syncBlocked();$('stop').disabled=!value&&player.state!=='speech'}
+ const player=new CharacterPlayer($('scene'),(type,d)=>{
+  if(ended)return;
+- if(['boundary','clip_start','first_frame','first_sound','buffered','heartbeat','player_error','media','speech_end','buffer_slow','preparing','audio_route','enqueue_received','enqueue_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','stream_fallback','play_deferred','play_abandoned','revision_sync','recording_start','held_visual_fallback'].includes(type))mark(type,d);
++ if(['boundary','clip_start','first_frame','first_sound','buffered','heartbeat','player_error','media','speech_end','buffer_slow','preparing','audio_route','enqueue_received','enqueue_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync','recording_start','held_visual_fallback'].includes(type))mark(type,d);
++
+  if(type==='preparing'){phase('buffering');lock(true)}
++ if(type==='speech_reserve'&&player.buffering?.item.sequence===d.sequence){
++  if(d.extra_ms>2500)$('phase').textContent='网速较慢，正在缓冲…';
++  else if(d.full)phase('buffering');
++ }
+  if(type==='first_frame'&&idlePrefetch&&idlePool.length)queueMicrotask(prefetchIdle);
+  if(type==='speech_end'&&d.revision===revision&&!player.queue.length){
+   if(d.final_segment??player.drained){lock(false);phase('listening')}
+@@ -71,6 +76,7 @@
+  const serviceDown=s.service==='down';
+  if(s.status!=='online'&&idlePool.length)cancelIdle('disconnect',true);
+  if(!!player.disconnected!==serviceDown)player.setDisconnected(serviceDown);
++ if(player.interrupted)$('stop').disabled=false;
+  $('connection').textContent=ended?'已挂断':serviceDown?'正在自动重连':s.microphone==='requesting'?'正在接入麦克风':active?(s.voice==='open'?'已加入':'文字可用 · 麦克风重连中'):'文字对话';
+  $('join').disabled=joining||active;
+  $('join').textContent=joining?'正在接入…':active?(s.voice==='open'?'已加入通话':'麦克风重连中'):'加入通话';
+@@ -78,7 +84,7 @@
+  else if(serviceDown)$('error').textContent='连接暂时中断，正在自动恢复；文字已保留。';
+  syncBlocked();
+ }});
+-window.h3={idlePrefetch,build:'20261215-net2',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
++window.h3={idlePrefetch,build:'20261215-net3',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
+ mark('app_build',{build:window.h3.build,direct_audio:player.directAudio});
+ // All server revisions pass through this one monotonic update. Local text
+ // history is not a session revision; a restored player must adopt the snapshot.
+@@ -211,7 +217,7 @@
+  try{await initialize();if(epoch!==callEpoch)return;await ensure();if(epoch!==callEpoch||ended||!sid)return;connection.update({service:'up'});await openEvents();if(epoch!==callEpoch)return;if(active)await openVoice();else connection.update({voice:'off'});}
+  catch(e){if(e.network)failConnection('http');throw e}
+ }
+-async function submit(text){if(!text?.trim())return;const epoch=callEpoch;const restarting=resumeCall();idleInput(true);player.inputAt=mark('input_submit',{source:'typed'}).at_ms;await player.unlock();await restarting;await initialize();if(epoch!==callEpoch)return;if(!sid||connection.state.service!=='up')await ensure();await openEvents();if(epoch!==callEpoch||!sid)return;clearWait();player.queue=[];player.thinking=true;showTurn(text);lock(true);phase('thinking');startWait();
++async function submit(text){if(!text?.trim())return;const epoch=callEpoch;player.interrupted=null;const restarting=resumeCall();idleInput(true);player.inputAt=mark('input_submit',{source:'typed'}).at_ms;await player.unlock();await restarting;await initialize();if(epoch!==callEpoch)return;if(!sid||connection.state.service!=='up')await ensure();await openEvents();if(epoch!==callEpoch||!sid)return;clearWait();player.queue=[];player.thinking=true;showTurn(text);lock(true);phase('thinking');startWait();
+  try{const r=await api(`/api/sessions/${sid}/messages`,{text,idle_anchor:player.current?.item.id,idle_fallback:player.current?.item.kind});adoptRevision(r.revision,'http_ack');if(waiting)waiting.revision=revision;saveText()}catch(e){clearWait();lock(false);if(e.network)failConnection('http');throw e}}
+ function voiceMessage(e){
+  let d;try{d=JSON.parse(e.data)}catch{return}
+@@ -279,7 +285,16 @@
+  }catch(e){if(epoch!==callEpoch)return;await releaseMic();connection.update({microphone:'failed'});$('joinHint').textContent=chineseError(e)+' 文字对话仍可使用。';report(e)}
+  finally{joining=false;connection.update({})}
+ }
+-async function stop(){cancelIdle('stop',true);capturing=false;clearWait();turnToken++;if(sid){try{const r=await api(`/api/sessions/${sid}/cancel`,{revision});adoptRevision(r.revision,'http_ack')}catch(e){report(e)}}player.stopPlayback();player.drained=true;lock(false);phase('listening')}
++async function stop(){
++ const session=sid,old=revision;
++ cancelIdle('stop',true);capturing=false;clearWait();turnToken++;
++ if(session)rejectedRevisions.add(old);
++ player.stopPlayback();player.drained=true;lock(false);phase('listening');
++ if(session)try{
++  const r=await api(`/api/sessions/${session}/cancel`,{revision:old});
++  if(sid===session&&revision===old)adoptRevision(r.revision,'http_ack');
++ }catch(e){report(e)}
++}
+ function notifyClose(id,leaving=false){
+  const url='/api/sessions/'+id;
+  if(leaving&&navigator.sendBeacon?.(url+'/hangup'))return;
+diff --git a/releases/latent-20261214-live/static/index.html b/releases/latent-20261214-live/static/index.html
+--- a/releases/latent-20261214-live/static/index.html
++++ b/releases/latent-20261214-live/static/index.html
+@@ -1,6 +1,6 @@
+ <!doctype html>
+ <html lang="zh-CN">
+-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="stylesheet" href="/static/app.css?v=20261213-vk10-03"><script src="/static/face-camera.js" defer></script><script type="module" src="/static/app.js?v=20261215-net2"></script><script src="/static/embedded-browser.js" defer></script></head>
++<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="stylesheet" href="/static/app.css?v=20261213-vk10-03"><script src="/static/face-camera.js" defer></script><script type="module" src="/static/app.js?v=20261215-net3"></script><script src="/static/embedded-browser.js" defer></script></head>
+ <body>
+ <main>
+   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><span id="connection" role="status">未加入</span></header>
+diff --git a/releases/latent-20261214-live/static/player.js b/releases/latent-20261214-live/static/player.js
+--- a/releases/latent-20261214-live/static/player.js
++++ b/releases/latent-20261214-live/static/player.js
+@@ -1,4 +1,4 @@
+-import {SpeechStream} from './speech-stream.js?v=20261215-net2';
++import {SpeechStream} from './speech-stream.js?v=20261215-net3';
+ // Keep the last presented image on the scene canvas until a successor decodes.
+ export class CharacterPlayer {
+   constructor(canvas,onEvent){
+@@ -100,6 +100,9 @@
+       })}
+       catch(error){this.emit('stream_fallback',{reason:error.message})}
+     }
++    if(item.role==='head')this.emit('speech_route',{sequence:item.sequence,revision:item.revision,
++      route:this.speechStream?(window.ManagedMediaSource?'keyframes':'stream'):'native',
++      managed:!!window.ManagedMediaSource,previousStall:!!(this.streamStalled||this.managedRetried)});
+     if(this.speechStream&&!this.speechStream.sealed){this.speechStream.request(item);return}
+     if(!this.directAudio)return this.preload(item);
+     if(item.role==='head'&&!(item.segment_count>1)){
+@@ -123,6 +126,7 @@
+         if(!blob.size||controller.signal.aborted)return null;
+         this.emit('speech_download',{sequence:item.sequence,bytes:blob.size,
+           headers_ms:Math.round(headers-started),body_ms:Math.round(performance.now()-headers)});
++        ticket.blob=blob;
+         return blob;
+       }catch(error){
+         // The native Range URL remains available if early fetch fails.
+@@ -145,32 +149,67 @@
+     if(!stall||entry.stream!==this.speechStream||current.held||this.switching)return;
+     const {video,item}=entry;
+     if(video.ended||Math.abs(video.currentTime-stall.time)>.02){
++      if(stall.repairAt!=null)this.emit('stream_repair',{sequence:item.sequence,
++        stage:'progress',elapsed_ms:Math.round(now-stall.repairAt),t:video.currentTime});
+       entry.stall=null;
+       return;
+     }
+-    // Start the clock only once the *current* clip is fully appended. Allow
+-    // slow downloads, a normal wait at the next boundary and background tabs.
++    // At a boundary, the video clock can stop just short of the next clip.
++    // Don't treat ordinary starvation while waiting for its bytes as damage.
++    const atEnd=this.mediaTime(current)>=item.duration-.1;
++    const affected=atEnd?this.queue[0]:item;
+     if(video.paused||video.seeking||document.hidden||item.revision!==this.revision||
+-       !(entry.stream.completed>=item.sequence)||this.mediaTime(current)>=item.duration-.1){
++       !affected||affected.revision!==this.revision||!(entry.stream.completed>=affected.sequence)){
+       stall.since=null;
+       return;
+     }
+     if(now-stall.last>500)stall.since=null;
+     stall.last=now;
+     stall.since??=now;
+-    if(now-stall.since<1500)return;
+-    this.streamStalled=true;
++    if(now-stall.since<150)return;
+     const ranges=video.buffered, buffered=[];
+-    for(let i=0;i<Math.min(6,ranges.length);i++)buffered.push([ranges.start(i),ranges.end(i)]);
++    let hole=false;
++    for(let i=0;i<ranges.length;i++){
++      if(i<6)buffered.push([ranges.start(i),ranges.end(i)]);
++      // A/V starvation can stop the clock a few frames *before* the
++      // buffered edge (71 ms in the recorded-packet Chrome reproduction).
++      if(i>0&&Math.abs(video.currentTime-ranges.end(i-1))<.125&&
++         ranges.start(i)-ranges.end(i-1)>.10&&ranges.start(i)<affected.streamOffset+affected.duration)hole=true;
++    }
++    if(stall.repairAt!=null){
++      if(entry.stream.repairFailed!==affected.sequence&&now-stall.repairAt<350)return;
++    }else if(hole&&window.ManagedMediaSource&&entry.stream.repairTail(affected.sequence)){
++      // First try to preserve this clock and the rest of the answer.
++      stall.repairAt=now;
++      this.emit('stream_repair',{sequence:item.sequence,affected:affected.sequence,stage:'append',t:video.currentTime,buffered});
++      return;
++    }else if(!hole&&(atEnd||now-stall.since<1500))return;
++    // A single managed-buffer hole should not force native element resets
++    // for every subsequent answer. Retry on one new head only. If it fails
++    // again, or the stall has no gap, keep the conservative native route.
++    if(hole&&window.ManagedMediaSource&&!this.managedRetried)this.managedRetried=true;
++    else this.streamStalled=true;
+     this.recoverStream('playback stalled after append',{
+       source:entry.stream.source.constructor.name,completed:entry.stream.completed,
+-      t:video.currentTime,rs:video.readyState,buffered
++      t:video.currentTime,rs:video.readyState,buffered,hole,affected:affected.sequence
+     });
+   }
+   recoverStream(reason,details={}){
+     const stream=this.speechStream;
+     if(!stream)return;
+-    this.emit('stream_fallback',{reason,...details,
++    const stalled=reason==='playback stalled after append';
++    const backup=stalled?stream.recent.get(this.current.item.sequence):null;
++    if(stalled){
++      // Already-approved successors won't get another generating event.
++      // Reuse their completed bytes or start the native prefetch immediately.
++      for(const next of this.queue){
++        const bytes=stream.recent.get(next.sequence);
++        if(bytes)this.cacheSpeech(next,bytes);
++        else if(this.directAudio)this.downloadSpeech(next);
++        else this.preload(next).catch(()=>{});
++      }
++    }
++    this.emit('stream_fallback',{reason,...details,cached:!!backup,
+       sequence:this.current?.entry.stream===stream?this.current.item.sequence:undefined});
+     this.speechStream=null;stream.cancel();
+     const entry=this.loadingEntry?.stream===stream?this.loadingEntry:
+@@ -179,12 +218,16 @@
+     const item=entry.item;
+     if(this.buffering)this.cancelPending();
+     if(this.current?.entry===entry){
+-      item.startAt=Math.max(0,this.mediaTime(this.current));
++      // A seek to the exact end can cause native play() to restart at zero.
++      item.startAt=Math.max(0,Math.min(this.mediaTime(this.current),item.duration-.04));
+       this.queue.unshift(item);
+       entry.video.pause();this.current.held=true;this.current.heldAt=performance.now();this.state='idle';
+     }
+     this.dispose(entry);
+-    if(!this.stopped&&!this.disconnected&&item.revision===this.revision)this.play(item,'speech');
++    if(!this.stopped&&!this.disconnected&&item.revision===this.revision)this.play(item,'speech',false,backup);
++  }
++  cacheSpeech(item,blob){
++    this.speechDownloads.set(item.url,{controller:new AbortController(),blob,ready:Promise.resolve(blob)});
+   }
+   mediaTime(current){
+     return current.entry.video.currentTime-(current.entry.stream?current.item.streamOffset:0);
+@@ -285,7 +328,7 @@
+   }
+   async setCharacter(cid,preview=null,version=0){
+     const changed=this.character!==cid;this.character=cid;
+-    if(changed){this.cancelSpeechDownloads();this.lastEndpoint=null;this.discardIdle();this.queue=[];this.drained=false;this.startedReply=false;this.cancelPending();this.releaseCurrent()}
++    if(changed){this.interrupted=null;this.cancelSpeechDownloads();this.lastEndpoint=null;this.discardIdle();this.queue=[];this.drained=false;this.startedReply=false;this.cancelPending();this.releaseCurrent()}
+     if(preview&&!this.current){
+       const image=new Image();
+       image.src=preview;
+@@ -314,6 +357,7 @@
+     // SSE and the HTTP/voice acknowledgement may arrive in either order.
+     // Re-observing the same revision must not cancel its queued or loading video.
+     if(!reset&&revision===this.revision)return;
++    this.interrupted=null;
+     this.cancelSpeechDownloads();
+     this.emit('player_revision',{previous:this.revision,next:revision,reset});
+     if((this.buffering||this.current)&&(!carry||!this.startingIdle?.continuous))this.cancelPending();
+@@ -328,9 +372,49 @@
+     this.emit('speech_gate',{blocked:false});
+   }
+   setDisconnected(value){
++    if(this.disconnected===value)return;
+     this.disconnected=value;
+     if(this.master)this.master.gain.setValueAtTime(value?0:1,this.audio.currentTime);
+-    if(value){this.cancelSpeechDownloads();this.cancelPending();this.queue=[];this.thinking=true;this.hold()}
++    if(value){
++      // EventSource has already advanced its cursor for queued segments.
++      // Pause immediately, but don't acknowledge an interrupted clip as ended.
++      const current=this.current, pending=this.loadingEntry;
++      const items=this.queue.slice();
++      if(current?.state==='speech'&&!current.held&&!current.entry.video.ended&&
++         current.item.revision===this.revision){
++        current.entry.video.pause();
++        current.held=true;current.heldAt=performance.now();this.state='idle';
++        const startAt=Math.max(0,this.mediaTime(current));
++        items.unshift({...current.item,startAt});
++        this.emit('speech_gate',{blocked:false});
++      }
++      const cached=new Map();
++      for(const item of items.slice(0,4)){
++        const blob=this.speechStream?.recent.get(item.sequence)||this.speechDownloads.get(item.url)?.blob;
++        if(blob&&blob.size<=1048576)cached.set(item.url,blob);
++      }
++      this.interrupted=items.length?{revision:this.revision,items,cached}:null;
++      if(items.length)this.emit('speech_interrupted',{revision:this.revision,sequence:items[0].sequence,
++        position:items[0].startAt||0,count:items.length});
++      this.cancelSpeechDownloads();this.cancelPending();this.queue=[];this.thinking=true;this.hold();
++      if(pending?.stream)this.dispose(pending);
++      if(current?.entry.stream)this.dispose(current.entry);
++      return;
++    }
++    // The connection owner checked the session snapshot before service-up.
++    // A changed session/revision, explicit stop or hangup clears the snapshot.
++    const saved=this.interrupted;this.interrupted=null;
++    if(!saved||this.stopped||saved.revision!==this.revision)return;
++    this.queue=saved.items;
++    for(const item of this.queue){
++      const blob=saved.cached.get(item.url);
++      if(blob)this.cacheSpeech(item,blob);
++    }
++    const [first,...rest]=this.queue;
++    this.emit('speech_resumed',{revision:this.revision,sequence:first.sequence,
++      position:first.startAt||0,count:this.queue.length});
++    this.play(first,'speech');
++    if(this.directAudio)for(const item of rest)this.downloadSpeech(item);
+   }
+   setListening(value){
+     this.listen=value;
+@@ -439,6 +523,8 @@
+     this.standby=null;
+   }
+   hangup(){
++    this.streamStalled=false;this.managedRetried=false;
++    this.interrupted=null;
+     this.cancelSpeechDownloads();
+     this.stopped=true;
+     cancelAnimationFrame(this.animation);
+@@ -460,6 +546,7 @@
+     this.warmCharacter(this.character).then(()=>this.playIdle()).catch(e=>this.emit('player_error',{message:e.message}));
+   }
+   stopPlayback(){
++    this.interrupted=null;
+     this.cancelSpeechDownloads();
+     this.cancelPending();this.queue=[];this.discardIdle();
+     this.thinking=false;this.listen=false;this.hold();this.state='idle';this.playIdle();
+@@ -489,7 +576,7 @@
+       await this.play(this.queue[0],'speech');
+     }
+   }
+-  async play(item,state,force=false){
++  async play(item,state,force=false,backup=null){
+     if(this.stopped)return;
+     if(this.unlocked)this.resumeOutput();
+     if(this.switching&&!force){if(state==='speech')this.emit('play_deferred',{sequence:item.sequence,reason:'transition_in_progress'});return;}
+@@ -504,7 +591,7 @@
+     }
+     try{
+       const ticket=this.speechDownloads.get(item.url);
+-      let download=null;
++      let download=backup;
+       if(ticket){
+         download=await ticket.ready;
+         if(generation!==this.playGeneration||this.speechDownloads.get(item.url)!==ticket)return;
+@@ -539,7 +626,7 @@
+         // consumes the time needed by the successor on a single GPU.
+         const runway=item.continuousHead?Math.max(0,item.duration-3.80):limit;
+         const trim=state==='speech'?Math.max(0,Math.min(onset-preRoll,limit,runway)):0;
+-        entry.video.currentTime=item.startAt||trim||0;
++        entry.video.currentTime=item.startAt??trim;
+       }
+       entry.video.muted=!(state==='speech'||state==='ack'||item.audible)||!this.unlocked;entry.video.volume=item.audible?.12:1;
+       if(entry.gain){entry.gain.gain.cancelScheduledValues(this.audio.currentTime);entry.gain.gain.setValueAtTime(1,this.audio.currentTime)}
+@@ -643,6 +730,7 @@
+        previous.entry.stream!==this.speechStream||item.revision!==this.revision||
+        !(this.speechStream.playable>=item.sequence&&previous.entry.video.currentTime>=item.streamOffset))return;
+     const entry=previous.entry;
++    entry.stream.recent.delete(previous.item.sequence);
+     this.endSpeech(previous);
+     this.queue.shift();
+     this.pool.delete(previous.item.url);
+diff --git a/releases/latent-20261214-live/static/speech-stream.js b/releases/latent-20261214-live/static/speech-stream.js
+--- a/releases/latent-20261214-live/static/speech-stream.js
++++ b/releases/latent-20261214-live/static/speech-stream.js
+@@ -16,7 +16,9 @@
+     this.fallback=fallback;
+     this.controller=new AbortController();
+     this.requests=new Map();
++    this.recent=new Map();
+     this.offset=0;
++    this.sampleReady=new Promise(resolve=>{this.releaseSample=resolve});
+     this.ready=new Promise(resolve=>{this.start=resolve});
+     this.chain=new Promise(resolve=>{
+       this.source.addEventListener('sourceopen',resolve,{once:true});
+@@ -41,9 +43,11 @@
+     clearTimeout(this.preroll);
+     clearTimeout(this.watchdog);
+     this.start();
++    this.releaseSample();
+     this.controller.abort();
+     this.opened();
+     this.requests.clear();
++    this.recent.clear();
+   }
+   finish(){
+     this.chain.then(()=>{
+@@ -59,21 +63,32 @@
+     if(item.role==='head')this.compact=item.compact_count||0;
+     const url=new URL(item.url,location.href);
+     url.searchParams.set('fragmented','1');
++    // Keep each managed-media fragment independently decodable. On the
++    // affected phone the hole began at a non-keyframe and ended at the IDR.
++    if(window.ManagedMediaSource)url.searchParams.set('keyframes','1');
+     // Once the first sample shows a constrained link, don't let far-future
+     // segments share bandwidth with the one currently due.
+-    const prior=this.slow?this.chain:Promise.resolve();
+-    const response=prior.then(async()=>{
++    const prior=this.chain;
++    const response=(async()=>{
++      // The next generating event often arrives before any head bytes.
++      // Wait for the rate decision, then serialize only on constrained links.
++      if(item.role!=='head'){
++        await this.sampleReady;
++        if(this.slow)await prior;
++      }
++      if(this.cancelled||this.sealed)throw Error('stream closed');
+       const start=performance.now();
+       const r=await fetch(url,{signal:this.controller.signal});
+       if(!r.ok||!r.body)throw Error('fragment HTTP '+r.status);
+       return {body:r.body,headers:performance.now(),start,size:Number(r.headers.get('Content-Length'))};
+-    }).catch(e=>({error:e.message}));
++    })().catch(e=>({error:e.message}));
+     this.requests.set(item.sequence,response);
+   }
+   // SSE approves each item. Start downloading at 'generating', but append
+   // only validated 'segment' events, in order, even if fetches finish early.
+   enqueue(item){
+     this.request(item);
++    this.scheduled=item.sequence;
+     item.streamOffset=this.offset;
+     this.offset+=item.duration;
+     const response=this.requests.get(item.sequence);
+@@ -105,13 +120,15 @@
+       sb.appendWindowStart=Math.max(0,item.streamOffset-.0001);
+       const reader=data.body.getReader();
+       const reading=performance.now();
+-      let bytes=0;
++      let bytes=0, chunks=[], normalStart=0;
+       while(!this.cancelled){
+         const {done,value}=await reader.read();
+         if(this.cancelled)return;
+         if(done)break;
+         this.watch();
+         bytes+=value.byteLength;
++        if(bytes>1048576)chunks=null;
++        else chunks?.push(value);
+         await this.update(()=>sb.appendBuffer(value));
+         if(sb.buffered.length&&sb.buffered.end(sb.buffered.length-1)>item.streamOffset+.08){
+           this.playable=item.sequence;
+@@ -124,6 +141,7 @@
+           const transfer=data.size*elapsed/bytes;
+           const deficit=transfer*1.06-item.duration*1000;
+           this.slow=deficit>0;
++          this.releaseSample();
+           // A parent-conditioned head plays 119 frames instead of 124.
+           // Budget for a 5.15 s next render plus its first fragment. A
+           // complete 124-frame head already covers more of that work.
+@@ -136,7 +154,8 @@
+           // transfer can otherwise land just after the previous clip ends.
+           const reserve=Math.max(compactReserve,item.segment_count>8?1100:0,
+             5150-item.duration*1000+Math.min(400,.10*transfer)+110);
+-          const extra=this.slow?Math.min(12000,deficit*item.segment_count+800):
++          normalStart=reading+reserve;
++          const extra=this.slow?Math.min(20000,deficit*item.segment_count+800):
+             Math.max(0,reserve-elapsed);
+           this.emit('speech_reserve',{sequence:item.sequence,transfer_ms:Math.round(transfer),
+             extra_ms:Math.round(extra)});
+@@ -146,13 +165,42 @@
+       if(this.cancelled)return;
+       clearTimeout(this.watchdog);
+       if(!bytes)throw Error('empty fragmented response');
++      if(!item.streamOffset&&this.slow&&performance.now()-reading<item.duration*1000/1.06){
++        // An early radio pause can make the first few packets look 5x
++        // slower than the full response. Release a false long reserve.
++        this.slow=false;
++        clearTimeout(this.preroll);
++        const extra=Math.max(0,normalStart-performance.now());
++        this.emit('speech_reserve',{sequence:item.sequence,full:true,
++          transfer_ms:Math.round(performance.now()-reading),extra_ms:Math.round(extra)});
++        this.preroll=setTimeout(this.start,extra);
++      }
++      // A stalled decoder can reopen these same MP4 packets in a native
++      // element. Keep current and nearest successors, at most 4 MiB.
++      // A later packet must never evict the clip that could be stalled.
++      if(chunks&&this.recent.size<4){
++        this.recent.set(item.sequence,new Blob(chunks,{type:'video/mp4'}));
++      }
+       // Every append for this sequence has completed, even if playback stalled.
+       this.completed=item.sequence;
+-      if(!item.streamOffset&&!this.sampled)this.start();
++      if(!item.streamOffset&&!this.sampled){this.releaseSample();this.start()}
+       this.emit('speech_download',{sequence:item.sequence,bytes,stream:true,
+         headers_ms:Math.round(data.headers-data.start),body_ms:Math.round(performance.now()-data.headers)});
+-      if(item.final_segment)this.source.endOfStream();
++      if(item.final_segment){clearTimeout(this.preroll);this.start();this.source.endOfStream()}
+     }).catch(e=>this.fail(e.message));
++  }
++  repairTail(sequence){
++    // Only replace the last complete append while it still owns the
++    // timestampOffset. Never overwrite any part of a later sentence.
++    const blob=this.recent.get(sequence);
++    if(!blob||this.repaired===sequence||this.scheduled!==sequence||this.completed!==sequence||
++       this.buffer.updating||this.sealed||this.source.readyState!=='open')return false;
++    this.repaired=sequence;
++    this.chain=this.chain.then(async()=>{
++      const bytes=await blob.arrayBuffer();
++      if(!this.cancelled)await this.update(()=>this.buffer.appendBuffer(bytes));
++    }).catch(()=>{this.repairFailed=sequence});
++    return true;
+   }
+   update(operation){
+     return new Promise((resolve,reject)=>{

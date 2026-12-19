@@ -1,0 +1,164 @@
+[
+  {
+    "id": "hello",
+    "input": "Say hello to me in English.",
+    "utterances": [
+      "Say hello to me in English."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "ask",
+    "input": "What's your favorite color?",
+    "utterances": [
+      "What's your favorite color?"
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "stop",
+    "input": "Tell me a twenty second story about outer space.",
+    "utterances": [
+      "Tell me a twenty-second story about outer space."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "stopvoice",
+    "input": "Please stop reading.",
+    "utterances": [
+      "Please stop reading."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "cast",
+    "input": "Switch to the archived character.",
+    "utterances": [
+      "Switch to the archived character."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "return",
+    "input": "Switch back to Albert Einstein.",
+    "utterances": [
+      "Switch back to Albert Einstein."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "scene",
+    "input": "Change the background to a beach at sunset.",
+    "utterances": [
+      "Change the background to a beach at sunset."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "outfit",
+    "input": "Put on a bright red jacket.",
+    "utterances": [
+      "Put on a bright red jacket."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "anime",
+    "input": "Make it look like an anime.",
+    "utterances": [
+      "Make it look like an anime."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "sing",
+    "input": "Please sing the words, stars dance above the sea.",
+    "utterances": [
+      "Please sing the words: \"Stars dance above the sea.\""
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "long",
+    "input": "Tell me a fifteen second story about a star in the ocean.",
+    "utterances": [
+      "Tell me a fifteen-second story about a star in the ocean."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "city",
+    "input": "Enter a neon city in an open world game like G T A five.",
+    "utterances": [
+      "Enter a neon city in an open-world game like GTA 5."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "sit",
+    "input": "Sit down on that bench and stay seated.",
+    "utterances": [
+      "Sit down on that bench and stay seated."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "stand",
+    "input": "Now stand up, please.",
+    "utterances": [
+      "Now stand up, please."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "prop",
+    "input": "Take out a water pistol and hold it up.",
+    "utterances": [
+      "Take out a water pistol and hold it up."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "arena",
+    "input": "Switch to a side view arcade fighting game on a rooftop.",
+    "utterances": [
+      "Switch to a side view arcade fighting game on a rooftop."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "power",
+    "input": "Keep firing blue energy blasts.",
+    "utterances": [
+      "Keep firing blue energy blasts."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  },
+  {
+    "id": "wave",
+    "input": "Look at the camera and wave goodbye.",
+    "utterances": [
+      "Look at the camera and wave goodbye."
+    ],
+    "passed": true,
+    "engine": "Qwen3"
+  }
+]

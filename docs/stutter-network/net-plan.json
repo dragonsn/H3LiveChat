@@ -1,0 +1,418 @@
+{
+  "chrome": "156.0.8078.35",
+  "build": "20261215-net1",
+  "direct": true,
+  "latency_ms": 180,
+  "down_bps": 2000000,
+  "errors": [],
+  "turns": [
+    {
+      "director": 1519,
+      "calls": 1,
+      "idle_wait": 0,
+      "first_voice": 7207.2,
+      "playing": 20078.3,
+      "segments": [
+        {
+          "seq": 1,
+          "text": "从前有颗小星星，在云朵里迷了路。",
+          "recognized": "从前有颗小星星在云朵里迷了路",
+          "render": 4798,
+          "render_and_publish": 5116,
+          "request_to_publish": 6719,
+          "received": 6755.5,
+          "transfers": [
+            {
+              "start": 1631,
+              "headers": 6769,
+              "finish": 8169,
+              "bytes": 342388
+            }
+          ],
+          "play": 6962.2,
+          "frame": 6990.6,
+          "voice": 7207.2,
+          "last": 12107.0,
+          "end": 12141.2,
+          "frames": 124,
+          "prefix": 0,
+          "steps": 4,
+          "handoff": null,
+          "gap": null,
+          "wall_excess": 12.3,
+          "waits_after_start": []
+        },
+        {
+          "seq": 2,
+          "text": "它跟着萤火虫，飞过一片安静的湖。",
+          "recognized": "他跟着萤火虫飞过一片安静的湖",
+          "render": 4690,
+          "render_and_publish": 5020,
+          "request_to_publish": 11742,
+          "received": 11769.6,
+          "transfers": [
+            {
+              "start": 6766,
+              "headers": 11807,
+              "finish": 13080,
+              "bytes": 302664
+            }
+          ],
+          "play": 12141.3,
+          "frame": 12140.4,
+          "voice": 12640.4,
+          "last": 16390.2,
+          "end": 17092.0,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 533.4,
+          "wall_excess": 5.3,
+          "waits_after_start": []
+        },
+        {
+          "seq": 3,
+          "text": "湖面映出月亮，也映出它回家的方向。",
+          "recognized": "湖面映出月亮也映出他回家的方向",
+          "render": 4556,
+          "render_and_publish": 5113,
+          "request_to_publish": 16858,
+          "received": 16885.8,
+          "transfers": [
+            {
+              "start": 11772,
+              "headers": 16920,
+              "finish": 18263,
+              "bytes": 325849
+            }
+          ],
+          "play": 17092.2,
+          "frame": 17090.2,
+          "voice": 17240.1,
+          "last": 21140.0,
+          "end": 22058.9,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.2,
+          "gap": 849.9,
+          "wall_excess": 14.8,
+          "waits_after_start": []
+        },
+        {
+          "seq": 4,
+          "text": "小星星终于回到夜空，安心地眨着眼。",
+          "recognized": "小星星终于回到夜空安心的眨着眼",
+          "render": 4646,
+          "render_and_publish": 4922,
+          "request_to_publish": 21783,
+          "received": 21811.2,
+          "transfers": [
+            {
+              "start": 16888,
+              "headers": 21818,
+              "finish": 23172,
+              "bytes": 328793
+            }
+          ],
+          "play": 22058.9,
+          "frame": 22056.7,
+          "voice": 22090.0,
+          "last": 27023.1,
+          "end": 27040.5,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.0,
+          "gap": 950.0,
+          "wall_excess": 36.4,
+          "waits_after_start": []
+        }
+      ]
+    },
+    {
+      "director": 1213,
+      "calls": 1,
+      "idle_wait": 0,
+      "first_voice": 5937.8,
+      "playing": 4172.0,
+      "segments": [
+        {
+          "seq": 5,
+          "text": "它轻声说，谢谢你们，我终于找到回家的路了。",
+          "recognized": "他轻声说谢谢你们我终于找到回家的路了",
+          "render": 4126,
+          "render_and_publish": 4376,
+          "request_to_publish": 5597,
+          "received": 5627.1,
+          "transfers": [
+            {
+              "start": 1253,
+              "headers": 5628,
+              "finish": 6816,
+              "bytes": 290093
+            }
+          ],
+          "play": 5900.0,
+          "frame": 5921.2,
+          "voice": 5937.8,
+          "last": 9937.7,
+          "end": 10072.0,
+          "frames": 100,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": null,
+          "gap": null,
+          "wall_excess": 5.3,
+          "waits_after_start": []
+        }
+      ]
+    },
+    {
+      "director": 2593,
+      "calls": 1,
+      "idle_wait": 2109,
+      "first_voice": 10143.6,
+      "playing": 39693.7,
+      "segments": [
+        {
+          "seq": 6,
+          "text": "第二天清晨，小星星被一阵风轻轻叫醒。",
+          "recognized": "第二天清晨小星星被一阵风轻轻叫醒",
+          "render": 4795,
+          "render_and_publish": 5040,
+          "request_to_publish": 9751,
+          "received": 9770.2,
+          "transfers": [
+            {
+              "start": 4747,
+              "headers": 9805,
+              "finish": 11200,
+              "bytes": 338618
+            }
+          ],
+          "play": 10016.2,
+          "frame": 10043.6,
+          "voice": 10143.6,
+          "last": 14243.4,
+          "end": 14978,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": null,
+          "gap": null,
+          "wall_excess": 3.5,
+          "waits_after_start": []
+        },
+        {
+          "seq": 7,
+          "text": "它发现云朵上多了一串亮晶晶的脚印。",
+          "recognized": "他发现云朵上多了一串亮晶晶晶的脚印",
+          "render": 4515,
+          "render_and_publish": 4866,
+          "request_to_publish": 14620,
+          "received": 14647.2,
+          "transfers": [
+            {
+              "start": 9773,
+              "headers": 14647,
+              "finish": 16041,
+              "bytes": 336295
+            }
+          ],
+          "play": 14978.1,
+          "frame": 14976.7,
+          "voice": 15076.8,
+          "last": 19109.9,
+          "end": 19945,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 833.4,
+          "wall_excess": 10.2,
+          "waits_after_start": []
+        },
+        {
+          "seq": 8,
+          "text": "小星星好奇地顺着脚印往前飘去。",
+          "recognized": "小星星好奇的顺着脚印往前飘去",
+          "render": 4535,
+          "render_and_publish": 4816,
+          "request_to_publish": 19439,
+          "received": 19457.9,
+          "transfers": [
+            {
+              "start": 14648,
+              "headers": 19488,
+              "finish": 20911,
+              "bytes": 340968
+            }
+          ],
+          "play": 19945.1,
+          "frame": 19943.2,
+          "voice": 20126.5,
+          "last": 23809.7,
+          "end": 24894.6,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 1016.6,
+          "wall_excess": 4.3,
+          "waits_after_start": []
+        },
+        {
+          "seq": 9,
+          "text": "脚印尽头，是一只迷路的小萤火虫。",
+          "recognized": "脚印尽头是一只迷路的小萤火虫",
+          "render": 4525,
+          "render_and_publish": 4806,
+          "request_to_publish": 24247,
+          "received": 24266.1,
+          "transfers": [
+            {
+              "start": 19459,
+              "headers": 24297,
+              "finish": 25680,
+              "bytes": 335909
+            }
+          ],
+          "play": 24894.7,
+          "frame": 24893,
+          "voice": 24926.3,
+          "last": 28909.5,
+          "end": 29859.8,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 1116.6,
+          "wall_excess": 10.5,
+          "waits_after_start": []
+        },
+        {
+          "seq": 10,
+          "text": "小星星举起光，替它照亮回家的路。",
+          "recognized": "小星星举起光替他照亮回家的路",
+          "render": 4547,
+          "render_and_publish": 4823,
+          "request_to_publish": 29073,
+          "received": 29099.2,
+          "transfers": [
+            {
+              "start": 24268,
+              "headers": 29099,
+              "finish": 30477,
+              "bytes": 336716
+            }
+          ],
+          "play": 29859.8,
+          "frame": 29859.5,
+          "voice": 29892.8,
+          "last": 33859.3,
+          "end": 34809.8,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.0,
+          "gap": 983.3,
+          "wall_excess": -1.7,
+          "waits_after_start": []
+        },
+        {
+          "seq": 11,
+          "text": "萤火虫开心地绕着它转了三圈。",
+          "recognized": "萤火虫开心的绕着它转了三圈",
+          "render": 4535,
+          "render_and_publish": 4817,
+          "request_to_publish": 33893,
+          "received": 33912.1,
+          "transfers": [
+            {
+              "start": 29099,
+              "headers": 33920,
+              "finish": 35320,
+              "bytes": 339799
+            }
+          ],
+          "play": 34809.8,
+          "frame": 34809.2,
+          "voice": 34859.3,
+          "last": 37925.9,
+          "end": 39776,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.0,
+          "gap": 1000.0,
+          "wall_excess": 8.2,
+          "waits_after_start": []
+        },
+        {
+          "seq": 12,
+          "text": "它们一起飞过湖面，又穿过花丛。",
+          "recognized": "他们一起飞过湖面又穿过花丛",
+          "render": 4558,
+          "render_and_publish": 4836,
+          "request_to_publish": 38732,
+          "received": 38750.7,
+          "transfers": [
+            {
+              "start": 33920,
+              "headers": 38784,
+              "finish": 40166,
+              "bytes": 338222
+            }
+          ],
+          "play": 39776,
+          "frame": 39775.7,
+          "voice": 39959.1,
+          "last": 43742.3,
+          "end": 44726.1,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0,
+          "gap": 2033.2,
+          "wall_excess": 0.9,
+          "waits_after_start": []
+        },
+        {
+          "seq": 13,
+          "text": "最后小星星回到夜空，笑着眨眨眼。",
+          "recognized": "最后小星星回到夜空笑着眨眨眼",
+          "render": 4545,
+          "render_and_publish": 4829,
+          "request_to_publish": 43564,
+          "received": 43590,
+          "transfers": [
+            {
+              "start": 38753,
+              "headers": 43590,
+              "finish": 44950,
+              "bytes": 335158
+            }
+          ],
+          "play": 44726.2,
+          "frame": 44725.6,
+          "voice": 45075.5,
+          "last": 48658.8,
+          "end": 49709.9,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 1333.2,
+          "wall_excess": 28.7,
+          "waits_after_start": []
+        }
+      ]
+    }
+  ],
+  "fallback_s": 0,
+  "max_static_s": 0.1,
+  "dropped": 2,
+  "issues": []
+}

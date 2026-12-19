@@ -1,0 +1,527 @@
+--- a/app/director.py
++++ b/app/director.py
+@@ -264,6 +264,40 @@
+     fields['world_return'] = home
+ 
+ 
++def staged(fields, cid):
++    """Non-world scenes can use the displayed endpoint without opting into a world camera."""
++    if fields.get('world'):
++        return False
++    default = CATALOG.get(cid, {}).get('initial_fields', {}).get('scene')
++    return bool(fields.get('pose') or (fields.get('active_action') and not fields.get('active_action_silent'))
++                or (fields.get('scene') and fields['scene'] != default))
++
++
++def motion(shot):
++    return bool(shot.get('action') or shot.get('action_mode', 'keep') != 'keep'
++                or 'pose' in shot.get('edits', {}))
++
++
++def pose_framing(shot):
++    # A seated composition may crop the head during a rise. Never steer a
++    # world rig or override explicit camera direction. This cue lasts one shot.
++    fields = shot['fields']
++    if (not fields.get('world') and fields.get('scene') and not shot.get('camera')
++            and shot.get('action_mode') == 'once' and shot.get('edits', {}).get('pose')
++            and not shot['changed']):
++        return 'The camera tracks the face in a smooth vertical tilt. Keep the eyes in the upper third of the frame. '
++    return ''
++
++
++def intent(shot, changing=False):
++    # The player has four existing labels. A visual edit is not a camera move.
++    if changing or shot.get('reset') or shot.get('changed'):
++        return 'scene'
++    if shot.get('camera'):
++        return 'camera'
++    return 'action' if motion(shot) else 'reply'
++
++
+ def plan(before, shot, *, world=None):
+     edits = {}
+     for index, change in enumerate(shot['changes']):
+@@ -279,7 +313,16 @@
+             edits.pop(key, None)
+     elif shot['reset'] and 'world' not in fields:
+         fields = {'identity': before['identity']} if 'identity' in before else {}
+-    if 'scene' in edits and edits['scene'] != fields.get('scene'):
++    # Some plans echo the dedicated pose as the location, or append it
++    # verbatim to the current place. Never infer a new set from that echo.
++    # Preserve any genuinely different place, even during a pose change.
++    if not world and not shot['reset'] and edits.get('pose') and edits.get('scene'):
++        place = fields.get('scene', '').rstrip(' .')
++        pose = edits['pose'].rstrip(' .')
++        scene = edits['scene'].rstrip(' .')
++        if pose and (scene == pose or (place and scene == place + '. ' + pose)):
++            edits.pop('scene')
++    if 'scene' in edits and edits['scene'] != fields.get('scene', ''):
+         fields.pop('lighting', None)
+     action = apply_action(fields, shot)
+     camera = english(shot['camera'], 'camera')
+@@ -290,9 +333,13 @@
+             fields.pop(key, None)
+     if fields.get('world'):
+         camera = worldcam.movement(fields, camera)
++    # Keep every effective state update for commit, including a final
++    # posture. Only actual visual deltas invalidate the appearance scope.
++    reset = bool(world) or shot['reset']
++    edits = {k: v for k, v in edits.items() if fields.get(k) != before.get(k)}
+     return dict(fields=fields, action=action, camera=camera,
+                 action_mode=shot['action_mode'], conflicts_active=shot['conflicts_active'],
+-                changed=fields != before or shot['reset'] or bool(world), reset=shot['reset'] or bool(world),
++                changed=reset or bool(edits.keys() - {'pose'}), reset=reset,
+                 edits=edits)
+ 
+ 
+--- a/app/conversation.py
++++ b/app/conversation.py
+@@ -337,7 +337,8 @@
+                 shot['entry_frames'] = min(handoff.WINDOWS[latent.WINDOW][1],
+                                            budget['seconds'] * 24 // budget['shots'])
+             shot['sound'] = director.english(item.get('sound', ''), f'shots[{shot_index}].sound') or 'Ambient sounds and synchronized movement effects'
+-        if not greeting and not shot['edits'].get('outfit') and re.search(
++        # A repeated but explicit outfit still fulfils the instruction.
++        if not greeting and not any(e['field'] == 'outfit' and e['value'].strip() for e in item['changes']) and re.search(
+                 r"我(?:这就|马上|现在就|立刻|这哈就)换[^，。！？]{0,10}(?:衣|裙|衫|外套|裤)|"
+                 r"\bI(?:['’]ll| will|['’]m going to) (?:change into|put on) [^.!?]{0,36}"
+                 r"\b(?:shirt|dress|coat|jacket|pants|skirt|sweater)\b",item['reply'],re.I):
+@@ -345,7 +346,7 @@
+         before=shot['fields']
+         text = '' if before.get('active_action_silent') else item['reply'].strip()
+         if not cutscene and not text and (data.get('world', {}).get('op') in ('enter', 'exit', 'style')
+-                or allow_quiet_motion and (shot['action'] or shot['camera'] or shot['edits']
++                or allow_quiet_motion and (shot['action'] or shot['camera'] or item['changes']
+                                             or shot['action_mode'] == 'ongoing')):
+             shot['quiet_transition'] = True
+         singing = bool(text and not greeting and item['vocal'] != 'speech')
+--- a/app/dialogue.py
++++ b/app/dialogue.py
+@@ -162,7 +162,7 @@
+         if (0<i<len(parts)-1 and 0<part.get('estimated_s',0)<=3.25
+                 and shot.get('vocal','speech')=='speech'
+                 and shot['action_mode']=='keep' and not shot['action']
+-                and not shot['changed'] and not shot['camera']):
++                and not shot['changed'] and not shot['camera'] and 'pose' not in shot.get('edits', {})):
+             choices.append((part['estimated_s'],i))
+     selected=set()
+     for _,i in sorted(choices):
+--- a/app/playout.py
++++ b/app/playout.py
+@@ -3,7 +3,8 @@
+ import time
+ import os
+ from statistics import median
+-from collections import deque
++from collections import deque
++from . import director
+ 
+ 
+ def wait_policy(lead, budget, available, eta, uncertainty):
+@@ -116,7 +117,7 @@
+         if not self.matches(result['record']['version']):
+             return
+         shot = result['parts'][0]['shot']
+-        directed = shot['action'] or shot['camera'] or shot['changed'] or shot['action_mode'] != 'keep'
++        directed = director.motion(shot) or shot['camera'] or shot['changed']
+         budget = 5.68 if directed or len(result['parts']) > 1 or not result['parts'][0]['text'] else 4.55
+         start = time.monotonic()
+         lead = (self.ready[-1][1] if self.ready else self.deadline or start) - start
+--- a/app/idle.py
++++ b/app/idle.py
+@@ -10,7 +10,7 @@
+ from fastapi.responses import Response
+ from . import engine,latent,media,director,lifecycle,postprocess
+ from .gpu_guard import guard, nvml_sample
+-from . import worldcam
++from . import worldcam,refresh
+ 
+ ROOT=Path(__file__).resolve().parents[1]
+ CACHE=ROOT/'runtime/einstein-idle';CACHE.mkdir(exist_ok=True)
+@@ -99,7 +99,8 @@
+  This exception to the version check is for reply input only, never idle jobs.
+  """
+  scope=worldcam.scope(record['preset'],record['fields'])
+- if not scope or not token or not isinstance(token,str):return
++ if not (scope or director.staged(record['fields'],record['preset'])) or not token or not isinstance(token,str):return
++ prior=None
+  if token=='preview':
+   path=director.tail(record)
+   if not path:return
+@@ -111,6 +112,8 @@
+    # A played ACK may be lost. Only a published segment in this call
+    # can be picked explicitly, never a cancelled writer's leftover files.
+    if not any(e['event']=='segment' and e.get('sequence')==int(seq) for e in reversed(s.events)):return
++  if not scope and path!=director.tail(record):
++   prior=next((e for e in reversed(s.events) if e['event']=='segment' and e.get('sequence')==int(seq)),{})
+  else:
+   item=cached(token,record['preset'])
+   if (not item or item.get('id')!=token or item.get('session')!=s.id
+@@ -118,7 +121,26 @@
+       or not 0<item.get('version',0)<=record['version']):return
+   if item['version']!=record['version'] and token!=s.displayed:return
+   path=CACHE/record['preset']/(token+'.tail.png')
+- if path.is_file() and worldcam.trusted(path,scope,engine.size()):return str(path)
++  if not scope and item['version']!=record['version']:
++   # The first input validated this idle before a newer reply committed.
++   # A second input may still see it. Never use this to cross a set change.
++   if s.pinned_scene!=(token,refresh.scope(record['preset'],record['fields'])):return
++ if not path.is_file():return
++ if scope:
++  if worldcam.trusted(path,scope,engine.size()):return str(path)
++  return
++ # A prior non-world revision can lag publication, but may not cross a
++ # cast, costume, set or world boundary. Never trust an old chat library loop.
++ if prior is not None:
++  old=prior.get('director_prompt',{}).get('state')
++  if not old or prior.get('character')!=record['preset']:return
++  if refresh.scope(record['preset'],old)!=refresh.scope(record['preset'],record['fields']):return
++ try:
++  marker=json.loads(path.with_suffix('.handoff').read_bytes())
++ except (OSError,ValueError):return
++ if (isinstance(marker,dict) and not marker.get('world_scope')
++     and marker.get('kind')=='latent' and marker.get('size')==engine.size()):
++  return str(path)
+ 
+ 
+ async def set_anchor(s,token,fallback):
+@@ -267,7 +289,7 @@
+    if use_context:
+     refresh.commit(s,payload,directory/(item['id']+'.tail.png'),item.get('segment_index',1),job,idle=True)
+    info=director.prompt_info(payload,record['fields'],item['id'],'continuation' if continuing else 'idle')
+-   return dict(item,director_prompt=info)
++   return dict(item,director_prompt=info,scene_shot=director.staged(record['fields'],record['preset']))
+   if use_context and '_digest' in payload:
+    key=hashlib.sha256(b'h3-context-v1'+json.dumps([latest_seq,source,payload],sort_keys=True).encode()).hexdigest()[:24]
+   else:
+--- a/app/native_worker.py
++++ b/app/native_worker.py
+@@ -111,11 +111,11 @@
+                 else:
+                     deferred.append((name,values))
+             with trace.span('h3_prompt_assembly',sequence=seq):
+-                moving=bool(shot['action'] or shot['camera'] or shot['action_mode'] != 'keep')
+-                directed=moving or shot['changed']
+-                # Only a non-world shot can bootstrap from the cast portrait.
+-                restyle = shot['changed'] and bool(shot['edits'].keys() - {'pose'})
+-                reference=None if shot['reset'] or restyle else anchor
++                directed=director.motion(shot) or bool(shot['camera']) or shot['changed']
++                # Pose and sustained-action changes still get the full window.
++                # Only a real appearance/set change resets the source.
++                cut=changing or shot['reset'] or shot['changed']
++                reference=None if cut else anchor
+                 world_scope = worldcam.scope(cid, shot['fields'])
+                 if world_scope:
+                     if changing or (candidate is None and not worldcam.trusted(reference, world_scope, engine.size())):
+@@ -133,7 +133,7 @@
+                 payload=latent.request(texts,reference,subject=subject,visual=delivery,
+                     seed=s.seed if s.seed is not None else int.from_bytes(os.urandom(4),'big') % 2147483647,
+                     directions=[shot],character=c,debug=dbg)
+-                if world_scope and not changing and index == 0 and kind == 'latent' and candidate is None:
++                if cut and world_scope and not changing and index == 0 and kind == 'latent' and candidate is None:
+                     worldcam.edit_layout(payload, cid, record['fields'], shot, anchor)
+                 if not directed and not silent:
+                     # The short head discards two fresh frames and provides
+@@ -147,20 +147,7 @@
+                 if not payload['refs']:
+                     payload.pop('refs')
+                 if use_context:
+-                    # Retain the original cut rules for changed appearance,
+-                    # cast or scene. Do not lock a new shot to old geometry.
+-                    # End poses and action conflicts in a continuous encounter
+-                    # should inherit the same actors, stage and screen positions.
+-                    # changed also covers ongoing/stop/conflict and pose. In a
+-                    # world those edits stay on the verified world-v2 canvas.
+-                    world_chain = world_scope and kind == 'latent'
+-                    cut = shot['reset'] or (restyle if cutscene or world_chain else shot['changed'])
+-                    parent=None if cut or not reference else anchor
+-                    if not parent and anchor and reference and str(reference)==str(anchor):
+-                        # Explicit cut: do not sneak the old PNG back in as a ref.
+-                        payload.pop('refs',None)
+-                        payload['prompt']=handoff.without_picture(payload['prompt'], continuing=False)
+-                        reference=None
++                    parent=anchor if reference and not cut else None
+                     if candidate is None:
+                         continuity=await storage.run(handoff.condition,payload,parent,kind)
+                     else:
+@@ -170,6 +157,8 @@
+                         # A complete 124-frame render minus the handoff
+                         # prefix. Keep every new frame at its original fps.
+                         payload['frames'],payload['_publish_frames']=handoff.WINDOWS[102]
++                    if continuity=='latent':
++                        payload['prompt']=director.pose_framing(shot)+payload['prompt']
+                     handoff.plan_anchor(s,payload)
+                     if refresh.active(payload):
+                         await asyncio.to_thread(refresh.plan, s, payload,
+@@ -316,8 +305,11 @@
+                     shot_version=version,hold_visual=bool(shot['fields'].keys() - {'identity'}) or index+1<len(chunks),pipeline_depth=2 if ahead else 1,prefetched=prefetched)
+                 if shot['fields'].get('world'):
+                     event['world_shot']=True
+-                    if index==0 and continuity=='latent' and Path(anchor).parent!=s.directory:
+-                        event['idle_parent']=Path(anchor).name.split('.')[0]
++                elif director.staged(shot['fields'],cid) and kind=='latent':
++                    event['scene_shot']=True
++                if (index==0 and continuity=='latent' and (event.get('world_shot') or event.get('scene_shot'))
++                        and Path(anchor).parent!=s.directory):
++                    event['idle_parent']=Path(anchor).name.split('.')[0]
+                 if use_context:
+                     event['handoff']=kind
+                     event['handoff_input']=continuity
+--- a/app/server.py
++++ b/app/server.py
+@@ -143,7 +143,7 @@
+         self.history = []
+         self.history_version = None
+         self.idle_anchor = None
+-        self.displayed = self.reply_parent = None
++        self.displayed = self.reply_parent = self.pinned_scene = None
+         self.playout = Playout()
+         self.tail = None
+         self.tail_cid = None
+@@ -316,10 +316,9 @@
+             s.apply_language(result['language'])
+         s.playout.planning=None
+         shot=result['parts'][0]['shot']
+-        intent=('camera' if shot['camera'] else 'scene' if shot['changed'] else
+-                'action' if shot['action'] or shot['action_mode']!='keep' else 'reply')
++        intent=director.intent(shot, changing)
+         # Validated command, before the conditional wait for an idle successor.
+-        s.emit('direction',intent='scene' if changing else intent,target_role=result['record']['preset'],**result['timing'])
++        s.emit('direction',intent=intent,target_role=result['record']['preset'],**result['timing'])
+         if not s.reply_parent:
+             anchor=await s.playout.reserve(s,result)
+             if anchor:await idle.set_anchor(s,anchor,None)
+@@ -344,7 +343,7 @@
+         preview=None
+     return dict(preset=state['preset'],role_name=(state.get('guest') or {}).get('prompt_name'),version=state['version'],fields=state['fields'],
+                 shot_version=state['version'] if state['tail'] or scope else None,
+-                continuous_idle=handoff.mode()=='latent',
++                continuous_idle=handoff.mode()=='latent', scene_shot=director.staged(state['fields'],state['preset']),
+                 preview='/media/'+state['tail'] if preview else None)
+ 
+ @app.get('/api/characters')
+@@ -415,7 +414,7 @@
+     # One snapshot boundary for both the transcript and SSE. Old close events
+     # and already published video must never play on a newly attached page.
+     shot=await current_shot(s.id)
+-    s.displayed=None
++    s.displayed=s.pinned_scene=None
+     s.attachment=uuid.uuid4().hex
+     lifecycle.log('attached',sid=s.id,status=200,cursor=len(s.events))
+     return dict(id=s.id,revision=s.revision,attachment=s.attachment,cursor=len(s.events),
+@@ -575,7 +574,7 @@
+         s.done=True
+         s.emit('cancelled',reason='playback')
+         return {'revision':s.revision,'control':'playback',**s.language_state()}
+-    # A client that pins the displayed world clip will not play a queued
++    # A client that pins the displayed scene clip will not play a queued
+     # successor. Never replace its endpoint with an ETA prediction.
+     parent=idle.screen_tail(s,record,body.screen) if body.screen and handoff.mode()=='latent' else None
+     rolling=s.playout.matches(record['version'])
+@@ -586,6 +585,7 @@
+         # The old flow is stale. Retain opt-in to warm the next speech child.
+         if rolling:s.playout.version=record['version']
+         s.displayed=body.screen
++        s.pinned_scene=(body.screen,refresh.scope(s.cid,record['fields'])) if director.staged(record['fields'],record['preset']) else None
+         s.reply_parent=parent
+         s.emit('playout',anchor=body.screen,decision='screen',wait_s=0.)
+     else:
+@@ -635,7 +635,7 @@
+                     # Only the UI category crosses SSE, never the model trace.
+                     event={k:v for k,v in event.items() if k in ('event','at','revision','intent')}
+                 if event['event']=='segment':
+-                    keys={'event','at','revision','sequence','character','role_name','text','url','duration','frames','role','quality_policy','hold_visual','final_segment','segment_index','segment_count','estimated_s','quiet_lead_s','native_frames','outfit_only','shot_version','world_shot','idle_parent'}
++                    keys={'event','at','revision','sequence','character','role_name','text','url','duration','frames','role','quality_policy','hold_visual','final_segment','segment_index','segment_count','estimated_s','quiet_lead_s','native_frames','outfit_only','shot_version','world_shot','scene_shot','idle_parent'}
+                     event={k:v for k,v in event.items() if k in keys}
+                     event['url']=f'/api/sessions/{sid}/segments/{event["sequence"]}.mp4?revision={event["revision"]}'
+                 yield 'id: '+str(cursor)+'\ndata: '+json.dumps(event,ensure_ascii=False,separators=(',',':'))+'\n\n'
+--- a/static/app.js
++++ b/static/app.js
+@@ -1,4 +1,4 @@
+-import {CharacterPlayer} from './player.js?v=20261218-wait1';
++import {CharacterPlayer} from './player.js?v=20261218-policy1';
+ import {ConnectionState} from './connection.js?v=20261215-close1';
+ const {label,translate,setLanguage}=window.callUI;
+ const $=id=>document.getElementById(id);
+@@ -49,9 +49,9 @@
+      entry!==player.current?.entry)player.dispose(entry);
+  }
+ }
+-function worldEndpoint(){
++function screenEndpoint(){
+  const item=player.current?.item;
+- if(!item?.world_shot)return;
++ if(!item?.world_shot&&!(continuousIdle&&item?.scene_shot))return;
+  if(item.kind==='tail-breathe'&&item.url)return 'preview';
+  return item.id||player.lastEndpoint||undefined;
+ }
+@@ -100,7 +100,7 @@
+  if(!force&&value===gateBlocked&&ws?.lastBlocked===value)return;
+  gateBlocked=value;voiceEpoch++;voiceAck=-1;lastCaptureSound=null;
+  node?.port.postMessage({enabled:false,epoch:voiceEpoch});
+- if(ws?.readyState===WebSocket.OPEN){ws.lastBlocked=value;ws.send(JSON.stringify({blocked:value,epoch:voiceEpoch,screen:worldEndpoint(),reason:speechPending||player.state==='speech'?'playback':muted?'muted':'waiting'}));}
++ if(ws?.readyState===WebSocket.OPEN){ws.lastBlocked=value;ws.send(JSON.stringify({blocked:value,epoch:voiceEpoch,screen:screenEndpoint(),reason:speechPending||player.state==='speech'?'playback':muted?'muted':'waiting'}));}
+  mark('microphone_gate',{blocked:value,epoch:voiceEpoch,sent:voiceStats.sent});
+ }
+ function lock(value){locked=value;syncBlocked();$('stop').disabled=!value&&!cutscene&&player.state!=='speech'}
+@@ -310,7 +310,7 @@
+ // Voice already sent its screen token with the microphone gate.
+ function takeWaitChild(){
+  const t=idlePool[0], item=t?.item, current=player.current;
+- if(!item||item!==player.dynamicIdle||!item.continuous||!item.world_shot||
++ if(!item||item!==player.dynamicIdle||!item.continuous||!(item.world_shot||item.scene_shot)||
+     !validTicket(t)||!validChild(t,item,player.lastEndpoint)||item.session!==sid||
+     current.item.kind!=='h3idle'||current.held||player.switching)return;
+  const v=player.pool.get(item.url)?.video;
+@@ -323,7 +323,7 @@
+  return item;
+ }
+ function startWait(typed=false){clearWait();
+- const screen=worldEndpoint(), child=typed&&screen&&takeWaitChild();
++ const screen=screenEndpoint(), child=typed&&screen&&takeWaitChild();
+  player.worldWaiting=!!screen;
+  if(screen)cancelIdle('world_input');
+  if(child){
+@@ -441,7 +441,7 @@
+  $('prompt').value=appliedPrompt=s.prompt;
+  restoreTurns(s.turns);
+  showRole(s.preset,s.role_name);
+- await player.setCharacter(s.preset,s.preview,s.shot_version,!!s.fields?.world);
++ await player.setCharacter(s.preset,s.preview,s.shot_version,!!s.fields?.world,!!s.scene_shot);
+  if(epoch!==callEpoch){notifyClose(s.id,false,s.attachment);return}
+  sid=s.id;player.thinking=false;phase('listening');
+  mark(id===sid?'session_resumed':'session_created',{session:sid});
+@@ -888,7 +888,7 @@
+  if(notify){idleInputAt=now;notifyIdle(!keep,null,false)}
+ }
+ function idleAllowed(){
+- if(waiting&&worldEndpoint())return false;
++ if(waiting&&screenEndpoint())return false;
+  const current=player.current?.item;
+  if(redrawBusy||ended||!current||!sid||changingSettings||connection.stopped||player.disconnected||player.buffering||player.queue.length||
+     connection.state.status!=='online'||document.hidden||navigator.onLine===false)return false;
+--- a/static/index.html
++++ b/static/index.html
+@@ -1,6 +1,6 @@
+ <!doctype html>
+ <html lang="en" data-speech="en">
+-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261218-reserve1"><script type="module" src="/static/app.js?v=20261218-wait1"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
++<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261218-reserve1"><script type="module" src="/static/app.js?v=20261218-policy1"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
+ <body>
+ <main>
+   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">
+--- a/static/player.js
++++ b/static/player.js
+@@ -382,7 +382,7 @@
+     for(const r of results)if(r.status==='rejected')this.emit('asset_error',{message:r.reason.message});
+     if(!results.some(r=>r.status==='fulfilled'))throw Error('待机画面暂时无法加载，请重试。');
+   }
+-  async setCharacter(cid,preview=null,version=0,world=false){
++  async setCharacter(cid,preview=null,version=0,world=false,scene=false){
+     const changed=this.character!==cid;this.character=cid;
+     if(changed){this.interrupted=null;this.cancelSpeechDownloads();this.lastEndpoint=null;this.discardIdle();this.queue=[];this.drained=false;this.startedReply=false;this.cancelPending();this.releaseCurrent()}
+     if(world&&this.current&&this.current.item.shot_version!==version){
+@@ -398,7 +398,7 @@
+         this.sc.drawImage(image,0,0);
+         this.canvas.style.visibility='visible';
+         this.hasFrame=true;
+-        const item={kind:'tail-breathe',character:cid,url:preview,shot_version:version,world_shot:world};
++        const item={kind:'tail-breathe',character:cid,url:preview,shot_version:version,world_shot:world,scene_shot:scene};
+         const entry={item,video:this.makeVideo()};
+         this.current={item,entry,state:'idle',started:performance.now()};
+         this.captureBreath(this.current);
+@@ -531,7 +531,7 @@
+       // Never cross back to the library once a live shot owns the scene.
+       if(!current.held)return;
+       const breath=this.captureBreath(current);
+-      const item={kind:'tail-breathe',character:this.character,id:current.item.id,shot_version:current.item.shot_version,world_shot:current.item.world_shot};
++      const item={kind:'tail-breathe',character:this.character,id:current.item.id,shot_version:current.item.shot_version,world_shot:current.item.world_shot,scene_shot:current.item.scene_shot};
+       this.current={entry:current.entry,item,state:'idle',started:breath.start,breath,motion:current.motion};
+       this.state=this.listen?'listening':this.thinking?'thinking':'idle';
+       this.emit('clip_start',{kind:'idle',motion:item.kind,character:this.character,parent:this.lastEndpoint});
+@@ -551,7 +551,7 @@
+   // before ended, so start before input. Bound memory to 18 x 192k pixels.
+   rememberWorld(current){
+     const {item,entry}=current;
+-    if(!item?.world_shot||current.fadeMs||(!item.sequence&&item.kind!=='h3idle'))return;
++    if(!(item?.world_shot||item?.scene_shot)||current.fadeMs||(!item.sequence&&item.kind!=='h3idle'))return;
+     const time=this.mediaTime(current);
+     if(item.kind==='h3idle'&&item.duration-time>1.5)return;
+     const stamp=entry.decodedAt||Math.floor(time*16);
+@@ -767,7 +767,7 @@
+         // A short head may have a long quiet lead. Seeking through it
+         // consumes the time needed by the successor on a single GPU.
+         const runway=item.continuousHead?Math.max(0,item.duration-3.80):limit;
+-        const trim=state==='speech'&&!item.world_shot?Math.max(0,Math.min(onset-preRoll,limit,runway)):0;
++        const trim=state==='speech'&&!item.world_shot&&!item.scene_shot?Math.max(0,Math.min(onset-preRoll,limit,runway)):0;
+         entry.video.currentTime=item.startAt??trim;
+       }
+       // A hot local file may have no buffering interval. Allow up to
+--- a/static/v2.html
++++ b/static/v2.html
+@@ -235,7 +235,7 @@
+ }
+ 
+ </style><script type="module">
+-import {CharacterPlayer} from '/static/player.js?v=20261218-wait1';
++import {CharacterPlayer} from '/static/player.js?v=20261218-policy1';
+ import {ConnectionState} from '/static/connection.js?v=20261215-close1';
+ const {label,translate,setLanguage}=window.callUI;
+ const $=id=>document.getElementById(id);
+@@ -286,9 +286,9 @@
+      entry!==player.current?.entry)player.dispose(entry);
+  }
+ }
+-function worldEndpoint(){
++function screenEndpoint(){
+  const item=player.current?.item;
+- if(!item?.world_shot)return;
++ if(!item?.world_shot&&!(continuousIdle&&item?.scene_shot))return;
+  if(item.kind==='tail-breathe'&&item.url)return 'preview';
+  return item.id||player.lastEndpoint||undefined;
+ }
+@@ -337,7 +337,7 @@
+  if(!force&&value===gateBlocked&&ws?.lastBlocked===value)return;
+  gateBlocked=value;voiceEpoch++;voiceAck=-1;lastCaptureSound=null;
+  node?.port.postMessage({enabled:false,epoch:voiceEpoch});
+- if(ws?.readyState===WebSocket.OPEN){ws.lastBlocked=value;ws.send(JSON.stringify({blocked:value,epoch:voiceEpoch,screen:worldEndpoint(),reason:speechPending||player.state==='speech'?'playback':muted?'muted':'waiting'}));}
++ if(ws?.readyState===WebSocket.OPEN){ws.lastBlocked=value;ws.send(JSON.stringify({blocked:value,epoch:voiceEpoch,screen:screenEndpoint(),reason:speechPending||player.state==='speech'?'playback':muted?'muted':'waiting'}));}
+  mark('microphone_gate',{blocked:value,epoch:voiceEpoch,sent:voiceStats.sent});
+ }
+ function lock(value){locked=value;syncBlocked();$('stop').disabled=!value&&!cutscene&&player.state!=='speech'}
+@@ -551,7 +551,7 @@
+ // Voice already sent its screen token with the microphone gate.
+ function takeWaitChild(){
+  const t=idlePool[0], item=t?.item, current=player.current;
+- if(!item||item!==player.dynamicIdle||!item.continuous||!item.world_shot||
++ if(!item||item!==player.dynamicIdle||!item.continuous||!(item.world_shot||item.scene_shot)||
+     !validTicket(t)||!validChild(t,item,player.lastEndpoint)||item.session!==sid||
+     current.item.kind!=='h3idle'||current.held||player.switching)return;
+  const v=player.pool.get(item.url)?.video;
+@@ -564,7 +564,7 @@
+  return item;
+ }
+ function startWait(typed=false){clearWait();
+- const screen=worldEndpoint(), child=typed&&screen&&takeWaitChild();
++ const screen=screenEndpoint(), child=typed&&screen&&takeWaitChild();
+  player.worldWaiting=!!screen;
+  if(screen)cancelIdle('world_input');
+  if(child){
+@@ -682,7 +682,7 @@
+  $('prompt').value=appliedPrompt=s.prompt;
+  restoreTurns(s.turns);
+  showRole(s.preset,s.role_name);
+- await player.setCharacter(s.preset,s.preview,s.shot_version,!!s.fields?.world);
++ await player.setCharacter(s.preset,s.preview,s.shot_version,!!s.fields?.world,!!s.scene_shot);
+  if(epoch!==callEpoch){notifyClose(s.id,false,s.attachment);return}
+  sid=s.id;player.thinking=false;phase('listening');
+  mark(id===sid?'session_resumed':'session_created',{session:sid});
+@@ -1142,7 +1142,7 @@
+  if(notify){idleInputAt=now;notifyIdle(!keep,null,false)}
+ }
+ function idleAllowed(){
+- if(waiting&&worldEndpoint())return false;
++ if(waiting&&screenEndpoint())return false;
+  const current=player.current?.item;
+  if(redrawBusy||ended||!current||!sid||changingSettings||connection.stopped||player.disconnected||player.buffering||player.queue.length||
+     connection.state.status!=='online'||document.hidden||navigator.onLine===false)return false;

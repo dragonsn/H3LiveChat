@@ -1,0 +1,39 @@
+{
+  "user": "停下",
+  "model": "qwen3.8-flash-next-iq3_s",
+  "responses": [
+    "{\"shots\":[{\"reply\":\"好，先停下来歇会儿。\",\"action_mode\":\"stop\",\"conflicts_active\":false,\"action_name\":\"\",\"action\":\"\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+  ],
+  "before": {
+    "version": 3,
+    "preset": "studio",
+    "fields": {
+      "active_action": "Running. Full-body view. The character runs in place with high knees, arms pumping rhythmically at sides, feet striking the ground firmly."
+    },
+    "tail": "e189e0b207cd/0003.tail.png"
+  },
+  "snapshot": {
+    "version": 4,
+    "preset": "studio",
+    "fields": {},
+    "tail": "e189e0b207cd/0004.tail.png"
+  },
+  "panel": {
+    "prompt": "Relax naturally with quiet breathing and soft blinks. The person in <Picture 1>. Lan, a fictional adult female performer in blue sportswear and white sneakers in a bright studio. Clean live-action footage, natural realistic movement, unobstructed picture. The person speaks in Chinese: <d>[Chinese] 好，先停下来歇会儿。</d>",
+    "size": "320x512",
+    "steps": 4,
+    "sampler": "euler_ancestral",
+    "frames": 124,
+    "sequence": 4,
+    "role": "head",
+    "state": {},
+    "action_mode": "stop",
+    "conflicts_active": false,
+    "action_source": "none"
+  },
+  "successor_prompt": "The person in <Picture 1>. Lan, a fictional adult female performer in blue sportswear and white sneakers in a bright studio. Same framing. Quiet breathing, subtle shoulder movement, soft natural blinks, relaxed closed lips.",
+  "job_id": "vid_00008585_162c0ea1",
+  "submitted_at": 1797178492.0988033,
+  "source": "runtime/e189e0b207cd/0004.attempt0.h3.mp4",
+  "sha256": "2d1b2455964e035fd250d43ec29c6803850d8f99f2bcaa4203edd180bc42adf6"
+}

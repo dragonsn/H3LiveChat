@@ -1,0 +1,380 @@
+"""Low priority, cancellable H3 beat cache. Cache identity includes its predecessor.
+
+Never treat DELETE acknowledgement as proof that a GPU kernel has stopped:
+the dialogue renderer still waits for Tela health to become idle.
+"""
+import asyncio,hashlib,json,time,os
+from pathlib import Path
+import cv2,httpx
+from fastapi import HTTPException,Request
+from fastapi.responses import Response
+from . import engine,latent,media,director,lifecycle,postprocess
+from .gpu_guard import guard, nvml_sample
+from . import worldcam,refresh
+
+ROOT=Path(__file__).resolve().parents[1]
+CACHE=ROOT/'runtime/einstein-idle';CACHE.mkdir(parents=True,exist_ok=True)
+epoch=0
+active=False
+api_idle_runner=None
+
+async def wait_for_reply_plan(s, flow, parent, kind):
+ # A new idle job cannot yield immediately after DELETE. When the selected
+ # parent covers even the long reply budget in Playout.reserve, keep the
+ # GPU free until the director returns or another idle clip is needed.
+ if kind!='latent' or not postprocess.enabled() or not flow:return False
+ waited=False
+ while (not s.closed and s.playout is flow and flow.planning==s.revision
+        and flow.ready and flow.ready[-1][0]==parent):
+  surplus=flow.ready[-1][1]-time.monotonic()-5.68
+  if surplus<=0:break
+  if not waited:
+   log('idle_wait_for_plan',parent=parent,lead_s=round(surplus+5.68,3))
+   waited=True
+  await asyncio.sleep(min(.05,surplus))
+ return waited
+
+def after_speech(s, event):
+ # Start as soon as the checked speech segment is published, overlapping
+ # its network transfer and first decode. Only for opted-in visible clients.
+ if not s.playout.version or not event['final_segment'] or not api_idle_runner:return
+ parent='speech:'+str(event['sequence'])
+ body=dict(version=event['shot_version'],parent=parent,beat='breathe',lead=event['duration'])
+ task=s.playout.launch(s,body,api_idle_runner)
+ s.playout.warm=(parent,body['version'],task)
+
+
+def during_api(s):
+ """Use only an actual API-wait window; never queue behind foreground work."""
+ if api_idle_runner is None:return None
+ return s.track(api_idle_runner(s,{'beat':'breathe','fallback':'breathe'},api_window=True))
+
+def log(event,**data):
+ from . import timeline
+ timeline.append(CACHE/'events.jsonl',dict(event=event,at=time.time(),**data))
+
+def interrupt(reason):
+ global epoch
+ epoch+=1
+ log('idle_yield_requested',reason=reason,render_active=active,epoch=epoch)
+
+def tail(video,dest):
+ cap=cv2.VideoCapture(str(video));cap.set(cv2.CAP_PROP_POS_FRAMES,max(0,int(cap.get(cv2.CAP_PROP_FRAME_COUNT))-1))
+ ok,frame=cap.read();cap.release()
+ if not ok:raise ValueError('无法读取待机尾帧')
+ frame=latent.fit_reference(frame,engine.resolution)
+ if not cv2.imwrite(str(dest),frame):raise OSError('写入视频尾帧失败')
+
+def cached(token,cid):
+ if not token or len(token)!=24 or any(c not in '0123456789abcdef' for c in token):return None
+ p=CACHE/cid/(token+'.json')
+ if not p.exists():return None
+ d=json.loads(p.read_text('utf-8'))
+ return d if (ROOT/'runtime'/d['url'].removeprefix('/media/')).exists() else None
+
+async def resolve_anchor(s,token=None,fallback=None):
+ record=director.load(s)
+ cid=record['preset'] or s.cid
+ directory=CACHE/cid;directory.mkdir(exist_ok=True)
+ version=record['version']
+ parent=cached(token,cid)
+ if (parent and parent.get('size','320x512')==engine.size() and parent.get('version')==version
+     and (parent.get('session')==s.id or (not record['fields'].get('world') and parent.get('session') is None))):
+  first=directory/(parent['id']+'.tail.png')
+  if first.is_file():return first,parent,version
+ first=director.tail(record)
+ if first:return first,None,version
+ if record['fields'].get('world'):return None,None,version
+ kind=fallback if fallback in ('breathe','glance','settle','listen') else 'breathe'
+ src=ROOT/'characters/motion'/cid/(kind+'.mp4')
+ if not src.is_file():src=src.with_name('breathe.mp4')
+ first=directory/('fallback-'+engine.size()+'-'+src.stem+'.png')
+ if not first.exists():await asyncio.to_thread(tail,src,first)
+ return first,None,version
+
+
+def screen_tail(s, record, token):
+ """Resolve only a displayed endpoint in this call, never an arbitrary path.
+ The director may have committed more windows than the player has shown.
+ This exception to the version check is for reply input only, never idle jobs.
+ """
+ scope=worldcam.scope(record['preset'],record['fields'])
+ if not (scope or director.staged(record['fields'],record['preset'])) or not token or not isinstance(token,str):return
+ prior=None
+ if token=='preview':
+  path=director.tail(record)
+  if not path:return
+ elif token.startswith('speech:'):
+  seq=token[7:]
+  if not (seq.isascii() and seq.isdigit() and len(seq)<=10 and 0<int(seq)<=s.sequence):return
+  path=s.directory/f'{int(seq):04d}.tail.png'
+  if path!=director.tail(record) and token!=s.displayed:
+   # A played ACK may be lost. Only a published segment in this call
+   # can be picked explicitly, never a cancelled writer's leftover files.
+   if not any(e['event']=='segment' and e.get('sequence')==int(seq) for e in reversed(s.events)):return
+  if not scope and path!=director.tail(record):
+   prior=next((e for e in reversed(s.events) if e['event']=='segment' and e.get('sequence')==int(seq)),{})
+ else:
+  item=cached(token,record['preset'])
+  if (not item or item.get('id')!=token or item.get('session')!=s.id
+      or item.get('character')!=record['preset'] or item.get('audible') is not False
+      or not 0<item.get('version',0)<=record['version']):return
+  if item['version']!=record['version'] and token!=s.displayed:return
+  path=CACHE/record['preset']/(token+'.tail.png')
+  if not scope and item['version']!=record['version']:
+   # The first input validated this idle before a newer reply committed.
+   # A second input may still see it. Never use this to cross a set change.
+   if s.pinned_scene!=(token,refresh.scope(record['preset'],record['fields'])):return
+ if not path.is_file():return
+ if scope:
+  if worldcam.trusted(path,scope,engine.size()):return str(path)
+  return
+ # A prior non-world revision can lag publication, but may not cross a
+ # cast, costume, set or world boundary. Never trust an old chat library loop.
+ if prior is not None:
+  old=prior.get('director_prompt',{}).get('state')
+  if not old or prior.get('character')!=record['preset']:return
+  if refresh.scope(record['preset'],old)!=refresh.scope(record['preset'],record['fields']):return
+ try:
+  marker=json.loads(path.with_suffix('.handoff').read_bytes())
+ except (OSError,ValueError):return
+ if (isinstance(marker,dict) and not marker.get('world_scope')
+     and marker.get('kind')=='latent' and marker.get('size')==engine.size()):
+  return str(path)
+
+
+async def set_anchor(s,token,fallback):
+ revision=s.revision
+ first,parent,version=await resolve_anchor(s,token,fallback)
+ if s.revision==revision and director.load(s)['version']==version:
+  s.idle_anchor=str(first) if first else None
+  s.anchor_version=version
+
+
+def idle_request(record, character, first, requested_beat, *, debug=None):
+    """Rebuild from the committed state, without one-shot actions or camera paths."""
+    held = director.describe(record['fields'], character)
+    continuing = bool(record.get('tail'))
+    action = record['fields'].get('active_action')
+    subject = 'character' if character.get('h3_subject') == 'character' else 'person'
+    if record['fields'].get('world'):
+        beat, audible, audio = 'breathe', False, 'none'
+        visual = (action or 'The lead waits quietly in position, watching the surroundings.') + ' ' + worldcam.framing(record['fields'])
+    elif continuing or action:
+        beat, audible, audio = 'breathe', False, 'none'
+        motion = (action.rstrip(' .') + '. Natural continuous motion, soft blinks.' if action else
+                  'Quiet breathing, subtle shoulder movement, soft natural blinks, relaxed closed lips.')
+        if subject == 'character' and not action:
+            motion = 'Subtle natural movement. Maintain the same form and remain silent.'
+        visual = 'Same framing. ' + motion
+    else:
+        beats = json.loads((ROOT/'characters/idle-beats.json').read_text('utf-8'))[character['id']]
+        initial = next((b for b in beats if b['id'] == requested_beat), None)
+        if not initial:
+            raise HTTPException(400, '未知待机节拍')
+        beat, audible, audio = initial['id'], initial['audible'], 'generate'
+        visual = initial['visual'] + ' Maintain the current framing.'
+        if not audible:
+            visual += ' Listen silently with relaxed closed lips.'
+    payload = {
+        'prompt': f'The {subject} in <Picture 1>. {held} {visual}',
+        'refs': [str(first)], 'first_frame': str(first), 'audio': audio,
+        'size': engine.size(),
+        'frames': 124, 'seed': int.from_bytes(os.urandom(4),'big') % 2147483647,
+        **engine.generation_options(debug),
+    }
+    if record['fields'].get('world'):
+        payload['prompt'] = f'{held} {visual}'
+        payload.pop('refs')
+        payload.pop('first_frame')
+    return beat, audible, engine.resolve_spark(payload)
+
+
+def install(app,get_session,character,sessions,gpu_lock,tela):
+ global api_idle_runner
+ @app.post('/api/sessions/{sid}/idle/activity')
+ async def activity(sid:str,request:Request):
+  body=await request.json();s=get_session(sid,activity=request.headers.get('X-H3-Background')!='1')
+  if body.get('interrupt') and body.get('revision',s.revision)==s.revision:
+   if request.headers.get('X-H3-Background')=='1' and s.playout.version:
+    # The client discarded this branch (hidden page, stale download,
+    # settings). It is not a new utterance and needs no 15 s input hold.
+    from .playout import Playout
+    s.playout=Playout()
+   else:
+    interrupt('browser_input');s.idle_hold_until=time.time()+15
+  if body.get('revision',s.revision)==s.revision and not s.active_render and not s.texts:
+   s.playout.confirm(body.get('anchor'),body.get('remaining'))
+   await set_anchor(s,body.get('anchor'),body.get('fallback'))
+   if isinstance(body.get('anchor'),str) and body.get('revision',s.revision)==s.revision:
+    s.displayed=body['anchor']
+  return {'ok':True}
+
+ @app.post('/api/sessions/{sid}/idle/next')
+ async def next_idle(sid:str,request:Request):
+  body=await request.json()
+  s=get_session(sid,activity=request.headers.get('X-H3-Background')!='1')
+  from . import handoff
+  record=director.load(s)
+  if (body.get('continuous') is True and record.get('tail') and record['version']
+      and body.get('version')==record['version'] and handoff.mode()=='latent'):
+   warm=s.playout.warm
+   if warm and warm[:2]==(body.get('parent'),record['version']):
+    s.playout.warm=None
+    task=warm[2]
+   else:
+    task=s.playout.launch(s,body,generate)
+  else:
+   task=s.track(generate(s,body))
+  try:return await task
+  except asyncio.CancelledError:
+   if s.closed:return Response(status_code=204)
+   raise
+
+ async def generate(s,body,api_window=False,flow=None):
+  global active
+  await lifecycle.ensure(s)
+  if s.closed:return Response(status_code=204)
+  record=director.load(s)
+  cid=record['preset'] or s.cid
+  revision=s.revision;ticket=epoch;redraw=getattr(s,'redraw_pending',None)
+  if body.get('version',record['version'])!=record['version']:return Response(status_code=204)
+  directory=CACHE/cid
+  first,parent,latest_seq=await resolve_anchor(s,body.get('parent'),body.get('fallback'))
+  world_scope=worldcam.scope(cid,record['fields'])
+  if world_scope and (not worldcam.trusted(first,world_scope,engine.size()) or (parent and parent.get('session')!=s.id)):
+   first=None
+  plate=None if world_scope else first
+  soften=None
+  from . import handoff
+  kind=handoff.mode()
+  use_context=kind!='off'
+  if not world_scope and not use_context and os.getenv('H3_IDLE_SOFTEN')=='1' and parent and latest_seq==record['version']:
+   from . import idle_soften
+   # Compare the effective idle description, including any held motion.
+   _,_,preview=idle_request(record,record.get('guest') or character(cid),first,body.get('beat'),debug=s.debug)
+   try:
+    first,soften=await asyncio.to_thread(idle_soften.prepare,first,parent,record,preview,cached)
+   except (OSError,ValueError,cv2.error) as exc:
+    log('idle_soften_failed',parent=parent['id'],error=str(exc))
+    return Response(status_code=204)
+   if ticket!=epoch or s.closed or s.revision!=revision or director.load(s)['version']!=latest_seq:
+    return Response(status_code=204)
+   log('idle_soften',character=cid,version=latest_seq,parent=parent['id'],**soften)
+  if latest_seq!=record['version']:return Response(status_code=204)
+  source=parent['id'] if parent else body.get('parent')
+  if source and not parent and not str(source).startswith('speech:'):return Response(status_code=204)
+  continuing=bool(record.get('tail'))
+  beat,audible,payload=idle_request(record,record.get('guest') or character(cid),first,body.get('beat'),debug=s.debug)
+  if use_context:
+   try:
+    continuity=await asyncio.to_thread(handoff.condition,payload,first,kind)
+   except (OSError,ValueError,KeyError) as exc:
+    log('handoff_failed',parent=source,error=str(exc))
+    return Response(status_code=204)
+   handoff.plan_anchor(s,payload,idle=True)
+   from . import refresh
+   if refresh.active(payload):
+    await asyncio.to_thread(refresh.plan,s,payload,
+        scope=refresh.scope(cid,record['fields']))
+   if continuity!='bootstrap':plate=None
+   if kind=='latent' and not audible and payload['audio']=='none':
+    # Apply only here. A wordless director turn still uses dialogue timing.
+    window=handoff.IDLE_WINDOW
+    if flow and continuity=='latent':
+     window=handoff.FIRST_WINDOW if str(source).startswith('speech:') else handoff.CONTINUOUS_WINDOW
+    payload['frames'],payload['_publish_frames'],payload['_publish_fps']=window
+  def with_prompt(item,job=None):
+   handoff.remember_anchor(s,payload,directory/(item['id']+'.tail.png'))
+   if use_context:
+    refresh.commit(s,payload,directory/(item['id']+'.tail.png'),item.get('segment_index',1),job,idle=True)
+   info=director.prompt_info(payload,record['fields'],item['id'],'continuation' if continuing else 'idle')
+   return dict(item,director_prompt=info,scene_shot=director.staged(record['fields'],record['preset']))
+  if use_context and '_digest' in payload:
+   key=hashlib.sha256(b'h3-context-v1'+json.dumps([latest_seq,source,payload],sort_keys=True).encode()).hexdigest()[:24]
+  else:
+   key=hashlib.sha256(b"tail-v4"+str(latest_seq).encode()+str(source).encode()+json.dumps(payload,sort_keys=True).encode()+(first.read_bytes() if first else s.id.encode())).hexdigest()[:24]
+  if kind=='latent' and postprocess.enabled():
+   key=hashlib.sha256(postprocess.VERSION+key.encode()).hexdigest()[:24]
+  hit=cached(key,cid)
+  if hit and use_context:
+   png=directory/(key+'.tail.png')
+   if not png.is_file() or not png.with_suffix('.handoff').is_file() or not handoff.context_path(png,kind).is_file():hit=None
+   if hit and world_scope and not worldcam.trusted(png,world_scope,engine.size()):hit=None
+   if hit and kind=='latent' and postprocess.enabled() and not handoff.context_path(png,kind).with_suffix('.soft.npz').is_file():hit=None
+  if redraw!=getattr(s,'redraw_pending',None):return Response(status_code=204)
+  if hit:log('idle_cache_hit',character=cid,beat=beat,id=key);return with_prompt(hit)
+  owner=asyncio.current_task()
+  def may_finish(x):
+   return (api_window and x is s and getattr(s,'api_waiting',False)) or (
+      flow is not None and x is s and flow is s.playout and
+      (flow.finish is owner or flow.planning==s.revision or getattr(s,'api_waiting',False)))
+  def stale():
+   if flow is None:return s.revision!=revision
+   return flow is not s.playout or not flow.matches(latest_seq) or flow.preempt is owner or flow.pending is not owner
+  def busy():
+   # An unacknowledged published clip (including a disconnected tab's)
+   # has no GPU work left. Only pending inference takes priority here.
+   return any(not x.closed and (x.active_render or x.texts or
+     (x.pending and not continuing) or
+     (x.reply_task and not x.reply_task.done() and not may_finish(x)) or
+     (getattr(x,'idle_hold_until',0)>time.time() and not (x is s and api_window))) for x in sessions.values())
+  if gpu_lock.locked() or busy():return Response(status_code=204)
+  if await wait_for_reply_plan(s,flow,source,kind):
+   if s.closed or gpu_lock.locked() or busy() or stale():return Response(status_code=204)
+  async with httpx.AsyncClient(trust_env=False,timeout=2) as client:
+   health=(await client.get(tela+'/health')).json()
+  if health.get('jobs_in_progress') or health.get('jobs_queued') or not health.get('ready'):return Response(status_code=204)
+  def cancelled():return director.load(s)["version"]!=latest_seq or ticket!=epoch or redraw!=getattr(s,'redraw_pending',None) or s.closed or stale() or busy() or (api_window and not getattr(s,'api_waiting',False))
+  try:
+   for attempt in range(5 if flow else 1):
+    if cancelled() or gpu_lock.locked():return Response(status_code=204)
+    usage=await nvml_sample("usage")
+    if usage is None:
+     usage=int((await media.command(['nvidia-smi','--query-gpu=utilization.gpu','--format=csv,noheader,nounits','-i','0'])).decode().strip())
+    if usage<=10:break
+    if flow:await asyncio.sleep(.045)
+   if usage>10:log('idle_deferred_gpu_busy',utilization=usage);return Response(status_code=204)
+  except Exception:log('idle_deferred_gpu_unmeasured');return Response(status_code=204)
+  start=time.perf_counter()
+  epoch_start=time.time()
+  if gpu_lock.locked() or cancelled():return Response(status_code=204)
+  try:
+   async with gpu_lock:
+    if cancelled():return Response(status_code=204)
+    if flow:flow.rendering(payload,source)
+    await guard.ensure();active=True
+    log('idle_render_start',id=key,character=cid,beat=beat,parent=source or 'fallback',audio=payload['audio'],seed=payload['seed'],vram_free_mb=health.get('vram_free_mb'))
+    result=await media.render(tela,payload,directory/(key+'.raw.mp4'),cancelled=cancelled,priority='idle',session_id=s.id)
+   if cancelled():raise media.Superseded()
+   frames,skip=handoff.publication(payload)
+   fps=payload.get('_publish_fps',media.FPS)
+   post=postprocess.paths(payload,directory/(key+'.tail.png'))
+   publication=await asyncio.to_thread(media.publish_video,directory/(key+'.raw.mp4'),directory/(key+'.mp4'),
+                           target=frames if skip or '_publish_fps' in payload else None,skip=skip,plate=plate,fps=fps,post=post,crf=payload['crf'])
+   # Never condition a successor on the corrected display pixels.
+   await asyncio.to_thread(tail,directory/(key+('.raw.mp4' if post else '.mp4')),directory/(key+'.tail.png'))
+   if use_context:
+    await asyncio.to_thread(handoff.save,directory/(key+'.tail.png'),kind,directory/(key+'.raw.mp4'),result,payload['size'],None,world_scope)
+   if cancelled():raise media.Superseded()
+   item=dict(id=key,size=payload['size'],kind='h3idle',beat=beat,character=cid,version=latest_seq,session=s.id if latest_seq else None,parent=source,segment_index=(parent.get('segment_index',0)+1 if parent else 1),
+     url=f'/media/einstein-idle/{cid}/{key}.mp4',seed=payload['seed'],duration=frames/fps,frames=frames,audible=audible,volume=.12 if audible else 0,render_s=time.perf_counter()-start)
+   if '_publish_fps' in payload:item.update(fps=fps,native_frames=payload['frames'],skip_frames=skip)
+   if skip:item.update(native_frames=payload['frames'],skip_frames=skip,prefix_steps=handoff.PREFIX_STEPS)
+   if use_context:item.update(handoff=kind,continuity=continuity)
+   if 'crf' in publication:item['crf']=publication['crf']
+   if post and 'postprocess' in publication:item['postprocess']=publication['postprocess']
+   if soften and soften['applied']:item['idle_soften']=soften
+   (directory/(key+'.json')).write_text(json.dumps(item,ensure_ascii=False),'utf-8')
+   (directory/(key+'.request.json')).write_text(json.dumps(handoff.request_log(payload),ensure_ascii=False),'utf-8')
+   log('idle_render_done',**item,attention=result.get('job',{}).get('tela',{}).get('attention'),health_before=result['health_before'],health_after=result['health_after'])
+   return with_prompt(item,result['job'].get('id'))
+  except media.Superseded:
+   log('idle_yielded',id=key,elapsed_s=time.perf_counter()-start);return Response(status_code=204)
+  except Exception as e:
+   log('idle_failed',id=key,error=str(e));return Response(status_code=204)
+  finally:
+   active=False
+   from . import timeline
+   timeline.emit('idle_candidate',epoch_start,time.time(),'gpu',session=s.id,revision=revision,api_window=api_window,measurement='host attempt envelope; may include queue/cancel; not GPU kernel time')
+ api_idle_runner=generate

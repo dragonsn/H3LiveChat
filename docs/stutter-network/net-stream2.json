@@ -1,0 +1,592 @@
+{
+  "chrome": "156.0.8078.35",
+  "build": "20261215-net1",
+  "direct": true,
+  "latency_ms": 300,
+  "down_bps": 1000000,
+  "errors": [],
+  "turns": [
+    {
+      "director": 2902,
+      "calls": 1,
+      "idle_wait": 0,
+      "first_voice": 8812.7,
+      "playing": 25021.0,
+      "segments": [
+        {
+          "seq": 1,
+          "text": "从前有颗小星星，在云朵间玩耍时迷了路。",
+          "recognized": "从前有颗小星星在云朵间玩耍时迷了路",
+          "render": 5038,
+          "render_and_publish": 5296,
+          "request_to_publish": 8274,
+          "received": 8311.5,
+          "transfers": [
+            {
+              "start": 3013,
+              "headers": 8311,
+              "finish": 11246,
+              "bytes": 357593
+            }
+          ],
+          "play": 8725.1,
+          "frame": 8746,
+          "voice": 8812.7,
+          "last": 13879.1,
+          "end": 13896.8,
+          "frames": 124,
+          "prefix": 0,
+          "steps": 4,
+          "handoff": null,
+          "gap": null,
+          "wall_excess": 5.0,
+          "waits_after_start": []
+        },
+        {
+          "seq": 2,
+          "text": "它沿着银河慢慢走，却怎么也找不到回家的方向。",
+          "recognized": "他沿着银河慢慢走却怎么也找不到回家的方向",
+          "render": 4521,
+          "render_and_publish": 4793,
+          "request_to_publish": 13069,
+          "received": 13097.4,
+          "transfers": [
+            {
+              "start": 8316,
+              "headers": 13130,
+              "finish": 15828,
+              "bytes": 331504
+            }
+          ],
+          "play": 13897,
+          "frame": 13895.8,
+          "voice": 13895.8,
+          "last": 18345.6,
+          "end": 18863.1,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.2,
+          "gap": 16.7,
+          "wall_excess": 9.1,
+          "waits_after_start": []
+        },
+        {
+          "seq": 3,
+          "text": "一只萤火虫飞来，用微光替它照亮了回家的路。",
+          "recognized": "一只萤火虫飞来用微光替他照亮了回家的路",
+          "render": 4890,
+          "render_and_publish": 5151,
+          "request_to_publish": 18223,
+          "received": 18274.5,
+          "transfers": [
+            {
+              "start": 13099,
+              "headers": 18258,
+              "finish": 20989,
+              "bytes": 332994
+            }
+          ],
+          "play": 18863.2,
+          "frame": 18862.2,
+          "voice": 18945.6,
+          "last": 23178.8,
+          "end": 23812.7,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 600.0,
+          "wall_excess": 5.4,
+          "waits_after_start": []
+        },
+        {
+          "seq": 4,
+          "text": "小星星终于回到月亮身边，",
+          "recognized": "小星星终于回到月亮身边",
+          "render": 4545,
+          "render_and_publish": 4804,
+          "request_to_publish": 23030,
+          "received": 23057.3,
+          "transfers": [
+            {
+              "start": 18275,
+              "headers": 23072,
+              "finish": 25797,
+              "bytes": 333750
+            }
+          ],
+          "play": 23812.8,
+          "frame": 23812.1,
+          "voice": 24112.1,
+          "last": 28761.9,
+          "end": 28779.2,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 933.3,
+          "wall_excess": 11.7,
+          "waits_after_start": []
+        },
+        {
+          "seq": 5,
+          "text": "安心地眨着眼睛睡着了。",
+          "recognized": "安心的眨着眼睛睡着了",
+          "render": 4559,
+          "render_and_publish": 4883,
+          "request_to_publish": 27928,
+          "received": 27955,
+          "transfers": [
+            {
+              "start": 23106,
+              "headers": 27962,
+              "finish": 30727,
+              "bytes": 335849
+            }
+          ],
+          "play": 28779.3,
+          "frame": 28778.5,
+          "voice": 28828.5,
+          "last": 32378.4,
+          "end": 33746.1,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 66.6,
+          "wall_excess": 14.8,
+          "waits_after_start": []
+        }
+      ]
+    },
+    {
+      "director": 694,
+      "calls": 1,
+      "idle_wait": 0,
+      "first_voice": 5687.0,
+      "playing": 4172.7,
+      "segments": [
+        {
+          "seq": 6,
+          "text": "它轻声说，谢谢你们，我终于找到回家的路了。",
+          "recognized": "他轻声说谢谢你们我终于找到回家的路了",
+          "render": 4111,
+          "render_and_publish": 4349,
+          "request_to_publish": 5085,
+          "received": 5101.9,
+          "transfers": [
+            {
+              "start": 767,
+              "headers": 5102,
+              "finish": 7503,
+              "bytes": 292575
+            }
+          ],
+          "play": 5648.8,
+          "frame": 5670.3,
+          "voice": 5687.0,
+          "last": 9753.5,
+          "end": 9821.5,
+          "frames": 100,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": null,
+          "gap": null,
+          "wall_excess": 6.0,
+          "waits_after_start": []
+        }
+      ]
+    },
+    {
+      "director": 2504,
+      "calls": 1,
+      "idle_wait": 1954,
+      "first_voice": 9890.1,
+      "playing": 64492.0,
+      "segments": [
+        {
+          "seq": 7,
+          "text": "第二天清晨，小星星被一阵清脆的铃声轻轻唤醒。",
+          "recognized": "第二天清晨小星星被一阵清脆的铃声轻轻唤醒",
+          "render": 4547,
+          "render_and_publish": 4803,
+          "request_to_publish": 9278,
+          "received": 9304.8,
+          "transfers": [
+            {
+              "start": 4492,
+              "headers": 9304,
+              "finish": 12078,
+              "bytes": 341047
+            }
+          ],
+          "play": 9746.3,
+          "frame": 9773.5,
+          "voice": 9890.1,
+          "last": 14456.7,
+          "end": 14708.6,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": null,
+          "gap": null,
+          "wall_excess": 8.0,
+          "waits_after_start": []
+        },
+        {
+          "seq": 8,
+          "text": "它揉揉眼睛，发现月亮妈妈已经悄悄去",
+          "recognized": "他揉揉眼睛发现月亮妈妈已经悄悄去",
+          "render": 4573,
+          "render_and_publish": 4843,
+          "request_to_publish": 14124,
+          "received": 14140.6,
+          "transfers": [
+            {
+              "start": 9307,
+              "headers": 14148,
+              "finish": 16955,
+              "bytes": 343280
+            }
+          ],
+          "play": 14708.6,
+          "frame": 14706.6,
+          "voice": 15706.6,
+          "last": 19639.7,
+          "end": 19657.5,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.0,
+          "gap": 1249.9,
+          "wall_excess": -0.9,
+          "waits_after_start": []
+        },
+        {
+          "seq": 9,
+          "text": "云海另一边了。小星星决定独自出门，",
+          "recognized": "云海另一边了小星星决定独自出门",
+          "render": 4574,
+          "render_and_publish": 4852,
+          "request_to_publish": 18978,
+          "received": 18995.8,
+          "transfers": [
+            {
+              "start": 14148,
+              "headers": 19041,
+              "finish": 21843,
+              "bytes": 344168
+            }
+          ],
+          "play": 19657.6,
+          "frame": 19656.4,
+          "voice": 19656.4,
+          "last": 24606.2,
+          "end": 24624.0,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 16.7,
+          "wall_excess": 8.9,
+          "waits_after_start": []
+        },
+        {
+          "seq": 10,
+          "text": "去探索从未见过的彩虹桥。它沿着银河一路小跑，",
+          "recognized": "去探索从未见过的彩虹桥他沿着银河一路小跑",
+          "render": 4585,
+          "render_and_publish": 5040,
+          "request_to_publish": 24021,
+          "received": 24047.3,
+          "transfers": [
+            {
+              "start": 18998,
+              "headers": 24047,
+              "finish": 26898,
+              "bytes": 347088
+            }
+          ],
+          "play": 24624.1,
+          "frame": 24622.8,
+          "voice": 24622.8,
+          "last": 29506.0,
+          "end": 29589.9,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 16.6,
+          "wall_excess": 12.5,
+          "waits_after_start": []
+        },
+        {
+          "seq": 11,
+          "text": "还顺手捡起几颗闪亮的星尘。走到桥中央时，",
+          "recognized": "还顺手捡起几颗闪亮的星辰走到桥中央时",
+          "render": 4579,
+          "render_and_publish": 4855,
+          "request_to_publish": 28880,
+          "received": 28898.1,
+          "transfers": [
+            {
+              "start": 24048,
+              "headers": 28906,
+              "finish": 31741,
+              "bytes": 347919
+            }
+          ],
+          "play": 29590.0,
+          "frame": 29589.3,
+          "voice": 29639.4,
+          "last": 34322.5,
+          "end": 34539.8,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 133.4,
+          "wall_excess": 6.1,
+          "waits_after_start": []
+        },
+        {
+          "seq": 12,
+          "text": "一阵调皮的风把星尘吹得四处飘散。",
+          "recognized": "一阵调皮的风把星辰吹得四处飘散",
+          "render": 4559,
+          "render_and_publish": 4816,
+          "request_to_publish": 33699,
+          "received": 33717.1,
+          "transfers": [
+            {
+              "start": 28921,
+              "headers": 33751,
+              "finish": 36524,
+              "bytes": 340702
+            }
+          ],
+          "play": 34539.9,
+          "frame": 34539.1,
+          "voice": 34622.4,
+          "last": 38639.0,
+          "end": 39490.4,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 299.9,
+          "wall_excess": 0.5,
+          "waits_after_start": []
+        },
+        {
+          "seq": 13,
+          "text": "小星星没有慌张，它想起萤火虫教过它的办法。",
+          "recognized": "小星星没有慌张他想起萤火虫教过他的办法",
+          "render": 4565,
+          "render_and_publish": 5188,
+          "request_to_publish": 38890,
+          "received": 38915.3,
+          "transfers": [
+            {
+              "start": 33719,
+              "headers": 38915,
+              "finish": 41714,
+              "bytes": 340848
+            }
+          ],
+          "play": 39490.5,
+          "frame": 39488.9,
+          "voice": 39572.3,
+          "last": 43988.8,
+          "end": 44456.8,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 933.3,
+          "wall_excess": 10.0,
+          "waits_after_start": []
+        },
+        {
+          "seq": 14,
+          "text": "它把剩下的星尘撒向空中，让它们连成一条光路。",
+          "recognized": "他把剩下的星辰撒向空中让他们连成一条条光路",
+          "render": 4586,
+          "render_and_publish": 4860,
+          "request_to_publish": 43752,
+          "received": 43769.5,
+          "transfers": [
+            {
+              "start": 38916,
+              "headers": 43779,
+              "finish": 46546,
+              "bytes": 340284
+            }
+          ],
+          "play": 44456.8,
+          "frame": 44455.4,
+          "voice": 44638.7,
+          "last": 49021.9,
+          "end": 49406.3,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.0,
+          "gap": 649.9,
+          "wall_excess": -1.1,
+          "waits_after_start": []
+        },
+        {
+          "seq": 15,
+          "text": "顺着光路，小星星找到了彩虹桥尽头的新朋友。",
+          "recognized": "顺着光路小星星瞟到了彩虹桥尽头的新朋友",
+          "render": 4586,
+          "render_and_publish": 4905,
+          "request_to_publish": 48659,
+          "received": 48677.7,
+          "transfers": [
+            {
+              "start": 43779,
+              "headers": 48714,
+              "finish": 51475,
+              "bytes": 338861
+            }
+          ],
+          "play": 49406.3,
+          "frame": 49405.2,
+          "voice": 49555.2,
+          "last": 53871.7,
+          "end": 54373.3,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.0,
+          "gap": 533.3,
+          "wall_excess": 10.0,
+          "waits_after_start": []
+        },
+        {
+          "seq": 16,
+          "text": "原来是一群小云朵，正等着和它一起玩捉迷藏。",
+          "recognized": "原来是一群小云朵正等着和他一起玩捉迷藏",
+          "render": 4749,
+          "render_and_publish": 5057,
+          "request_to_publish": 53720,
+          "received": 53763.2,
+          "transfers": [
+            {
+              "start": 48681,
+              "headers": 53746,
+              "finish": 56511,
+              "bytes": 341087
+            }
+          ],
+          "play": 54373.4,
+          "frame": 54371.7,
+          "voice": 54505.0,
+          "last": 58771.5,
+          "end": 59338.2,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 633.3,
+          "wall_excess": 13.5,
+          "waits_after_start": []
+        },
+        {
+          "seq": 17,
+          "text": "它们笑着闹着，直到夕阳把整片天空染成金色。",
+          "recognized": "他们笑着闹着直到夕阳把整片天空染成金晶色",
+          "render": 4606,
+          "render_and_publish": 4878,
+          "request_to_publish": 58601,
+          "received": 58619.6,
+          "transfers": [
+            {
+              "start": 53764,
+              "headers": 58628,
+              "finish": 61414,
+              "bytes": 339631
+            }
+          ],
+          "play": 59338.3,
+          "frame": 59338.1,
+          "voice": 59454.8,
+          "last": 64204.6,
+          "end": 64289.1,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 683.3,
+          "wall_excess": 6.7,
+          "waits_after_start": []
+        },
+        {
+          "seq": 18,
+          "text": "小星星带着满心欢喜，沿着光路慢慢走回了家。",
+          "recognized": "小星星带着满心欢喜沿着光路慢慢走回了家",
+          "render": 4584,
+          "render_and_publish": 4864,
+          "request_to_publish": 63470,
+          "received": 63487.7,
+          "transfers": [
+            {
+              "start": 58642,
+              "headers": 63519,
+              "finish": 66332,
+              "bytes": 344739
+            }
+          ],
+          "play": 64289.2,
+          "frame": 64288.0,
+          "voice": 64371.3,
+          "last": 68821.2,
+          "end": 69255.2,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 166.7,
+          "wall_excess": 17.1,
+          "waits_after_start": []
+        },
+        {
+          "seq": 19,
+          "text": "月亮妈妈听完它的冒险，温柔地把它搂进了怀里。",
+          "recognized": "月亮妈妈听完他的冒险温柔的把她搂进了怀里",
+          "render": 4609,
+          "render_and_publish": 4831,
+          "request_to_publish": 68306,
+          "received": 68330.9,
+          "transfers": [
+            {
+              "start": 63491,
+              "headers": 68331,
+              "finish": 71162,
+              "bytes": 345753
+            }
+          ],
+          "play": 69255.3,
+          "frame": 69254.4,
+          "voice": 69337.7,
+          "last": 73804.2,
+          "end": 74238.3,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 516.5,
+          "wall_excess": 36.7,
+          "waits_after_start": []
+        }
+      ]
+    }
+  ],
+  "fallback_s": 0,
+  "max_static_s": 0.1,
+  "dropped": 2,
+  "issues": []
+}

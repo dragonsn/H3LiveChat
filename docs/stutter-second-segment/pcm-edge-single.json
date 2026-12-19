@@ -1,0 +1,188 @@
+{
+  "chrome": "156.0.8078.35",
+  "trials": [
+    {
+      "build": "20261215-net3",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          982,
+          0
+        ],
+        [
+          2,
+          5949,
+          10
+        ],
+        [
+          2,
+          6144,
+          34
+        ],
+        [
+          3,
+          11090,
+          0
+        ],
+        [
+          4,
+          16059,
+          570
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          5949,
+          4968
+        ],
+        [
+          2,
+          11082,
+          4990
+        ],
+        [
+          3,
+          16049,
+          4990
+        ],
+        [
+          4,
+          20464,
+          4990
+        ]
+      ],
+      "stalled": [
+        [
+          2,
+          "playback stalled after append",
+          6133
+        ]
+      ],
+      "repairs": [],
+      "routes": [
+        [
+          1,
+          "keyframes",
+          false
+        ]
+      ],
+      "recovered": [
+        [
+          6144,
+          0.034
+        ]
+      ],
+      "interruptions": [],
+      "error": [],
+      "queued": [],
+      "last": 4,
+      "mode": "boundary",
+      "cursors": [
+        0
+      ],
+      "acks": [
+        1,
+        2,
+        2,
+        3,
+        4
+      ],
+      "position": [
+        5975.199999809265,
+        4.992
+      ],
+      "removed": {
+        "offset": 4.958333333333333,
+        "ranges": [
+          [
+            0,
+            4.990333
+          ],
+          [
+            5.982333,
+            19.833343
+          ]
+        ]
+      },
+      "cut_at": null,
+      "requests": [
+        [
+          1,
+          "gop"
+        ],
+        [
+          2,
+          "gop"
+        ],
+        [
+          3,
+          "gop"
+        ],
+        [
+          4,
+          "gop"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [
+        "input_submit",
+        "speech_route"
+      ],
+      "resume_ms": 169,
+      "pcm": [
+        {
+          "seq": 1,
+          "source_ms": 550,
+          "score": 1.0,
+          "output_ms": 1330
+        },
+        {
+          "seq": 1,
+          "source_ms": 2550,
+          "score": 0.9998,
+          "output_ms": 3330
+        },
+        {
+          "seq": 2,
+          "source_ms": 550,
+          "score": 0.9996,
+          "output_ms": 6444
+        },
+        {
+          "seq": 2,
+          "source_ms": 2550,
+          "score": 0.9999,
+          "output_ms": 8444
+        },
+        {
+          "seq": 3,
+          "source_ms": 550,
+          "score": 1.0,
+          "output_ms": 11422
+        },
+        {
+          "seq": 3,
+          "source_ms": 2550,
+          "score": 1.0,
+          "output_ms": 13422
+        },
+        {
+          "seq": 4,
+          "source_ms": 550,
+          "score": 1.0,
+          "output_ms": 15832
+        },
+        {
+          "seq": 4,
+          "source_ms": 2550,
+          "score": 1.0,
+          "output_ms": 17832
+        }
+      ]
+    }
+  ],
+  "source": "closed-excerpt",
+  "after_append_throttle": true
+}

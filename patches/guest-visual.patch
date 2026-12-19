@@ -1,0 +1,67 @@
+diff --git a/releases/latent-20261214-live/app/conversation.py b/releases/latent-20261214-live/app/conversation.py
+--- a/releases/latent-20261214-live/app/conversation.py
++++ b/releases/latent-20261214-live/app/conversation.py
+@@ -25,8 +25,8 @@
+ ROLE = dict(anyOf=[
+     obj(target={'enum':['keep', *director.CATALOG]}, use_default_language={'type':'boolean'}),
+     obj(target={'enum':['guest']}, name=string(60),
+-        identity=dict(string(160), minLength=1, description='ASCII English full name or romanization, then known nationality and profession. For animals or objects give the species or object. No role labels, wardrobe, setting, lighting, style or color grading.'),
+-        persona=string(180), visual=dict(string(240), minLength=1, description='Stable physical traits only in ASCII English. Preserve supplied features. Omit uncertain details, persona labels, wardrobe, scene, lighting, style and color grading.')),
++        identity=dict(string(160), minLength=1, description='ASCII English. For a public figure use only the real full public name or romanization, known nationality and profession. For animals or objects give the species or object. No role labels, wardrobe, setting, lighting, style or color grading.'),
++        persona=string(180), visual=dict(string(240), minLength=1, description='ASCII English physical traits only. For public figures recall actual well-known features: face shape, eyes and other specific facial features, hair color and cut, facial hair, apparent age, build. Stop after build. No wardrobe or accessories even if iconic. No labels, scene, lighting, style or grading.')),
+ ])
+ ROLE_VALIDATOR = Draft202012Validator(ROLE)
+ SCHEMA = obj(role=ROLE, language=LANGUAGE, requested_seconds=dict(type='integer',minimum=0), shots=dict(type='array',minItems=1,maxItems=8,items=SHOT))
+@@ -41,8 +41,10 @@
+ Use current_role and cast. When asked to change, invite, play or become a character, match aliases, translations and descriptions to a cast id. For an unspecified change choose a different id immediately. Otherwise use target=keep and use_default_language=false, including when already in that role, addressed by name, or only switching language.
+ For any unlisted role use target=guest with name (display name), identity, persona (personality and speaking style) and visual (English description of the actual form, colors and distinctive features). Omit use_default_language for guests. Any form is possible, including people, animals, objects and imaginary beings. "Become a pig", "turn me into a pig" and "become a cat" change the on-screen character into the animal itself. Put its actual body in visual. A costume alone is an outfit edit. Never substitute imitation or a costume for a transformation.
+ Write guest identity and visual in ASCII English. For a named person preserve the full conventional English name or romanization, followed by known nationality and profession, e.g. "Lin Yue, Chinese actress". Do not guess missing facts. For an unnamed person use the requested description. For an animal or object give its species or object type, e.g. "a pink pig".
+-Use visual only for stable physical traits such as hair color and cut, face shape, facial features, facial hair, apparent age, build, fur or anatomy. Preserve supplied traits and omit uncertain details. Never derive features from the setting, wardrobe or genre. In both fields omit labels like "fictional", "original", "invented", "a character", "a persona" or "science mentor". Keep characterization in persona and dialogue in reply.
++For a real public figure, identity contains ONLY the real full public name, known nationality and profession. Even with only a name you MUST recall the individual's actual widely recognized appearance from your own knowledge. In visual write one compact list of concrete physical traits in this order: face shape and jaw, eye shape and brows, distinctive nose or lips, hair color and cut, facial hair if present, apparent age, build. End visual immediately after build. Use one familiar period of their public life. Never invent facts. Omit only uncertain specifics like exact height or mole position, never the recognizable traits. Avoid generic praise or vague phrases like "delicate facial features".
++Use visual only for stable physical traits, including fur or anatomy for other forms. Preserve supplied traits. Never derive features from the setting, wardrobe or genre. In both fields omit labels like "fictional", "original", "invented", "a character", "a persona" or "science mentor". Keep characterization in persona and dialogue in reply.
+ Both identity and visual persist across every shot. Exclude clothing, costumes, accessories, eyewear, hats, setting, lighting, visual style, color grading, framing and pose from BOTH. Do not invent a wardrobe. Even on a role change, put requested styling only in the first shot's changes. For a wardrobe edit alone keep the role and replace the complete outfit in changes, e.g. [{"field":"outfit","value":"Wearing a red dress."}]. An empty value deletes the field. Use separate accessories, eyewear and hat changes.
++Check visual before returning it: include only physical traits, never items the person wears, even a signature suit, tie or glasses. Omit unrequested styling altogether.
+ For style, scene, lighting, color grading or wardrobe edits without an explicit role switch, always return role={"target":"keep","use_default_language":false}, even when the user repeats the name. This preserves identity and visual verbatim. Never regenerate either field or repeat the subject description in changes. A regional film or TV style changes the image treatment only.
+ On a role change clear old appearance, identity, actions and silence. Set switch_only=false. Keep other instructions from this turn. Set identity only in the guest role. The selected role persists automatically. Do not narrate the change. With no other question give one brief characteristic greeting or sound.
+ 
+@@ -355,7 +357,14 @@
+                     data['role']=dict(target='keep',use_default_language=False)
+                 if not isinstance(data,dict) or 'role' not in data or 'language' not in data:
+                     raise ValueError('缺少 role 或 language 决策')
+-                ROLE_VALIDATOR.validate(data['role'])
++                # anyOf reports the entire role first, burying the length error
++                # beyond the repair message's 240-character excerpt.
++                role = data['role']
++                if isinstance(role, dict) and role.get('target') == 'guest':
++                    limit = ROLE['anyOf'][1]['properties']['visual']['maxLength']
++                    if isinstance(role.get('visual'), str) and len(role['visual']) > limit:
++                        raise ValueError(f"role.visual exceeds {limit} characters. Use concise ASCII phrases under 190 characters, keeping distinctive facial features.")
++                ROLE_VALIDATOR.validate(role)
+                 target=data['role']['target']
+                 guest=director.guest_profile(data['role']) if target=='guest' else None
+                 if guest:
+diff --git a/releases/latent-20261214-live/app/identity.py b/releases/latent-20261214-live/app/identity.py
+--- a/releases/latent-20261214-live/app/identity.py
++++ b/releases/latent-20261214-live/app/identity.py
+@@ -10,7 +10,7 @@
+ _STYLING = re.compile(
+     r'^(?:(?:and|is) )?(?:wears?|wearing|dressed|clad|donning|accessori[sz]ed|lit|illuminated)\b'
+     r'|\b(?:outfit|attire|clothing|clothes|costume|uniform|suit|dress|gown|skirt|blouse|shirt|'
+-    r'jacket|blazer|coat|waistcoat|sweater|hoodie|jeans|pants|trousers|robe|scarf|hat|cap|glasses|'
++    r'jacket|blazer|coat|waistcoat|sweater|hoodie|jeans|pants|trousers|robe|scarf|tie|necktie|hat|cap|glasses|'
+     r'spectacles|sunglasses|earrings?|necklace|jewel(?:ry|lery)|bracelet|pendant|brooch|accessories|'
+     r'background|backdrop|lighting|sunlight|daylight|studio|room|garden|beach|workshop|'
+     r'cinematography|(?:color|colour) grad(?:e|ing)|(?:film|drama|cinematic|anime) style)$'
+@@ -23,7 +23,11 @@
+     result = ''
+     for i in range(0, len(pieces), 2):
+         part = pieces[i]
+-        if not part or _STYLING.search(part) or (i and pieces[i-1].strip().lower() in ('under', 'against')):
++        relation = pieces[i-1].strip().lower() if i else ''
++        # "Eyes under thick brows" describes anatomy, not illumination.
++        if relation == 'under' and re.search(r'\b(?:eye)?brows?$', part, re.I):
++            relation = ''
++        if not part or _STYLING.search(part) or relation in ('under', 'against'):
+             continue
+         separator = pieces[i-1] if result else ''
+         result += separator + part

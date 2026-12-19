@@ -1,0 +1,616 @@
+[
+  {
+    "key": "cover",
+    "index": 0,
+    "kind": "opening",
+    "group": "reference",
+    "start": 0.4,
+    "at": 0,
+    "length": 3.8,
+    "title": "Tifa across worlds",
+    "line": "Two games. One film. All by voice."
+  },
+  {
+    "key": "intro",
+    "index": 1,
+    "kind": "request",
+    "group": "landscape",
+    "start": 20.685,
+    "at": 3.8,
+    "length": 2.2,
+    "title": "Meet Tifa",
+    "line": "Switch to Tifa.",
+    "sound": "audio/intro.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 2.2,
+        "text": "Switch to Tifa."
+      }
+    ]
+  },
+  {
+    "key": "intro",
+    "index": 1,
+    "kind": "response",
+    "group": "landscape",
+    "start": 29.198,
+    "at": 6.0,
+    "length": 4.2,
+    "title": "Meet Tifa",
+    "line": "Hey. I'm Tifa. What's on your mind?",
+    "sound": "cache/intro-1.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 4.2,
+        "text": "Hey. I'm Tifa. What's on your mind?"
+      }
+    ]
+  },
+  {
+    "key": "sky",
+    "index": 2,
+    "kind": "request",
+    "group": "landscape",
+    "start": 35.889,
+    "at": 10.2,
+    "length": 6.08,
+    "title": "Cloud runner",
+    "line": "As Tifa, enter a side scrolling platform game and describe the floating islands in English.",
+    "sound": "audio/sky.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 6.08,
+        "text": "As Tifa, enter a side scrolling platform game and describe the floating islands in English."
+      }
+    ]
+  },
+  {
+    "key": "sky",
+    "index": 2,
+    "kind": "response",
+    "group": "landscape",
+    "start": 63.725,
+    "at": 16.28,
+    "length": 4.96,
+    "title": "Cloud runner",
+    "line": "So this is the Floating Isles.",
+    "sound": "cache/sky-2.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 4.96,
+        "text": "So this is the Floating Isles."
+      }
+    ]
+  },
+  {
+    "key": "sky",
+    "index": 2,
+    "kind": "response",
+    "group": "landscape",
+    "start": 68.679,
+    "at": 21.24,
+    "length": 4.96,
+    "title": "Cloud runner",
+    "line": "The islands drift like slow clouds.",
+    "sound": "cache/sky-3.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 4.96,
+        "text": "The islands drift like slow clouds."
+      }
+    ]
+  },
+  {
+    "key": "sky",
+    "index": 2,
+    "kind": "response",
+    "group": "landscape",
+    "start": 73.638,
+    "at": 26.2,
+    "length": 4.96,
+    "title": "Cloud runner",
+    "line": "That bridge is out. I'll jump it.",
+    "sound": "cache/sky-4.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 4.96,
+        "text": "That bridge is out. I'll jump it."
+      }
+    ]
+  },
+  {
+    "key": "leap",
+    "index": 3,
+    "kind": "request",
+    "group": "landscape",
+    "start": 95.851,
+    "at": 31.16,
+    "length": 5.76,
+    "title": "Leap across the gap",
+    "line": "As Tifa on the floating islands, jump across the gap and shout “Here we go!” in English.",
+    "sound": "audio/leap.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 5.76,
+        "text": "As Tifa on the floating islands, jump across the gap and shout “Here we go!” in English."
+      }
+    ]
+  },
+  {
+    "key": "leap",
+    "index": 3,
+    "kind": "response",
+    "group": "landscape",
+    "start": 110.12,
+    "at": 36.92,
+    "length": 4.96,
+    "title": "Leap across the gap",
+    "line": "Here we go!",
+    "sound": "cache/leap-8.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 4.96,
+        "text": "Here we go!"
+      }
+    ]
+  },
+  {
+    "key": "coin",
+    "index": 4,
+    "kind": "request",
+    "group": "landscape",
+    "start": 117.449,
+    "at": 41.88,
+    "length": 4.96,
+    "title": "Find the gold coin",
+    "line": "As Tifa, on the next island collect a gold coin and cheer in English.",
+    "sound": "audio/coin.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 4.96,
+        "text": "As Tifa, on the next island collect a gold coin and cheer in English."
+      }
+    ]
+  },
+  {
+    "key": "coin",
+    "index": 4,
+    "kind": "response",
+    "group": "landscape",
+    "start": 131.528,
+    "at": 46.84,
+    "length": 4.96,
+    "title": "Find the gold coin",
+    "line": "Got it! That's one more for the climb!",
+    "sound": "cache/coin-9.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 4.96,
+        "text": "Got it! That's one more for the climb!"
+      }
+    ]
+  },
+  {
+    "key": "duel",
+    "index": 5,
+    "kind": "request",
+    "group": "landscape",
+    "start": 139.056,
+    "at": 51.8,
+    "length": 6.2,
+    "title": "The lava arena",
+    "line": "As Tifa, enter a side view fighting game in a lava arena and challenge your rival in English.",
+    "sound": "audio/duel.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 6.2,
+        "text": "As Tifa, enter a side view fighting game in a lava arena and challenge your rival in English."
+      }
+    ]
+  },
+  {
+    "key": "duel",
+    "index": 5,
+    "kind": "response",
+    "group": "landscape",
+    "start": 166.87,
+    "at": 58.0,
+    "length": 5.2,
+    "title": "The lava arena",
+    "line": "",
+    "sound": "cache/duel-10.wav"
+  },
+  {
+    "key": "duel",
+    "index": 5,
+    "kind": "response",
+    "group": "landscape",
+    "start": 172.039,
+    "at": 63.2,
+    "length": 4.96,
+    "title": "The lava arena",
+    "line": "",
+    "sound": "cache/duel-11.wav"
+  },
+  {
+    "key": "duel",
+    "index": 5,
+    "kind": "response",
+    "group": "landscape",
+    "start": 186.914,
+    "at": 68.16,
+    "length": 4.96,
+    "title": "The lava arena",
+    "line": "Stay down. I'm not done climbing yet.",
+    "sound": "cache/duel-14.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 4.96,
+        "text": "Stay down. I'm not done climbing yet."
+      }
+    ]
+  },
+  {
+    "key": "kick",
+    "index": 6,
+    "kind": "request",
+    "group": "landscape",
+    "start": 194.368,
+    "at": 73.12,
+    "length": 5.4,
+    "title": "Spinning kick",
+    "line": "As Tifa, in the lava arena spin and kick your rival while shouting in English.",
+    "sound": "audio/kick.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 5.4,
+        "text": "As Tifa, in the lava arena spin and kick your rival while shouting in English."
+      }
+    ]
+  },
+  {
+    "key": "kick",
+    "index": 6,
+    "kind": "response",
+    "group": "landscape",
+    "start": 207.821,
+    "at": 78.52,
+    "length": 4.96,
+    "title": "Spinning kick",
+    "line": "Take this!",
+    "sound": "cache/kick-15.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 4.96,
+        "text": "Take this!"
+      }
+    ]
+  },
+  {
+    "key": "ice",
+    "index": 7,
+    "kind": "request",
+    "group": "landscape",
+    "start": 215.126,
+    "at": 83.48,
+    "length": 5.6,
+    "title": "Blue against red",
+    "line": "In the lava arena keep firing blue energy blasts and count to three in English.",
+    "sound": "audio/ice.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 5.6,
+        "text": "In the lava arena keep firing blue energy blasts and count to three in English."
+      }
+    ]
+  },
+  {
+    "key": "ice",
+    "index": 7,
+    "kind": "response",
+    "group": "landscape",
+    "start": 229.529,
+    "at": 89.08,
+    "length": 4.96,
+    "title": "Blue against red",
+    "line": "One! Two! Three! Keep your guard up! Stay with",
+    "sound": "cache/ice-16.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 4.96,
+        "text": "One! Two! Three! Keep your guard up! Stay with"
+      }
+    ]
+  },
+  {
+    "key": "ice",
+    "index": 7,
+    "kind": "response",
+    "group": "landscape",
+    "start": 234.904,
+    "at": 94.04,
+    "length": 4.96,
+    "title": "Blue against red",
+    "line": "me! Don't give up now! We finish this together!",
+    "sound": "cache/ice-17.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 4.96,
+        "text": "me! Don't give up now! We finish this together!"
+      }
+    ]
+  },
+  {
+    "key": "recast",
+    "index": 8,
+    "kind": "settings",
+    "group": "landscape",
+    "start": 240.864,
+    "at": 99.0,
+    "length": 2.24,
+    "title": "From game to film",
+    "line": "Switch to portrait in Settings and reconnect."
+  },
+  {
+    "key": "recast",
+    "index": 8,
+    "kind": "request",
+    "group": "portrait",
+    "start": 23.686,
+    "at": 101.24,
+    "length": 4.68,
+    "title": "A new frame",
+    "line": "Switch to Tifa Lockhart in silver armor and greet me in English.",
+    "sound": "audio/recast.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 4.68,
+        "text": "Switch to Tifa Lockhart in silver armor and greet me in English."
+      }
+    ]
+  },
+  {
+    "key": "recast",
+    "index": 8,
+    "kind": "response",
+    "group": "portrait",
+    "start": 36.631,
+    "at": 105.92,
+    "length": 5.2,
+    "title": "A new frame",
+    "line": "Hey there. I'm Tifa. Ready to talk, or maybe spar a little?",
+    "sound": "cache/recast-1.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 5.2,
+        "text": "Hey there. I'm Tifa. Ready to talk, or maybe spar a little?"
+      }
+    ]
+  },
+  {
+    "key": "film",
+    "index": 9,
+    "kind": "request",
+    "group": "portrait",
+    "start": 44.462,
+    "at": 111.12,
+    "length": 5.24,
+    "title": "Orbital Dawn",
+    "line": "Enter the movie Orbital Dawn as Tifa on a space station and speak English.",
+    "sound": "audio/film.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 5.24,
+        "text": "Enter the movie Orbital Dawn as Tifa on a space station and speak English."
+      }
+    ]
+  },
+  {
+    "key": "film",
+    "index": 9,
+    "kind": "response",
+    "group": "portrait",
+    "start": 74.957,
+    "at": 116.36,
+    "length": 4.96,
+    "title": "Orbital Dawn",
+    "line": "",
+    "sound": "cache/film-2.wav"
+  },
+  {
+    "key": "film",
+    "index": 9,
+    "kind": "response",
+    "group": "portrait",
+    "start": 79.927,
+    "at": 121.32,
+    "length": 4.96,
+    "title": "Orbital Dawn",
+    "line": "",
+    "sound": "cache/film-3.wav"
+  },
+  {
+    "key": "film",
+    "index": 9,
+    "kind": "response",
+    "group": "portrait",
+    "start": 84.885,
+    "at": 126.28,
+    "length": 4.96,
+    "title": "Orbital Dawn",
+    "line": "",
+    "sound": "cache/film-4.wav"
+  },
+  {
+    "key": "window",
+    "index": 10,
+    "kind": "request",
+    "group": "portrait",
+    "start": 107.292,
+    "at": 131.24,
+    "length": 4.72,
+    "title": "The blue planet",
+    "line": "On the space station point at Earth and say blue planet in English.",
+    "sound": "audio/window.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 4.72,
+        "text": "On the space station point at Earth and say blue planet in English."
+      }
+    ]
+  },
+  {
+    "key": "window",
+    "index": 10,
+    "kind": "response",
+    "group": "portrait",
+    "start": 119.801,
+    "at": 135.96,
+    "length": 4.96,
+    "title": "The blue planet",
+    "line": "Blue planet.",
+    "sound": "cache/window-8.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 4.96,
+        "text": "Blue planet."
+      }
+    ]
+  },
+  {
+    "key": "japan",
+    "index": 11,
+    "kind": "request",
+    "group": "portrait",
+    "start": 127.123,
+    "at": 140.92,
+    "length": 5.28,
+    "title": "Good morning • Japanese",
+    "line": "As Tifa, on the station look at the camera and say good morning in Japanese.",
+    "sound": "audio/japan.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 5.28,
+        "text": "As Tifa, on the station look at the camera and say good morning in Japanese."
+      }
+    ]
+  },
+  {
+    "key": "japan",
+    "index": 11,
+    "kind": "alternate",
+    "group": "studio",
+    "start": 125.616,
+    "at": 146.2,
+    "length": 4.96,
+    "title": "Japanese close-up",
+    "line": "Good morning.",
+    "sound": "cache/studio-japan.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 4.96,
+        "text": "Good morning."
+      }
+    ]
+  },
+  {
+    "key": "thanks",
+    "index": 12,
+    "kind": "request",
+    "group": "portrait",
+    "start": 147.975,
+    "at": 151.16,
+    "length": 4.92,
+    "title": "Thank you • Japanese",
+    "line": "On the space station bow to the camera and say thank you in Japanese.",
+    "sound": "audio/thanks.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 4.92,
+        "text": "On the space station bow to the camera and say thank you in Japanese."
+      }
+    ]
+  },
+  {
+    "key": "thanks",
+    "index": 12,
+    "kind": "alternate",
+    "group": "studio",
+    "start": 145.508,
+    "at": 156.08,
+    "length": 4.96,
+    "title": "Japanese close-up",
+    "line": "Thank you.",
+    "sound": "cache/studio-thanks.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 4.96,
+        "text": "Thank you."
+      }
+    ]
+  },
+  {
+    "key": "home",
+    "index": 13,
+    "kind": "request",
+    "group": "portrait",
+    "start": 168.692,
+    "at": 161.04,
+    "length": 5.6,
+    "title": "Back to English",
+    "line": "As Tifa, on the station wave to the camera and switch back to English to say goodbye.",
+    "sound": "audio/home.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 5.6,
+        "text": "As Tifa, on the station wave to the camera and switch back to English to say goodbye."
+      }
+    ]
+  },
+  {
+    "key": "home",
+    "index": 13,
+    "kind": "response",
+    "group": "portrait",
+    "start": 182.272,
+    "at": 166.64,
+    "length": 4.96,
+    "title": "Back to English",
+    "line": "Take care out there. Goodbye.",
+    "sound": "cache/home-11.wav",
+    "speech": [
+      {
+        "start": 0,
+        "end": 4.96,
+        "text": "Take care out there. Goodbye."
+      }
+    ]
+  }
+]

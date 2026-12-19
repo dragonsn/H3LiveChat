@@ -1,0 +1,2 @@
+# build_ui_v2.py emits UTF-8 with LF and the route serves these bytes directly.
+static/v2.html text eol=lf

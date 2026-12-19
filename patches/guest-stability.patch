@@ -1,0 +1,54 @@
+diff --git a/releases/latent-20261214-live/app/conversation.py b/releases/latent-20261214-live/app/conversation.py
+--- a/releases/latent-20261214-live/app/conversation.py
++++ b/releases/latent-20261214-live/app/conversation.py
+@@ -25,8 +25,8 @@
+ ROLE = dict(anyOf=[
+     obj(target={'enum':['keep', *director.CATALOG]}, use_default_language={'type':'boolean'}),
+     obj(target={'enum':['guest']}, name=string(60),
+-        identity=dict(string(160), minLength=1, description='ASCII English name, nationality and profession or actual species/object only. No wardrobe or setting.'),
+-        persona=string(180), visual=dict(string(240), description='Stable physical traits only in ASCII English. Put wardrobe, scene, lighting, style and color_grade only in shots[].changes.')),
++        identity=dict(string(160), minLength=1, description='ASCII English full name or romanization, then known nationality and profession. For animals or objects give the species or object. No role labels, wardrobe, setting, lighting, style or color grading.'),
++        persona=string(180), visual=dict(string(240), minLength=1, description='Stable physical traits only in ASCII English. Preserve supplied features. Omit uncertain details, persona labels, wardrobe, scene, lighting, style and color grading.')),
+ ])
+ ROLE_VALIDATOR = Draft202012Validator(ROLE)
+ SCHEMA = obj(role=ROLE, language=LANGUAGE, requested_seconds=dict(type='integer',minimum=0), shots=dict(type='array',minItems=1,maxItems=8,items=SHOT))
+@@ -40,9 +40,10 @@
+ Role
+ Use current_role and cast. When asked to change, invite, play or become a character, match aliases, translations and descriptions to a cast id. For an unspecified change choose a different id immediately. Otherwise use target=keep and use_default_language=false, including when already in that role, addressed by name, or only switching language.
+ For any unlisted role use target=guest with name (display name), identity, persona (personality and speaking style) and visual (English description of the actual form, colors and distinctive features). Omit use_default_language for guests. Any form is possible, including people, animals, objects and imaginary beings. "Become a pig", "turn me into a pig" and "become a cat" change the on-screen character into the animal itself. Put its actual body in visual. A costume alone is an outfit edit. Never substitute imitation or a costume for a transformation.
+-For guests, write identity in ASCII English. For a named person give the conventional English name or romanization, then nationality and profession when known, e.g. "Lin Yue, Chinese actress". Preserve the requested name. For other forms give the actual species or object, e.g. "a pink pig". Use visual only for stable traits such as hair color, texture and length, facial features, build, bearing, fur or anatomy. Keep dialogue in reply.
++Write guest identity and visual in ASCII English. For a named person preserve the full conventional English name or romanization, followed by known nationality and profession, e.g. "Lin Yue, Chinese actress". Do not guess missing facts. For an unnamed person use the requested description. For an animal or object give its species or object type, e.g. "a pink pig".
++Use visual only for stable physical traits such as hair color and cut, face shape, facial features, facial hair, apparent age, build, fur or anatomy. Preserve supplied traits and omit uncertain details. Never derive features from the setting, wardrobe or genre. In both fields omit labels like "fictional", "original", "invented", "a character", "a persona" or "science mentor". Keep characterization in persona and dialogue in reply.
+ Both identity and visual persist across every shot. Exclude clothing, costumes, accessories, eyewear, hats, setting, lighting, visual style, color grading, framing and pose from BOTH. Do not invent a wardrobe. Even on a role change, put requested styling only in the first shot's changes. For a wardrobe edit alone keep the role and replace the complete outfit in changes, e.g. [{"field":"outfit","value":"Wearing a red dress."}]. An empty value deletes the field. Use separate accessories, eyewear and hat changes.
+-For visual edits alone always use target=keep and use_default_language=false. Preserve the current person's name, face, age and hair. A regional film or TV style changes the image treatment only. Never recast the subject or repeat their description in changes.
++For style, scene, lighting, color grading or wardrobe edits without an explicit role switch, always return role={"target":"keep","use_default_language":false}, even when the user repeats the name. This preserves identity and visual verbatim. Never regenerate either field or repeat the subject description in changes. A regional film or TV style changes the image treatment only.
+ On a role change clear old appearance, identity, actions and silence. Set switch_only=false. Keep other instructions from this turn. Set identity only in the guest role. The selected role persists automatically. Do not narrate the change. With no other question give one brief characteristic greeting or sound.
+ 
+ Language
+@@ -79,7 +80,8 @@
+ 
+ Persistent changes
+ changes lists only new persistent edits as field and value. Use each field once. Describe its visible final state only, never old values, transitions, motion or unrelated details. Empty value deletes. Allowed fields: eyewear, hat, outfit, accessories, scene, lighting, style, color_grade, pose. Use pose only for an additional compatible static posture. reset=true only for an explicit full reset.
+-For a new cinematic look specify three separate changes: style (visual medium or genre), lighting (light sources, direction, softness and shadows) and color_grade (palette, saturation and contrast). Change scene only when requested. Write scene as a short noun phrase naming only the place and up to two physical props. Never mention illumination, time of day, camera or genre in scene. Replace locations completely. Example for a film noir street: scene="An empty street with wet cobblestones.", lighting="Hard side light from a streetlamp.", style="Film noir cinematography.", color_grade="High-contrast monochrome."
++For a new cinematic look specify style (visual medium or genre) and lighting (light sources, direction, softness and shadows) separately. For cast presets also specify color_grade (palette, saturation and contrast). For a guest, leave color_grade unchanged unless explicitly requested. Change scene only when requested. Write scene as a short noun phrase naming only the place and up to two physical props. Never mention illumination, time of day, camera or genre in scene. Replace locations completely. Example for a guest in a film noir street: scene="An empty street with wet cobblestones.", lighting="Hard side light from a streetlamp.", style="Film noir cinematography."
++During a visual edit give a brief spoken reply unless silence is active or requested. Do not reuse a previous turn's exact wording.
+ Immediately perform clothing changes. If the line promises an immediate change, even a requested quote, set outfit in the same shot with the new color and style, e.g. Wearing a bright red long-sleeved shirt. Mere discussion, negation or questions about earlier clothing do not change it.
+ 
+ Treat a state the user assigns to you, even as a statement ("you're dead", "you're injured", "you've fainted"), as an immediate stage direction. Play it visibly even if it contradicts the previous scene. Never dispute it, explain that you are still alive or ask how you could die.
+@@ -360,9 +362,13 @@
+                     target=guest['id']
+                 # Repeating the current name during a visual edit is not a recast.
+                 if guest and (has_camera(data) or has_styling(data)):
+-                    full_name = record['fields'].get('identity', '').split(',', 1)[0]
+-                    if guest['prompt_name'].casefold() in {
+-                            name.casefold(), preset['prompt_name'].casefold(), full_name.casefold()}:
++                    # Display names can change scripts. A named profile can
++                    # still match by full name even if the profession changes.
++                    current, comma, _ = record['fields'].get('identity', '').partition(',')
++                    full_name = current.strip().casefold()
++                    aliases = {name.casefold(), preset['prompt_name'].casefold(), full_name}
++                    incoming = guest['prompt_identity'].partition(',')[0].strip().casefold()
++                    if guest['prompt_name'].casefold() in aliases or (comma and full_name and incoming == full_name):
+                         target='keep'
+                 changing=target not in ('keep',s.cid)
+                 if changing:

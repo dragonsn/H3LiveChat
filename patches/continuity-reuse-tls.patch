@@ -1,0 +1,26 @@
+--- a/releases/latent-20261214-live/app/conversation.py
++++ b/releases/latent-20261214-live/app/conversation.py
+@@ -82,11 +82,21 @@
+                 response.raise_for_status()
+                 response_mode='sse' if 'text/event-stream' in response.headers.get('content-type','') else 'buffered_json'
+                 if response_mode=='sse':
+-                    async for line in response.aiter_lines():
++                    lines=response.aiter_lines()
++                    async for line in lines:
+                         if first_byte is None:first_byte=time.perf_counter()-start
+                         if not line.startswith('data:'):continue
+                         value=line[5:].strip()
+-                        if value=='[DONE]':break
++                        if value=='[DONE]':
++                            # Consume the HTTP trailer to release this socket back to
++                            # the pool. Leaving a stream open forces a new TLS handshake
++                            # for every turn. Never retry an already completed reply.
++                            if urlsplit(url).hostname=='api.deepseek.com':
++                                try:
++                                    async with asyncio.timeout(.08):
++                                        async for _ in lines:pass
++                                except (TimeoutError,httpx.HTTPError):pass
++                            break
+                         if not value:continue
+                         item=json.loads(value);usage=item.get('usage') or usage;engine=item.get('timings') or engine
+                         if item.get('error'):raise RuntimeError('model stream returned an error')

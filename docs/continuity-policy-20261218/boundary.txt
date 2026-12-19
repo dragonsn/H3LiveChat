@@ -1,0 +1,3 @@
+/v2/?speechStream=1 0.15 {'ended': True, 'delta': 5.352400000190735, 'media': 0.0339, 'clips': ['breathe', 'f205fb9ee9064be7d5166748', 1], 'errors': []} []
+/v2/?speechStream=0 5.35 {'ended': True, 'delta': 5.84969999961853, 'media': 0.012, 'clips': ['breathe', 'f205fb9ee9064be7d5166748', 'tail-breathe', 1], 'errors': []} []
+/?speechStream=0 0.15 {'ended': True, 'delta': 5.347500000381469, 'media': 0.032, 'clips': ['breathe', 'f205fb9ee9064be7d5166748', 1], 'errors': []} []

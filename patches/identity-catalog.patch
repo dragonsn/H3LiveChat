@@ -1,0 +1,30 @@
+diff --git a/releases/latent-20261214-live/app/director.py b/releases/latent-20261214-live/app/director.py
+--- a/releases/latent-20261214-live/app/director.py
++++ b/releases/latent-20261214-live/app/director.py
+@@ -29,7 +29,7 @@
+ 
+ 
+ def cast_identity(character):
+-    if character.get('image', True) is None:
++    if character.get('id', '').startswith('guest-'):
+         if 'visual' not in character:
+             return legacy_name(character['prompt_name'])
+         return character['prompt_identity']
+@@ -67,7 +67,7 @@
+             record = json.loads(path.read_text('utf8'))
+             if not valid_cast(record['preset'], record.get('guest')) or not record['fields'].keys() <= STATE_FIELDS:
+                 raise ValueError('Invalid session shot')
+-            record['fields'].setdefault('identity', cast_identity(record.get('guest') or CATALOG[record['preset']]))
++            record['fields']['identity'] = cast_identity(record.get('guest') or CATALOG[record['preset']])
+             return record
+     return dict(version=0, preset=PRESET, fields=dict(identity=cast_identity(CATALOG[PRESET])), tail=None)
+ 
+@@ -158,7 +158,7 @@
+     """Use the effective cast for this shot, including silent successors."""
+     cast = fields.get('identity') or (cast_identity(character) if character else '')
+     visual = ''
+-    if character and character.get('image', True) is None:
++    if character and character.get('id', '').startswith('guest-'):
+         visual = character.get('visual', character['prompt_identity'])
+     details = [fields[k] for k in FIELDS if fields.get(k)]
+     return ' '.join(v.rstrip(' .') + '.' for v in [cast, visual, *details] if v)

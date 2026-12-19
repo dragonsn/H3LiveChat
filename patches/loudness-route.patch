@@ -1,0 +1,267 @@
+diff --git a/releases/latent-20261214-live/static/app.js b/releases/latent-20261214-live/static/app.js
+index 5e0298f..c754e30 100644
+--- a/releases/latent-20261214-live/static/app.js
++++ b/releases/latent-20261214-live/static/app.js
+@@ -18,9 +18,9 @@ const voiceStats={sent:0,discarded:0};
+ const observations={devices:[],errors:[],states:[],marks:[]};window.callDiagnostics=observations;
+ const mediaTelemetry=[];let telemetryBusy=false;
+ const rejectedRevisions=new Set();
+-function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','input_submit','connection_retry','connection_restored','media','clip_start','speech_end','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
++function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','audio_session','input_submit','connection_retry','connection_restored','media','clip_start','speech_end','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
+ // Diagnostic delivery cannot change the call's connection state or block media.
+-setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261215-system-volume',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
++setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261215-audio-route1',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
+ const noticeBar=document.createElement('aside');noticeBar.id='connectionNotice';noticeBar.append($('error'));document.querySelector('main').prepend(noticeBar);$('error').setAttribute('role','status');
+ function chineseError(e){
+  const m=e?.message||String(e);
+@@ -29,8 +29,9 @@ function chineseError(e){
+ }
+ function report(e){if(ended)return;const message=chineseError(e);$('error').textContent=message;observations.errors.push({at:Date.now(),message,detail:e?.message});mark('notice',{message})}
+ function phase(p){if(p==='capturing')capturing=true;else if(['transcribing','thinking','speaking','error'].includes(p)||!active)capturing=false;if(p==='listening'&&capturing)return;player.setListening(p==='capturing');$('phase').textContent=phases[p]||'正在连接…';observations.states.push({at:Date.now(),phase:p});$('stop').disabled=!locked&&player.state!=='speech'}
+-function micBlocked(){return !active||muted||locked||speechPending||player.state==='speech'||performance.now()<echoUntil||connection.state.voice!=='open'}
++function micBlocked(){return !active||!mic||reopening||muted||locked||speechPending||player.state==='speech'||performance.now()<echoUntil||connection.state.voice!=='open'}
+ function syncBlocked(force=false){
++ if(active)syncCapture();
+  const value=micBlocked();
+  if(!force&&value===gateBlocked&&ws?.lastBlocked===value)return;
+  gateBlocked=value;voiceEpoch++;voiceAck=-1;lastCaptureSound=null;
+@@ -56,6 +57,7 @@ const player=new CharacterPlayer($('scene'),(type,d)=>{
+  if(type==='buffer_slow'){phase('buffering');$('error').textContent='缓冲较慢，正在继续加载。'}
+  if(type==='speech_gate'){if(speechPending&&!d.blocked){echoUntil=performance.now()+350;clearTimeout(gateTimer);gateTimer=setTimeout(()=>syncBlocked(),360)}speechPending=d.blocked;syncBlocked()}
+  if(type==='clip_start'){
++  if(d.kind==='speech')audioMark('speech',{sequence:d.sequence});
+   if(d.id||['breathe','listen'].includes(d.motion))notifyIdle(false,d.id);
+   if(d.id||d.kind==='speech'){
+    if(idlePool[0]?.item===player.current.item)idlePool.shift();
+@@ -84,8 +86,10 @@ const connection=new ConnectionState({recover:recoverConnection,mark,changed:(s,
+  else if(serviceDown)$('error').textContent='连接暂时中断，正在自动恢复；文字已保留。';
+  syncBlocked();
+ }});
+-window.h3={idlePrefetch,build:'20261215-system-volume',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
++window.h3={idlePrefetch,build:'20261215-audio-route1',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
+ mark('app_build',{build:window.h3.build,direct_audio:player.directAudio});
++audioMark('load',{platform:/Android/.test(navigator.userAgent)?'android':
++ /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':'other'});
+ // All server revisions pass through this one monotonic update. Local text
+ // history is not a session revision; a restored player must adopt the snapshot.
+ function adoptRevision(next,source,{reset=false}={}){
+@@ -256,8 +260,138 @@ async function openVoice(){
+   socket.onclose=e=>{clearTimeout(timer);if(ws!==socket)return;mark('ws_closed',{code:e.code,session});if(active)failConnection('voice');reject(Error('麦克风连接中断，正在自动重连；文字对话可用。'))};
+  });
+ }
++// Session type describes intent. Neither it nor the default sink identifies a physical speaker.
++let playbackRequested=false,captureTicket=0,reopening=false,outputScan=0;
++function outputTarget(){return player.directAudio?player.directVideo:player.audio}
++function audioMark(reason,extra={}){
++ let type,state;
++ try{type=navigator.audioSession?.type;state=navigator.audioSession?.state}catch{}
++ const target=outputTarget();
++ mark('audio_session',{reason,type:type??'unavailable',state:state??'unknown',
++  mic:mic?.getAudioTracks()[0]?.readyState??'off',input_state:ctx?.state,direct:player.directAudio,
++  sink:!target?.setSinkId?'unavailable':target.sinkId?'selected':'default',
++  media_playback:$('mediaPlayback').checked,...extra});
++}
++function setSession(type){
++ try{
++  if(!navigator.audioSession)return;
++  navigator.audioSession.type=type;
++  playbackRequested=type==='playback';
++  audioMark('request',{requested:type});
++ }catch(e){audioMark('request_failed',{requested:type,error:e.name})}
++}
++function showMic(){
++ $('mute').setAttribute('aria-pressed',String(muted));
++ $('mute').textContent=muted?'麦克风已关':!active?'麦克风未接入':reopening?'正在开麦':mic?'麦克风已开':'麦克风暂停';
++}
++function stopCapture(){
++ ++captureTicket;reopening=false;
++ source?.disconnect();source=null;
++ mic?.getTracks().forEach(t=>{t.onended=null;t.stop()});mic=null;
++}
++async function openCapture(input,ticket=++captureTicket){
++ // WebKit can reject getUserMedia with InvalidStateError under a playback override.
++ if(playbackRequested)setSession('auto');
++ audioMark('opening');
++ let stream;
++ try{
++  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
++ }catch(e){
++  if(ticket!==captureTicket)return false;
++  audioMark('open_failed',{error:e.name});throw deviceError(e);
++ }
++ if(ticket!==captureTicket||input!==ctx){stream.getTracks().forEach(t=>t.stop());return false}
++ mic=stream;
++ const track=stream.getAudioTracks()[0];
++ if(!track||track.readyState!=='live')throw Error('麦克风已断开，请重新加入通话。');
++ if(!active)observations.devices.push({kind:'microphone',permission:'granted',label:track.label,settings:track.getSettings()});
++ track.onended=()=>{
++  if(mic!==stream)return;
++  audioMark('ended');releaseMic();report(Error('麦克风已断开，文字通话仍可继续；连接设备后点击加入通话。'));
++ };
++ source=input.createMediaStreamSource(stream);
++ audioMark('opened');
++ refreshOutputs();
++ return true;
++}
++function syncCapture(){
++ // Keep the voice socket and its epoch/ack protocol alive across a whole answer.
++ // Never reopen in an inter-segment gap, during the echo guard or while muted.
++ const playing=speechPending||player.state==='speech'||player.state==='buffering';
++ if(muted||($('mediaPlayback').checked&&playing)){
++  if(mic||reopening){
++   stopCapture();setSession('playback');audioMark(muted?'muted':'released');
++  }
++ }else if(!mic&&!reopening&&!locked&&!playing&&!document.hidden&&performance.now()>=echoUntil&&connection.state.voice==='open'){
++  reopenCapture(ctx);
++ }
++ showMic();
++}
++async function reopenCapture(input){
++ reopening=true;
++ const ticket=++captureTicket;
++ let timer;
++ try{
++  input.resume().catch(()=>{});
++  if(!await openCapture(input,ticket)||ticket!==captureTicket)return;
++  if(input.state!=='running'){
++   await Promise.race([input.resume(),new Promise((resolve,reject)=>{timer=setTimeout(reject,3000)})]);
++   if(ticket!==captureTicket)return;
++  }
++  source.connect(node);reopening=false;
++  syncBlocked(true);
++ }catch(e){
++  if(ticket!==captureTicket)return;
++  releaseMic();report(Error('麦克风未能恢复，请点“加入通话”重试。文字对话仍可用。'));
++ }finally{clearTimeout(timer)}
++}
++$('mediaPlayback').onchange=()=>{audioMark('preference');syncBlocked()};
++
++// Only list named, exposed outputs. Never infer a speaker from list order or override headphones.
++async function refreshOutputs(){
++ const target=outputTarget(),scan=++outputScan;
++ if(!target?.setSinkId||!navigator.mediaDevices?.enumerateDevices)return;
++ try{
++  const devices=await navigator.mediaDevices.enumerateDevices();
++  if(scan!==outputScan||!mic||target!==outputTarget())return;
++  const outputs=devices.filter(d=>d.kind==='audiooutput'&&d.label&&d.deviceId&&d.deviceId!=='default');
++  const select=$('audioOutput');
++  select.replaceChildren(new Option('系统默认',''),...outputs.map(d=>new Option(d.label,d.deviceId)));
++  if(target.sinkId&&!outputs.some(d=>d.deviceId===target.sinkId))select.add(new Option('已选设备暂不可用',target.sinkId));
++  select.value=target.sinkId||'';
++  $('outputLabel').hidden=select.length<2;
++  audioMark('outputs',{count:outputs.length});
++ }catch(e){audioMark('outputs_failed',{error:e.name})}
++}
++navigator.mediaDevices?.addEventListener?.('devicechange',()=>{
++ if(mic){audioMark('devicechange');refreshOutputs()}
++});
++$('audioOutput').onchange=async()=>{
++ const target=outputTarget(),select=$('audioOutput'),epoch=callEpoch;
++ if(!target?.setSinkId||!active)return;
++ select.disabled=true;
++ try{
++  await target.setSinkId(select.value);
++  if(epoch!==callEpoch)return;
++  $('audioNotice').textContent='';audioMark('output_selected');
++ }catch(e){
++  if(epoch!==callEpoch)return;
++  $('audioNotice').textContent='无法切换输出，请检查系统音频设置。';
++  audioMark('output_failed',{error:e.name});
++ }finally{
++  select.disabled=false;select.value=target.sinkId||'';
++ }
++};
++
+ function deviceError(e){return Error(({NotAllowedError:'麦克风权限被拒绝，请在浏览器及系统设置中允许麦克风。',NotFoundError:'未找到麦克风，请连接录音设备。',NotReadableError:'麦克风被占用或系统无法读取，请检查设备。',OverconstrainedError:'录音设备不支持请求参数，请更换设备。'})[e.name]||'麦克风接入失败，请检查权限和设备；文字对话仍可使用。')}
+-async function releaseMic(){active=false;capturing=false;closeVoice();mic?.getTracks().forEach(t=>{t.onended=null;t.stop()});source?.disconnect();node?.disconnect();const closed=ctx?.close().catch(()=>{});ctx=null;mic=null;node=null;source=null;connection.update({voice:'off',microphone:'off'});$('mute').textContent='麦克风未接入';await closed}
++async function releaseMic(){
++ active=false;capturing=false;closeVoice();stopCapture();
++ if(playbackRequested)setSession('auto');
++ node?.disconnect();const closed=ctx?.close().catch(()=>{});ctx=null;node=null;
++ $('audioOptions').hidden=true;$('audioNotice').textContent='';
++ connection.update({voice:'off',microphone:'off'});$('mute').textContent='麦克风未接入';
++ await closed;
++}
+ async function join(){
+  if(active||joining)return;const epoch=callEpoch;const restarting=resumeCall();joining=true;connection.update({microphone:'requesting'});
+  try{
+@@ -267,10 +401,14 @@ async function join(){
+   ctx=new InputAudioContext();ctx.resume().catch(()=>{});
+   await restarting;await initialize();if(epoch!==callEpoch)return;await ensure();const health=await api('/api/health',undefined,'GET');if(epoch!==callEpoch)return;if(!health.microphone_enabled)throw Error('麦克风未启用，请先使用文字对话。');
+   if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Error('当前连接无法访问麦克风，请使用安全连接；文字对话仍可使用。');
+-  try{const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});if(epoch!==callEpoch){stream.getTracks().forEach(t=>t.stop());return}mic=stream}catch(e){throw deviceError(e)}
+-  observations.devices.push({kind:'microphone',permission:'granted',label:mic.getAudioTracks()[0].label,settings:mic.getAudioTracks()[0].getSettings()});
+-  mic.getTracks().forEach(t=>t.onended=()=>{releaseMic();report(Error('麦克风已断开，文字通话仍可继续；连接设备后点击加入通话。'))});
+-  if(ctx.state!=='running')await ctx.resume();if(!ctx.audioWorklet||!window.AudioWorkletNode)throw Error('当前浏览器不支持语音采集模块，请使用文字对话。');await ctx.audioWorklet.addModule('/static/pcm-worklet.js?v=20261212d');source=ctx.createMediaStreamSource(mic);node=new AudioWorkletNode(ctx,'pcm');
++  const input=ctx;
++  if(!await openCapture(input)||input!==ctx)return;
++  if(input.state!=='running')await input.resume();
++  if(input!==ctx)return;
++  if(!input.audioWorklet||!window.AudioWorkletNode)throw Error('当前浏览器不支持语音采集模块，请使用文字对话。');
++  await input.audioWorklet.addModule('/static/pcm-worklet.js?v=20261212d');
++  if(input!==ctx)return;
++  node=new AudioWorkletNode(input,'pcm');
+   node.port.onmessage=e=>{
+    if(epoch!==callEpoch)return;
+    const d=e.data;if(d?.type==='level'){if(!micBlocked()&&d.epoch===voiceEpoch&&d.rms>.008){lastCaptureSound=performance.now();if(!rolling())idleInput()}return}
+@@ -279,8 +417,9 @@ async function join(){
+    const packet=new Uint8Array(d.buffer.byteLength+4);new DataView(packet.buffer).setUint32(0,voiceEpoch,true);packet.set(new Uint8Array(d.buffer),4);ws.send(packet);voiceStats.sent++;
+   };
+   if(epoch!==callEpoch)return;
+-  source.connect(node);node.connect(ctx.destination);active=true;connection.update({microphone:'ready'});$('mute').textContent=muted?'麦克风已关':'麦克风已开';
+-  const connected=await connection.connect();if(epoch!==callEpoch)return;if(!connected)report(Error('麦克风连接未完成，正在自动重连；文字对话仍可使用。'));else{$('error').textContent='';$('joinHint').textContent='麦克风已接入，也可继续使用文字对话。'}
++  source.connect(node);node.connect(ctx.destination);active=true;$('audioOptions').hidden=false;
++  connection.update({microphone:'ready'});
++  const connected=await connection.connect();if(epoch!==callEpoch||!active)return;if(!connected)report(Error('麦克风连接未完成，正在自动重连；文字对话仍可使用。'));else{$('error').textContent='';$('joinHint').textContent='麦克风已接入，也可继续使用文字对话。'}
+   phase('listening');camera.enable();
+  }catch(e){if(epoch!==callEpoch)return;await releaseMic();connection.update({microphone:'failed'});$('joinHint').textContent=chineseError(e)+' 文字对话仍可使用。';report(e)}
+  finally{joining=false;connection.update({})}
+@@ -350,7 +489,7 @@ let pollBusy=false;setInterval(async()=>{
+ $('joinForm').onsubmit=e=>{e.preventDefault();join().catch(report)};
+ $('chat').onsubmit=async e=>{e.preventDefault();try{await submit($('input').value);$('input').value=''}catch(e){if(e.network)failConnection('http');report(e)}};
+ $('stop').onclick=()=>stop().catch(report);$('hangup').onclick=()=>hangup().catch(report);
+-$('mute').onclick=()=>{muted=!muted;syncBlocked();$('mute').textContent=muted?'麦克风已关':'麦克风已开';$('mute').setAttribute('aria-pressed',String(muted))};
++$('mute').onclick=()=>{muted=!muted;syncBlocked();if(!active)showMic()};
+ $('camera').onclick=()=>camera.stream?camera.disable():camera.enable();$('switchCamera').onclick=()=>camera.switchCamera();
+ async function settings(){
+  changingSettings++;
+@@ -373,7 +512,10 @@ $('character').onchange=()=>{
+  settings().catch(report);
+ };
+ $('record').onclick=async()=>{try{if(!recording){await player.startRecording();recording=true;$('record').textContent='停止并保存录制'}else{const r=await player.stopRecording('call-'+Date.now());recording=false;$('record').textContent='录制画面';$('recordStatus').textContent=`已保存 ${r.duration_s.toFixed(1)} 秒`}}catch(e){report(e)}};
+-document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelIdle('hidden',true)});
++document.addEventListener('visibilitychange',()=>{
++ if(document.hidden)cancelIdle('hidden',true);
++ else if(active)syncBlocked();
++});
+ window.addEventListener('offline',()=>{cancelIdle('offline',true);failConnection('http')});window.addEventListener('online',()=>{if(!ended)connection.connect()});
+ window.addEventListener('pagehide',()=>{hangup('pagehide');saveText();saveSettings()});
+ async function initialize(){
+diff --git a/releases/latent-20261214-live/static/index.html b/releases/latent-20261214-live/static/index.html
+index 9855f00..db1dacc 100644
+--- a/releases/latent-20261214-live/static/index.html
++++ b/releases/latent-20261214-live/static/index.html
+@@ -1,6 +1,6 @@
+ <!doctype html>
+ <html lang="zh-CN">
+-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261215-anchor1"><script src="/static/face-camera.js?v=20261215-system-volume" defer></script><script type="module" src="/static/app.js?v=20261215-system-volume"></script><script src="/static/embedded-browser.js" defer></script></head>
++<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261215-anchor1"><script src="/static/face-camera.js?v=20261215-system-volume" defer></script><script type="module" src="/static/app.js?v=20261215-audio-route1"></script><script src="/static/embedded-browser.js" defer></script></head>
+ <body>
+ <main>
+   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><span id="connection" role="status">未加入</span></header>
+@@ -49,6 +49,15 @@
+       </div>
+     </section>
+         <div class="controls"><button id="mute" type="button" aria-pressed="false">麦克风未接入</button><button id="stop" type="button" disabled>停止朗读</button><button id="hangup" type="button" class="danger">挂断</button></div>
++    <section id="audioOptions" hidden style="font-size:13px;line-height:1.6;margin:4px 0 8px">
++      <label id="outputLabel" hidden>对白输出<select id="audioOutput"></select></label>
++      <label style="display:flex;align-items:center;gap:6px">
++        <input type="checkbox" id="mediaPlayback" autocomplete="off" style="flex:none;width:18px;height:18px;accent-color:#35634f">
++        声音偏轻？试用媒体播放
++      </label>
++      <div style="color:#53665c">回复时关麦，播完自动恢复，浏览器可能再次请求授权。</div>
++      <div id="audioNotice" role="status"></div>
++    </section>
+     <div class="controls"><button id="camera" type="button" aria-pressed="false">开启摄像头</button><button id="switchCamera" type="button" hidden>切换摄像头</button></div>
+     <p id="faceStatus" role="status">摄像头未开</p>
+     <p>摄像头只在本地预览，不上传画面。</p>

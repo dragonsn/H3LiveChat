@@ -1,0 +1,47 @@
+[
+  {
+    "route": "/v2/",
+    "bridge": false,
+    "case": "follow0",
+    "sha256": "61403d30711d49259491d703a7c43d72c625ca850286a00e7e84e15a0b9f2c21",
+    "tail_error": 0,
+    "loop": true,
+    "first_s": 5.647,
+    "media_s": 0.02,
+    "max_gap_s": 0.267,
+    "stopped_s": 0,
+    "changes": 95,
+    "peak_mae": 0.01184,
+    "pre_peak": 0.00198
+  },
+  {
+    "route": "/v2/",
+    "bridge": true,
+    "case": "down0",
+    "sha256": "d93be863043a40bf30200ecf723652628d089a1e5348133ba3dfce22be744273",
+    "tail_error": 0,
+    "loop": true,
+    "first_s": 6.446,
+    "media_s": 0.032,
+    "max_gap_s": 0.15,
+    "stopped_s": 0,
+    "changes": 163,
+    "peak_mae": 0.0103,
+    "pre_peak": 0.00598
+  },
+  {
+    "route": "/",
+    "bridge": false,
+    "case": "follow0",
+    "sha256": "61403d30711d49259491d703a7c43d72c625ca850286a00e7e84e15a0b9f2c21",
+    "tail_error": 0,
+    "loop": true,
+    "first_s": 5.648,
+    "media_s": 0.024,
+    "max_gap_s": 0.267,
+    "stopped_s": 0,
+    "changes": 95,
+    "peak_mae": 0.01184,
+    "pre_peak": 0.00198
+  }
+]

@@ -1,0 +1,31 @@
+PASS stop starts [1, 7] SSE cursors [1]
+PASS stop-native starts [1, 7] SSE cursors [1]
+PASS failure-before starts [7] SSE cursors [1]
+PASS failure starts [1, 7] SSE cursors [1]
+PASS failure-native starts [1, 7] SSE cursors [1]
+PASS lost-stop starts [1, 7] SSE cursors [1, 11]
+PASS ack-lost starts [1, 7] SSE cursors [1, 13]
+PASS lost-stop-native starts [1, 7] SSE cursors [1, 11]
+PASS ack-lost-native starts [1, 7] SSE cursors [1, 13]
+PASS gap starts [7] SSE cursors [1]
+PASS slow starts [1, 7] SSE cursors [1]
+PASS stop-before starts [7] SSE cursors [1]
+PASS hangup starts [1] SSE cursors [1]
+PASS reenter starts [1, 7] SSE cursors [1]
+PASS replace starts [1, 7] SSE cursors [1]
+PASS reconnect-before starts [1, 2, 3, 4, 5, 6] SSE cursors [1, 6]
+PASS reconnect starts [1, 2, 3, 4, 5, 6] SSE cursors [1, 10]
+Exception in callback _ProactorBasePipeTransport._call_connection_lost(None)
+handle: <Handle _ProactorBasePipeTransport._call_connection_lost(None)>
+Traceback (most recent call last):
+  File "C:\Users\<user>\AppData\Local\hermes\hermes-agent\.hermes-runtime\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\events.py", line 84, in _run
+    self._context.run(self._callback, *self._args)
+  File "C:\Users\<user>\AppData\Local\hermes\hermes-agent\.hermes-runtime\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\proactor_events.py", line 165, in _call_connection_lost
+    self._sock.shutdown(socket.SHUT_RDWR)
+ConnectionResetError: [WinError 10054] An existing connection was forcibly closed by the remote host
+PASS one starts [1]
+PASS two starts [1, 2]
+PASS failure-last starts [1, 7] SSE cursors [1]
+PASS failure-last-native starts [1, 7] SSE cursors [1]
+PASS stop-after-ready starts [1, 7] SSE cursors [1]
+PASS stop-after-ready-native starts [1, 7] SSE cursors [1]

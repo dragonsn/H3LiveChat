@@ -1,0 +1,43 @@
+journey 进入街霸 6 Street Fighter II
+journey 去打 Boss 5 Street Fighter II
+journey 把这个游戏改成 3D 渲染 1 Street Fighter II
+journey resume OK
+journey 你又回到了正常的生活里面 1 None
+journey 今天过得怎么样？ 1 None
+fighter 进入街霸 6 Street Fighter II
+fighter 去打 Boss 4 Street Fighter II
+fighter 把这个游戏改成 3D 渲染 1 Street Fighter II
+fighter resume OK
+fighter 换上橙色外套 1 Street Fighter II
+fighter 把场景改成雨后的天台 1 Street Fighter II
+fighter 换成一位叫莱拉的成年女飞行员 1 Street Fighter II
+fighter 离开游戏 1 None
+platform 去马里奥世界，去城堡救公主 6 Super Mario Bros. (Game)
+platform 去神庙 4 Super Mario Bros. (Game)
+city 进入 GTA，去抢车 6 Grand Theft Auto V
+film 进入《泰坦尼克号》 6 Titanic (film)
+film 去一等舱找一封信 3 Titanic (film)
+film 回到现实 1 None
+switch 进入街霸，去打 Boss 6 Street Fighter II
+switch 进入 GTA 1 Grand Theft Auto V
+switch 回到现实 1 None
+spoken 进入《街霸》你进入了《街霸》里面 6 Street Fighter
+spoken 你又回到了正常的生活里面 1 None
+spoken 你穿越到了《街霸2》的世界里 6 Street Fighter II (video game)
+spoken 你从这把游戏里面退出来了 1 None
+spoken 你跑进了《侏罗纪公园3》这个电影里面 6 Jurassic Park III (film)
+spoken 你退出了这个世界 1 None
+short 进入《泰坦尼克号》 6 Titanic (film)
+short 你退出这个世界 1 None
+short 进入 GTA 6 Grand Theft Auto V
+short 回到正常生活 1 None
+ordinary 你听说过街霸这个游戏吗？ 2 None
+ordinary 不要进入这个游戏。 1 None
+ordinary 说日语 1 None
+ordinary 相机拉远 1 None
+ordinary 换上绿色风衣 1 None
+islands 穿越到马里奥的游戏世界，跑跳去山顶神庙。用一个全新的空中浮岛关卡，只有你自己，不出现其他角色。沿途是紫水晶平台和白色风车，收集蓝色星砂，不要水管、砖块或金币。 6 Super Mario Bros. (Game)
+materials 进入街霸，在一座全新的海边露台迎战一位原创的紫甲巨人。只摆好架势，先别开打。 6 Street Fighter
+materials 把这个游戏改成 3D 渲染，人物和场景都用电影级写实的三维建模，能看到真实皮肤、织物纹理、金属反射和立体光影。保持原来的侧视机位。 1 Street Fighter
+materials resume OK
+materials 离开游戏 1 None

@@ -1,0 +1,3 @@
+# Optional offline test/report tools; application runtime does not import them.
+matplotlib==3.11.2
+playwright==1.66.0

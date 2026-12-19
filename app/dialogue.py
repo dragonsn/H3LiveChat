@@ -1,0 +1,178 @@
+"""Fit one spoken answer into separately published native H3 windows."""
+import re
+
+# Mandarin syllables, decimal digits and approximate English word syllables.
+# Long dialogue delivers 119/24 s. Budget in whole frames, retaining seven
+# for breath and decoder priming. Sub-frame rounding must not add a window.
+LIMIT = (119 - 7) / 24
+MAX_CHARS = 30
+PAUSE = "，、：；,;:"
+STOP = "。！？.!?…"
+CLOSING = "”’）】》」』)]"
+OPENING = "“‘（【《「『(["
+SMALL_KANA = 'ゃゅょぁぃぅぇぉャュョァィゥェォ'
+TOKEN = re.compile(r"[A-Za-z]+(?:['-][A-Za-z]+)*|.", re.S)
+
+
+def char_limit(code):
+    # English needs more characters per syllable. The time budget never changes.
+    return 80 if code.startswith('en') else MAX_CHARS
+
+
+def timing_hint(message, code='zh'):
+    """Budget hint only. A duration mentioned in a question need not be a request."""
+    # These are durations, never language selectors.
+    numbers = {'ten':'10','fifteen':'15','twenty':'20','thirty':'30','forty':'40','sixty':'60'}
+    match = re.search(r'(\d+|[一二两三四五六七八九十]{1,3}|\b(?:ten|fifteen|twenty|thirty|forty|sixty)\b)[\s-]*(分钟|秒|分間?|초|분|minutes?\b|seconds?\b)', message.lower())
+    if not match:
+        return None
+    amount, unit = match.groups()
+    digits = '零一二三四五六七八九'
+    amount = numbers.get(amount,amount).replace('两','二')
+    if amount.isdecimal():
+        if len(amount)>3:return None
+        value = int(amount)
+    elif amount in digits and len(amount)==1:
+        value = digits.index(amount)
+    elif re.fullmatch('[一二三四五六七八九]?十[一二三四五六七八九]?',amount):
+        tens, ones = amount.split('十')
+        value = digits.index(tens or '一')*10+digits.index(ones or '零')
+    else:
+        return None
+    seconds = value*(60 if unit in ('分钟','分','分間','분') or unit.startswith('minute') else 1)
+    if not 10<=seconds<=300:return None
+    count = round(seconds/5)
+    # The target language is decided in the same plan as the timing slots.
+    return dict(if_requested_seconds=seconds, total_windows=count,
+                instruction='同一镜头指定时长必须写下列 reply 对象，严格每格一句，所有格子合起来才是一个回答。'
+                            '包括标点，中文和方言17至19字，日语和韩语13至16字，英文8至10个单词。'
+                            '唱歌时每格英文4至5个词，其他语言7至9字。用完格子，末格收尾。'
+                            '不同动作的多个镜头分别用字符串，合计符合要求。',
+                reply={f's{i+1:02d}':'line' if i<count-1 else 'ending' for i in range(count)})
+
+
+def estimate(text, *, singing=False, code='zh'):
+    # Leave room for held vowels within the same native video window.
+    syllable = .44 if singing else .22
+    seconds = 0.
+    # The release margin already covers a final punctuation pause. Charging
+    # it again can allocate a second five-second window for a single word.
+    for token in TOKEN.findall(text.rstrip(STOP + PAUSE + CLOSING)):
+        if token in STOP:
+            seconds += .22
+        elif token in PAUSE or token == '\n':
+            seconds += .13
+        elif token.isspace() or token in CLOSING + OPENING + '"':
+            continue
+        elif token[0].isascii() and token[0].isalpha():
+            seconds += syllable * max(1, len(re.findall('[aeiouy]+', token.lower())))
+        elif code == 'ja' and not singing:
+            # Approximate Japanese morae within the same frame budget. Contracted
+            # kana share the preceding beat, kanji often have longer readings.
+            if token in SMALL_KANA:
+                continue
+            seconds += .15 if 'ぁ' <= token <= 'ヿ' else .25
+        else:
+            seconds += syllable
+    return round(seconds, 3)
+
+
+def boundary(text, i, code='zh'):
+    if i == len(text):
+        return 0
+    left, right = text[i-1], text[i]
+    if right in PAUSE + STOP + CLOSING or left in OPENING:
+        return 50
+    if left in STOP + CLOSING:
+        return 0
+    if left in PAUSE or left.isspace():
+        return .35
+    if left.isascii() and left.isalnum() and right.isascii() and right.isalnum():
+        return 45
+    if code == 'ja':
+        if '一' <= left <= '鿿' and '一' <= right <= '鿿':
+            return 20  # Avoid splitting kanji compounds.
+        if left in 'はをがにでとへも':
+            return 3
+    if text.startswith(('然后', '可是', '因为', '所以', '后来', '于是', '但是', '接着'), i):
+        return 2
+    return 8
+
+
+def split(text, windows=0, *, singing=False, code='zh'):
+    """Minimize awkward cuts and very short tails globally. Never drop text."""
+    if '<' in text or '||' in text:
+        raise ValueError('台词不能包含标签或分窗符')
+    duration = estimate(text, singing=singing, code=code)
+    limit = char_limit(code)
+    if len(text) <= limit and duration <= LIMIT and (windows<=1 or duration<windows*2.8):
+        return [text]
+    # Precompute legal edges once. Prefer the planned duration when it can
+    # fit the full text. Never pad, omit words or change a shot to force a fit.
+    edges = [[] for _ in range(len(text)+1)]
+    for end in range(1, len(text)+1):
+        if code == 'ja' and end < len(text) and (text[end] in SMALL_KANA + 'ーっッ' or text[end-1] in 'っッ'):
+            continue
+        penalty = boundary(text, end, code)
+        if code.startswith('en') and end < len(text) and (penalty == 45 or text[end-1] in "'’-" or text[end] in "'’-"):
+            continue
+        for start in range(end-1, max(-1, end-limit-1), -1):
+            part = text[start:end]
+            seconds = estimate(part, singing=singing, code=code)
+            if seconds > LIMIT:
+                break
+            if not part.strip(PAUSE + STOP + CLOSING + OPENING + ' \n\t'):
+                continue
+            edges[end].append((start, 1.5 + (4.15-seconds)**2 + penalty))
+
+    def step(previous, current):
+        for end, options in enumerate(edges):
+            for start, cost in options:
+                if start in previous:
+                    total = previous[start][0]+cost
+                    if end not in current or current[end][0]>total:
+                        current[end] = (total,start)
+
+    best = {0:(0.,0)}
+    step(best,best)
+    if len(text) not in best:
+        raise ValueError('请用有实际读音的短句，减少连续符号')
+    layers = [{0:(0.,0)}]
+    if 1 < windows <= min(80,duration/2.8):
+        for _ in range(windows):
+            layer = {}
+            step(layers[-1],layer)
+            layers.append(layer)
+    # Prefer an extra natural phrase over multiple forced mid-word cuts.
+    constrained = len(text) in layers[-1] and layers[-1][len(text)][0]<=best[len(text)][0]+6
+    parts = []
+    end = len(text)
+    while end:
+        start = (layers.pop() if constrained else best)[end][1]
+        parts.append(text[start:end])
+        end = start
+    return parts[::-1]
+
+
+def compact_windows(parts):
+    """At most one underfilled continuation per four windows, never adjacent."""
+    choices=[]
+    for i,part in enumerate(parts):
+        shot=part['shot']
+        if (0<i<len(parts)-1 and 0<part.get('estimated_s',0)<=3.25
+                and shot.get('vocal','speech')=='speech'
+                and shot['action_mode']=='keep' and not shot['action']
+                and not shot['changed'] and not shot['camera'] and 'pose' not in shot.get('edits', {})):
+            choices.append((part['estimated_s'],i))
+    selected=set()
+    for _,i in sorted(choices):
+        if len(selected)>=len(parts)//4:break
+        if all(abs(i-j)>=3 for j in selected):
+            selected.add(i)
+    return selected
+
+
+def continuation(fields):
+    # Retain the effective state, never repeat a change, camera path or one-off.
+    return dict(fields=dict(fields), action='', camera='', action_mode='keep',
+                conflicts_active=False, changed=False, reset=False, edits={})

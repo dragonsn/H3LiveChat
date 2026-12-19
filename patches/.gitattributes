@@ -1,0 +1,43 @@
+# Historical diffs may carry CRLF payload lines inside LF patch headers.
+*.patch whitespace=cr-at-eol
+context-18769-web.patch text eol=lf
+h3-prefix-web.patch text eol=lf
+latent-handoff-web.patch text eol=lf
+idle-soften.patch text eol=lf
+stutter-network.patch -text
+stutter-second-segment.patch -text
+stutter-net3.patch -text
+tela-postprocess.patch -text
+tela-postprocess-v1-v2.patch -text
+tela-postprocess-idle-guard.patch -text
+anchor-web.patch -text
+system-volume.patch -text
+singing.patch -text
+singing-commands.patch -text
+loudness-route.patch -text
+multilang.patch -text
+multilang-director.patch -text
+einstein.patch -text
+role-switch.patch -text
+transform.patch -text
+state-prompt.patch -text
+reconnect.patch -text
+camera.patch -text
+identity.patch -text
+identity-catalog.patch -text
+resume2.patch -text
+resume3.patch -text
+wardrobe.patch -text
+comfy-path.patch -text
+resolution.patch -text
+perf-top5*.patch -text
+perf-vertical-live.patch -text
+appearance.patch -text
+guest-stability.patch -text
+guest-visual.patch -text
+role-style.patch -text
+generation-options.patch -text
+world-state.patch -text
+world-duration.patch -text
+world-player.patch -text
+split-history-web.patch -text

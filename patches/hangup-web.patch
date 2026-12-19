@@ -1,0 +1,1045 @@
+diff --git a/releases/latent-20261214-live/app/engine.py b/releases/latent-20261214-live/app/engine.py
+--- a/releases/latent-20261214-live/app/engine.py
++++ b/releases/latent-20261214-live/app/engine.py
+@@ -98,7 +98,7 @@
+     try:
+         out = subprocess.run(['netstat', '-ano'], capture_output=True, text=True, timeout=10).stdout
+         for line in out.splitlines():
+-            if f'127.0.0.1:{PORT}' in line and 'LISTEN' in line:
++            if line.split()[1:2] == [f'127.0.0.1:{PORT}'] and 'LISTEN' in line:
+                 return int(line.split()[-1])
+     except Exception:
+         pass
+@@ -116,15 +116,19 @@
+     return pid_on_port() is None
+ 
+ 
+-def start(cfg=None):
++def launch(cfg=None):
+     cfg = cfg or load()
+     env = dict(os.environ)
+     env['COMFYUI_MODELS'] = 'D:/AI/models'
+     env['TELA_MODELS'] = 'D:/GITHUB/H3LiveChat/runtime/models'
+     LOG.parent.mkdir(exist_ok=True)
+-    f = open(LOG, 'ab')
+-    subprocess.Popen(args(cfg), stdout=f, stderr=f, stdin=subprocess.DEVNULL,
+-                     env=env, cwd=str(ROOT), creationflags=0x00000008)
++    with LOG.open('ab') as f:
++        return subprocess.Popen(args(cfg), stdout=f, stderr=f, stdin=subprocess.DEVNULL,
++                                env=env, cwd=str(ROOT), creationflags=0x00000008)
++
++
++def start(cfg=None):
++    launch(cfg)
+     for _ in range(240):
+         h = health()
+         if h and h.get('ready'):
+diff --git a/releases/latent-20261214-live/app/gpu_guard.py b/releases/latent-20261214-live/app/gpu_guard.py
+--- a/releases/latent-20261214-live/app/gpu_guard.py
++++ b/releases/latent-20261214-live/app/gpu_guard.py
+@@ -74,8 +74,11 @@
+                     raise RuntimeError('空闲显存不足 1 GiB；本项目 LLM 已退让 CPU，暂停提交视频。')
+             if self.state.get('error'):raise RuntimeError(self.state['error'])
+         return dict(self.state)
+-    async def watch(self):
++    async def watch(self, enabled=lambda: True):
+         while True:
++            if not enabled():
++                await asyncio.sleep(1)
++                continue
+             try:await self.ensure(force=True)
+             except asyncio.CancelledError:raise
+             except Exception as e:
+diff --git a/releases/latent-20261214-live/app/idle.py b/releases/latent-20261214-live/app/idle.py
+--- a/releases/latent-20261214-live/app/idle.py
++++ b/releases/latent-20261214-live/app/idle.py
+@@ -8,7 +8,7 @@
+ import cv2,httpx
+ from fastapi import HTTPException,Request
+ from fastapi.responses import Response
+-from . import media,director
++from . import media,director,lifecycle
+ from .gpu_guard import guard
+ 
+ ROOT=Path(__file__).resolve().parents[1]
+@@ -20,7 +20,7 @@
+ def during_api(s):
+  """Use only an actual API-wait window; never queue behind foreground work."""
+  if api_idle_runner is None:return None
+- return asyncio.create_task(api_idle_runner(s,{'beat':'breathe','fallback':'breathe'},api_window=True))
++ return s.track(api_idle_runner(s,{'beat':'breathe','fallback':'breathe'},api_window=True))
+ 
+ def log(event,**data):
+  from . import timeline
+@@ -110,7 +110,7 @@
+  global api_idle_runner
+  @app.post('/api/sessions/{sid}/idle/activity')
+  async def activity(sid:str,request:Request):
+-  s=get_session(sid);body=await request.json()
++  body=await request.json();s=get_session(sid,activity=request.headers.get('X-H3-Background')!='1')
+   if body.get('interrupt') and body.get('revision',s.revision)==s.revision:
+    interrupt('browser_input');s.idle_hold_until=time.time()+15
+   if body.get('revision',s.revision)==s.revision:
+@@ -119,10 +119,18 @@
+ 
+  @app.post('/api/sessions/{sid}/idle/next')
+  async def next_idle(sid:str,request:Request):
+-  return await generate(get_session(sid),await request.json())
++  body=await request.json()
++  s=get_session(sid,activity=request.headers.get('X-H3-Background')!='1')
++  task=s.track(generate(s,body))
++  try:return await task
++  except asyncio.CancelledError:
++   if s.closed:return Response(status_code=204)
++   raise
+ 
+  async def generate(s,body,api_window=False):
+   global active
++  await lifecycle.ensure(s)
++  if s.closed:return Response(status_code=204)
+   record=director.load()
+   cid=record['preset'] or s.cid
+   revision=s.revision;ticket=epoch
+@@ -194,7 +202,7 @@
+     if cancelled():return Response(status_code=204)
+     await guard.ensure();active=True
+     log('idle_render_start',id=key,character=cid,beat=beat,parent=source or 'fallback',audio=payload['audio'],seed=payload['seed'],vram_free_mb=health.get('vram_free_mb'))
+-    result=await media.render(tela,payload,directory/(key+'.raw.mp4'),cancelled=cancelled,priority='idle')
++    result=await media.render(tela,payload,directory/(key+'.raw.mp4'),cancelled=cancelled,priority='idle',session_id=s.id)
+    if cancelled():raise media.Superseded()
+    frames,skip=handoff.publication(payload)
+    await asyncio.to_thread(media.publish_video,directory/(key+'.raw.mp4'),directory/(key+'.mp4'),
+diff --git a/releases/latent-20261214-live/app/lifecycle.py b/releases/latent-20261214-live/app/lifecycle.py
+new file mode 100644
+--- /dev/null
++++ b/releases/latent-20261214-live/app/lifecycle.py
+@@ -0,0 +1,102 @@
++"""Single uvicorn worker. Serialize engine transitions separately from GPU work."""
++import asyncio
++import logging
++import os
++import subprocess
++import time
++
++from . import engine, timeline
++
++TIMEOUT = max(1, int(os.getenv('H3_SESSION_TIMEOUT_S', '300')))
++LOCAL = os.getenv('H3_TELA_URL', 'http://127.0.0.1:8766').rstrip('/') == 'http://127.0.0.1:8766'
++lock = asyncio.Lock()
++child = None
++ready = False
++logger = logging.getLogger('uvicorn.error')
++
++
++def log(event, **data):
++    timeline.append(engine.ROOT/'runtime/hangup.jsonl', dict(at=time.time(), event=event, **data))
++
++
++def stop_owned():
++    # A warm instance may have been started by live-latent.ps1 before Web.
++    global child
++    if child is not None and child.poll() is None:
++        child.terminate()
++        child.wait(timeout=15)
++        return child.pid
++    pid = engine.pid_on_port()
++    if not pid:
++        return None
++    check = """
++    $ErrorActionPreference='Stop'
++    $p=Get-Process -Id $env:H3_STOP_PID
++    $null=$p.Handle
++    $c=Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)"
++    if ($p.Path -ne $env:H3_STOP_EXE -or
++        $c.CommandLine -notlike '* serve --listen 127.0.0.1:8766 *' -or
++        !$c.CommandLine.Contains($env:H3_STOP_ENCODER)) {throw 'Unknown Tela listener'}
++    $p.Kill()
++    if (!$p.WaitForExit(15000)) {throw 'Tela exit timeout'}
++    """
++    subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', check],
++                   env=dict(os.environ, H3_STOP_PID=str(pid), H3_STOP_EXE=str(engine.TELA.resolve()),
++                            H3_STOP_ENCODER=engine.TEXT_ENCODER), check=True, timeout=25,
++                   creationflags=subprocess.CREATE_NO_WINDOW)
++    return pid
++
++
++async def ensure(s):
++    global child, ready
++    if not LOCAL:
++        return
++    async with lock:
++        if s.closed:
++            return
++        if ready and (child is None or child.poll() is None):
++            return
++        started = time.monotonic()
++        if child and child.poll() is not None:
++            child = None
++        if child is None and not await asyncio.to_thread(engine.pid_on_port):
++            if s.closed:
++                return
++            child = engine.launch()
++            log('start', pid=child.pid, sid=s.id)
++        while not s.closed and time.monotonic()-started < 120:
++            if child and child.poll() is not None:
++                child = None
++                raise RuntimeError('Tela exited during startup')
++            h = await asyncio.to_thread(engine.health, 1)
++            if h and h.get('ready'):
++                ready = True
++                log('ready', sid=s.id, seconds=round(time.monotonic()-started, 3))
++                return
++            await asyncio.sleep(.2)
++        if not s.closed:
++            raise TimeoutError('Tela startup timed out')
++
++
++async def release(sessions):
++    global ready, child
++    if not LOCAL or any(not s.closed for s in sessions.values()):
++        return
++    async with lock:
++        if any(not s.closed for s in sessions.values()):
++            return
++        ready = False
++        pid = await asyncio.to_thread(stop_owned)
++        child = None
++        log('released', pid=pid)
++
++
++async def watch(sessions, close):
++    while True:
++        await asyncio.sleep(1)
++        for s in list(sessions.values()):
++            if not s.closed and time.monotonic()-s.last_seen >= TIMEOUT:
++                try:
++                    await close(s.id, 'timeout')
++                except Exception:
++                    logger.exception('Session close failed for %s', s.id)
+diff --git a/releases/latent-20261214-live/app/media.py b/releases/latent-20261214-live/app/media.py
+--- a/releases/latent-20261214-live/app/media.py
++++ b/releases/latent-20261214-live/app/media.py
+@@ -179,18 +179,18 @@
+ 
+ class Superseded(Exception):pass
+ 
+-async def render(tela,payload,out,on_health=None,cancelled=None,timeout_s=100,priority='dialogue'):
++async def render(tela,payload,out,on_health=None,cancelled=None,timeout_s=100,priority='dialogue',session_id=None):
+     prompt=payload['prompt']
+     visual=re.sub(r'<d>[^<>]*</d>','',prompt)
+     if not visual.isascii() or re.search(r'subtitle|quoted',prompt,re.I):
+         raise ValueError('Invalid video prompt')
+     try:
+         async with asyncio.timeout(timeout_s):
+-            return await _render(tela,payload,out,on_health,cancelled,priority)
++            return await _render(tela,payload,out,on_health,cancelled,priority,session_id)
+     except TimeoutError as e:
+         raise TimeoutError('Tela 请求超过 100 秒，已放弃等待；可以重说或直接发送下一句。') from e
+ 
+-async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialogue'):
++async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialogue',session_id=None):
+     timing={};entry=time.perf_counter()
+     entry_epoch=time.time();stage_timestamps=[]
+     def stage(name,a,b):
+@@ -231,10 +231,27 @@
+         if degraded:
+             raise RuntimeError(f'Tela 已降级（{degraded}），空闲显存 {health_before.get("vram_free_mb","未测")} MiB；本段未提交，请检查其它进程占用。')
+         export_tail=payload.get('_handoff')=='latent'
+-        if export_tail:
+-            r=await client.post(tela+'/v1/videos',json=wire,headers={'X-H3-Tail':'7'})
+-        else:
+-            r=await client.post(tela+'/v1/videos',json=wire)
++        from . import lifecycle
++        async def submit():
++            if cancelled and cancelled():raise Superseded('session closed before submit')
++            lifecycle.log('submit',sid=session_id,priority=priority)
++            headers={'X-H3-Tail':'7'} if export_tail else {}
++            return await client.post(tela+'/v1/videos',json=wire,headers=headers)
++
++        # Keep the acknowledgement alive long enough to DELETE our own job,
++        # even when hangup arrives between POST and receipt of its id.
++        submission=asyncio.create_task(submit())
++        try:
++            r=await asyncio.shield(submission)
++        except asyncio.CancelledError:
++            try:
++                response=await submission
++                if response.is_success:
++                    jid=response.json()['id']
++                    ack=await client.delete(tela+'/v1/videos/'+jid,timeout=1)
++                    lifecycle.log('cancel',sid=session_id,job=jid,status=ack.status_code)
++            except Exception:pass
++            raise
+         timing['post_s']=time.perf_counter()-ready_at
+         if not r.is_success:raise RuntimeError(f'Tela {r.status_code}: '+r.text[:1200])
+         job=r.json()
+@@ -246,20 +263,20 @@
+                   handoff=payload.get('_handoff','off'),tail_header=r.request.headers.get('X-H3-Tail'),
+                   canvas='canvas' in wire,refs=bool(wire.get('refs')),first_frame='first_frame' in wire,
+                   parent_sha256=payload.get('_digest'))
+-        await storage.run(storage.atomic_json,out.with_suffix('.submitted.json'),info)
+-        posted_at=time.perf_counter()
+-        stage('submit_http',ready_at,posted_at)
+-        queue_observation={'before_jobs_in_progress':health_before.get('jobs_in_progress'),
+-            'before_jobs_queued':health_before.get('jobs_queued'),'samples':[],
+-            'lower_bound_s':0.,'upper_bound_s':None}
+-        def observe(job):
+-            now=time.perf_counter();status=job['status']
+-            if not queue_observation['samples'] or queue_observation['samples'][-1]['status']!=status:
+-                queue_observation['samples'].append({'offset_s':now-ready_at,'epoch':entry_epoch+now-entry,'status':status})
+-            if status=='queued':queue_observation['lower_bound_s']=max(0,now-posted_at)
+-            elif queue_observation['upper_bound_s'] is None:queue_observation['upper_bound_s']=now-ready_at
+-        observe(job)
+         try:
++            await storage.run(storage.atomic_json,out.with_suffix('.submitted.json'),info)
++            posted_at=time.perf_counter()
++            stage('submit_http',ready_at,posted_at)
++            queue_observation={'before_jobs_in_progress':health_before.get('jobs_in_progress'),
++                'before_jobs_queued':health_before.get('jobs_queued'),'samples':[],
++                'lower_bound_s':0.,'upper_bound_s':None}
++            def observe(job):
++                now=time.perf_counter();status=job['status']
++                if not queue_observation['samples'] or queue_observation['samples'][-1]['status']!=status:
++                    queue_observation['samples'].append({'offset_s':now-ready_at,'epoch':entry_epoch+now-entry,'status':status})
++                if status=='queued':queue_observation['lower_bound_s']=max(0,now-posted_at)
++                elif queue_observation['upper_bound_s'] is None:queue_observation['upper_bound_s']=now-ready_at
++            observe(job)
+             while job['status'] not in ('completed','failed','cancelled'):
+                 if cancelled and cancelled():raise Superseded('newer revision or foreground ready')
+                 # Poll more closely near the end of a warm short dialogue render.
+@@ -274,6 +291,7 @@
+             cancel_at=time.time();status=None
+             try:status=(await client.delete(tela+'/v1/videos/'+job['id'],timeout=1)).status_code
+             except httpx.HTTPError:pass
++            lifecycle.log('cancel',sid=session_id,job=job['id'],status=status)
+             timeline.emit('tela_cancel_request',cancel_at,time.time(),'net',job=job['id'],priority=priority,http_status=status,ack_is_not_gpu_completion=True)
+             raise
+         if job['status']!='completed':raise RuntimeError(json.dumps(job,ensure_ascii=False)[:1500])
+diff --git a/releases/latent-20261214-live/app/native_worker.py b/releases/latent-20261214-live/app/native_worker.py
+--- a/releases/latent-20261214-live/app/native_worker.py
++++ b/releases/latent-20261214-live/app/native_worker.py
+@@ -50,7 +50,6 @@
+     from .server import ROOT,TELA,WIDTH,HEIGHT,gpu_lock,character,stamp
+     from . import pipeline,timeline
+     while not s.closed:
+-        if stamp()-s.last_seen>900:s.closed=True;return
+         if not s.texts or not s.done or len(s.pipeline_outstanding)>=2:
+             await asyncio.sleep(.02);continue
+         revision,text=s.texts.popleft()
+@@ -138,7 +137,7 @@
+                     with trace.span('gpu_guard_preflight',sequence=seq):snapshot=await guard.ensure()
+                     s.emit('gpu_guard',**snapshot)
+                     rendered=time.perf_counter()
+-                    result=await media.render(TELA,payload,out,lambda stage,h:s.emit('render_health',sequence=seq,stage=stage,vram_free_mb=h.get('vram_free_mb'),degraded_reason=h.get('residency',{}).get('degraded_reason'),health=h),cancelled=lambda:s.closed or s.revision!=revision or director.load()['version']!=version)
++                    result=await media.render(TELA,payload,out,lambda stage,h:s.emit('render_health',sequence=seq,stage=stage,vram_free_mb=h.get('vram_free_mb'),degraded_reason=h.get('residency',{}).get('degraded_reason'),health=h),session_id=s.id,cancelled=lambda:s.closed or s.revision!=revision or director.load()['version']!=version)
+                 trace.add('tela_http_total',rendered,time.perf_counter(),sequence=seq,device='net',tela=result['job'].get('tela'))
+                 result['window_overlap']=payload.get('window_overlap',latent.OVERLAP)
+                 samples=result['queue_observation']['samples'];running=next((x['epoch'] for x in samples if x['status']=='in_progress'),samples[0]['epoch'])
+diff --git a/releases/latent-20261214-live/app/server.py b/releases/latent-20261214-live/app/server.py
+--- a/releases/latent-20261214-live/app/server.py
++++ b/releases/latent-20261214-live/app/server.py
+@@ -6,7 +6,7 @@
+ import time
+ import uuid
+ from collections import deque
+-from . import media,idle,latent,engine,handoff
++from . import media,idle,latent,engine,handoff,lifecycle
+ from .profiling import Trace
+ from .gpu_guard import guard
+ from . import director
+@@ -48,10 +48,12 @@
+         app.state.asr_error=None
+     except Exception as e:
+         app.state.asr_error=str(e)
+-    app.state.gpu_guard_task=asyncio.create_task(guard.watch())
++    app.state.gpu_guard_task=asyncio.create_task(guard.watch(lambda: lifecycle.ready or not lifecycle.LOCAL))
++    app.state.watchdog=asyncio.create_task(lifecycle.watch(sessions,close_session))
+ 
+ @app.on_event('shutdown')
+ async def stop_gpu_guard():
++    app.state.watchdog.cancel()
+     from . import providers
+     await providers.close()
+     await director.close()
+@@ -105,7 +107,8 @@
+         self.preparing = False
+         self.active_render = False
+         self.producer = None
+-        self.last_seen = stamp()
++        self.last_seen = time.monotonic()
++        self.sockets = set()
+         self.verbatim = False
+         self.seed = None
+         self.debug = {}
+@@ -140,7 +143,14 @@
+             self.emit('session_resumed',id=self.id,interrupted_work_not_requeued=True)
+         else:self.emit('session', id=self.id, character=cid, prompt=prompt)
+ 
++    def track(self, coro):
++        task=asyncio.create_task(coro)
++        self.background_tasks.add(task)
++        task.add_done_callback(self.background_tasks.discard)
++        return task
++
+     def emit(self, kind, **data):
++        if self.closed and kind!='session_closed':return
+         event = {'event':kind, 'at':stamp(), 'revision':self.revision, **data}
+         self.events.append(event)
+         from . import timeline
+@@ -180,9 +190,15 @@
+     verbatim: bool = False
+     seed: int | None = Field(default=None,ge=0,le=2147483647)
+ 
+-def get_session(sid):
++async def warm_engine(s):
++    try:await lifecycle.ensure(s)
++    except Exception:lifecycle.logger.exception('Tela startup failed for %s',s.id)
++
++
++def get_session(sid,activity=False):
+     if sid not in sessions:
+         if not re.fullmatch(r'[a-f0-9]{12}',sid):raise HTTPException(404,'会话不存在')
++        if (RUN/sid/'closed').exists():raise HTTPException(410,'通话已结束')
+         path=RUN/sid/'events.jsonl'
+         if not path.exists():raise HTTPException(404,'会话不存在')
+         saved=[]
+@@ -194,9 +210,8 @@
+         latest=next((e['after'] for e in reversed(saved) if e['event']=='settings'),{})
+         s=Session(latest.get('character',first['character']),latest.get('prompt',first.get('prompt','')),sid,saved)
+         sessions[sid]=s;s.task=asyncio.create_task(worker(s))
+-    elif sessions[sid].closed:
+-        sessions[sid].closed=False;sessions[sid].task=asyncio.create_task(worker(sessions[sid]))
+-    sessions[sid].last_seen=stamp()
++    if sessions[sid].closed:raise HTTPException(410,'通话已结束')
++    if activity:sessions[sid].last_seen=time.monotonic()
+     return sessions[sid]
+ 
+ def split_text(text, limit=18):
+@@ -209,6 +224,8 @@
+ 
+ async def reply(s, message, verbatim=False):
+     try:
++        await lifecycle.ensure(s)
++        if s.closed:return
+         with s.trace.span('gpu_guard_reply'):snapshot=await guard.ensure()
+         s.emit('gpu_guard',**snapshot)
+         async with guard.lease:
+@@ -256,6 +273,7 @@
+             result['latent_handoff'] = dict(prefix_steps=handoff.PREFIX_STEPS, skip_frames=handoff.OVERLAP,
+                 render_frames=handoff.WINDOWS[124][0], publish_frames=handoff.WINDOWS[124][1],
+                 head_render_frames=handoff.WINDOWS[FRAMES][0], head_publish_frames=handoff.WINDOWS[FRAMES][1])
++        result.update(session_timeout_s=lifecycle.TIMEOUT,active_sessions=sum(not s.closed for s in sessions.values()))
+         result.update(release='latent-20261214-live',handoff=mode,selftest=director.SELFTEST,
+                       cross_chunk_continuity='raw_tail_anchor' if mode=='off' else mode)
+         from . import providers
+@@ -273,7 +291,10 @@
+                     status=r.json()
+                     result[name].update(ok=bool(status.get('ready')) and not status.get('residency',{}).get('degraded_reason'),
+                                         version=status.get('version'))
+-            except Exception as e:result[name]={'error':str(e)}
++            except Exception as e:
++                if name=='tela' and lifecycle.LOCAL and not result['active_sessions'] and not lifecycle.ready:
++                    result[name]={'ok':False,'sleeping':True,'base':TELA}
++                else:result[name]={'error':str(e)}
+         return result
+ 
+ @app.post('/api/sessions')
+@@ -282,12 +303,12 @@
+     if len([s for s in sessions.values() if not s.closed])>=64:raise HTTPException(429,'会话数量暂时较多，请稍后再试；已有通话不受影响')
+     s=Session(director.load()['preset'] or body.character,body.prompt);sessions[s.id]=s
+     s.task=asyncio.create_task(worker(s))
++    s.track(warm_engine(s))
+     return {'id':s.id,'revision':s.revision}
+ 
+ @app.post('/api/sessions/{sid}/settings')
+ async def settings(sid:str,body:Settings):
+-    s=get_session(sid)
+-    if s.closed:raise HTTPException(409,'会话已结束，请开始新会话')
++    s=get_session(sid,activity=True)
+     if not character(body.character):raise HTTPException(400,'未知角色')
+     if s.reply_task and not s.reply_task.done():s.reply_task.cancel()
+     if body.character!=s.cid:
+@@ -306,10 +327,14 @@
+     return {'config':cfg,'status':engine.status()}
+ 
+ @app.post('/api/engine/restart')
+-def engine_restart(body:dict|None=None):
+-    if body: engine.save(body)
+-    engine.restart()
+-    return engine.status()
++async def engine_restart(body:dict|None=None):
++    async with lifecycle.lock:
++        if body: engine.save(body)
++        lifecycle.ready=False
++        await asyncio.to_thread(engine.restart)
++        lifecycle.child=None
++        lifecycle.ready=True
++        return await asyncio.to_thread(engine.status)
+ 
+ @app.post('/api/engine/reset')
+ def engine_reset():
+@@ -342,16 +367,15 @@
+     return out
+ 
+ @app.post('/api/sessions/{sid}/debug')
+-async def debug_settings(sid:str,body:dict):
+-    s=get_session(sid)
++async def debug_settings(sid:str,body:dict,request:Request):
++    s=get_session(sid,activity=not request.headers.get('X-H3-Background'))
+     allowed={'spark','spark_min_rows','spark_topk','spark_warmup','step_cache','ref_cache','steps','sampler','crf','swiglu_quant'}
+     s.debug={k:v for k,v in (body or {}).items() if k in allowed and v not in (None,'')}
+     return {'applied':s.debug}
+ 
+ @app.post('/api/sessions/{sid}/messages')
+ async def message(sid:str,body:Message):
+-    s=get_session(sid)
+-    if s.closed:raise HTTPException(409,'会话已结束，请开始新会话')
++    s=get_session(sid,activity=True)
+     if s.reply_task and not s.reply_task.done():s.reply_task.cancel()
+     s.new_revision(director.load()['preset'] or s.cid,s.prompt)
+     idle.interrupt('text_or_recognized_utterance')
+@@ -367,13 +391,13 @@
+ 
+ @app.post('/api/sessions/{sid}/played/{seq}')
+ async def played(sid:str,seq:int):
+-    s=get_session(sid);s.pending.pop(seq,None)
++    s=get_session(sid,activity=True);s.pending.pop(seq,None)
+     s.pipeline_outstanding.discard(seq);s.pipeline_signal.set()
+     return {'ok':True}
+ 
+ @app.post('/api/sessions/{sid}/telemetry')
+ async def telemetry(sid:str,request:Request):
+-    s=get_session(sid);data=await request.json()
++    data=await request.json();s=get_session(sid,activity=request.headers.get('X-H3-Background')!='1')
+     s.emit('browser',**{k:v for k,v in data.items() if k not in ('event','at','revision')})
+     return {'ok':True}
+ 
+@@ -390,13 +414,14 @@
+                 event=s.events[cursor];cursor+=1
+                 # Full diagnostics stay on disk. Do not saturate a mobile link with
+                 # frame arrays, profiling trees and repeated GPU health snapshots.
+-                allowed={'session','settings','reply_delta','transcript','segment','generating','generation_done','error','session_resumed','cancelled'}
++                allowed={'session_closed','session','settings','reply_delta','transcript','segment','generating','generation_done','error','session_resumed','cancelled'}
+                 if event['event'] not in allowed:continue
+                 if event['event']=='segment':
+                     keys={'event','at','revision','sequence','character','text','url','duration','frames','role','quality_policy','hold_visual','final_segment','quiet_lead_s','native_frames','outfit_only','shot_version'}
+                     event={k:v for k,v in event.items() if k in keys}
+                     event['url']=f'/api/sessions/{sid}/segments/{event["sequence"]}.mp4?revision={event["revision"]}'
+                 yield 'id: '+str(cursor)+'\ndata: '+json.dumps(event,ensure_ascii=False,separators=(',',':'))+'\n\n'
++            if s.closed:return
+             try:await asyncio.wait_for(s.signal.wait(),10)
+             except asyncio.TimeoutError:yield ': keepalive\n\n'
+     return StreamingResponse(stream(),media_type='text/event-stream',headers={'Cache-Control':'no-cache'})
+@@ -430,21 +455,36 @@
+ 
+ @app.post('/api/sessions/{sid}/cancel')
+ async def cancel(sid:str,request:Request):
+-    s=get_session(sid)
+     body=await request.json()
++    s=get_session(sid,activity=True)
+     if body.get('revision',s.revision)!=s.revision:return {'revision':s.revision,'superseded':True}
+     if s.reply_task and not s.reply_task.done():s.reply_task.cancel()
+     s.new_revision(s.cid,s.prompt);s.done=True
+     s.emit('cancelled',reason='client stopped waiting; newer utterance may proceed')
+     return {'revision':s.revision}
+ 
++async def close_session(sid, reason):
++    s=sessions.get(sid)
++    if not s or s.closed:return {'ok':True}
++    s.closed=True
++    s.emit('session_closed',reason=reason)
++    lifecycle.log('closed',sid=sid,reason=reason,inactive_s=round(time.monotonic()-s.last_seen,2))
++    s.texts.clear();s.prepared.clear();s.pending.clear()
++    s.pipeline_outstanding.clear();s.pipeline_signal.set()
++    tasks={s.task,s.producer,s.reply_task,*s.background_tasks,*s.diagnostic_tasks}-{None}
++    for task in tasks:task.cancel()
++    try:(s.directory/'closed').touch()
++    except OSError:lifecycle.logger.exception('Cannot persist hangup for %s',sid)
++    await asyncio.gather(*tasks,*(ws.close(code=4000) for ws in list(s.sockets)),return_exceptions=True)
++    if (s.directory/'closed').exists():sessions.pop(sid,None)
++    await lifecycle.release(sessions)
++    return {'ok':True}
++
++
++@app.post('/api/sessions/{sid}/hangup')
+ @app.delete('/api/sessions/{sid}')
+ async def close(sid:str):
+-    s=get_session(sid);s.closed=True
+-    if s.reply_task:s.reply_task.cancel()
+-    # Do not cancel a submitted GPU request; let the serialized worker drain safely.
+-    s.texts.clear();s.prepared.clear();s.pending.clear()
+-    return {'ok':True}
++    return await close_session(sid,'client')
+ 
+ @app.get('/api/assets')
+ def assets():
+diff --git a/releases/latent-20261214-live/app/voice.py b/releases/latent-20261214-live/app/voice.py
+--- a/releases/latent-20261214-live/app/voice.py
++++ b/releases/latent-20261214-live/app/voice.py
+@@ -46,7 +46,11 @@
+   try:s=get_session(sid)
+   except HTTPException:
+    await ws.accept();await ws.close(code=4404,reason='会话需要恢复');return
+-  await ws.accept();vad=await asyncio.to_thread(MeetingVAD)
++  await ws.accept()
++  if s.closed:
++   await ws.close(code=4000);return
++  s.sockets.add(ws)
++  vad=await asyncio.to_thread(MeetingVAD)
+   blocked=True;epoch=-1;busy=False;pending=None;cancel_generation=0
+   stats={'accepted_blocks':0,'discarded_blocks':0,'submitted':0}
+   async def recognize_utterance(samples,generation,revision):
+@@ -67,8 +71,9 @@
+     await ws.send_json({'error':'语音识别暂时未完成，请再说一次；也可输入文字。'})
+    finally:busy=False
+   try:
+-   while True:
++   while not s.closed:
+     data=await ws.receive()
++    if s.closed:break
+     if data['type']=='websocket.disconnect':break
+     if data.get('text'):
+      try:
+@@ -96,18 +101,21 @@
+     pcm=np.frombuffer(raw,dtype='<i2',offset=4).astype(np.float32)/32768 if len(raw)==3204 else np.frombuffer(raw,dtype=np.float32,offset=4)
+     if len(raw)==3204:pcm=resample_poly(pcm,3,1).astype(np.float32)
+     samples=await asyncio.to_thread(vad.feed,pcm)
++    if s.closed:break
+     if vad.active and not was_active:
+      from . import idle
+      import time
++     s.last_seen=time.monotonic()
+      idle.interrupt('voice_onset');s.idle_hold_until=time.time()+25
+      await ws.send_json({'phase':'capturing'})
+     if samples is None:continue
+     busy=True;vad.reset()
+-    pending=asyncio.create_task(recognize_utterance(samples,cancel_generation,getattr(s,'revision',0)))
++    pending=s.track(recognize_utterance(samples,cancel_generation,getattr(s,'revision',0)))
+   except WebSocketDisconnect:pass
+   finally:
+    if pending and not pending.done():
+     pending.cancel()
+     try:await pending
+     except asyncio.CancelledError:pass
++   s.sockets.discard(ws)
+    s.emit('voice_closed',**stats)
+diff --git a/releases/latent-20261214-live/static/app.js b/releases/latent-20261214-live/static/app.js
+--- a/releases/latent-20261214-live/static/app.js
++++ b/releases/latent-20261214-live/static/app.js
+@@ -1,8 +1,9 @@
+-import {CharacterPlayer} from './player.js?v=20261213-vk10-01';
+-import {ConnectionState} from './connection.js?v=20261212d';
++import {CharacterPlayer} from './player.js?v=20261215-close1';
++import {ConnectionState} from './connection.js?v=20261215-close1';
+ const $=id=>document.getElementById(id);
+ const phases={listening:'对方正在听',capturing:'对方正在听',transcribing:'正在识别…',thinking:'对方正在想',buffering:'正在准备回应…',speaking:'对方正在说',error:'本轮未完成，可以继续说话'};
+ let sid=sessionStorage.getItem('h3-session'),events,ws,mic,ctx,node,source,muted=false,locked=false,revision=0,characters=[],recording=false,active=false,capturing=false;
++let ended=false,callEpoch=0;
+ let ensurePromise,initPromise,initialized=false,lastCaptureSound=null,waiting=null,timer12,timerDeadline,turnToken=0,joining=false;
+ let voiceEpoch=0,voiceAck=-1,gateBlocked=true,gateTimer,speechPending=false,echoUntil=0;
+ const voiceStats={sent:0,discarded:0};
+@@ -11,14 +12,14 @@
+ const rejectedRevisions=new Set();
+ function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','media','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
+ // Diagnostic delivery cannot change the call's connection state or block media.
+-setInterval(async()=>{if(!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'playback',build:'20261213-vk10-01',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
++setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261213-vk10-01',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
+ const noticeBar=document.createElement('aside');noticeBar.id='connectionNotice';noticeBar.append($('error'));document.querySelector('main').prepend(noticeBar);$('error').setAttribute('role','status');
+ function chineseError(e){
+  const m=e?.message||String(e);
+  if(e?.name==='AbortError'||e?.name==='TimeoutError'||/abort|fetch|network|connection|load failed/i.test(m))return '连接暂时中断，正在自动恢复；文字已保留。';
+  return /[\u3400-\u9fff]/.test(m)&&!/[a-z]{3}/i.test(m)?m:'本轮暂时未完成，可以继续输入文字或稍后再试。';
+ }
+-function report(e){const message=chineseError(e);$('error').textContent=message;observations.errors.push({at:Date.now(),message,detail:e?.message});mark('notice',{message})}
++function report(e){if(ended)return;const message=chineseError(e);$('error').textContent=message;observations.errors.push({at:Date.now(),message,detail:e?.message});mark('notice',{message})}
+ function phase(p){if(p==='capturing')capturing=true;else if(['transcribing','thinking','speaking','error'].includes(p)||!active)capturing=false;if(p==='listening'&&capturing)return;player.setListening(p==='capturing');$('phase').textContent=phases[p]||'正在连接…';observations.states.push({at:Date.now(),phase:p});$('stop').disabled=!locked&&player.state!=='speech'}
+ function micBlocked(){return !active||muted||locked||speechPending||player.state==='speech'||performance.now()<echoUntil||connection.state.voice!=='open'}
+ function syncBlocked(force=false){
+@@ -31,6 +32,7 @@
+ }
+ function lock(value){locked=value;syncBlocked();$('stop').disabled=!value&&player.state!=='speech'}
+ const player=new CharacterPlayer($('scene'),(type,d)=>{
++ if(ended)return;
+  if(['boundary','clip_start','first_frame','first_sound','buffered','heartbeat','player_error','media','speech_end','buffer_slow','preparing','audio_route','enqueue_received','enqueue_dropped','player_revision','play_deferred','play_abandoned','revision_sync','recording_start','held_visual_fallback'].includes(type))mark(type,d);
+  if(type==='preparing'){phase('buffering');lock(true)}
+  if(type==='speech_end'&&d.revision===revision&&!player.queue.length){
+@@ -54,7 +56,7 @@
+ const connection=new ConnectionState({recover:recoverConnection,mark,changed:(s,notice)=>{
+  const serviceDown=s.service==='down';
+  if(!!player.disconnected!==serviceDown)player.setDisconnected(serviceDown);
+- $('connection').textContent=serviceDown?'正在自动重连':s.microphone==='requesting'?'正在接入麦克风':active?(s.voice==='open'?'已加入':'文字可用 · 麦克风重连中'):'文字对话';
++ $('connection').textContent=ended?'已挂断':serviceDown?'正在自动重连':s.microphone==='requesting'?'正在接入麦克风':active?(s.voice==='open'?'已加入':'文字可用 · 麦克风重连中'):'文字对话';
+  $('join').disabled=joining||active;
+  $('join').textContent=joining?'正在接入…':active?(s.voice==='open'?'已加入通话':'麦克风重连中'):'加入通话';
+  if(notice){$('error').textContent=notice;mark('notice',{message:notice})}
+@@ -77,6 +79,7 @@
+ function closeVoice(){const old=ws;ws=null;voiceAck=-1;node?.port.postMessage({enabled:false,epoch:++voiceEpoch});if(old){old.onclose=old.onerror=old.onmessage=null;old.close()}}
+ function closeEvents(){events?.close();events=null;connection.update({events:'closed'})}
+ function failConnection(channel){
++ if(ended)return;
+  if(channel!=='voice'){closeEvents();closeVoice();connection.update({voice:active?'connecting':'off'});capturing=false;clearWait();lock(false)}
+  else closeVoice();
+  connection.failure(channel);
+@@ -86,13 +89,14 @@
+  try{r=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),signal:controller.signal});}
+  catch(e){const err=Error('连接暂时中断，正在自动恢复；文字已保留。');err.network=true;throw err}
+  finally{clearTimeout(timeout)}
++ if(r.status===410&&sid&&path.startsWith('/api/sessions/'+sid))hangup('server');
+  if(!r.ok){const e=Error(({400:'请求未能完成，请检查输入。',404:'会话需要恢复。',409:'会话状态已变化，请再试一次。',422:'输入格式不正确，请检查后再试。',429:'当前通话较多，正在等待服务恢复。'})[r.status]||'服务暂时无法连接，正在自动恢复。');e.status=r.status;e.network=r.status>=500||r.status===429;throw e}
+  return r.json();
+ }
+ async function api(path,data,method='POST'){
+  const match=path.match(/^\/api\/sessions\/([a-f0-9]{12})(.*)$/);
+  try{return await rawApi(path,data,method)}catch(e){
+-  if(e.status===404&&match){
++  if(e.status===404&&match&&match[1]===sid&&!ended){
+    await ensure(match[1]);connection.noticePending=true;
+    const suffix=match[2];
+    // Old reply acknowledgements must never cancel or mutate a new session's reply.
+@@ -131,6 +135,7 @@
+ function handleEvent(e,session){
+  if(session!==sid){mark('event_dropped',{reason:'obsolete_session',event_session:session,current_session:sid});return;}
+  sessionStorage.setItem('h3-cursor',e.lastEventId||'0');let d;try{d=JSON.parse(e.data)}catch{mark('event_dropped',{reason:'invalid_json'});return;}
++ if(d.event==='session_closed'){hangup('server');return}
+  if(['settings','segment','generating','reply_delta'].includes(d.event))mark('event_received',{event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});
+  if(d.revision<revision||rejectedRevisions.has(d.revision)){mark('event_dropped',{reason:rejectedRevisions.has(d.revision)?'rejected_revision':'stale_revision',event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});return;}
+  if(Number.isInteger(d.revision))adoptRevision(d.revision,'sse:'+d.event);
+@@ -146,6 +151,7 @@
+  if(d.event==='session_resumed'){mark('session_resumed',{session:sid});clearWait();lock(false);connection.noticePending=true;}
+ }
+ async function openEvents(){
++ if(ended||!sid)return;
+  if(events?.readyState===EventSource.OPEN)return;
+  closeEvents();const session=sid,stream=new EventSource(`/api/sessions/${session}/events?after=${Number(sessionStorage.getItem('h3-cursor')||0)}`);events=stream;
+  await new Promise((resolve,reject)=>{
+@@ -156,19 +162,23 @@
+  });
+ }
+ async function ensure(invalid=null){
+- if(ensurePromise){await ensurePromise;if(invalid&&sid===invalid)return ensure(invalid);return}
++ if(ended)throw Error('通话已结束');
++ const epoch=callEpoch;
++ if(ensurePromise){await ensurePromise;if(!ended&&(!sid||invalid&&sid===invalid))return ensure(invalid);return}
+  ensurePromise=(async()=>{
+   let replace=invalid&&sid===invalid;
+   if(sid&&!replace){try{const s=await rawApi(`/api/sessions/${sid}?lite=1`,undefined,'GET');adoptRevision(s.revision,'session_snapshot');return}catch(e){if(e.status!==404)throw e;replace=true}}
+   if(replace){const old=sid;connection.update({status:'recovering',voice:active?'connecting':'off'});closeEvents();closeVoice();sid=null;rejectedRevisions.clear();clearWait();lock(false);adoptRevision(0,'expired_session',{reset:true});await player.playIdle();sessionStorage.removeItem('h3-session');sessionStorage.removeItem('h3-cursor');connection.noticePending=true;mark('session_expired',{old_session:old})}
+-  const s=await rawApi('/api/sessions',{character:$('character').value,prompt:$('prompt').value});sid=s.id;adoptRevision(s.revision,'new_session',{reset:true});sessionStorage.setItem('h3-session',sid);sessionStorage.setItem('h3-cursor','0');saveText();mark('session_created',{session:sid,replacement:!!replace});
++  if(epoch!==callEpoch)return;
++  const s=await rawApi('/api/sessions',{character:$('character').value,prompt:$('prompt').value});if(epoch!==callEpoch){notifyClose(s.id);return}sid=s.id;adoptRevision(s.revision,'new_session',{reset:true});sessionStorage.setItem('h3-session',sid);sessionStorage.setItem('h3-cursor','0');saveText();mark('session_created',{session:sid,replacement:!!replace});
+  })();try{await ensurePromise}finally{ensurePromise=null}
+ }
+ async function recoverConnection(){
+- try{await initialize();await ensure();connection.update({service:'up'});await openEvents();if(active)await openVoice();else connection.update({voice:'off'});}
++ const epoch=callEpoch;
++ try{await initialize();if(epoch!==callEpoch)return;await ensure();if(epoch!==callEpoch||ended||!sid)return;connection.update({service:'up'});await openEvents();if(epoch!==callEpoch)return;if(active)await openVoice();else connection.update({voice:'off'});}
+  catch(e){if(e.network)failConnection('http');throw e}
+ }
+-async function submit(text){if(!text?.trim())return;idleActivity(true);player.inputAt=mark('input_submit',{source:'typed'}).at_ms;await player.unlock();await initialize();if(!sid||connection.state.service!=='up')await ensure();await openEvents();clearWait();player.queue=[];player.thinking=true;showTurn(text);lock(true);phase('thinking');startWait();
++async function submit(text){if(!text?.trim())return;const epoch=callEpoch;const restarting=resumeCall();idleActivity(true);player.inputAt=mark('input_submit',{source:'typed'}).at_ms;await player.unlock();await restarting;await initialize();if(epoch!==callEpoch)return;if(!sid||connection.state.service!=='up')await ensure();await openEvents();if(epoch!==callEpoch||!sid)return;clearWait();player.queue=[];player.thinking=true;showTurn(text);lock(true);phase('thinking');startWait();
+  try{const r=await api(`/api/sessions/${sid}/messages`,{text,idle_anchor:player.current?.item.id,idle_fallback:player.current?.item.kind});adoptRevision(r.revision,'http_ack');if(waiting)waiting.revision=revision;saveText()}catch(e){clearWait();lock(false);if(e.network)failConnection('http');throw e}}
+ function voiceMessage(e){
+  let d;try{d=JSON.parse(e.data)}catch{return}
+@@ -198,39 +208,74 @@
+  });
+ }
+ function deviceError(e){return Error(({NotAllowedError:'麦克风权限被拒绝，请在浏览器及系统设置中允许麦克风。',NotFoundError:'未找到麦克风，请连接录音设备。',NotReadableError:'麦克风被占用或系统无法读取，请检查设备。',OverconstrainedError:'录音设备不支持请求参数，请更换设备。'})[e.name]||'麦克风接入失败，请检查权限和设备；文字对话仍可使用。')}
+-async function releaseMic(){active=false;capturing=false;closeVoice();mic?.getTracks().forEach(t=>{t.onended=null;t.stop()});source?.disconnect();node?.disconnect();if(ctx)await ctx.close().catch(()=>{});ctx=null;mic=null;node=null;source=null;connection.update({voice:'off',microphone:'off'});$('mute').textContent='麦克风未接入'}
++async function releaseMic(){active=false;capturing=false;closeVoice();mic?.getTracks().forEach(t=>{t.onended=null;t.stop()});source?.disconnect();node?.disconnect();const closed=ctx?.close().catch(()=>{});ctx=null;mic=null;node=null;source=null;connection.update({voice:'off',microphone:'off'});$('mute').textContent='麦克风未接入';await closed}
+ async function join(){
+- if(active||joining)return;joining=true;connection.update({microphone:'requesting'});
++ if(active||joining)return;const epoch=callEpoch;const restarting=resumeCall();joining=true;connection.update({microphone:'requesting'});
+  try{
+   player.unlock();
+   const InputAudioContext=window.AudioContext||window.webkitAudioContext;
+   if(!InputAudioContext)throw Error('当前浏览器不支持麦克风音频处理，请使用文字对话。');
+   ctx=new InputAudioContext();ctx.resume().catch(()=>{});
+-  await initialize();await ensure();const health=await api('/api/health',undefined,'GET');if(!health.microphone_enabled)throw Error('麦克风未启用，请先使用文字对话。');
++  await restarting;await initialize();if(epoch!==callEpoch)return;await ensure();const health=await api('/api/health',undefined,'GET');if(epoch!==callEpoch)return;if(!health.microphone_enabled)throw Error('麦克风未启用，请先使用文字对话。');
+   if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Error('当前连接无法访问麦克风，请使用安全连接；文字对话仍可使用。');
+-  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})}catch(e){throw deviceError(e)}
++  try{const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});if(epoch!==callEpoch){stream.getTracks().forEach(t=>t.stop());return}mic=stream}catch(e){throw deviceError(e)}
+   observations.devices.push({kind:'microphone',permission:'granted',label:mic.getAudioTracks()[0].label,settings:mic.getAudioTracks()[0].getSettings()});
+   mic.getTracks().forEach(t=>t.onended=()=>{releaseMic();report(Error('麦克风已断开，文字通话仍可继续；连接设备后点击加入通话。'))});
+   if(ctx.state!=='running')await ctx.resume();if(!ctx.audioWorklet||!window.AudioWorkletNode)throw Error('当前浏览器不支持语音采集模块，请使用文字对话。');await ctx.audioWorklet.addModule('/static/pcm-worklet.js?v=20261212d');source=ctx.createMediaStreamSource(mic);node=new AudioWorkletNode(ctx,'pcm');
+   node.port.onmessage=e=>{
++   if(epoch!==callEpoch)return;
+    const d=e.data;if(d?.type==='level'){if(!micBlocked()&&d.epoch===voiceEpoch&&d.rms>.008){lastCaptureSound=performance.now();if(performance.now()-idleInputAt>300){idleInputAt=performance.now();idleActivity(true)}}return}
+    if(d?.type!=='pcm')return;
+    if(ws?.readyState!==WebSocket.OPEN||micBlocked()||gateBlocked||voiceAck!==voiceEpoch||d.epoch!==voiceEpoch){voiceStats.discarded++;return}
+    const packet=new Uint8Array(d.buffer.byteLength+4);new DataView(packet.buffer).setUint32(0,voiceEpoch,true);packet.set(new Uint8Array(d.buffer),4);ws.send(packet);voiceStats.sent++;
+   };
++  if(epoch!==callEpoch)return;
+   source.connect(node);node.connect(ctx.destination);active=true;connection.update({microphone:'ready'});$('mute').textContent=muted?'麦克风已关':'麦克风已开';
+-  const connected=await connection.connect();if(!connected)report(Error('麦克风连接未完成，正在自动重连；文字对话仍可使用。'));else{$('error').textContent='';$('joinHint').textContent='麦克风已接入，也可继续使用文字对话。'}
++  const connected=await connection.connect();if(epoch!==callEpoch)return;if(!connected)report(Error('麦克风连接未完成，正在自动重连；文字对话仍可使用。'));else{$('error').textContent='';$('joinHint').textContent='麦克风已接入，也可继续使用文字对话。'}
+   phase('listening');camera.enable();
+- }catch(e){await releaseMic();connection.update({microphone:'failed'});$('joinHint').textContent=chineseError(e)+' 文字对话仍可使用。';report(e)}
++ }catch(e){if(epoch!==callEpoch)return;await releaseMic();connection.update({microphone:'failed'});$('joinHint').textContent=chineseError(e)+' 文字对话仍可使用。';report(e)}
+  finally{joining=false;connection.update({})}
+ }
+ async function stop(){capturing=false;clearWait();turnToken++;if(sid){try{const r=await api(`/api/sessions/${sid}/cancel`,{revision});adoptRevision(r.revision,'http_ack')}catch(e){report(e)}}player.stopPlayback();player.drained=true;lock(false);phase('listening')}
+-async function hangup(){clearWait();await releaseMic();camera.disable();player.stopPlayback();lock(false);mark('manual_hangup');connection.update({})}
++function notifyClose(id,leaving=false){
++ const url='/api/sessions/'+id;
++ if(leaving&&navigator.sendBeacon?.(url+'/hangup'))return;
++ return fetch(url,{method:'DELETE',keepalive:true}).then(r=>{
++  if(!r.ok)throw Error('挂断请求失败');
++ }).catch(()=>navigator.sendBeacon?.(url+'/hangup'));
++}
++async function hangup(reason='manual'){
++ const old=sid;
++ ended=true;callEpoch++;idleEpoch++;sid=null;
++ connection.stop();closeEvents();clearWait();clearTimeout(gateTimer);
++ const notification=old&&reason!=='server'?notifyClose(old,reason==='pagehide'):null;
++ const cleanup=releaseMic();
++ camera.disable();
++ if(recording){
++  recording=false;$('record').textContent='录制画面';
++  player.stopRecording('call-'+Date.now()).catch(report);
++ }
++ player.hangup();lock(false);speechPending=false;
++ mediaTelemetry.length=0;rejectedRevisions.clear();
++ sessionStorage.removeItem('h3-session');sessionStorage.removeItem('h3-cursor');
++ connection.update({status:'closed',events:'closed',voice:'off',service:'unknown'});
++ $('phase').textContent=reason==='server'?'通话已结束':'已挂断';
++ $('joinHint').textContent='重新加入通话或发送文字即可继续。';
++ $('error').textContent='';
++ mark('hangup',{reason});
++ await Promise.all([notification,cleanup]);
++}
++function resumeCall(){
++ if(!ended)return;
++ ended=false;idleSilence=performance.now();idleEgg=false;
++ player.resumeCall();phase('listening');
++ return connection.connect();
++}
+ let pollBusy=false;setInterval(async()=>{
+  if(!sid||pollBusy||connection.state.status!=='online'||connection.running)return;pollBusy=true;
+  try{
+   const snapshot=await api(`/api/sessions/${sid}?lite=1`,undefined,'GET');
+-  if(snapshot.revision!==revision)return;
++  if(ended||snapshot.id!==sid||snapshot.revision!==revision)return;
+   player.drained=snapshot.drained;
+   if(!waiting&&snapshot.drained&&!snapshot.pending&&!player.queue.length&&!player.buffering&&player.state!=='speech'){
+    lock(false);player.thinking=false;phase('listening');
+@@ -245,7 +290,7 @@
+ $('mute').onclick=()=>{muted=!muted;syncBlocked();$('mute').textContent=muted?'麦克风已关':'麦克风已开';$('mute').setAttribute('aria-pressed',String(muted))};
+ $('camera').onclick=()=>camera.stream?camera.disable():camera.enable();$('switchCamera').onclick=()=>camera.switchCamera();
+ async function settings(){
+- await ensure();
++ await resumeCall();await ensure();if(ended||!sid)return;
+  const old=$('after').textContent,character=$('character').value;
+  const r=await api(`/api/sessions/${sid}/settings`,{character,prompt:$('prompt').value});
+  adoptRevision(r.revision,'http_ack');
+@@ -260,8 +305,8 @@
+  settings().catch(report);
+ };
+ $('record').onclick=async()=>{try{if(!recording){await player.startRecording();recording=true;$('record').textContent='停止并保存录制'}else{const r=await player.stopRecording('call-'+Date.now());recording=false;$('record').textContent='录制画面';$('recordStatus').textContent=`已保存 ${r.duration_s.toFixed(1)} 秒`}}catch(e){report(e)}};
+-window.addEventListener('offline',()=>failConnection('http'));window.addEventListener('online',()=>connection.connect());
+-window.addEventListener('pagehide',()=>{saveText();saveSettings();if(sid&&mediaTelemetry.length)navigator.sendBeacon?.(`/api/sessions/${sid}/telemetry`,new Blob([JSON.stringify({type:'playback',build:'20261213-vk10-01',items:mediaTelemetry.splice(0,100)})],{type:'application/json'}));connection.stop();active=false;mic?.getTracks().forEach(t=>{t.onended=null;t.stop()});closeVoice();events?.close()});
++window.addEventListener('offline',()=>failConnection('http'));window.addEventListener('online',()=>{if(!ended)connection.connect()});
++window.addEventListener('pagehide',()=>{hangup('pagehide');saveText();saveSettings()});
+ async function initialize(){
+  if(initialized)return;if(initPromise)return initPromise;
+  initPromise=(async()=>{
+@@ -290,12 +335,12 @@
+ const idleBeats=['breathe','glance','hum','collar','hair','stretch','cup','smile'];
+ function idleActivity(interrupt=false,anchor=null){
+  if(interrupt){idleEpoch++;idleSilence=performance.now();idleEgg=false;player.discardIdle();if(player.current?.item.audible)player.current.entry.video.muted=true}
+- if(!sid)return;
+- return fetch(`/api/sessions/${sid}/idle/activity`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({interrupt,revision,anchor:anchor||player.current?.item.id,fallback:player.current?.item.kind})}).catch(()=>{});
++ if(!sid||ended)return;
++ return fetch(`/api/sessions/${sid}/idle/activity`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':interrupt?'0':'1'},body:JSON.stringify({interrupt,revision,anchor:anchor||player.current?.item.id,fallback:player.current?.item.kind})}).catch(()=>{});
+ }
+ async function prefetchIdle(){
+  const current=player.current?.item;
+- if(!current||!sid||idleBusy||player.dynamicIdle||player.switching||player.queue.length||
++ if(ended||!current||!sid||idleBusy||player.dynamicIdle||player.switching||player.queue.length||
+     connection.state.status!=='online'||capturing||waiting||player.listen||document.hidden)return;
+  const parent=player.lastEndpoint,version=current.shot_version;
+  // Keep the opening beats until a published shot or restored tail owns the scene.
+@@ -311,16 +356,17 @@
+     parent!==player.lastEndpoint||capturing||waiting||player.queue.length||player.disconnected;
+  idleBusy=true;
+  try{
+-  const r=await fetch(`/api/sessions/${sid}/idle/next`,{method:'POST',headers:{'Content-Type':'application/json'},
++  const r=await fetch(`/api/sessions/${sid}/idle/next`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},
+    body:JSON.stringify({beat,parent,version,fallback:current.kind})});
+-  if(r.status===204)return;
++  if(r.status===410&&session===sid){hangup('server');return}
++  if(stale()||r.status===204)return;
+   if(!r.ok)throw Error('待机片段暂未准备好');
+   const item=await r.json();
+   if(stale()||item.parent!==parent||item.character!==cid)return;
+   if(version&&(item.version!==version||item.audible))return;
+   if(version)item.shot_version=version;
+   if(egg){
+-   const follow=await fetch(`/api/sessions/${session}/idle/next`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({beat:'breathe',parent:item.id})});
++   const follow=await fetch(`/api/sessions/${session}/idle/next`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({beat:'breathe',parent:item.id})});
+    if(follow.status!==200||stale())return;
+    item.afterIdle=await follow.json();await player.preload(item.afterIdle);
+   }
+diff --git a/releases/latent-20261214-live/static/connection.js b/releases/latent-20261214-live/static/connection.js
+--- a/releases/latent-20261214-live/static/connection.js
++++ b/releases/latent-20261214-live/static/connection.js
+@@ -3,7 +3,7 @@
+   constructor({recover,changed,mark}) {
+     this.recover=recover;this.changed=changed;this.mark=mark;
+     this.state={status:'connecting',service:'unknown',events:'closed',voice:'off',microphone:'off',attempt:0};
+-    this.timer=null;this.running=null;this.stopped=false;this.noticePending=false;
++    this.generation=0;this.timer=null;this.running=null;this.stopped=false;this.noticePending=false;
+   }
+   update(change){Object.assign(this.state,change);this.changed({...this.state})}
+   failure(channel){
+@@ -23,22 +23,30 @@
+   connect(){
+     if(this.running)return this.running;
+     clearTimeout(this.timer);this.timer=null;this.stopped=false;
++    const generation=this.generation;
+     this.running=(async()=>{
+       try {
+         await this.recover();
++        if(this.stopped||generation!==this.generation)return false;
+         const restored=this.noticePending;this.noticePending=false;
+         this.update({status:'online',service:'up',attempt:0});
+         this.mark(restored?'connection_restored':'connection_ready',{});
+         if(restored)this.changed({...this.state},'会话已恢复');
+         return true;
+       } catch(e) {
++        if(this.stopped||generation!==this.generation)return false;
+         this.noticePending=true;
+         this.update({status:'recovering'});
+         this.mark('reconnect_failed',{reason:e.message});
+         return false;
+-      } finally {this.running=null;if(this.state.status!=='online')this.schedule()}
++      } finally {
++        if(generation===this.generation){
++          this.running=null;
++          if(this.state.status!=='online')this.schedule();
++        }
++      }
+     })();
+     return this.running;
+   }
+-  stop(){this.stopped=true;clearTimeout(this.timer);this.timer=null}
++  stop(){this.generation++;this.running=null;this.noticePending=false;this.stopped=true;clearTimeout(this.timer);this.timer=null}
+ }
+diff --git a/releases/latent-20261214-live/static/index.html b/releases/latent-20261214-live/static/index.html
+--- a/releases/latent-20261214-live/static/index.html
++++ b/releases/latent-20261214-live/static/index.html
+@@ -1,6 +1,6 @@
+ <!doctype html>
+ <html lang="zh-CN">
+-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="stylesheet" href="/static/app.css?v=20261213-vk10-03"><script src="/static/face-camera.js" defer></script><script type="module" src="/static/app.js?v=20261213-vk10-03"></script><script src="/static/embedded-browser.js" defer></script></head>
++<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="stylesheet" href="/static/app.css?v=20261213-vk10-03"><script src="/static/face-camera.js" defer></script><script type="module" src="/static/app.js?v=20261215-close1"></script><script src="/static/embedded-browser.js" defer></script></head>
+ <body>
+ <main>
+   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><span id="connection" role="status">未加入</span></header>
+@@ -106,7 +106,7 @@
+   function restore(){try{const o=JSON.parse(localStorage.getItem(K)||'{}');for(const [k,v] of Object.entries(o)){const el=document.getElementById(ids[k]);if(el)el.value=v;}}catch(e){}}
+   async function apply(user){const o=collect(ids);localStorage.setItem(K,JSON.stringify(o));if(user)localStorage.setItem(K+'::user','1');const sid=window.h3&&window.h3.session;const el=document.getElementById('dbgStatus');
+     if(!sid){el.textContent='先进入通话';return;}
+-    try{const r=await fetch(`/api/sessions/${sid}/debug`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});const d=await r.json();el.textContent='已应用 '+JSON.stringify(d.applied||{});}
++    try{const r=await fetch(`/api/sessions/${sid}/debug`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':user?'':'1'},body:JSON.stringify(o)});const d=await r.json();el.textContent='已应用 '+JSON.stringify(d.applied||{});}
+     catch(e){el.textContent='失败 '+e.message;}}
+   async function loadEngine(){const el=document.getElementById('engStatus');
+     try{const d=await (await fetch('/api/engine')).json();const c=d.config||{};
+diff --git a/releases/latent-20261214-live/static/player.js b/releases/latent-20261214-live/static/player.js
+--- a/releases/latent-20261214-live/static/player.js
++++ b/releases/latent-20261214-live/static/player.js
+@@ -20,12 +20,13 @@
+     this.previousPixels=null;this.stillAt=performance.now();this.maxStatic=0;this.boundaryLog=[];
+     this.motionSamples=[];this.lastHeartbeat=0;this.lastNow=performance.now();this.lastDecode=0;
+     this.boundaryPending=null;this.recording=null;this.fallbackSeconds=0;
+-    requestAnimationFrame(t=>this.tick(t));
++    this.animation=requestAnimationFrame(t=>this.tick(t));
+   }
+   async setup(characters,assets){
+     this.characters=characters;this.assets=assets;
+   }
+   resumeOutput(activate=false){
++    if(this.stopped)return;
+     if(this.audio&&(activate||this.audio.state!=='running'))this.audio.resume().catch(()=>{});
+     this.loadingEntry?.retryPlay?.();
+   }
+@@ -91,7 +92,9 @@
+     entry.ready=(async()=>{
+       if(item.kind){
+         const r=await fetch(item.url);if(!r.ok)throw Error('待机视频读取失败');
+-        entry.blobUrl=URL.createObjectURL(await r.blob());video.src=entry.blobUrl;
++        const blob=await r.blob();
++        if(this.pool.get(item.url)!==entry)throw Error('待机已取消');
++        entry.blobUrl=URL.createObjectURL(blob);video.src=entry.blobUrl;
+         video.loop=!item.id;
+       }
+       else {video.loop=false;video.src=item.url;}
+@@ -130,7 +133,7 @@
+       image.src=preview;
+       try{
+         await image.decode();
+-        if(cid!==this.character||this.current)return;
++        if(this.stopped||cid!==this.character||this.current)return;
+         this.sc.drawImage(image,0,0,this.scene.width,this.scene.height);
+         this.canvas.style.visibility='visible';
+         this.hasFrame=true;
+@@ -188,6 +191,7 @@
+       last_sound_ms:current.lastSoundAt});
+   }
+   async playIdle(){
++    if(this.stopped)return;
+     if(this.disconnected||this.switching||this.queue.length)return;
+     const current=this.current;
+     if(current?.state==='speech'&&!current.held)return;
+@@ -265,6 +269,26 @@
+     if(this.standby&&this.standby.entry!==next)this.standby.entry.video.pause();
+     this.standby=null;
+   }
++  hangup(){
++    this.stopped=true;
++    cancelAnimationFrame(this.animation);
++    this.cancelPending();this.playGeneration++;
++    this.queue=[];this.discardIdle();this.thinking=false;this.listen=false;
++    this.releaseCurrent();this.lastEndpoint=null;this.standby=null;
++    for(const entry of [...this.pool.values()]){
++      entry.video.pause();entry.video.muted=true;
++      if(entry.persistent){entry.video.removeAttribute('src');entry.video.load()}
++      this.dispose(entry);
++    }
++    if(this.directVideo){this.directVideo.pause();this.directVideo.muted=true}
++    this.audio?.suspend().catch(()=>{});
++  }
++  resumeCall(){
++    if(!this.stopped)return;
++    this.stopped=false;
++    this.animation=requestAnimationFrame(t=>this.tick(t));
++    this.warmCharacter(this.character).then(()=>this.playIdle()).catch(e=>this.emit('player_error',{message:e.message}));
++  }
+   stopPlayback(){
+     this.cancelPending();this.queue=[];this.discardIdle();
+     this.thinking=false;this.listen=false;this.hold();this.state='idle';this.playIdle();
+@@ -290,6 +314,7 @@
+     }
+   }
+   async play(item,state,force=false){
++    if(this.stopped)return;
+     if(this.unlocked)this.resumeOutput();
+     if(this.switching&&!force){if(state==='speech')this.emit('play_deferred',{sequence:item.sequence,reason:'transition_in_progress'});return;}
+     this.switching=true;
+@@ -414,6 +439,7 @@
+     return true;
+   }
+   tick(now){
++    if(this.stopped)return;
+     if(this.queue.length&&this.state!=='speech'&&!this.switching&&!this.disconnected&&this.failedItem!==this.queue[0].url)this.play(this.queue[0],'speech');
+     const current=this.current;
+     let presented=false;
+@@ -458,7 +484,7 @@
+         fallback_seconds:this.fallbackSeconds,media_time:current?.entry.video.currentTime||0});
+       this.lastHeartbeat=now;
+     }
+-    requestAnimationFrame(t=>this.tick(t));
++    this.animation=requestAnimationFrame(t=>this.tick(t));
+   }
+   measure(now,fallback){
+     this.sctx.drawImage(this.scene,0,0,96,64);const pixels=this.sctx.getImageData(0,0,96,64).data;

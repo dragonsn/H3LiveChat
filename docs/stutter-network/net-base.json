@@ -1,0 +1,249 @@
+{
+  "chrome": "156.0.8078.35",
+  "build": "20261215-flow9",
+  "direct": true,
+  "latency_ms": 180,
+  "down_bps": 2000000,
+  "errors": [],
+  "voice_input": false,
+  "turns": [
+    {
+      "director": 1521,
+      "calls": 2,
+      "idle_wait": 0,
+      "requested_s": null,
+      "reserve_extra_ms": null,
+      "play_excess_ms": 1475.6,
+      "first_voice": 6972.9,
+      "playing": 21517.3,
+      "segments": [
+        {
+          "seq": 1,
+          "text": "从前有颗小星星，贪玩时迷了路。",
+          "recognized": "从前有颗小星星他玩时迷了路",
+          "render": 4579,
+          "render_and_publish": 4880,
+          "request_to_publish": 6503,
+          "received": 6525.6,
+          "transfers": [
+            {
+              "start": 1646,
+              "headers": 6526,
+              "finish": 7903,
+              "bytes": 336486
+            }
+          ],
+          "play": 6806.5,
+          "frame": 6822.9,
+          "voice": 6972.9,
+          "last": 11956.0,
+          "end": 12007.0,
+          "frames": 124,
+          "prefix": 0,
+          "source_head": 170,
+          "source_tail": 7,
+          "source_gap": null,
+          "audio_match": 0.999,
+          "aligned_minus_expected": 1,
+          "audio_extra_ms": null,
+          "steps": 4,
+          "handoff": null,
+          "gap": null,
+          "wall_excess": 33.8,
+          "waits_after_start": []
+        },
+        {
+          "seq": 2,
+          "text": "它在云朵间转来转去，找不到方向。",
+          "recognized": "他在云朵间转来转去找不到方向",
+          "render": 4548,
+          "render_and_publish": 4725,
+          "request_to_publish": 11230,
+          "received": 11253.9,
+          "transfers": [
+            {
+              "start": 12009,
+              "headers": 12021,
+              "finish": 13560,
+              "bytes": 324522
+            }
+          ],
+          "play": 12482.7,
+          "frame": 12505.9,
+          "voice": 12522.6,
+          "last": 16305.8,
+          "end": 17456.5,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 40,
+          "source_tail": 1118,
+          "source_gap": 47,
+          "audio_match": 0.999,
+          "aligned_minus_expected": -4,
+          "audio_extra_ms": 505.3,
+          "steps": 3,
+          "handoff": 475.7,
+          "gap": 566.6,
+          "wall_excess": 15.5,
+          "waits_after_start": []
+        },
+        {
+          "seq": 3,
+          "text": "一只萤火虫飞来，为它点亮前路。",
+          "recognized": "一只萤火虫飞来为他点亮前路",
+          "render": 4636,
+          "render_and_publish": 4848,
+          "request_to_publish": 16082,
+          "received": 16105.1,
+          "transfers": [
+            {
+              "start": 17458,
+              "headers": 17460,
+              "finish": 18878,
+              "bytes": 303048
+            }
+          ],
+          "play": 17913.9,
+          "frame": 17939.0,
+          "voice": 18005.8,
+          "last": 21772.2,
+          "end": 22889.4,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 70,
+          "source_tail": 58,
+          "source_gap": 1188,
+          "audio_match": 1.0,
+          "aligned_minus_expected": 5,
+          "audio_extra_ms": 481.7,
+          "steps": 3,
+          "handoff": 457.4,
+          "gap": 1700.0,
+          "wall_excess": 17.2,
+          "waits_after_start": []
+        },
+        {
+          "seq": 4,
+          "text": "小星星跟着微光，回到了月亮妈妈身边。",
+          "recognized": "小星星跟着微光回到了月亮妈妈身边",
+          "render": 4902,
+          "render_and_publish": 5092,
+          "request_to_publish": 21176,
+          "received": 21198.8,
+          "transfers": [
+            {
+              "start": 22891,
+              "headers": 22907,
+              "finish": 24365,
+              "bytes": 315760
+            }
+          ],
+          "play": 23343.4,
+          "frame": 23372.2,
+          "voice": 23455.5,
+          "last": 27555.3,
+          "end": 28323.8,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 90,
+          "source_tail": 748,
+          "source_gap": 148,
+          "audio_match": 0.977,
+          "aligned_minus_expected": 6,
+          "audio_extra_ms": 471.7,
+          "steps": 3,
+          "handoff": 454.0,
+          "gap": 1683.3,
+          "wall_excess": 22.1,
+          "waits_after_start": []
+        }
+      ]
+    },
+    {
+      "director": 568,
+      "calls": 1,
+      "idle_wait": 0,
+      "requested_s": null,
+      "reserve_extra_ms": null,
+      "play_excess_ms": 508.5,
+      "first_voice": 5740.0,
+      "playing": 10425.2,
+      "segments": [
+        {
+          "seq": 5,
+          "text": "小星星说，谢谢你们，",
+          "recognized": "小星星说谢谢你们",
+          "render": 4517,
+          "render_and_publish": 4764,
+          "request_to_publish": 5377,
+          "received": 5400.6,
+          "transfers": [
+            {
+              "start": 652,
+              "headers": 5401,
+              "finish": 6819,
+              "bytes": 340235
+            }
+          ],
+          "play": 5682.9,
+          "frame": 5706.6,
+          "voice": 5740.0,
+          "last": 10039.8,
+          "end": 10657.4,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 40,
+          "source_tail": 558,
+          "source_gap": null,
+          "audio_match": 0.979,
+          "aligned_minus_expected": 3,
+          "audio_extra_ms": null,
+          "steps": 3,
+          "handoff": null,
+          "gap": null,
+          "wall_excess": 16.2,
+          "waits_after_start": []
+        },
+        {
+          "seq": 6,
+          "text": "我以后再也不贪玩走远啦。",
+          "recognized": "我以后再也不看玩柳洋洋啦",
+          "render": 4588,
+          "render_and_publish": 5058,
+          "request_to_publish": 10436,
+          "received": 10460.5,
+          "transfers": [
+            {
+              "start": 10660,
+              "headers": 10662,
+              "finish": 12239,
+              "bytes": 340041
+            }
+          ],
+          "play": 11126.3,
+          "frame": 11156.4,
+          "voice": 11206.4,
+          "last": 15156.3,
+          "end": 16108.1,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 70,
+          "source_tail": 928,
+          "source_gap": 628,
+          "audio_match": 0.999,
+          "aligned_minus_expected": 1,
+          "audio_extra_ms": 482.7,
+          "steps": 3,
+          "handoff": 468.9,
+          "gap": 1166.6,
+          "wall_excess": 23.5,
+          "waits_after_start": []
+        }
+      ]
+    }
+  ],
+  "fallback_s": 1.8,
+  "max_static_s": 0.2,
+  "dropped": 1,
+  "issues": []
+}

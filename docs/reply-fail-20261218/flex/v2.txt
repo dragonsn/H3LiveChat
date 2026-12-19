@@ -1,0 +1,8 @@
+PASS v1 bytes, v2 route, camera policy and static allowlist
+PASS playback captions, advance, paging, idle, stop, setting, reload, hangup
+PASS restored and streaming messages only visible inside gear > chat history
+PASS 360/390 portrait, no scroll, panel open/close and four locales
+PASS visual and layout viewport keyboard simulations, send and stop
+PASS language, live/director prompts, generation, Anchor, landscape restart and both resets
+PASS redraw queue, microphone on/off, recording and hangup restores typing
+PASS 1366/844/800, decoded geometry switches, no browser errors

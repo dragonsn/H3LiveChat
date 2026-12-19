@@ -1,0 +1,102 @@
+[
+  {
+    "user": "一直坐着",
+    "part": {
+      "text": "好，那我就安静地坐一会儿。",
+      "shot": {
+        "fields": {
+          "active_action": "Sitting. Full-body view. The performer sits calmly on a chair or floor, legs crossed or feet flat, hands resting on knees or lap, maintaining a still and relaxed posture."
+        },
+        "action": "",
+        "camera": "",
+        "action_mode": "ongoing",
+        "conflicts_active": false,
+        "changed": true,
+        "reset": false,
+        "edits": {}
+      }
+    },
+    "prompt": "Sitting. Full-body view. The performer sits calmly on a chair or floor, legs crossed or feet flat, hands resting on knees or lap, maintaining a still and relaxed posture. One person. Lan, a fictional adult female performer in blue sportswear and white sneakers in a bright studio. Clean live-action footage, natural realistic movement, unobstructed picture. The person speaks in Chinese: <d>[Chinese] 好，那我就安静地坐一会儿。</d>",
+    "audio": "generate"
+  },
+  {
+    "user": "点一下头",
+    "part": {
+      "text": "好的，我点一下头。",
+      "shot": {
+        "fields": {
+          "active_action": "Sitting. Full-body view. The performer sits calmly on a chair or floor, legs crossed or feet flat, hands resting on knees or lap, maintaining a still and relaxed posture."
+        },
+        "action": "Nod head. The performer nods head once gently while remaining seated.",
+        "camera": "",
+        "action_mode": "once",
+        "conflicts_active": false,
+        "changed": false,
+        "reset": false,
+        "edits": {}
+      }
+    },
+    "prompt": "Sitting. Full-body view. The performer sits calmly on a chair or floor, legs crossed or feet flat, hands resting on knees or lap, maintaining a still and relaxed posture. Nod head. The performer nods head once gently while remaining seated. One person. Lan, a fictional adult female performer in blue sportswear and white sneakers in a bright studio. Clean live-action footage, natural realistic movement, unobstructed picture. The person speaks in Chinese: <d>[Chinese] 好的，我点一下头。</d>",
+    "audio": "generate"
+  },
+  {
+    "user": "从现在开始保持沉默",
+    "part": {
+      "text": "",
+      "shot": {
+        "fields": {
+          "active_action": "Remain silent with relaxed closed lips.",
+          "active_action_silent": true
+        },
+        "action": "",
+        "camera": "",
+        "action_mode": "silence",
+        "conflicts_active": false,
+        "changed": true,
+        "reset": false,
+        "edits": {}
+      }
+    },
+    "prompt": "Remain silent with relaxed closed lips. One person. Lan, a fictional adult female performer in blue sportswear and white sneakers in a bright studio. Clean live-action footage, natural realistic movement, unobstructed picture.",
+    "audio": "none"
+  },
+  {
+    "user": "你好",
+    "part": {
+      "text": "",
+      "shot": {
+        "fields": {
+          "active_action": "Remain silent with relaxed closed lips.",
+          "active_action_silent": true
+        },
+        "action": "",
+        "camera": "",
+        "action_mode": "keep",
+        "conflicts_active": false,
+        "changed": false,
+        "reset": false,
+        "edits": {}
+      }
+    },
+    "prompt": "Remain silent with relaxed closed lips. One person. Lan, a fictional adult female performer in blue sportswear and white sneakers in a bright studio. Clean live-action footage, natural realistic movement, unobstructed picture.",
+    "audio": "none"
+  },
+  {
+    "user": "可以说话了",
+    "part": {
+      "text": "好的，我现在可以说话了。",
+      "shot": {
+        "fields": {},
+        "action": "",
+        "camera": "",
+        "action_mode": "stop",
+        "conflicts_active": false,
+        "changed": true,
+        "reset": false,
+        "edits": {}
+      }
+    },
+    "prompt": "Relax naturally with quiet breathing and soft blinks. One person. Lan, a fictional adult female performer in blue sportswear and white sneakers in a bright studio. Clean live-action footage, natural realistic movement, unobstructed picture. The person speaks in Chinese: <d>[Chinese] 好的，我现在可以说话了。</d>",
+    "audio": "generate"
+  }
+]

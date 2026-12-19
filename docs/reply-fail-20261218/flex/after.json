@@ -1,0 +1,194 @@
+[
+  {
+    "revision": 367,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": 6215,
+        "completion_tokens": 166,
+        "input_sha256": "5ea37f8bf6bbd6ba6f65644dfeec90627b3582a88792cf595a86b173aa9f1519",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风起，剑落，天地为我让路。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Continuous ultimate sword strikes\",\"action\":\"The player plants both feet on the cliff, raises the long steel sword overhead, then sweeps it down in repeated wide arcs toward the Hilichurl, twisting the torso and stepping forward with each strike while keeping the full body and ground visible.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "风起，剑落，天地为我让路。",
+    "mode": "ongoing",
+    "active": "Continuous ultimate sword strikes. The player plants both feet on the cliff, raises the long steel sword overhead, then sweeps it down in repeated wide arcs toward the Hilichurl, twisting the torso and stepping forward with each strike while keeping the full body and ground visible."
+  },
+  {
+    "revision": 338,
+    "message": "你和机器人持续战斗",
+    "calls": [
+      {
+        "prompt_tokens": 6234,
+        "completion_tokens": 169,
+        "input_sha256": "0c375331640515b77125ecc247d9522e98a45bf88299fcb11a68d97399b56dd4",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":[\"它又冲过来了，别停火！\",\"我绕到车后，继续压制它！\",\"它装甲裂了，趁现在！\"],\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Sustained shotgun battle\",\"action\":\"The player keeps moving around the wrecked police car, firing the shotgun at the advancing endoskeleton, then ducks behind cover and rises to fire again.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "它又冲过来了，别停火！我绕到车后，继续压制它！它装甲裂了，趁现在！",
+    "mode": "ongoing",
+    "active": "Sustained shotgun battle. The player keeps moving around the wrecked police car, firing the shotgun at the advancing endoskeleton, then ducks behind cover and rises to fire again."
+  },
+  {
+    "revision": 368,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": 6215,
+        "completion_tokens": 157,
+        "input_sha256": "5ea37f8bf6bbd6ba6f65644dfeec90627b3582a88792cf595a86b173aa9f1519",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风起，剑落，天地为我让路。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Continuous ultimate sword strikes\",\"action\":\"The player plants both feet on the cliff, swings the long steel sword in wide alternating arcs, and drives each strike forward with a full-body lunge while wind and golden light burst around the blade.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "风起，剑落，天地为我让路。",
+    "mode": "ongoing",
+    "active": "Continuous ultimate sword strikes. The player plants both feet on the cliff, swings the long steel sword in wide alternating arcs, and drives each strike forward with a full-body lunge while wind and golden light burst around the blade."
+  },
+  {
+    "revision": 367,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": 6215,
+        "completion_tokens": 156,
+        "input_sha256": "5ea37f8bf6bbd6ba6f65644dfeec90627b3582a88792cf595a86b173aa9f1519",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风与雷，听我号令。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Continuous elemental burst\",\"action\":\"The player plants both feet on the cliff, raises the long sword overhead and repeatedly sweeps it in wide arcs, sending waves of wind and lightning toward the Hilichurl while her body turns with each strike.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "风与雷，听我号令。",
+    "mode": "ongoing",
+    "active": "Continuous elemental burst. The player plants both feet on the cliff, raises the long sword overhead and repeatedly sweeps it in wide arcs, sending waves of wind and lightning toward the Hilichurl while her body turns with each strike."
+  },
+  {
+    "revision": 338,
+    "message": "你和机器人持续战斗",
+    "calls": [
+      {
+        "prompt_tokens": 6234,
+        "completion_tokens": 169,
+        "input_sha256": "0c375331640515b77125ecc247d9522e98a45bf88299fcb11a68d97399b56dd4",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":[\"它又冲过来了，别停火！\",\"我绕到车后，继续压制它！\",\"它装甲裂了，再来一轮！\"],\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Sustained shotgun battle\",\"action\":\"The player keeps moving around the wrecked police car, firing the shotgun at the advancing endoskeleton, then ducks behind cover and rises to fire again.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "它又冲过来了，别停火！我绕到车后，继续压制它！它装甲裂了，再来一轮！",
+    "mode": "ongoing",
+    "active": "Sustained shotgun battle. The player keeps moving around the wrecked police car, firing the shotgun at the advancing endoskeleton, then ducks behind cover and rises to fire again."
+  },
+  {
+    "revision": 368,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": 6215,
+        "completion_tokens": 157,
+        "input_sha256": "5ea37f8bf6bbd6ba6f65644dfeec90627b3582a88792cf595a86b173aa9f1519",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风起，剑落，天地为我让路。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Continuous ultimate sword barrage\",\"action\":\"The player plants both feet on the cliff, raises the long sword overhead, then swings it in wide arcs, sending repeated waves of wind and light forward while her body twists and steps with each strike.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "风起，剑落，天地为我让路。",
+    "mode": "ongoing",
+    "active": "Continuous ultimate sword barrage. The player plants both feet on the cliff, raises the long sword overhead, then swings it in wide arcs, sending repeated waves of wind and light forward while her body twists and steps with each strike."
+  },
+  {
+    "revision": 367,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": 6215,
+        "completion_tokens": 162,
+        "input_sha256": "5ea37f8bf6bbd6ba6f65644dfeec90627b3582a88792cf595a86b173aa9f1519",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风与剑，都听我号令。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Continuous elemental sword burst\",\"action\":\"The player plants both feet on the cliff, raises the long sword overhead, then sweeps it down in repeated wide arcs, sending successive bursts of wind and light toward the Hilichurl while keeping the full body and ground visible.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "风与剑，都听我号令。",
+    "mode": "ongoing",
+    "active": "Continuous elemental sword burst. The player plants both feet on the cliff, raises the long sword overhead, then sweeps it down in repeated wide arcs, sending successive bursts of wind and light toward the Hilichurl while keeping the full body and ground visible."
+  },
+  {
+    "revision": 338,
+    "message": "你和机器人持续战斗",
+    "calls": [
+      {
+        "prompt_tokens": 6234,
+        "completion_tokens": 204,
+        "input_sha256": "0c375331640515b77125ecc247d9522e98a45bf88299fcb11a68d97399b56dd4",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":[\"它又站起来了，别停，继续压制它！\",\"弹壳烫手，我换弹，你盯住它的关节。\",\"它冲过来了，侧身，打它的腿！\",\"好，它慢了，再来一轮，别给它喘息。\",\"它还在动，我们得把它彻底打散！\"],\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Sustained shotgun combat\",\"action\":\"The player keeps the shotgun shouldered, fires in short bursts at the advancing endoskeleton, then pumps and reloads while stepping sideways for cover.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "它又站起来了，别停，继续压制它！弹壳烫手，我换弹，你盯住它的关节。它冲过来了，侧身，打它的腿！好，它慢了，再来一轮，别给它喘息。它还在动，我们得把它彻底打散！",
+    "mode": "ongoing",
+    "active": "Sustained shotgun combat. The player keeps the shotgun shouldered, fires in short bursts at the advancing endoskeleton, then pumps and reloads while stepping sideways for cover."
+  },
+  {
+    "revision": 368,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": 6215,
+        "completion_tokens": 162,
+        "input_sha256": "5ea37f8bf6bbd6ba6f65644dfeec90627b3582a88792cf595a86b173aa9f1519",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风与剑，都听我号令。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Continuous elemental sword burst\",\"action\":\"The player plants both feet on the cliff, raises the long sword overhead, then sweeps it down in repeated wide arcs, sending successive bursts of wind and light toward the Hilichurl while keeping the full body and ground visible.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "风与剑，都听我号令。",
+    "mode": "ongoing",
+    "active": "Continuous elemental sword burst. The player plants both feet on the cliff, raises the long sword overhead, then sweeps it down in repeated wide arcs, sending successive bursts of wind and light toward the Hilichurl while keeping the full body and ground visible."
+  },
+  {
+    "revision": 367,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": 6215,
+        "completion_tokens": 150,
+        "input_sha256": "5ea37f8bf6bbd6ba6f65644dfeec90627b3582a88792cf595a86b173aa9f1519",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风与剑，都听我号令。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Continuous ultimate sword strikes\",\"action\":\"The player plants both feet on the cliff, swings the long steel sword in wide alternating arcs, and drives each strike forward with a sharp step and full-body follow-through.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "风与剑，都听我号令。",
+    "mode": "ongoing",
+    "active": "Continuous ultimate sword strikes. The player plants both feet on the cliff, swings the long steel sword in wide alternating arcs, and drives each strike forward with a sharp step and full-body follow-through."
+  },
+  {
+    "revision": 338,
+    "message": "你和机器人持续战斗",
+    "calls": [
+      {
+        "prompt_tokens": 6234,
+        "completion_tokens": 169,
+        "input_sha256": "0c375331640515b77125ecc247d9522e98a45bf88299fcb11a68d97399b56dd4",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":[\"它又冲过来了，别停火！\",\"我绕到车后，继续压制它！\",\"它装甲裂了，趁现在！\"],\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Sustained shotgun battle\",\"action\":\"The player keeps moving around the wrecked police car, firing the shotgun at the advancing endoskeleton, then ducks behind cover and rises to fire again.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "它又冲过来了，别停火！我绕到车后，继续压制它！它装甲裂了，趁现在！",
+    "mode": "ongoing",
+    "active": "Sustained shotgun battle. The player keeps moving around the wrecked police car, firing the shotgun at the advancing endoskeleton, then ducks behind cover and rises to fire again."
+  },
+  {
+    "revision": 368,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": 6215,
+        "completion_tokens": 156,
+        "input_sha256": "5ea37f8bf6bbd6ba6f65644dfeec90627b3582a88792cf595a86b173aa9f1519",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风与雷，听我号令。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Continuous elemental burst\",\"action\":\"The player plants both feet on the cliff, raises the long sword overhead and repeatedly sweeps it in wide arcs, sending waves of wind and lightning toward the Hilichurl while her body turns with each strike.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "风与雷，听我号令。",
+    "mode": "ongoing",
+    "active": "Continuous elemental burst. The player plants both feet on the cliff, raises the long sword overhead and repeatedly sweeps it in wide arcs, sending waves of wind and lightning toward the Hilichurl while her body turns with each strike."
+  }
+]

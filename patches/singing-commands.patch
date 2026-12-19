@@ -1,0 +1,52 @@
+diff --git a/releases/latent-20261214-live/app/conversation.py b/releases/latent-20261214-live/app/conversation.py
+--- a/releases/latent-20261214-live/app/conversation.py
++++ b/releases/latent-20261214-live/app/conversation.py
+@@ -220,6 +220,17 @@
+         trace.add('llm_fallback',now,now,device='net',reason=type(exc).__name__,provider_url=target[0],provider_model=target[1])
+         return await _call_once(messages,target[0],trace,target[1],os.getenv('H3_LLM_FALLBACK_KEY'),schema=schema)
+ 
++def quoted_song(message):
++    """A whole, explicitly labelled lyric is already a complete one-shot plan."""
++    match = re.fullmatch(r'\s*([a-zA-Z]+)\s*[:：]\s*(?:“([^“”]+)”|"([^"]+)")\s*[。.!！]?\s*', message)
++    if not match or match[1].lower() not in latent.SONGS:
++        return None
++    lyric = (match[2] or match[3]).strip()
++    shot = dict(vocal=match[1].lower(), reply=lyric, action_mode='keep', action_name='',
++                action='', camera='', changes=[], reset=False, conflicts_active=False)
++    return json.dumps(dict(requested_seconds=0, shots=[shot]), ensure_ascii=False)
++
++
+ async def prepare(s,message,url,trace,verbatim=False):
+     from .server import character
+     from jsonschema import ValidationError
+@@ -247,12 +258,18 @@
+         instruction+='\n本轮如指定说话或演唱时长，同一镜头的 reply 改为 timing_hint 中固定键名的对象，每个键对应五秒，演唱7至9个汉字，普通对白含标点17至19字。台词连贯，一句话可以跨两格，在自然停顿处用逗号相接。'
+     messages=[{'role':'system','content':instruction+VOCAL_RULES},
+               {'role':'user','content':json.dumps(context,ensure_ascii=False)}]
+-    s.api_waiting=True
++    # Only an entire command takes this path. Prose, quotes inside a longer
++    # message, and combinations with visual edits still need the director.
++    direct = None if verbatim or greeting else quoted_song(message)
++    s.api_waiting=direct is None
+     calls=[]
+     try:
+         for attempt in range(2):
+-            raw,timing=await call(messages,url,trace,**({'schema':timed_schema(hint)} if hint else {}))
+-            calls.append(timing)
++            if direct is not None:
++                raw = direct
++            else:
++                raw,timing=await call(messages,url,trace,**({'schema':timed_schema(hint)} if hint else {}))
++                calls.append(timing)
+             if s.closed or s.revision!=revision:
+                 raise asyncio.CancelledError()
+             try:
+@@ -260,7 +277,7 @@
+                 seconds=json.loads(raw).get('requested_seconds',0)
+                 break
+             except (ValueError,ValidationError) as exc:
+-                if attempt:raise
++                if direct is not None or attempt:raise
+                 messages.extend([{'role':'assistant','content':raw},
+                                  {'role':'user','content':'请按结构重新生成，修正以下问题：'+str(exc)[:240]}])
+         if s.closed or s.revision!=revision:

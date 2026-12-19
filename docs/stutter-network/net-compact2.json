@@ -1,0 +1,487 @@
+{
+  "chrome": "156.0.8078.35",
+  "build": "20261215-net1",
+  "direct": true,
+  "latency_ms": 180,
+  "down_bps": 2000000,
+  "errors": [],
+  "turns": [
+    {
+      "director": 1056,
+      "calls": 1,
+      "idle_wait": 0,
+      "first_voice": 6088.8,
+      "playing": 18658.9,
+      "segments": [
+        {
+          "seq": 1,
+          "text": "从前有颗小星星，贪玩时迷了路。",
+          "recognized": "从前有颗小星星贪玩时迷了路",
+          "render": 4123,
+          "render_and_publish": 4354,
+          "request_to_publish": 5531,
+          "received": 5559.7,
+          "transfers": [
+            {
+              "start": 1206,
+              "headers": 5591,
+              "finish": 7068,
+              "bytes": 359923
+            }
+          ],
+          "play": 5780.4,
+          "frame": 5805.5,
+          "voice": 6088.8,
+          "last": 10805.3,
+          "end": 10955.7,
+          "frames": 124,
+          "prefix": 0,
+          "source_head": 310,
+          "source_tail": 27,
+          "source_gap": null,
+          "audio_match": 0.983,
+          "aligned_minus_expected": 2,
+          "steps": 4,
+          "handoff": null,
+          "gap": null,
+          "wall_excess": 8.6,
+          "waits_after_start": []
+        },
+        {
+          "seq": 2,
+          "text": "它躲在云朵后面，害怕得直发抖。",
+          "recognized": "他躲在云朵后面害怕的直发抖",
+          "render": 3972,
+          "render_and_publish": 4228,
+          "request_to_publish": 9760,
+          "received": 9791.0,
+          "transfers": [
+            {
+              "start": 5563,
+              "headers": 9822,
+              "finish": 11008,
+              "bytes": 290191
+            }
+          ],
+          "play": 10955.8,
+          "frame": 10972.0,
+          "voice": 11172.0,
+          "last": 14471.8,
+          "end": 15206.0,
+          "frames": 102,
+          "prefix": 7,
+          "source_head": 220,
+          "source_tail": 720,
+          "source_gap": 247,
+          "audio_match": 0.997,
+          "aligned_minus_expected": 5,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 366.7,
+          "wall_excess": 12.1,
+          "waits_after_start": []
+        },
+        {
+          "seq": 3,
+          "text": "萤火虫提着灯，一路把它送回了家。",
+          "recognized": "萤火虫提着灯一路把它送回了家",
+          "render": 4085,
+          "render_and_publish": 4357,
+          "request_to_publish": 14120,
+          "received": 14149.5,
+          "transfers": [
+            {
+              "start": 9793,
+              "headers": 14184,
+              "finish": 15563,
+              "bytes": 335725
+            }
+          ],
+          "play": 15206.1,
+          "frame": 15221.8,
+          "voice": 15355.1,
+          "last": 19638.3,
+          "end": 20155.9,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 140,
+          "source_tail": 518,
+          "source_gap": 860,
+          "audio_match": 0.991,
+          "aligned_minus_expected": 14,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 883.3,
+          "wall_excess": 5.7,
+          "waits_after_start": []
+        },
+        {
+          "seq": 4,
+          "text": "夜空亮起时，它终于笑着眨眼睛。",
+          "recognized": "夜空亮起时他终于笑着眨眼睛",
+          "render": 4141,
+          "render_and_publish": 4407,
+          "request_to_publish": 18530,
+          "received": 18561.2,
+          "transfers": [
+            {
+              "start": 14151,
+              "headers": 18568,
+              "finish": 19806,
+              "bytes": 301902
+            }
+          ],
+          "play": 20156.0,
+          "frame": 20171.6,
+          "voice": 20538.3,
+          "last": 24071.4,
+          "end": 24439.3,
+          "frames": 102,
+          "prefix": 7,
+          "source_head": 360,
+          "source_tail": 340,
+          "source_gap": 878,
+          "audio_match": 0.996,
+          "aligned_minus_expected": 14,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 900.0,
+          "wall_excess": 37.3,
+          "waits_after_start": []
+        }
+      ]
+    },
+    {
+      "director": 462,
+      "calls": 1,
+      "idle_wait": 0,
+      "first_voice": 5141.8,
+      "playing": 4191.5,
+      "segments": [
+        {
+          "seq": 5,
+          "text": "它说，谢谢你们，我以后再也不贪玩乱跑啦。",
+          "recognized": "他说谢谢你们我以后再也不贪玩乱跑啦",
+          "render": 4079,
+          "render_and_publish": 4317,
+          "request_to_publish": 4801,
+          "received": 4815.0,
+          "transfers": [
+            {
+              "start": 498,
+              "headers": 4815,
+              "finish": 6009,
+              "bytes": 295669
+            }
+          ],
+          "play": 5083.8,
+          "frame": 5108.5,
+          "voice": 5141.8,
+          "last": 9108.4,
+          "end": 9275.3,
+          "frames": 100,
+          "prefix": 7,
+          "source_head": 50,
+          "source_tail": 147,
+          "source_gap": null,
+          "audio_match": 0.999,
+          "aligned_minus_expected": 6,
+          "steps": 3,
+          "handoff": null,
+          "gap": null,
+          "wall_excess": 24.8,
+          "waits_after_start": []
+        }
+      ]
+    },
+    {
+      "director": 1843,
+      "calls": 1,
+      "idle_wait": 2547,
+      "first_voice": 9247.2,
+      "playing": 38125.8,
+      "segments": [
+        {
+          "seq": 6,
+          "text": "第二天一早，小星星又悄悄溜出了家门。",
+          "recognized": "第二天一早小星星又悄悄溜出了家门",
+          "render": 4092,
+          "render_and_publish": 4530,
+          "request_to_publish": 8940,
+          "received": 8956.4,
+          "transfers": [
+            {
+              "start": 4444,
+              "headers": 8987,
+              "finish": 10398,
+              "bytes": 342247
+            }
+          ],
+          "play": 9188.5,
+          "frame": 9213.9,
+          "voice": 9247.2,
+          "last": 13747.1,
+          "end": 14147.7,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 40,
+          "source_tail": 398,
+          "source_gap": null,
+          "audio_match": 0.977,
+          "aligned_minus_expected": 2,
+          "steps": 3,
+          "handoff": null,
+          "gap": null,
+          "wall_excess": 0.9,
+          "waits_after_start": []
+        },
+        {
+          "seq": 7,
+          "text": "它飞过云朵，看见一只迷路的小蝴蝶。",
+          "recognized": "他飞过云朵看见一只迷路的小蝴蝶",
+          "render": 4113,
+          "render_and_publish": 4376,
+          "request_to_publish": 13318,
+          "received": 13342.9,
+          "transfers": [
+            {
+              "start": 8958,
+              "headers": 13342,
+              "finish": 14582,
+              "bytes": 303009
+            }
+          ],
+          "play": 14147.8,
+          "frame": 14163.7,
+          "voice": 14280.3,
+          "last": 18030.2,
+          "end": 18414.1,
+          "frames": 102,
+          "prefix": 7,
+          "source_head": 130,
+          "source_tail": 370,
+          "source_gap": 528,
+          "audio_match": 0.998,
+          "aligned_minus_expected": 4,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 533.2,
+          "wall_excess": 18.0,
+          "waits_after_start": []
+        },
+        {
+          "seq": 8,
+          "text": "小星星想起萤火虫，便举灯为它引路。",
+          "recognized": "小星星想起萤火虫便举灯为他引路",
+          "render": 4131,
+          "render_and_publish": 4428,
+          "request_to_publish": 17751,
+          "received": 17768,
+          "transfers": [
+            {
+              "start": 13343,
+              "headers": 17797,
+              "finish": 19038,
+              "bytes": 304093
+            }
+          ],
+          "play": 18414.2,
+          "frame": 18430.2,
+          "voice": 18463.5,
+          "last": 22463.4,
+          "end": 22864.1,
+          "frames": 102,
+          "prefix": 7,
+          "source_head": 40,
+          "source_tail": 180,
+          "source_gap": 410,
+          "audio_match": 0.982,
+          "aligned_minus_expected": 12,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 433.3,
+          "wall_excess": 219.6,
+          "waits_after_start": [
+            22661.2
+          ]
+        },
+        {
+          "seq": 9,
+          "text": "它们穿过花丛，来到一座会唱歌的小桥。",
+          "recognized": "他们穿过花丛来到一座会唱歌的小桥",
+          "render": 4583,
+          "render_and_publish": 4872,
+          "request_to_publish": 22627,
+          "received": 22643,
+          "transfers": [
+            {
+              "start": 17773,
+              "headers": 22678,
+              "finish": 24098,
+              "bytes": 338241
+            }
+          ],
+          "play": 22864.2,
+          "frame": 22880,
+          "voice": 23013.4,
+          "last": 27596.5,
+          "end": 27848.3,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 120,
+          "source_tail": 238,
+          "source_gap": 300,
+          "audio_match": 0.997,
+          "aligned_minus_expected": 48,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 550.0,
+          "wall_excess": 39.6,
+          "waits_after_start": []
+        },
+        {
+          "seq": 10,
+          "text": "桥下的小鱼说，前面有片彩虹色的湖。",
+          "recognized": "桥下的小鱼说前面有片彩虹色的湖",
+          "render": 4123,
+          "render_and_publish": 4395,
+          "request_to_publish": 27023,
+          "received": 27046.3,
+          "transfers": [
+            {
+              "start": 22645,
+              "headers": 27046,
+              "finish": 28284,
+              "bytes": 303315
+            }
+          ],
+          "play": 27848.4,
+          "frame": 27863.1,
+          "voice": 27963.1,
+          "last": 31763,
+          "end": 32096.6,
+          "frames": 102,
+          "prefix": 7,
+          "source_head": 110,
+          "source_tail": 330,
+          "source_gap": 348,
+          "audio_match": 0.979,
+          "aligned_minus_expected": 18,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 366.6,
+          "wall_excess": 5.7,
+          "waits_after_start": []
+        },
+        {
+          "seq": 11,
+          "text": "小星星和蝴蝶一起，把迷路的小鱼送回家。",
+          "recognized": "小星星和蝴蝶一起把迷路的小鱼送回家",
+          "render": 4545,
+          "render_and_publish": 4826,
+          "request_to_publish": 31853,
+          "received": 31869.5,
+          "transfers": [
+            {
+              "start": 27047,
+              "headers": 31900,
+              "finish": 33307,
+              "bytes": 341288
+            }
+          ],
+          "play": 32096.6,
+          "frame": 32112.9,
+          "voice": 32246.3,
+          "last": 36496.2,
+          "end": 37246.5,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 120,
+          "source_tail": 578,
+          "source_gap": 450,
+          "audio_match": 0.99,
+          "aligned_minus_expected": 24,
+          "steps": 3,
+          "handoff": 0.0,
+          "gap": 483.3,
+          "wall_excess": 197.1,
+          "waits_after_start": [
+            37070
+          ]
+        },
+        {
+          "seq": 12,
+          "text": "太阳落山时，它们都平安回到了自己的家。",
+          "recognized": "太阳落山时他们都平安回到了自己的家",
+          "render": 4902,
+          "render_and_publish": 5187,
+          "request_to_publish": 37043,
+          "received": 37068.8,
+          "transfers": [
+            {
+              "start": 31871,
+              "headers": 37068,
+              "finish": 38469,
+              "bytes": 339196
+            }
+          ],
+          "play": 37246.6,
+          "frame": 37262.7,
+          "voice": 37579.4,
+          "last": 42095.9,
+          "end": 42313.5,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 190,
+          "source_tail": 228,
+          "source_gap": 768,
+          "audio_match": 0.989,
+          "aligned_minus_expected": 155,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 1083.2,
+          "wall_excess": 131.8,
+          "waits_after_start": []
+        },
+        {
+          "seq": 13,
+          "text": "小星星笑着说，原来帮助别人这么快乐呀。",
+          "recognized": "小星星笑着说原来帮助别人这么快乐呀",
+          "render": 4526,
+          "render_and_publish": 4769,
+          "request_to_publish": 41815,
+          "received": 41832.5,
+          "transfers": [
+            {
+              "start": 37069,
+              "headers": 41843,
+              "finish": 43229,
+              "bytes": 338767
+            }
+          ],
+          "play": 42313.5,
+          "frame": 42329.3,
+          "voice": 42462.6,
+          "last": 46645.7,
+          "end": 47314.3,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 120,
+          "source_tail": 628,
+          "source_gap": 348,
+          "audio_match": 0.979,
+          "aligned_minus_expected": 29,
+          "steps": 3,
+          "handoff": 0.0,
+          "gap": 366.7,
+          "wall_excess": 46.5,
+          "waits_after_start": []
+        }
+      ]
+    }
+  ],
+  "fallback_s": 0,
+  "max_static_s": 0.367,
+  "dropped": 10,
+  "issues": []
+}

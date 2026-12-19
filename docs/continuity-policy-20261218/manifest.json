@@ -1,0 +1,28 @@
+{
+  "before": {
+    "app/director.py": "21f8e4d43317733d3f0476a95dcd9bd41c4b2a12dc4ed96f3818965a6e6c623d",
+    "app/conversation.py": "18d3e98fa918baee7de9ec891b2a45946b9556c933d7884de65924a487f74a28",
+    "app/dialogue.py": "1ed6c00e2a3450a1ea35cee39d58fb322f7b82704ef701f77e2b7b79503a0fd5",
+    "app/playout.py": "7d1ad851158f427daedd6919f8b3a3b21ca5aa6cccdf3fd0c4e7c8ab014a3f4d",
+    "app/idle.py": "f153aad1e7f864d48b0da4341f310c1aedb528f13caa1a77a95216976482fa8f",
+    "app/native_worker.py": "dc72197e834d3ca018b104e5ef2951d6c8dc6d08f24adcbef0c0f1bb77767750",
+    "app/server.py": "6d3f46838b5ba0a469a98804bb08d00a336ed736b57a32ee93e663f854e8aa0f",
+    "static/app.js": "0600d340101a75ffba3e8fdaf4b811cb44467a43926566186a2f623628775dd5",
+    "static/index.html": "fd6c9b098772a883c58a951d14fd8cc72c6794ce913d9e665ab7447ee30e2a5b",
+    "static/player.js": "06275843310140fe1af8ee948fdfdc18450260601a1872108001992668c3fa8d",
+    "static/v2.html": "d2f9a76667df8ffd11325213e8c11757dea11d76e6130bdc153330220fb0b32a"
+  },
+  "after": {
+    "app/director.py": "e752094852af92b7c902c590233201133687c87e38b21f1ff6aeaa5a0bba2549",
+    "app/conversation.py": "66710f3e0793e322af95237899294b0b7efa1ec6c0338e01084037f5849e1915",
+    "app/dialogue.py": "1ca2a001933d94de83aaf6884fdef585983db237231d02f0a3af4419075ee48c",
+    "app/playout.py": "bc0bf90e4ccc0f6cabd7d4845ad96af5034d3e915b5d42519e1c086e5313f5ae",
+    "app/idle.py": "9d489d2a73c63ff0b97f66c764eed9b2d833137f9784a3f861f0a40678240277",
+    "app/native_worker.py": "cfc1e1f5d86a1c0c3b9aa1d8197eaa355a2a9279020778740bb9c735b0972372",
+    "app/server.py": "83fee31c5a67095f842120cbd2dc349992d051e480560c07ba46bdbbc8d652e6",
+    "static/app.js": "19e6479649e1b0d87494606454e6ec20560c833f6c1bb699654f1da4151bb3c3",
+    "static/index.html": "e6dde29a344a1146ba3926c9ec4484799bfcff3d5402834ec620fb33e7078295",
+    "static/player.js": "c6a88888b8f601e78aa2ba28244599193bc7fc0bdc7ae9a4b133de6b020be42d",
+    "static/v2.html": "ed705f11fb046fdd2095bf5c442a3c9d795371bf7513bee878b334f26fba4218"
+  }
+}

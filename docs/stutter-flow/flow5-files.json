@@ -1,0 +1,65 @@
+{
+  "patch": "aa69dabd2c42e452c32eb3971e59e26018f83f4f1850c0551e087b708b751df3",
+  "files": [
+    {
+      "name": "app/conversation.py",
+      "original": "d90847815db6c4a7409a5ddf74ea251106bf7cf5ee8f80b99bfdd5d69d4a76fd",
+      "candidate": "502ef6df77e5a0b9f90b2a8de2d79ecbfda7dfba7a35cf5d8ad3b3b6b9cb59ff"
+    },
+    {
+      "name": "app/handoff.py",
+      "original": "4d58f855224743481c39315d691665fe984a4e52da3c5a5170bf06981fdeffe9",
+      "candidate": "013704b370b7ef01463d2fa7810cbb39c53a6337b367c6f937e66066800f8789"
+    },
+    {
+      "name": "app/idle.py",
+      "original": "82758d49982fe41c8a669bfd3cb05e5244605506e773b494f364d6746abbeb58",
+      "candidate": "b9bb49d8ca66613b755ad7ec22b0574f2cddefe9d7fe0f292e45639383ae7c75"
+    },
+    {
+      "name": "app/media.py",
+      "original": "aa9b71cdcf652fedd684284efb9f0884b2c2ba85514d654228655ceb6b0aba50",
+      "candidate": "62e11d1c2369a18a93e93493afff56b7387a138c6c366fa458640ca67cb1db8c"
+    },
+    {
+      "name": "app/native_asr.py",
+      "original": "82c94fc214d0bd5021d40f987df1796c53e031af4e92041da55ba33ccfb911c9",
+      "candidate": "a0d64ad992b79d8239a5efd002836a4fc56ebf56e6a15bffd475a58b77746879"
+    },
+    {
+      "name": "app/native_worker.py",
+      "original": "eefb694154a5d25ce0797a80e6aa4af5fce29bc46e944e914128d30ad7adba36",
+      "candidate": "77e67fcadab15948a10ccc28de797f55cbfdefa555b68b589d8a6ddf986e6f02"
+    },
+    {
+      "name": "app/playout.py",
+      "original": null,
+      "candidate": "55fb318972957d1802c3f8907b2b4a858524b0f51fe49668d80661ddd02b3000"
+    },
+    {
+      "name": "app/server.py",
+      "original": "abf4526da1989e23f2820b40cb9b1b2f71b8123db993c387698ff385ba993563",
+      "candidate": "3c44726b6972711ee5135872a87026a64e3c1b9a234472dfc2850be3a47b67e2"
+    },
+    {
+      "name": "app/voice.py",
+      "original": "ac8028171ce105a2a74b68289b190510148c80665f802153578e8147e15c9382",
+      "candidate": "820bf91e184c86b5c34762d1df651efdf1c8919daaf91488ea3bf79d463283ca"
+    },
+    {
+      "name": "static/app.js",
+      "original": "0bc145bd51999f41667c919ee9a1012a03b272e380917b24f52618d8f2571329",
+      "candidate": "43ffe17576e97a5b7295281110e9ae11e0a032aa96007c589f365e28f0ea6c89"
+    },
+    {
+      "name": "static/index.html",
+      "original": "edbf07f36d628fa2f77d35e83f8d790fceda1755f6fc070dbc72fce9689645de",
+      "candidate": "ac741ad0a6a856902b7103b09dfbfde968fa06d50bb3e32461046bdc7cc84645"
+    },
+    {
+      "name": "static/player.js",
+      "original": "615870e805b11a3c8ef7ed64f2377bb678b57b0cb7439cf92a483a60e8be6e39",
+      "candidate": "be6373c5c12abce4f7e08b79f5c72063a8910ee33f11da885beb64729ede8feb"
+    }
+  ]
+}

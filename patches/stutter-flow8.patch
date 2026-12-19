@@ -1,0 +1,775 @@
+diff --git a/releases/latent-20261214-live/app/conversation.py b/releases/latent-20261214-live/app/conversation.py
+index 60d0011..ec2216e 100644
+--- a/releases/latent-20261214-live/app/conversation.py
++++ b/releases/latent-20261214-live/app/conversation.py
+@@ -61,7 +61,7 @@ def decode(raw, before, *, greeting=False):
+     return parts
+ 
+ 
+-async def _call_once(messages,url,trace,model=None,key=None,*,schema=SCHEMA):
++async def _call_once(messages,url,trace,model=None,key=None,*,schema=SCHEMA,quick_connect=False):
+     attempt=0
+     url,default_model=providers.configuration(url);model=model or default_model;start=time.perf_counter();first_byte=None;first_token=None
+     usage=None;engine=None;raw='';finish_reason=None;response_mode=None
+@@ -78,15 +78,28 @@ async def _call_once(messages,url,trace,model=None,key=None,*,schema=SCHEMA):
+     if key:headers['Authorization']='Bearer '+key
+     try:
+         async with asyncio.timeout(35):
+-            async with providers.client(url).stream('POST',url+'/chat/completions',json=body,headers=headers) as response:
++            # Bound only connection setup on the first try when the configured
++            # fallback uses the same provider. Keep the existing stream deadline.
++            timeout=httpx.Timeout(35,connect=1.2) if quick_connect else 35
++            async with providers.client(url).stream('POST',url+'/chat/completions',json=body,headers=headers,timeout=timeout) as response:
+                 response.raise_for_status()
+                 response_mode='sse' if 'text/event-stream' in response.headers.get('content-type','') else 'buffered_json'
+                 if response_mode=='sse':
+-                    async for line in response.aiter_lines():
++                    lines=response.aiter_lines()
++                    async for line in lines:
+                         if first_byte is None:first_byte=time.perf_counter()-start
+                         if not line.startswith('data:'):continue
+                         value=line[5:].strip()
+-                        if value=='[DONE]':break
++                        if value=='[DONE]':
++                            # Consume the HTTP trailer to release this socket back to
++                            # the pool. Leaving a stream open forces a new TLS handshake
++                            # for every turn. Never retry an already completed reply.
++                            if urlsplit(url).hostname=='api.deepseek.com':
++                                try:
++                                    async with asyncio.timeout(.08):
++                                        async for _ in lines:pass
++                                except (TimeoutError,httpx.HTTPError):pass
++                            break
+                         if not value:continue
+                         item=json.loads(value);usage=item.get('usage') or usage;engine=item.get('timings') or engine
+                         if item.get('error'):raise RuntimeError('model stream returned an error')
+@@ -113,7 +126,8 @@ async def call(messages,url,trace):
+     """Local provider first; fall back to the cloud contract if it stalls or errors."""
+     key=os.getenv('H3_LLM_KEY')
+     try:
+-        return await _call_once(messages,url,trace,os.getenv('H3_LLM_MODEL','local'),key)
++        same=providers.fallback()==providers.configuration(url)
++        return await _call_once(messages,url,trace,os.getenv('H3_LLM_MODEL','local'),key,quick_connect=same)
+     except Exception as exc:
+         target=providers.fallback()
+         if not target:raise
+diff --git a/releases/latent-20261214-live/app/handoff.py b/releases/latent-20261214-live/app/handoff.py
+index 0ec461e..1c48c4b 100644
+--- a/releases/latent-20261214-live/app/handoff.py
++++ b/releases/latent-20261214-live/app/handoff.py
+@@ -18,6 +18,12 @@ WINDOWS = {100: (124, 100), 124: (141, 119)}
+ # Silent idle only. 119/24 s rounds to 79 frames at 16 fps. H3 adds
+ # 17 frames per five positions, so 22 + ceil(79/17)*17 = 107.
+ IDLE_WINDOW = (107, 79, 16)
++# Continuous sessions use every new frame, including the six previously
++# removed during silent retiming. The 22-frame frozen prefix is still excluded.
++CONTINUOUS_WINDOW = (107, 107 - OVERLAP, 16)
++# First successor has only a single speech clip of lead. Use 4 complete
++# groups of 17 fresh pictures instead of 5. No temporal subsampling.
++FIRST_WINDOW = (90, 90 - OVERLAP, 16)
+ 
+ 
+ def publication(payload):
+@@ -53,7 +59,7 @@ def read_tail(data, size):
+ 
+ 
+ def canvas(data, size, frames, *, speech=False):
+-    if frames not in (107, 124, 141) or (speech and frames == 107):
++    if frames not in (90, 107, 124, 141) or (speech and frames < 124):
+         raise ValueError('unsupported handoff window')
+     tail = read_tail(data, size)
+     positions = PREFIX_STEPS + (frames - OVERLAP) // 17 * 5
+@@ -124,7 +130,7 @@ def prepare(wire):
+     idle = '_publish_fps' in wire
+     if idle:
+         spec = wire['frames'], wire.pop('_publish_frames'), wire.pop('_publish_fps')
+-        if kind != 'latent' or wire['audio'] != 'none' or spec != IDLE_WINDOW:
++        if kind != 'latent' or wire['audio'] != 'none' or spec not in (IDLE_WINDOW, CONTINUOUS_WINDOW, FIRST_WINDOW) or (not path and spec != IDLE_WINDOW):
+             raise ValueError('invalid silent idle window')
+     if not path:
+         return
+diff --git a/releases/latent-20261214-live/app/idle.py b/releases/latent-20261214-live/app/idle.py
+index db07834..39847b8 100644
+--- a/releases/latent-20261214-live/app/idle.py
++++ b/releases/latent-20261214-live/app/idle.py
+@@ -17,6 +17,16 @@ epoch=0
+ active=False
+ api_idle_runner=None
+ 
++def after_speech(s, event):
++ # Start as soon as the checked speech segment is published, overlapping
++ # its network transfer and first decode. Only for opted-in visible clients.
++ if not s.playout.version or not event['final_segment'] or not api_idle_runner:return
++ parent='speech:'+str(event['sequence'])
++ body=dict(version=event['shot_version'],parent=parent,beat='breathe',lead=event['duration'])
++ task=s.playout.launch(s,body,api_idle_runner)
++ s.playout.warm=(parent,body['version'],task)
++
++
+ def during_api(s):
+  """Use only an actual API-wait window; never queue behind foreground work."""
+  if api_idle_runner is None:return None
+@@ -112,8 +122,15 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
+  async def activity(sid:str,request:Request):
+   body=await request.json();s=get_session(sid,activity=request.headers.get('X-H3-Background')!='1')
+   if body.get('interrupt') and body.get('revision',s.revision)==s.revision:
+-   interrupt('browser_input');s.idle_hold_until=time.time()+15
+-  if body.get('revision',s.revision)==s.revision:
++   if request.headers.get('X-H3-Background')=='1' and s.playout.version:
++    # The client discarded this branch (hidden page, stale download,
++    # settings). It is not a new utterance and needs no 15 s input hold.
++    from .playout import Playout
++    s.playout=Playout()
++   else:
++    interrupt('browser_input');s.idle_hold_until=time.time()+15
++  if body.get('revision',s.revision)==s.revision and not s.active_render and not s.texts:
++   s.playout.confirm(body.get('anchor'),body.get('remaining'))
+    await set_anchor(s,body.get('anchor'),body.get('fallback'))
+   return {'ok':True}
+ 
+@@ -121,13 +138,24 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
+  async def next_idle(sid:str,request:Request):
+   body=await request.json()
+   s=get_session(sid,activity=request.headers.get('X-H3-Background')!='1')
+-  task=s.track(generate(s,body))
++  from . import handoff
++  record=director.load()
++  if (body.get('continuous') is True and record.get('tail') and record['version']
++      and body.get('version')==record['version'] and handoff.mode()=='latent'):
++   warm=s.playout.warm
++   if warm and warm[:2]==(body.get('parent'),record['version']):
++    s.playout.warm=None
++    task=warm[2]
++   else:
++    task=s.playout.launch(s,body,generate)
++  else:
++   task=s.track(generate(s,body))
+   try:return await task
+   except asyncio.CancelledError:
+    if s.closed:return Response(status_code=204)
+    raise
+ 
+- async def generate(s,body,api_window=False):
++ async def generate(s,body,api_window=False,flow=None):
+   global active
+   await lifecycle.ensure(s)
+   if s.closed:return Response(status_code=204)
+@@ -168,7 +196,10 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
+    if continuity!='bootstrap':plate=None
+    if kind=='latent' and not audible and payload['audio']=='none':
+     # Apply only here. A wordless director turn still uses dialogue timing.
+-    payload['frames'],payload['_publish_frames'],payload['_publish_fps']=handoff.IDLE_WINDOW
++    window=handoff.IDLE_WINDOW
++    if flow and continuity=='latent':
++     window=handoff.FIRST_WINDOW if str(source).startswith('speech:') else handoff.CONTINUOUS_WINDOW
++    payload['frames'],payload['_publish_frames'],payload['_publish_fps']=window
+   def with_prompt(item):
+    info=director.prompt_info(payload,record['fields'],item['id'],'continuation' if continuing else 'idle')
+    return dict(item,director_prompt=info)
+@@ -181,24 +212,36 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
+    png=directory/(key+'.tail.png')
+    if not png.is_file() or not png.with_suffix('.handoff').is_file() or not handoff.context_path(png,kind).is_file():hit=None
+   if hit:log('idle_cache_hit',character=cid,beat=beat,id=key);return with_prompt(hit)
++  owner=asyncio.current_task()
++  def may_finish(x):
++   return (api_window and x is s and getattr(s,'api_waiting',False)) or (
++      flow is not None and x is s and flow is s.playout and
++      (flow.finish is owner or flow.planning==s.revision or getattr(s,'api_waiting',False)))
++  def stale():
++   if flow is None:return s.revision!=revision
++   return flow is not s.playout or not flow.matches(latest_seq) or flow.preempt is owner
+   def busy():
+    # An unacknowledged published clip (including a disconnected tab's)
+    # has no GPU work left. Only pending inference takes priority here.
+    return any(not x.closed and (x.active_render or x.texts or
+      (x.pending and not continuing) or
+-     (x.reply_task and not x.reply_task.done() and not (api_window and x is s and getattr(s,'api_waiting',False))) or
++     (x.reply_task and not x.reply_task.done() and not may_finish(x)) or
+      (getattr(x,'idle_hold_until',0)>time.time() and not (x is s and api_window))) for x in sessions.values())
+   if gpu_lock.locked() or busy():return Response(status_code=204)
+   async with httpx.AsyncClient(trust_env=False,timeout=2) as client:
+    health=(await client.get(tela+'/health')).json()
+   if health.get('jobs_in_progress') or health.get('jobs_queued') or not health.get('ready'):return Response(status_code=204)
++  def cancelled():return director.load()["version"]!=latest_seq or ticket!=epoch or s.closed or stale() or busy() or (api_window and not getattr(s,'api_waiting',False))
+   try:
+-   usage=int((await media.command(['nvidia-smi','--query-gpu=utilization.gpu','--format=csv,noheader,nounits','-i','0'])).decode().strip())
++   for attempt in range(5 if flow else 1):
++    if cancelled() or gpu_lock.locked():return Response(status_code=204)
++    usage=int((await media.command(['nvidia-smi','--query-gpu=utilization.gpu','--format=csv,noheader,nounits','-i','0'])).decode().strip())
++    if usage<=10:break
++    if flow:await asyncio.sleep(.045)
+    if usage>10:log('idle_deferred_gpu_busy',utilization=usage);return Response(status_code=204)
+   except Exception:log('idle_deferred_gpu_unmeasured');return Response(status_code=204)
+   start=time.perf_counter()
+   epoch_start=time.time()
+-  def cancelled():return director.load()["version"]!=latest_seq or ticket!=epoch or s.closed or s.revision!=revision or busy() or (api_window and not getattr(s,'api_waiting',False))
+   if gpu_lock.locked() or cancelled():return Response(status_code=204)
+   try:
+    async with gpu_lock:
+diff --git a/releases/latent-20261214-live/app/media.py b/releases/latent-20261214-live/app/media.py
+index a68e30c..613c21f 100644
+--- a/releases/latent-20261214-live/app/media.py
++++ b/releases/latent-20261214-live/app/media.py
+@@ -360,8 +360,9 @@ def _publish_video(src,dst,target=None,plate=None,skip=0,fps=FPS):
+         cap=cv2.VideoCapture(str(src))
+         n=int(cap.get(cv2.CAP_PROP_FRAME_COUNT));cap.release()
+         if fps!=FPS:
+-            from .handoff import IDLE_WINDOW, OVERLAP
+-            if (n,target,fps)!=IDLE_WINDOW or skip not in (0,OVERLAP):
++            from .handoff import IDLE_WINDOW, CONTINUOUS_WINDOW, FIRST_WINDOW, OVERLAP
++            allowed=(IDLE_WINDOW,CONTINUOUS_WINDOW,FIRST_WINDOW) if skip else (IDLE_WINDOW,)
++            if (n,target,fps) not in allowed or skip not in (0,OVERLAP):
+                 raise ValueError('unexpected silent idle geometry')
+         elif skip:
+             from .handoff import OVERLAP, WINDOWS
+diff --git a/releases/latent-20261214-live/app/native_asr.py b/releases/latent-20261214-live/app/native_asr.py
+index cbb014d..1788edf 100644
+--- a/releases/latent-20261214-live/app/native_asr.py
++++ b/releases/latent-20261214-live/app/native_asr.py
+@@ -29,11 +29,24 @@ def _recognize(samples):
+     _recognizer.decode_stream(stream)
+     return stream.result.text
+ 
++def _decode_mono(path):
++    # The same libav AAC decode and resample as the ffmpeg command below.
++    import av
++    with av.open(str(path)) as movie:
++        resampler=av.AudioResampler(format='flt',layout='mono',rate=16000)
++        frames=[a.to_ndarray().ravel() for frame in movie.decode(audio=0)
++                for a in resampler.resample(frame)]
++        frames.extend(a.to_ndarray().ravel() for a in resampler.resample(None))
++        return np.concatenate(frames)
++
+ async def read_audio(path):
+     start=time.perf_counter()
+-    raw=await media.command(['ffmpeg','-v','error','-i',str(path),'-vn','-ac','1','-ar','16000','-f','f32le','pipe:1'])
++    try:
++        samples=await asyncio.to_thread(_decode_mono,path)
++    except (ImportError,OSError,ValueError,IndexError):
++        raw=await media.command(['ffmpeg','-v','error','-i',str(path),'-vn','-ac','1','-ar','16000','-f','f32le','pipe:1'])
++        samples=np.frombuffer(raw,np.float32)
+     extracted=time.perf_counter()
+-    samples=np.frombuffer(raw,np.float32)
+     block=160
+     energy=np.sqrt(np.mean(samples[:len(samples)//block*block].reshape(-1,block)**2,axis=1))
+     active=np.flatnonzero(energy>max(.008,float(energy.max(initial=0))*.05))
+diff --git a/releases/latent-20261214-live/app/native_worker.py b/releases/latent-20261214-live/app/native_worker.py
+index 3920271..d6cbc14 100644
+--- a/releases/latent-20261214-live/app/native_worker.py
++++ b/releases/latent-20261214-live/app/native_worker.py
+@@ -94,7 +94,7 @@ async def worker(s):
+                         reference=None
+                     subject='person' if 'identity' in shot['fields'] else c.get('h3_subject','person')
+                     payload=latent.request(texts,reference,subject=subject,
+-                        seed=s.seed if s.seed is not None else 20261212+seq,
++                        seed=s.seed if s.seed is not None else int.from_bytes(os.urandom(4),'big') % 2147483647,
+                         size=f'{WIDTH}x{HEIGHT}',directions=[shot],character=c)
+                     dbg=getattr(s,'debug',{}) or {}
+                     for _k,_v in dbg.items():
+@@ -209,3 +209,5 @@ async def worker(s):
+                 for seq in list(s.pipeline_outstanding):
+                     if seq not in s.pending:s.pipeline_outstanding.discard(seq)
+             s.pipeline_signal.set();s.active_render=False
++            if published and not s.closed and s.revision==revision and event['final_segment']:
++                idle.after_speech(s,event)
+diff --git a/releases/latent-20261214-live/app/playout.py b/releases/latent-20261214-live/app/playout.py
+new file mode 100644
+index 0000000..5b8f9a5
+--- /dev/null
++++ b/releases/latent-20261214-live/app/playout.py
+@@ -0,0 +1,90 @@
++"""Per-session deadline and parent tracking for silent, versioned H3 playback."""
++import asyncio
++import time
++from collections import deque
++
++
++class Playout:
++    def __init__(self):
++        self.version = self.planning = None
++        self.pending = self.finish = self.preempt = None
++        self.ready = deque(maxlen=3)
++        self.warm = None
++        self.parent = self.deadline = None
++
++    def matches(self, version):
++        return bool(version and self.version == version)
++
++    def on_input(self, revision):
++        self.planning = revision
++        # DELETE is asynchronous on Tela. When enough footage already exists,
++        # overlap the remaining kernel time with remote direction parsing.
++        if self.pending and not self.pending.done() and self.ready:
++            if self.ready[-1][1] - time.monotonic() > 7.0:
++                self.preempt = self.pending
++
++    def confirm(self, token, remaining):
++        # Position comes from the playing element on the client. An old
++        # notification cannot resurrect a discarded branch.
++        if not token or not isinstance(remaining, (int, float)) or not 0 <= remaining <= 6:
++            return
++        for item, end in self.ready:
++            if item == token:
++                delta = time.monotonic() + remaining - end
++                self.ready = deque(((key, t + delta) for key, t in self.ready if t >= end), maxlen=3)
++                if self.parent and any(key == self.parent for key, _ in self.ready):
++                    self.deadline += delta
++                return
++
++    def launch(self, s, body, generate):
++        # lead runs to the end of the *parent*, not the requested clip.
++        version = body['version']
++        if not self.matches(version):
++            self.version = version
++            self.ready.clear()
++        lead = body.get('lead', 0)
++        if not isinstance(lead, (int, float)) or not 0 <= lead <= 12:
++            lead = 0
++        self.parent = body.get('parent')
++        self.deadline = time.monotonic() + lead
++
++        async def run():
++            result = await generate(s, body, flow=self)
++            if (self is s.playout and not s.closed and self.pending is asyncio.current_task()
++                    and isinstance(result, dict) and result.get('audible') is False
++                    and result.get('parent') == self.parent and result.get('version') == self.version
++                    and result.get('session') == s.id):
++                end = max(time.monotonic(), self.deadline) + result['duration']
++                self.ready.append((result['id'], end))
++            return result
++
++        self.pending = s.track(run())
++        return self.pending
++
++    async def reserve(self, s, result):
++        """Only finish a needed silent clip. Never wait for a speculative grandchild."""
++        if not self.matches(result['record']['version']):
++            return
++        shot = result['parts'][0]['shot']
++        directed = shot['action'] or shot['camera'] or shot['changed'] or shot['action_mode'] != 'keep'
++        budget = 5.68 if directed or not result['parts'][0]['text'] else 4.55
++        start = time.monotonic()
++        lead = (self.ready[-1][1] if self.ready else self.deadline or start) - start
++        task = self.pending
++        if task and task is not self.preempt and not task.done() and 0 < lead < budget:
++            self.finish = task
++            try:
++                await asyncio.wait([task], timeout=min(3.85, lead + .10))
++            finally:
++                self.finish = None
++        if s.closed or self is not s.playout:
++            return
++        now = time.monotonic()
++        anchor = None
++        for token, end in self.ready:
++            anchor = token
++            if end >= now + budget:
++                break
++        s.emit('playout', lead_s=round(lead, 3), wait_s=round(now-start, 3),
++               budget_s=budget, anchor=anchor)
++        return anchor
+diff --git a/releases/latent-20261214-live/app/server.py b/releases/latent-20261214-live/app/server.py
+index ffb37c0..5d3d863 100644
+--- a/releases/latent-20261214-live/app/server.py
++++ b/releases/latent-20261214-live/app/server.py
+@@ -10,6 +10,7 @@ from . import media,idle,latent,engine,handoff,lifecycle
+ from .profiling import Trace
+ from .gpu_guard import guard
+ from . import director
++from .playout import Playout
+ from .native_worker import worker
+ from .utterance import bounded_text,sentences
+ from pathlib import Path
+@@ -115,6 +116,7 @@ class Session:
+         self.history = []
+         self.history_version = None
+         self.idle_anchor = None
++        self.playout = Playout()
+         self.tail = None
+         self.tail_cid = None
+         self.task = None
+@@ -157,7 +159,9 @@ class Session:
+         timeline.append(self.directory/'events.jsonl',event)
+         self.signal.set()
+ 
+-    def new_revision(self, cid, prompt):
++    def new_revision(self, cid, prompt, *, keep_playout=False):
++        if not keep_playout or cid != self.cid:
++            self.playout = Playout()
+         before = {'character':self.cid,'prompt':self.prompt}
+         self.revision += 1
+         self.trace = Trace(session=self.id,revision=self.revision)
+@@ -242,8 +246,16 @@ async def _reply(s, message, verbatim=False):
+         result=await prepare(s,message,LLM,trace,verbatim)
+         if s.revision!=revision:
+             s.emit('direction_discarded',reason='superseded_revision',discarded_revision=revision);return
++        s.playout.planning=None
++        shot=result['parts'][0]['shot']
++        intent=('camera' if shot['camera'] else 'scene' if shot['changed'] else
++                'action' if shot['action'] or shot['action_mode']!='keep' else 'reply')
++        # Validated command, before the conditional wait for an idle successor.
++        s.emit('direction',intent=intent,**result['timing'])
++        anchor=await s.playout.reserve(s,result)
++        if anchor:await idle.set_anchor(s,anchor,None)
++        if s.closed or s.revision!=revision:return
+         s.directed_parts=result['parts'];s.shot_record=result['record']
+-        s.emit('direction',**result['timing'])
+         s.texts.append((revision,result['text']))
+     except asyncio.CancelledError:raise
+     except Exception as e:
+@@ -258,6 +270,7 @@ async def current_shot():
+     state=director.load()
+     return dict(preset=state['preset'],version=state['version'],fields=state['fields'],
+                 shot_version=state['version'] if state['tail'] else None,
++                continuous_idle=handoff.mode()=='latent',
+                 preview='/media/'+state['tail'] if director.tail(state) else None)
+ 
+ @app.get('/api/characters')
+@@ -273,6 +286,12 @@ async def health():
+             native, published, fps = handoff.IDLE_WINDOW
+             result['silent_idle'] = dict(render_frames=native, publish_frames=published, fps=fps,
+                                          duration=published/fps)
++            native, published, fps = handoff.CONTINUOUS_WINDOW
++            result['continuous_idle'] = dict(render_frames=native, publish_frames=published, fps=fps,
++                                             duration=published/fps)
++            native, published, fps = handoff.FIRST_WINDOW
++            result['after_speech_idle'] = dict(render_frames=native, publish_frames=published, fps=fps,
++                                               duration=published/fps)
+             result['latent_handoff'] = dict(prefix_steps=handoff.PREFIX_STEPS, skip_frames=handoff.OVERLAP,
+                 render_frames=handoff.WINDOWS[124][0], publish_frames=handoff.WINDOWS[124][1],
+                 head_render_frames=handoff.WINDOWS[FRAMES][0], head_publish_frames=handoff.WINDOWS[FRAMES][1])
+@@ -380,8 +399,11 @@ async def debug_settings(sid:str,body:dict,request:Request):
+ async def message(sid:str,body:Message):
+     s=get_session(sid,activity=True)
+     if s.reply_task and not s.reply_task.done():s.reply_task.cancel()
+-    s.new_revision(director.load()['preset'] or s.cid,s.prompt)
+-    idle.interrupt('text_or_recognized_utterance')
++    record=director.load()
++    carry=s.playout.matches(record['version'])
++    s.new_revision(record['preset'] or s.cid,s.prompt,keep_playout=carry)
++    if carry:s.playout.on_input(s.revision)
++    else:idle.interrupt('text_or_recognized_utterance')
+     revision=s.revision
+     await idle.set_anchor(s,body.idle_anchor,body.idle_fallback)
+     if s.revision!=revision or s.closed:return {'revision':s.revision,'superseded':True}
+diff --git a/releases/latent-20261214-live/app/voice.py b/releases/latent-20261214-live/app/voice.py
+index bde3d01..dfc53ac 100644
+--- a/releases/latent-20261214-live/app/voice.py
++++ b/releases/latent-20261214-live/app/voice.py
+@@ -106,7 +106,8 @@ def install(app,get_session,message,Message):
+      from . import idle
+      import time
+      s.last_seen=time.monotonic()
+-     idle.interrupt('voice_onset');s.idle_hold_until=time.time()+25
++     if not getattr(getattr(s,'playout',None),'version',None):
++      idle.interrupt('voice_onset');s.idle_hold_until=time.time()+25
+      await ws.send_json({'phase':'capturing'})
+     if samples is None:continue
+     busy=True;vad.reset()
+diff --git a/releases/latent-20261214-live/static/app.js b/releases/latent-20261214-live/static/app.js
+index a822db2..f0de972 100644
+--- a/releases/latent-20261214-live/static/app.js
++++ b/releases/latent-20261214-live/static/app.js
+@@ -1,7 +1,14 @@
+-import {CharacterPlayer} from './player.js?v=20261215-idle2';
++import {CharacterPlayer} from './player.js?v=20261215-flow8';
+ import {ConnectionState} from './connection.js?v=20261215-close1';
+ const $=id=>document.getElementById(id);
+ const idlePrefetch=new URLSearchParams(location.search).get('idlePrefetch')!=='0';
++// Keep only verified silent continuations of the visible shot during input.
++let continuousIdle=false,rendering=false;
++function rolling(){
++ const m=player.current?.item;
++ return !!(continuousIdle&&m?.shot_version&&
++  (m.kind==='h3idle'&&m.audible===false||m.kind==='tail-breathe'||m.final_segment));
++}
+ const phases={listening:'对方正在听',capturing:'对方正在听',transcribing:'正在识别…',thinking:'对方正在想',buffering:'正在准备回应…',speaking:'对方正在说',error:'本轮未完成，可以继续说话'};
+ let sid=sessionStorage.getItem('h3-session'),events,ws,mic,ctx,node,source,muted=false,locked=false,revision=0,characters=[],recording=false,active=false,capturing=false;
+ let ended=false,callEpoch=0;
+@@ -13,7 +20,7 @@ const mediaTelemetry=[];let telemetryBusy=false;
+ const rejectedRevisions=new Set();
+ function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','media','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
+ // Diagnostic delivery cannot change the call's connection state or block media.
+-setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261215-idle2',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
++setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261215-flow8',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
+ const noticeBar=document.createElement('aside');noticeBar.id='connectionNotice';noticeBar.append($('error'));document.querySelector('main').prepend(noticeBar);$('error').setAttribute('role','status');
+ function chineseError(e){
+  const m=e?.message||String(e);
+@@ -71,7 +78,7 @@ const connection=new ConnectionState({recover:recoverConnection,mark,changed:(s,
+  else if(serviceDown)$('error').textContent='连接暂时中断，正在自动恢复；文字已保留。';
+  syncBlocked();
+ }});
+-window.h3={idlePrefetch,build:'20261215-idle2',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
++window.h3={idlePrefetch,build:'20261215-flow8',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
+ mark('app_build',{build:window.h3.build,direct_audio:player.directAudio});
+ // All server revisions pass through this one monotonic update. Local text
+ // history is not a session revision; a restored player must adopt the snapshot.
+@@ -79,9 +86,13 @@ function adoptRevision(next,source,{reset=false}={}){
+  if(!Number.isInteger(next)||next<0){mark('event_dropped',{reason:'invalid_revision',source,next});return false}
+  if(!reset&&next<revision){mark('event_dropped',{reason:'stale_acknowledgement',source,event_revision:next,app_revision:revision});return false}
+  const changed=revision!==next||player.revision!==next||reset;
+- if(changed)cancelIdle('revision');
++ // A voice acknowledgement can win the race with SSE and clears the
++ // transcribing timer first. It still belongs to the same visible shot.
++ const carry=changed&&!reset&&rolling()&&(!!waiting||source==='voice_ack'||capturing);
++ if(carry){for(const t of idlePool)t.rev=next}
++ else if(changed)cancelIdle('revision');
+  if(changed)mark('revision_sync',{source,previous:revision,player_previous:player.revision,next,reset});
+- revision=next;player.beginRevision(next,{reset});
++ revision=next;player.beginRevision(next,{reset,carry});
+  if(waiting)waiting.revision=next;
+  if(changed)saveText();return true;
+ }
+@@ -134,9 +145,10 @@ function saveSettings(){
+ }
+ function showTurn(text){if($('transcript').textContent&&$('transcript').textContent!=='—'){$('conversationPrevious').hidden=false;const ds=$('conversationPrevious').querySelectorAll('dd');ds[0].textContent=$('transcript').textContent;ds[1].textContent=$('reply').textContent;}
+  $('conversationCurrent').hidden=false;$('conversationEmpty').hidden=true;$('transcript').textContent=text;$('reply').textContent='';saveText();}
+-function clearWait(){clearTimeout(timer12);clearTimeout(timerDeadline);waiting=null}
++const delayNotice='这一段还没准备好，可以直接说下一句。';
++function clearWait(){rendering=false;if($('error').textContent===delayNotice)$('error').textContent='';clearTimeout(timer12);clearTimeout(timerDeadline);waiting=null}
+ function startWait(){clearWait();const token=++turnToken;waiting={token,revision,started:performance.now()};mark('wait_started',{token,revision});
+- timer12=setTimeout(()=>{if(waiting?.token!==token)return;lock(false);player.thinking=true;phase('thinking');mark('wait_released_12s',{revision});report(Error('这一段还没准备好，可以直接说下一句。'))},12000);
++ timer12=setTimeout(()=>{if(waiting?.token!==token)return;lock(false);player.thinking=true;phase('thinking');mark('wait_released_12s',{revision});report(Error(delayNotice))},12000);
+  timerDeadline=setTimeout(async()=>{if(waiting?.token!==token)return;const old=waiting.revision;rejectedRevisions.add(old);clearWait();lock(false);mark('segment_timeout_160s',{revision:old});report(Error('这一段等待超时，可以直接说下一句。'));
+   try{const r=await api(`/api/sessions/${sid}/cancel`,{revision:old});if(revision===old){adoptRevision(r.revision,'http_ack')}}catch(e){report(e)}
+  },160000);
+@@ -148,8 +160,19 @@ function handleEvent(e,session){
+  if(['settings','segment','generating','reply_delta'].includes(d.event))mark('event_received',{event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});
+  if(d.revision<revision||rejectedRevisions.has(d.revision)){mark('event_dropped',{reason:rejectedRevisions.has(d.revision)?'rejected_revision':'stale_revision',event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});return;}
+  if(Number.isInteger(d.revision))adoptRevision(d.revision,'sse:'+d.event);
+- if(d.event==='segment'||d.event==='generating')cancelIdle('foreground');
+- if(d.event==='segment'){clearWait();mark('segment_received',{sequence:d.sequence,role:d.role,frames:d.frames});player.enqueue(d).catch(report)}
++ if(d.event==='direction'&&waiting&&locked&&d.revision===revision){
++  const status={camera:'正在调整镜头',scene:'正在准备画面',action:'正在准备动作',reply:'正在准备回答'}[d.intent];
++  if(status){
++   $('phase').textContent=status;
++   mark('direction_feedback',{revision,intent:d.intent});
++  }
++ }
++ if(d.event==='generating'){
++  rendering=true;
++  if(!rolling()||d.role!=='head')cancelIdle('foreground');
++ }
++ if(d.event==='segment')cancelIdle('foreground');
++ if(d.event==='segment'){d.continuousHead=continuousIdle&&d.final_segment&&!!d.shot_version;clearWait();mark('segment_received',{sequence:d.sequence,role:d.role,frames:d.frames});player.enqueue(d).catch(report)}
+  if(d.event==='generating'&&(!player.directAudio||d.role==='head'&&player.state!=='speech'&&!player.current?.item.audible&&!player.buffering)){
+   const item={...d,url:`/api/sessions/${sid}/segments/${d.sequence}.mp4?revision=${d.revision}`,duration:124/24};
+   mark('media_prefetch',{sequence:d.sequence});player.preload(item).catch(e=>{mark('player_error',{sequence:d.sequence,message:e.message,stage:'prefetch'});report(e)});
+@@ -204,7 +227,17 @@ function voiceMessage(e){
+  if(d.phase==='transcribing'){player.inputAt=mark('input_submit',{source:'microphone',at_ms:lastCaptureSound??performance.now(),method:'last voiced captured block; includes VAD and ASR wait'}).at_ms;mark('vad_end_received');if(lastCaptureSound!==null)mark('speech_end',{at_ms:lastCaptureSound,method:'last captured 100ms block RMS > 0.008 before server VAD end'});lock(true);startWait()}
+  if(d.error){clearWait();report(Error(d.error));lock(false);syncBlocked(true);return}
+  if(d.phase)phase(d.phase);
+- if(d.text){clearWait();showTurn(d.text);lock(true);adoptRevision(d.revision,'voice_ack');player.thinking=true;player.acknowledge();startWait();saveText()}
++ if(d.text){
++  if(d.revision<revision)return;
++  const inProgress=d.revision===revision&&(rendering||player.buffering||
++    player.current?.item.revision===revision&&player.state==='speech'||player.queue.length);
++  showTurn(d.text);
++  if(!inProgress){
++   lock(true);adoptRevision(d.revision,'voice_ack');player.thinking=true;
++   player.acknowledge();startWait();
++  }
++  saveText();
++ }
+ }
+ async function openVoice(){
+  if(!active||ws?.readyState===WebSocket.OPEN)return;
+@@ -234,7 +267,7 @@ async function join(){
+   if(ctx.state!=='running')await ctx.resume();if(!ctx.audioWorklet||!window.AudioWorkletNode)throw Error('当前浏览器不支持语音采集模块，请使用文字对话。');await ctx.audioWorklet.addModule('/static/pcm-worklet.js?v=20261212d');source=ctx.createMediaStreamSource(mic);node=new AudioWorkletNode(ctx,'pcm');
+   node.port.onmessage=e=>{
+    if(epoch!==callEpoch)return;
+-   const d=e.data;if(d?.type==='level'){if(!micBlocked()&&d.epoch===voiceEpoch&&d.rms>.008){lastCaptureSound=performance.now();idleInput()}return}
++   const d=e.data;if(d?.type==='level'){if(!micBlocked()&&d.epoch===voiceEpoch&&d.rms>.008){lastCaptureSound=performance.now();if(!rolling())idleInput()}return}
+    if(d?.type!=='pcm')return;
+    if(ws?.readyState!==WebSocket.OPEN||micBlocked()||gateBlocked||voiceAck!==voiceEpoch||d.epoch!==voiceEpoch){voiceStats.discarded++;return}
+    const packet=new Uint8Array(d.buffer.byteLength+4);new DataView(packet.buffer).setUint32(0,voiceEpoch,true);packet.set(new Uint8Array(d.buffer),4);ws.send(packet);voiceStats.sent++;
+@@ -334,6 +367,7 @@ async function initialize(){
+   characters=await rawApi('/api/characters',undefined,'GET');const assets=await rawApi('/api/assets',undefined,'GET');
+   $('character').replaceChildren(...characters.map(c=>new Option(c.name,c.id)));
+   const director=await rawApi('/api/director',undefined,'GET');
++  continuousIdle=idlePrefetch&&director.continuous_idle===true;
+   if(director.preset&&characters.some(c=>c.id===director.preset))$('character').value=director.preset;
+   else restoreCharacter();
+   const saved=JSON.parse(sessionStorage.getItem('h3-settings')||'null');
+@@ -360,7 +394,8 @@ function notifyIdle(interrupt,anchor,background=!interrupt){
+  if(ended||!sid)return;
+  return fetch(`/api/sessions/${sid}/idle/activity`,{method:'POST',keepalive:interrupt,
+   headers:{'Content-Type':'application/json','X-H3-Background':background?'1':'0'},
+-  body:JSON.stringify({interrupt,revision,anchor:anchor||player.current?.item.id,fallback:player.current?.item.kind})}).catch(()=>{});
++  body:JSON.stringify({interrupt,revision,anchor:anchor||player.current?.item.id,fallback:player.current?.item.kind,
++   remaining:rolling()&&!player.current.breath?player.current.item.duration-player.current.entry.video.currentTime:null})}).catch(()=>{});
+ }
+ function cancelIdle(reason,yieldServer=false){
+  idleEpoch++;
+@@ -376,18 +411,20 @@ function cancelIdle(reason,yieldServer=false){
+  if(yieldServer&&pending.some(t=>t.requesting))notifyIdle(true,null,true);
+ }
+ function idleInput(force=false){
+- // Only the server notification is throttled, never the local interruption.
+- const now=performance.now();
+- const notify=force||now-idleInputAt>=300||idlePool.length>0;
+- cancelIdle('input');
+- idleSilence=now;idleEgg=false;idleRetryAt=now+300;
+- if(notify){idleInputAt=now;notifyIdle(true)}
++ // Level samples must not refresh last_seen or defer every prefetch.
++ // Confirmed VAD onset and the input field still signal real activity.
++ const now=performance.now(),keep=rolling();
++ const notify=force||now-idleInputAt>=300||(!keep&&idlePool.length>0);
++ if(!keep){cancelIdle('input');idleRetryAt=now+300}
++ idleSilence=now;idleEgg=false;
++ if(notify){idleInputAt=now;notifyIdle(!keep,null,false)}
+ }
+ function idleAllowed(){
+  const current=player.current?.item;
+  if(ended||!current||!sid||changingSettings||connection.stopped||player.disconnected||player.buffering||player.queue.length||
+-    connection.state.status!=='online'||document.hidden||navigator.onLine===false||
+-    capturing||waiting||player.listen||$('input').value.trim())return false;
++    connection.state.status!=='online'||document.hidden||navigator.onLine===false)return false;
++ if(rolling())return true;
++ if(capturing||waiting||player.listen||$('input').value.trim())return false;
+  const finalSpeech=current.shot_version&&player.state==='speech'&&current.final_segment&&current.revision===revision;
+  return finalSpeech||(!locked&&!player.thinking&&player.state!=='speech');
+ }
+@@ -431,7 +468,11 @@ async function requestIdle(parent,version,fallback){
+  idlePool.push(t);
+  mark('idle_request',{parent,version,lookahead:idlePool.length===2});
+  try{
+-  const item=await postIdle(t,{beat,parent,version,fallback});
++  const current=player.current,v=current.entry.video;
++  const remaining=current.held||current.breath?0:Math.max(0,(current.item.duration||0)-v.currentTime);
++  const lead=remaining+(t===idlePool[0]?0:idlePool[0].item.duration);
++  if(waiting&&rolling()&&lead>6.5)return dropIdle(t,'covered');
++  const item=await postIdle(t,{beat,parent,version,fallback,continuous:rolling(),lead});
+   if(!item)return dropIdle(t,'deferred');
+   if(!validTicket(t)||!validChild(t,item,parent))return dropIdle(t,'chain');
+   onIdleJSON(t,item);
+@@ -442,7 +483,7 @@ async function requestIdle(parent,version,fallback){
+  }
+ }
+ function onIdleJSON(t,item){
+- if(t.version)item.shot_version=t.version;
++ if(t.version){item.shot_version=t.version;item.continuous=rolling()}
+  t.item=item;
+  mark('idle_json',{id:item.id,parent:t.parent});
+  // An early grandchild stays JSON-only, even on an immediate cache hit.
+@@ -478,7 +519,7 @@ function prefetchIdle(){
+  if(!idleAllowed()||player.switching)return;
+  const current=player.current.item,version=current.shot_version;
+  if(!head){
+-  if(player.dynamicIdle||performance.now()<idleRetryAt)return;
++  if(rendering||player.dynamicIdle||performance.now()<idleRetryAt)return;
+   if(!version&&(current.kind==='h3idle'||performance.now()-idleSilence<10000))return;
+   return requestIdle(player.lastEndpoint,version,current.kind);
+  }
+@@ -487,7 +528,7 @@ function prefetchIdle(){
+  pumpPlayback(head);
+  // A cache hit can arrive even before the final speech frame reaches canvas.
+  if(player.state==='speech'&&!player.current.firstFrame)return;
+- if(idlePrefetch&&version&&idlePool.length===1&&performance.now()>=idleRetryAt&&
++ if(!rendering&&idlePrefetch&&version&&idlePool.length===1&&performance.now()>=idleRetryAt&&
+     head.item.parent===player.lastEndpoint&&head.item.audible===false){
+   requestIdle(head.item.id,version,head.item.kind);
+  }
+diff --git a/releases/latent-20261214-live/static/index.html b/releases/latent-20261214-live/static/index.html
+index 229299c..241bd0b 100644
+--- a/releases/latent-20261214-live/static/index.html
++++ b/releases/latent-20261214-live/static/index.html
+@@ -1,6 +1,6 @@
+ <!doctype html>
+ <html lang="zh-CN">
+-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="stylesheet" href="/static/app.css?v=20261213-vk10-03"><script src="/static/face-camera.js" defer></script><script type="module" src="/static/app.js?v=20261215-idle2"></script><script src="/static/embedded-browser.js" defer></script></head>
++<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="stylesheet" href="/static/app.css?v=20261213-vk10-03"><script src="/static/face-camera.js" defer></script><script type="module" src="/static/app.js?v=20261215-flow8"></script><script src="/static/embedded-browser.js" defer></script></head>
+ <body>
+ <main>
+   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><span id="connection" role="status">未加入</span></header>
+diff --git a/releases/latent-20261214-live/static/player.js b/releases/latent-20261214-live/static/player.js
+index a3dbd85..388b77d 100644
+--- a/releases/latent-20261214-live/static/player.js
++++ b/releases/latent-20261214-live/static/player.js
+@@ -90,7 +90,12 @@ export class CharacterPlayer {
+     // Readiness here means source assigned, NOT loadeddata. play() must be
+     // invoked even if iOS never emits loadeddata during preload.
+     entry.ready=(async()=>{
+-      if(item.kind){
++      if(item.continuous && item.kind==='h3idle' && item.audible===false){
++        // Published MP4s are faststart with Range support. Let the decoder
++        // consume the first GOP instead of blocking on a whole-file Blob.
++        video.loop=false;
++        video.src=item.url;
++      }else if(item.kind){
+         entry.download=new AbortController();
+         const r=await fetch(item.url,{signal:entry.download.signal});if(!r.ok)throw Error('待机视频读取失败');
+         const blob=await r.blob();
+@@ -178,13 +183,14 @@ export class CharacterPlayer {
+     this.loadingEntry=null;this.startingIdle=null;this.buffering=null;this.switching=false;this.failedItem=null;
+     this.state=this.current?.held?'idle':this.current?.state||'idle';this.emit('speech_gate',{blocked:false});
+   }
+-  beginRevision(revision,{reset=false}={}){
++  beginRevision(revision,{reset=false,carry=false}={}){
+     // SSE and the HTTP/voice acknowledgement may arrive in either order.
+     // Re-observing the same revision must not cancel its queued or loading video.
+     if(!reset&&revision===this.revision)return;
+     this.emit('player_revision',{previous:this.revision,next:revision,reset});
+-    if(this.buffering||this.current)this.cancelPending();
+-    this.discardIdle();this.revision=revision;this.lastSequence=0;this.queue=[];this.drained=false;this.startedReply=false;this.thinking=true;
++    if((this.buffering||this.current)&&(!carry||!this.startingIdle?.continuous))this.cancelPending();
++    if(!carry)this.discardIdle();
++    this.revision=revision;this.lastSequence=0;this.queue=[];this.drained=false;this.startedReply=false;this.thinking=true;
+   }
+   releaseCurrent(){
+     const entry=this.current?.entry;
+@@ -202,7 +208,7 @@ export class CharacterPlayer {
+     this.listen=value;
+     if(!this.switching&&(this.current?.held||this.current?.state==='idle')){
+       this.state=value?'listening':this.thinking?'thinking':'idle';
+-      if(value&&this.current.item.kind!=='listen')this.playIdle();
++      if(value&&this.current.item.kind!=='listen'&&!this.current.item.continuous)this.playIdle();
+     }
+   }
+   hold(){
+@@ -221,8 +227,11 @@ export class CharacterPlayer {
+     if(this.disconnected||this.switching||this.queue.length)return;
+     const current=this.current;
+     if(current?.state==='speech'&&!current.held)return;
++    // A voice acknowledgement can arrive with a decoded successor in hand.
++    // Leave the current silent clip on the clock until natural end or speech.
++    if(current?.item.continuous&&!current.held&&!current.breath)return;
+     let item;
+-    if(!this.thinking&&!this.listen){
++    if((!this.thinking&&!this.listen)||this.dynamicIdle?.continuous){
+       item=current?.item.afterIdle||this.dynamicIdle;
+       if(item&&(item.parent!==this.lastEndpoint||item.character!==this.character||
+           (item.shot_version&&item.shot_version!==current?.item.shot_version))){
+@@ -377,7 +386,10 @@ export class CharacterPlayer {
+         const elapsed=item.role==='head'&&this.inputAt?(performance.now()-this.inputAt)/1000:0;
+         const limit=item.final_segment&&!item.outfit_only?2.5:Math.max(0,elapsed+onset-5.95);
+         const preRoll=item.role==='continuation' ? 0.14 : 0.18;
+-        const trim=state==='speech'?Math.max(0,Math.min(onset-preRoll,limit)):0;
++        // A short head may have a long quiet lead. Seeking through it
++        // consumes the time needed by the successor on a single GPU.
++        const runway=item.continuousHead?Math.max(0,item.duration-3.80):limit;
++        const trim=state==='speech'?Math.max(0,Math.min(onset-preRoll,limit,runway)):0;
+         entry.video.currentTime=trim||item.startAt||0;
+       }
+       entry.video.muted=!(state==='speech'||state==='ack'||item.audible)||!this.unlocked;entry.video.volume=item.audible?.12:1;
+@@ -494,7 +506,10 @@ export class CharacterPlayer {
+       this.showStandby(now);
+     }
+     // Measurements use the character image only, BEFORE text/clock overlays.
+-    if(this.hasFrame&&now-this.lastSample>=25){this.measure(now,false);this.lastSample=now}
++    if(this.hasFrame&&now-this.lastSample>=25){
++      const fallback=!!(current?.held||current?.breath||this.standby);
++      if(fallback&&this.recording)this.fallbackSeconds+=(now-this.lastSample)/1000;
++      this.measure(now,fallback);this.lastSample=now}
+     if(this.hasFrame)this.ctx.drawImage(this.scene,0,0);
+     if(presented&&current.state==='speech'&&!current.firstFrame){
+       current.firstFrame=true;this.emit('first_frame',{sequence:current.item.sequence,at_ms:now,
+@@ -508,7 +523,7 @@ export class CharacterPlayer {
+       if(this.queue.length&&!this.disconnected)this.play(this.queue[0],'speech');
+     }
+     if(current&&!this.switching&&!this.disconnected&&!this.queue.length&&
+-       (current.held||((current.breath||current.entry.video.loop)&&this.dynamicIdle&&!this.thinking&&!this.listen)))this.playIdle();
++       (current.held||((current.breath||current.entry.video.loop)&&this.dynamicIdle&&(this.dynamicIdle.continuous||!this.thinking&&!this.listen))))this.playIdle();
+     if(now-this.lastHeartbeat>1000){
+       this.emit('heartbeat',{state:this.state,sequence:current?.item.sequence,character:current?.item.character,
+         buffer_s:this.queue.reduce((a,c)=>a+c.duration,0),max_static_s:this.maxStatic,

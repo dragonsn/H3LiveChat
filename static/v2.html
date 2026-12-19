@@ -1,0 +1,1866 @@
+<!doctype html>
+<html lang="en" data-speech="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-visual"><title>H3 角色通话</title><link rel="icon" href="data:,"><style>
+:root {
+  color-scheme:dark;
+  font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  background:#000;
+  color:#fff;
+  --mint:#8af2cd;
+  --muted-text:#b3bcc4;
+  --line:#ffffff1c;
+  --glass:#202427ac;
+  --stage-h:100dvh;
+  --view-h:100dvh;
+  --view-y:0px;
+  --top:max(14px,env(safe-area-inset-top));
+  --left:max(16px,env(safe-area-inset-left));
+  --right:max(16px,env(safe-area-inset-right));
+  --bottom:max(14px,env(safe-area-inset-bottom));
+}
+* {box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden],#stop:disabled,:is(#error,#recordStatus,#change-state,#sources,#searchPage,#session):empty {display:none!important}
+html,body {margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
+body {position:fixed;inset:0}
+button,input,select,textarea {font:inherit;color:inherit;min-width:0;max-width:100%}
+button,summary,select {cursor:pointer;touch-action:manipulation}
+button {border:0;border-radius:12px;background:#30353a;padding:10px 14px;min-height:42px;font-weight:600}
+button:disabled {opacity:.5;cursor:default}
+button:not(:disabled):active {filter:brightness(.8)}
+:focus-visible {outline:2px solid var(--mint);outline-offset:2px}
+.icon,.glass {display:flex;align-items:center;justify-content:center;border-radius:99px;padding:0;flex:none}
+.icon {width:44px;height:44px}
+.icon svg {width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+.glass,#chat {
+  background:var(--glass);
+  box-shadow:inset 0 0 0 1px #ffffff29,0 3px 12px #0002;
+  -webkit-backdrop-filter:blur(20px) saturate(135%);
+  backdrop-filter:blur(20px) saturate(135%);
+}
+
+/* Geometry belongs to the player. Fit the complete canvas without cropping. */
+.stage,#overlay,#connectionNotice {
+  position:fixed;top:var(--view-y);left:0;width:100%;height:var(--stage-h);
+}
+.stage {pointer-events:none;overflow:hidden}
+#scene {display:block;width:100%;height:100%;object-fit:contain;background:black}
+#overlay {height:var(--view-h);display:flex;flex-direction:column;justify-content:space-between;
+  padding:var(--top) var(--right) var(--bottom) var(--left);pointer-events:none;
+  background:linear-gradient(#0007,transparent min(22%,115px)),linear-gradient(0deg,#0008,transparent min(28%,175px))}
+.top,.bottom {display:flex;align-items:center;gap:10px;min-width:0}
+.top {justify-content:space-between}
+.top button,.controls,#chat,#cancelPreparation {pointer-events:auto}
+.identity {min-width:0;text-shadow:0 1px 6px #000,0 0 14px #0007}
+#roleName {display:block;font-size:17px;line-height:1.35;font-weight:600;letter-spacing:.01em}
+.status {display:flex;align-items:center;gap:6px;font-size:12px;margin-top:2px;color:#ffffffe6}
+.status::before {content:"";width:7px;height:7px;border-radius:50%;background:#eeb66f;flex:none}
+[data-online=true] .status::before {background:var(--mint)}
+.status span,#roleName {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#connection {flex:none;max-width:54%}
+#connection::after {content:"·";margin-left:6px}
+.bottom {flex-direction:column;gap:10px}
+#dialogue {
+  max-width:min(100%,38em);padding:6px 13px;border-radius:12px;background:rgb(10 13 16 / 72%);
+  font-size:clamp(16px,2.2vmin,21px);line-height:1.5;font-weight:500;color:white;
+  text-align:center;text-shadow:0 1px 3px #0009;overflow-wrap:anywhere;text-wrap:balance;
+}
+#dialogue span {display:block;max-height:3em;overflow:hidden}
+.short-view #dialogue {padding:2px 9px;font-size:14px}
+.short-view #dialogue span {max-height:1.5em}
+.dock {display:flex;flex-direction:column;align-items:center;gap:14px;width:min(100%,500px)}
+.controls {display:flex;align-items:center;justify-content:center;gap:14px}
+.controls button,#send {font-size:0;flex:none;width:50px;height:50px}
+.controls button::before,#send::before {
+  content:"";display:block;width:23px;height:23px;flex:none;background:currentColor;
+  -webkit-mask:var(--glyph) center / contain no-repeat;
+  mask:var(--glyph) center / contain no-repeat;
+}
+#send,#mute[aria-pressed=true] {color:#0c3025;background:var(--mint)}
+#mute[aria-pressed=false] {--glyph:var(--muted)!important;background:#fafafa;color:#181d21}
+#mute[aria-busy=true] {background:#ffd68d;color:#38240b}
+#hangup {background:#f34855}
+#hangup::before {width:28px;height:28px}
+#stop {background:#fff;color:#222}
+#redraw:disabled {opacity:.7}
+#chat {padding:5px 6px 5px 19px;border-radius:99px;display:flex;gap:8px;align-items:center;width:100%}
+#chat:focus-within {box-shadow:inset 0 0 0 1px #8af2cda8}
+#input {flex:1;font-size:16px;border:0;outline:0;background:none;padding:6px 0;line-height:1.4}
+#input::placeholder {color:#ffffffbf}
+#input:disabled {opacity:1;color:white;-webkit-text-fill-color:currentColor}
+#chat.dictating {box-shadow:inset 0 0 0 1px #8af2cd70}
+#chat.dictating::after {
+  content:"";width:26px;height:22px;margin:9px 8px;color:var(--mint);
+  background:linear-gradient(currentColor 0 0) 0 50%/3px 6px,
+    linear-gradient(currentColor 0 0) 6px 50%/3px 14px,
+    linear-gradient(currentColor 0 0) 12px 50%/3px 22px,
+    linear-gradient(currentColor 0 0) 18px 50%/3px 12px,
+    linear-gradient(currentColor 0 0) 24px 50%/2px 6px;
+  background-repeat:no-repeat;
+}
+#send {width:40px;height:40px;min-height:40px}
+#input:placeholder-shown + #send {background:#ffffff24;color:#fffd;box-shadow:none}
+#toolStatus,#modelStatus,#error,#roomSpeak {
+  padding:7px 13px;margin:0;max-width:min(100%,550px);border-radius:14px;
+  background:#101416c9;font-size:14px;overflow-wrap:anywhere;text-align:center;
+}
+#connectionNotice {height:auto;pointer-events:none;top:calc(var(--view-y) + var(--top) + 60px);
+  display:flex;justify-content:center;padding-inline:16px;z-index:1}
+#error {color:#ffe6c2}
+#roomWait,#roomSpeak {position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+#roomSpeak {margin:auto;height:fit-content;width:fit-content}
+#roomWait {background:#0007}
+#modelBusy {background:#1d2125;border:0;border-radius:22px;max-width:min(90%,420px)}
+@media (max-width:380px) {
+  .controls {gap:10px}
+  .controls button {width:46px;height:46px}
+}
+@media (min-width:700px) {
+  :root {--left:max(26px,env(safe-area-inset-left));--right:max(26px,env(safe-area-inset-right));
+    --bottom:max(22px,env(safe-area-inset-bottom));--top:max(22px,env(safe-area-inset-top))}
+}
+/* A horizontal render uses a low single row with an open centre for gameplay.
+   Keep the native keyboard and drawer upright even on a portrait-locked phone. */
+[data-layout=landscape] .dock {flex-direction:row-reverse;justify-content:space-between;width:100%}
+[data-layout=landscape] #chat {max-width:400px}
+[data-layout=landscape] .controls {gap:10px}
+@media (max-width:610px) {
+  [data-layout=landscape] .controls {gap:6px}
+  [data-layout=landscape] .controls button {width:44px;height:44px}
+  [data-layout=landscape] #chat {padding-left:13px;min-width:0;gap:4px}
+}
+@media (max-height:480px) {
+  :root {--bottom:max(8px,env(safe-area-inset-bottom));--top:max(8px,env(safe-area-inset-top))}
+  .dock {gap:8px}
+  .bottom {gap:4px}
+  .controls button {width:44px;height:44px}
+}
+.keyboard {--bottom:8px}
+.keyboard .bottom {margin-top:auto}
+.keyboard #overlay {background:none}
+.keyboard .dock {gap:6px}
+.keyboard .top {position:absolute;top:var(--top);left:var(--left);right:var(--right)}
+.keyboard .controls {position:absolute;top:calc(var(--top) + 54px);right:var(--right);gap:6px}
+.keyboard .controls button {width:44px;height:44px}
+.keyboard #chat {max-width:500px;margin:auto}
+.short-view .controls {top:var(--top);right:calc(var(--right) + 52px)}
+.short-view .identity {max-width:calc(100% - 260px)}
+.short-view #toolStatus {display:none}
+
+/* Only the settings sheet scrolls. Keep close within reach above the IME. */
+#settings {
+  position:fixed;inset:var(--view-y) 0 auto auto;margin:0;border:0;padding:0;
+  width:min(100%,440px);max-width:none;max-height:none;height:var(--view-h);overflow:hidden;
+  background:#14171b;color:#f6f8fa;font-size:14px;overflow-wrap:anywhere;
+}
+dialog::backdrop {background:#0007}
+.sheet {display:flex;flex-direction:column;height:100%;padding-top:env(safe-area-inset-top)}
+.sheet-head {display:flex;align-items:center;justify-content:space-between;
+  padding:10px var(--right) 10px 20px;border-bottom:1px solid var(--line)}
+.sheet-head h2 {font-size:21px;margin:0;letter-spacing:.01em}
+#closeSettings {background:#ffffff0e}
+.sheet-body {overflow:auto;overscroll-behavior:contain;scroll-padding:12px;
+  padding:6px max(16px,env(safe-area-inset-right)) var(--bottom) max(16px,env(safe-area-inset-left))}
+.sheet-body > details,.language-row,.caption-row,#audioOptions {border-bottom:1px solid var(--line)}
+.language-row,.caption-row,summary,.comfy-head,.lora-head,.anchor-line,.crf-line {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+.language-row,.caption-row,summary {font-size:15px;font-weight:600;min-height:58px;padding-block:9px}
+.reserve-line {display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;margin-bottom:6px}
+#reserveHint {margin-bottom:0}
+.caption-row,.reserve-line,#showCaptions {cursor:pointer}
+:is(#showCaptions,#dbgReserve) {
+  appearance:none;-webkit-appearance:none;width:44px;height:26px;border-radius:20px;
+  margin:0;padding:3px;background:#535a63;flex:none;
+}
+:is(#showCaptions,#dbgReserve)::before {content:"";display:block;background:white;border-radius:50%;width:20px;height:20px}
+:is(#showCaptions,#dbgReserve):checked {background:var(--mint)}
+:is(#showCaptions,#dbgReserve):checked::before {transform:translateX(18px);background:#10362b}
+summary {list-style:none}
+summary::-webkit-details-marker {display:none}
+summary::after {content:"";flex:none;width:8px;height:8px;border:solid #9ca6af;border-width:0 1.8px 1.8px 0;
+  transform:rotate(-45deg);margin:0 6px 0 4px}
+details[open]>summary {color:var(--mint)}
+details[open]>summary::after {transform:rotate(45deg)}
+details[open] {padding-bottom:14px}
+summary label {pointer-events:none}
+.sheet-body :is(input:not([type=checkbox]),select,textarea) {
+  border:1px solid var(--line);background:#24292e;border-radius:10px;width:100%;min-height:41px;
+  padding:8px 9px;display:block;font-size:16px;line-height:1.35;
+}
+.sheet-body textarea {resize:vertical;margin-bottom:10px}
+#language,#comfyChoices {width:auto;max-width:55%}
+.dbg-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.dbg-grid :is(label,small) {min-width:0;align-self:end;color:#dce1e4;font-size:13px}
+.dbg-grid :is(input,select) {margin-top:4px}
+.dbg-grid :is(.wide,small),#engSize {grid-column:1/-1}
+#enginePanel .dbg-grid label:first-child {grid-column:1/-1}
+#promptPanel .dbg-grid {gap:6px}
+.sheet-body :is(small,.lora-roots,.anchor-control p,#session,#networkPath,#conversationEmpty,#audioOptions div) {
+  font-size:12px;color:var(--muted-text)!important;line-height:1.55;margin:0 0 10px;
+}
+#worldSecondsHint {margin:-7px 0 0}
+#dbgCrfPreset,#dbgCrf {width:30%}
+.crf-line label {align-self:center;flex:1}
+.anchor-control,.lora-section {background:#ffffff09;padding:12px;border-radius:14px;margin:12px 0}
+.anchor-line,.lora-head {flex-wrap:wrap;margin-bottom:8px}
+.anchor-line label {display:flex;gap:6px;align-items:center}
+#dbgAnchor {margin:0;width:22px;height:22px;accent-color:var(--mint)}
+#dbgAnchorStrength {width:84px}
+#dbgAnchorState.on,details [role=status],#lpStatus {color:var(--mint)}
+#dbgApply,#engRestart,#apply,#lpRefresh {background:var(--mint);color:#12372a}
+#engReset,#dbgReset,#dbgAnchorReset {background:transparent!important;color:#e4e9ee}
+#dbgStatus,#engStatus {display:block;margin-top:8px}
+#comfyPath[aria-invalid=true],#loraMissing {color:#ff999d}
+#comfyPath {margin:6px 0}
+.lora-row,.lora-labels {display:grid;grid-template-columns:minmax(0,1fr) 60px 78px 32px;gap:5px;align-items:center;margin-top:8px}
+.lora-labels,.lora-page {color:var(--muted-text);font-size:12px}
+.lora-row :is(input[type=number],select) {padding-inline:3px}
+.remove-layer {background:none;padding:0;font-size:20px}
+.lora-menu {grid-column:1/-1;max-height:210px;overflow:auto;overscroll-behavior:contain}
+.lora-result {display:block;width:100%;text-align:left;font-size:13px;overflow-wrap:anywhere}
+.lora-page {position:sticky;top:0;background:#191d20;padding:4px}
+#conversationTitle {font:inherit;margin:0}
+#conversationTitle span {margin-left:8px}
+#conversationTitle span,dt {color:var(--muted-text);font-weight:400;font-size:12px}
+.chat-turn {padding:12px 14px;margin:0 0 8px;background:#ffffff09;border-radius:14px}
+.chat-turn dd {margin:4px 0 0;white-space:pre-wrap;line-height:1.6}
+.chat-turn dd + dt {margin-top:12px;color:var(--mint)}
+#sources a {color:var(--mint)}
+#lastPrompt,#lastState {font-family:ui-monospace,monospace}
+#embeddedBrowserHint button {color:white}
+@media (max-width:560px) and (min-height:560px) {
+  #settings {top:auto;bottom:0;height:78vh;height:78dvh;border-radius:24px 24px 0 0}
+  .sheet {padding-top:0}
+  .keyboard #settings {top:var(--view-y);bottom:auto;height:var(--view-h);max-height:none;border-radius:0}
+}
+
+</style><script type="module">
+import {CharacterPlayer} from '/static/player.js?v=20261219-smooth1';
+import {ConnectionState} from '/static/connection.js?v=20261215-close1';
+const {label,translate,setLanguage}=window.callUI;
+const $=id=>document.getElementById(id);
+// Opt in per tab. Only finite plans whose server producer can run to
+// completion without a played receipt may wait for every segment.
+const smooth=new URLSearchParams(location.search).get('smooth')==='1';
+const idlePrefetch=new URLSearchParams(location.search).get('idlePrefetch')!=='0';
+// Keep only verified silent continuations of the visible shot during input.
+let continuousIdle=false,rendering=false;
+let cutscene=null, cancelledScene=null;
+// A cutscene is scoped to one revision, including the time after release.
+// Use approved server publication times, not the burst of events on reconnect.
+function failBuffer(plan){
+ if(cutscene!==plan||ended||plan.released)return;
+ stop().catch(report);
+ report(Error('回复未完整缓冲，已停止本轮，请重试。'));
+}
+async function bufferReply(plan,clip){
+ // Keep decoding idle media while the existing ordered download queue fills.
+ const bytes=player.stageSegment(clip,plan.stream);
+ plan.downloads.push(bytes);
+ startWait();
+ const progress=plan.ready+'/'+plan.count;
+ label($('phase'),'正在缓冲 '+progress,'Buffering '+progress,'バッファ中 '+progress,'버퍼링 '+progress);
+ await bytes;
+ if(!clip.final_segment)return;
+ await Promise.all(plan.downloads);
+ if(cutscene!==plan||ended||revision!==plan.revision)return;
+ if(player.disconnected||plan.stream!==player.speechStream)throw Error('media changed');
+ clearWait();
+ plan.released=true;
+ mark('cutscene_release',{revision,approved:plan.ready,count:plan.count,whole:true});
+ for(const item of plan.pending.splice(0))player.enqueue(item).catch(report);
+}
+function queueCutscene(clip){
+ const plan=cutscene;
+ if(!plan||clip.revision!==plan.revision)return;
+ if(clip.sequence<=plan.last)return;
+ if(clip.sequence!==plan.last+1||clip.segment_index!==plan.ready+1){
+  if(plan.whole){failBuffer(plan);return}
+  mark('event_dropped',{reason:'cutscene_gap',sequence:clip.sequence});
+  stop().catch(report);
+  report(Error('过场片段不完整，请重新发起。'));
+  return;
+ }
+ plan.last=clip.sequence;
+ plan.ready++;
+ if(plan.released){player.enqueue(clip).catch(report);return}
+ plan.pending.push(clip);
+ const n=plan.ready, count=clip.segment_count;
+ if(plan.whole){
+  if(count!==plan.count||!!clip.final_segment!==(n===count)||n>count){failBuffer(plan);return}
+  bufferReply(plan,clip).catch(()=>failBuffer(plan));
+  return;
+ }
+ if(!clip.final_segment){
+  if(n<3){phase('buffering');return}
+  // Reserve one second before the last clip is due. Extend the three-clip
+  // runway only when slow production would consume it before the end.
+  const cadence=(clip.at-plan.pending[0].at)/(n-1);
+  const duration=Math.min(...plan.pending.map(p=>p.duration));
+  if(cadence>0&&duration>0&&(count-n)*cadence+1>(count-1)*duration){
+   phase('buffering');return;
+  }
+ }
+ plan.released=true;
+ mark('cutscene_release',{revision:plan.revision,approved:n,count});
+ for(const item of plan.pending.splice(0))player.enqueue(item).catch(report);
+}
+function discardCutscene(){
+ const plan=cutscene;
+ if(!plan)return;
+ cutscene=null;
+ clearGrace();
+ player.stopPlayback();
+ // Native-mode preloads live outside the streaming download queue.
+ for(const entry of player.pool.values()){
+  if(entry.item.revision===plan.revision&&entry.item.sequence>=plan.first&&
+     entry!==player.current?.entry)player.dispose(entry);
+ }
+}
+function screenEndpoint(){
+ const item=player.current?.item;
+ if(!item?.world_shot&&!(continuousIdle&&item?.scene_shot))return;
+ if(item.kind==='tail-breathe'&&item.url)return 'preview';
+ return item.id||player.lastEndpoint||undefined;
+}
+function rolling(){
+ const m=player.current?.item;
+ return !!(continuousIdle&&m?.shot_version&&
+  (m.kind==='h3idle'&&m.audible===false||m.kind==='tail-breathe'||m.final_segment));
+}
+const phases={listening:'对方正在听',capturing:'对方正在听',transcribing:'正在识别…',thinking:'对方正在想',buffering:'正在准备回应…',speaking:'对方正在说',error:'本轮未完成，可以继续说话'};
+const sessionKey='h3-einstein-session';
+function rememberedSession(){
+ // Migrate an open tab from either earlier client. Never guess another visitor's ID.
+ for(const [store,key] of [['localStorage',sessionKey],['sessionStorage',sessionKey],['sessionStorage','h3-session']]){
+  try{const id=window[store].getItem(key);if(/^[a-f0-9]{12}$/.test(id))return id}catch{}
+ }
+ return null;
+}
+function rememberSession(id){
+ try{localStorage.setItem(sessionKey,id)}catch{}
+ try{sessionStorage.setItem(sessionKey,id)}catch{}
+}
+let remembered=rememberedSession(),attachment=null,eventCursor=0;
+let sid=null,events,ws,mic,ctx,node,source,muted=false,locked=false,revision=0,characters=[],recording=false,active=false,capturing=false;
+let ended=false,callEpoch=0,resumeOnReturn=false;
+let ensurePromise,initPromise,initialized=false,lastCaptureSound=null,waiting=null,timer12,timerDeadline,turnToken=0,joining=false;
+let voiceEpoch=0,voiceAck=-1,gateBlocked=true,gateTimer,speechPending=false,echoUntil=0;
+const voiceStats={sent:0,discarded:0};
+const observations={devices:[],errors:[],states:[],marks:[]};window.callDiagnostics=observations;
+const mediaTelemetry=[];let telemetryBusy=false;
+const rejectedRevisions=new Set();
+function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','world_wait_loop','world_wait_child','cutscene_release','audio_session','input_submit','snapshot_failed','media_grace','played_retry','connection_retry','connection_restored','media','clip_start','speech_end','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','speech_retry','speech_resume','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
+// Diagnostic delivery cannot change the call's connection state or block media.
+setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261217-reanchor',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
+const noticeBar=document.createElement('aside');noticeBar.id='connectionNotice';noticeBar.append($('error'));document.querySelector('main').prepend(noticeBar);$('error').setAttribute('role','status');
+function chineseError(e){
+ const m=e?.message||String(e);
+ if(e?.name==='AbortError'||e?.name==='TimeoutError'||/abort|fetch|network|connection|load failed/i.test(m))return '连接暂时中断，正在自动恢复；文字已保留。';
+ return /[\u3400-\u9fff]/.test(m)&&!/[a-z]{3}/i.test(m)?m:'本轮暂时未完成，可以继续输入文字或稍后再试。';
+}
+function report(e,stage){if(ended)return;const message=chineseError(e);observations.errors.push({at:Date.now(),message,detail:e?.message});if(stage==='reply')return;window.callUI.errorLabel($('error'),message);mark('notice',{message})}
+function phase(p){if(p==='capturing')capturing=true;else if(['transcribing','thinking','speaking','error'].includes(p)||!active)capturing=false;if(p==='listening'&&capturing)return;player.setListening(p==='capturing');label($('phase'),phases[p]||'正在连接…');observations.states.push({at:Date.now(),phase:p});$('stop').disabled=!locked&&player.state!=='speech'}
+function micBlocked(){return !active||!mic||reopening||muted||locked||speechPending||player.state==='speech'||performance.now()<echoUntil||connection.state.voice!=='open'}
+function syncBlocked(force=false){
+ if(active)syncCapture();
+ const value=micBlocked();
+ if(!force&&value===gateBlocked&&ws?.lastBlocked===value)return;
+ gateBlocked=value;voiceEpoch++;voiceAck=-1;lastCaptureSound=null;
+ node?.port.postMessage({enabled:false,epoch:voiceEpoch});
+ if(ws?.readyState===WebSocket.OPEN){ws.lastBlocked=value;ws.send(JSON.stringify({blocked:value,epoch:voiceEpoch,screen:screenEndpoint(),reason:speechPending||player.state==='speech'?'playback':muted?'muted':'waiting'}));}
+ mark('microphone_gate',{blocked:value,epoch:voiceEpoch,sent:voiceStats.sent});
+}
+function lock(value){locked=value;syncBlocked();$('stop').disabled=!value&&!cutscene&&player.state!=='speech'}
+const player=new CharacterPlayer($('scene'),(type,d)=>{
+ // A segment can arrive several clips early. Only playback owns the caption.
+ if(type==='clip_start')window.callUI.showCaption(d.kind==='speech'?player.current:null);
+ if(type==='speech_end'||type==='speech_interrupted'||type==='player_revision'||
+    (type==='speech_gate'&&!d.blocked&&!player.current))window.callUI.showCaption(null);
+ if(ended)return;
+ if(['boundary','clip_start','first_frame','first_sound','buffered','heartbeat','world_wait_loop','player_error','media','speech_end','buffer_slow','preparing','audio_route','enqueue_received','enqueue_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','speech_retry','speech_resume','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync','recording_start','held_visual_fallback'].includes(type))mark(type,d);
+
+ if(type==='preparing'){phase('buffering');lock(true)}
+ if(type==='speech_reserve'&&player.buffering?.item.sequence===d.sequence){
+  if(d.approved)label($('phase'),'正在缓冲长回复，已就绪 '+d.approved+' 段…',
+    'Buffering long reply · '+d.approved+' ready','長い返答を準備中 · '+d.approved+' 区間','긴 답변 버퍼링 중 · '+d.approved+'개 준비됨');
+  else if(d.extra_ms>2500)label($('phase'),'网速较慢，正在缓冲…');
+  else if(d.full)phase('buffering');
+ }
+ if(type==='first_frame'&&idlePrefetch&&idlePool.length)queueMicrotask(prefetchIdle);
+ if(type==='speech_end'&&d.revision===revision&&!player.queue.length){
+  if(d.final_segment??player.drained){cutscene=null;lock(false);phase('listening')}
+  else{lock(true);phase('thinking')}
+ }
+ if(type==='buffer_slow'){phase('buffering');label($('error'),'缓冲较慢，正在继续加载。')}
+ if(type==='speech_gate'){if(speechPending&&!d.blocked){echoUntil=performance.now()+350;clearTimeout(gateTimer);gateTimer=setTimeout(()=>syncBlocked(),360)}speechPending=d.blocked;syncBlocked()}
+ if(type==='clip_start'){
+  if(d.kind==='speech')audioMark('speech',{sequence:d.sequence});
+  if(d.id||['breathe','listen'].includes(d.motion))notifyIdle(false,d.id);
+  if(d.id||d.kind==='speech'){
+   if(idlePool[0]?.item===player.current.item)idlePool.shift();
+   else if(idlePool.length)cancelIdle('endpoint');
+   queueMicrotask(prefetchIdle);
+  }
+  if(d.kind!=='speech'&&gateBlocked){echoUntil=performance.now()+350;clearTimeout(gateTimer);gateTimer=setTimeout(()=>syncBlocked(),360)}
+  syncBlocked();if(d.kind==='speech'){if($('error').textContent===translate('缓冲较慢，正在继续加载。'))label($('error'),'');api(`/api/sessions/${sid}/played/${d.sequence}`,{}).catch(report);phase('speaking')}
+ }
+ if(type==='player_error'){
+  if(cutscene&&d.sequence&&d.revision===revision)stop().catch(report);
+  if(player.startingIdle)cancelIdle('play_error',true);
+  if(d.sequence&&d.revision===revision&&!player.queue.length){clearWait();lock(false);phase('listening')}
+  report(Error(d.message));
+ }
+ if(type==='heartbeat')label($('networkPath'),'本机 H3 · 缓冲 '+d.buffer_s.toFixed(1)+' 秒','Local H3 · buffer '+d.buffer_s.toFixed(1)+' s','ローカル H3 · バッファ '+d.buffer_s.toFixed(1)+' 秒','로컬 H3 · 버퍼 '+d.buffer_s.toFixed(1)+'초');
+});
+let redrawBusy=false,redrawQueued=false;
+function redrawLabel(pending=false){
+ redrawQueued=pending;
+ $('redraw').disabled=pending||redrawBusy||ended||!sid||connection.state.status!=='online';
+ label($('redraw'),...(pending?['已排队','Queued','予約済み','대기 중']:['立即重绘','Redraw now','今すぐ再描画','다시 그리기']));
+}
+// A transport reconnect does not invalidate already-approved media.
+let grace=null;
+function clearGrace(){
+  if(grace)clearTimeout(grace.timer);
+  grace=null;
+}
+function bridgeMedia(){
+  if(grace||player.disconnected||!player.speechStream||player.speechStream.sealed||
+     player.state!=='speech'||player.current?.held||player.current?.entry.stream!==player.speechStream)return;
+  const epoch=callEpoch,rev=revision;
+  // Preserve the contiguous, approved runway on this exact clock.
+  // A gap or a detached SourceBuffer must not extend the deadline.
+  let delay=6000;
+  try{
+    const video=player.current.entry.video, t=video.currentTime, ranges=video.buffered;
+    for(let i=0;i<ranges.length;i++){
+      if(ranges.start(i)<=t&&t<ranges.end(i)){
+        delay=Math.min(15000,Math.max(delay,Math.floor(1000*(ranges.end(i)-t))));
+        break;
+      }
+    }
+  }catch{}
+  mark('media_grace',{sequence:player.current.item.sequence,revision:rev,delay_ms:delay});
+  grace={timer:setTimeout(()=>{
+    grace=null;
+    if(!ended&&epoch===callEpoch&&revision===rev&&connection.state.events!=='open')
+      player.setDisconnected(true);
+  },delay)};
+}
+const connection=new ConnectionState({recover:recoverConnection,mark,changed:(s,notice)=>{
+ const serviceDown=s.service==='down';
+ $('redraw').disabled=redrawQueued||redrawBusy||ended||!sid||s.status!=='online';
+ if(s.status!=='online'&&idlePool.length)cancelIdle('disconnect',true);
+ if(!serviceDown&&s.events==='open')clearGrace();
+ if(!grace&&!!player.disconnected!==serviceDown)player.setDisconnected(serviceDown);
+ if(player.interrupted||cutscene)$('stop').disabled=false;
+ label($('connection'),ended?'已挂断':serviceDown?'正在自动重连':s.microphone==='requesting'?'正在接入麦克风':active?(s.voice==='open'?'麦克风已开':'麦克风重连中'):'文字对话');
+ renderMic();
+ if(notice){label($('error'),notice);mark('notice',{message:notice})}
+ else if(serviceDown)label($('error'),'连接暂时中断，正在自动恢复；文字已保留。');
+ syncBlocked();
+}});
+redrawLabel();
+window.h3={get language(){return window.callUI.code},idlePrefetch,build:'20261217-reanchor',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
+mark('app_build',{build:window.h3.build,direct_audio:player.directAudio});
+audioMark('load',{platform:/Android/.test(navigator.userAgent)?'android':
+ /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':'other'});
+// All server revisions pass through this one monotonic update. Local text
+// history is not a session revision; a restored player must adopt the snapshot.
+// HTTP and microphone acknowledgements can arrive after the director's SSE event.
+let languageRevision=-1;
+function syncLanguage(data){
+ const version=data.language_revision??data.revision;
+ if(!Number.isInteger(version)||version<languageRevision||!(data.code||data.language))return;
+ languageRevision=version;
+ setLanguage(data.code||data.language,data.ui_language);
+}
+function adoptRevision(next,source,{reset=false}={}){
+ if(!Number.isInteger(next)||next<0){mark('event_dropped',{reason:'invalid_revision',source,next});return false}
+ if(!reset&&next<revision){mark('event_dropped',{reason:'stale_acknowledgement',source,event_revision:next,app_revision:revision});return false}
+ if(reset){stoppedRevision=-1;languageRevision=-1}
+ const changed=revision!==next||player.revision!==next||reset;
+ if(changed){cancelledScene=null;discardCutscene();clearGrace()}
+ // A voice acknowledgement can win the race with SSE and clears the
+ // transcribing timer first. It still belongs to the same visible shot.
+ const carry=changed&&!reset&&rolling()&&(!!waiting||source==='voice_ack'||capturing);
+ if(carry){for(const t of idlePool)t.rev=next}
+ else if(changed)cancelIdle('revision');
+ if(changed)mark('revision_sync',{source,previous:revision,player_previous:player.revision,next,reset});
+ revision=next;player.beginRevision(next,{reset,carry});
+ if(waiting)waiting.revision=next;
+ return true;
+}
+function closeVoice(){const old=ws;ws=null;voiceAck=-1;node?.port.postMessage({enabled:false,epoch:++voiceEpoch});if(old){old.cancelOpen?.();old.onclose=old.onerror=old.onmessage=null;old.close()}}
+function closeEvents(){events?.close();events=null;connection.update({events:'closed'})}
+function failConnection(channel){
+ if(ended)return;
+ if(capturing||recognitionPending)abandonRecognition();
+ if(channel!=='voice'){closeEvents();closeVoice();connection.update({voice:active?'connecting':'off'});capturing=false;clearWait();lock(false)}
+ else closeVoice();
+ if(channel!=='voice'&&cutscene?.whole&&!cutscene.released)failBuffer(cutscene);
+ connection.failure(channel);
+}
+async function rawApi(path,data,method='POST',cache='default'){
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);let r;
+ try{r=await fetch(path,{method,cache,headers:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),signal:controller.signal});}
+ catch(e){const err=Error('连接暂时中断，正在自动恢复；文字已保留。');err.network=true;throw err}
+ finally{clearTimeout(timeout)}
+ if(!r.ok){const e=Error(({400:'请求未能完成，请检查输入。',404:'会话需要恢复。',409:'会话状态已变化，请再试一次。',422:'输入格式不正确，请检查后再试。',429:'当前通话较多，正在等待服务恢复。'})[r.status]||'服务暂时无法连接，正在自动恢复。');e.status=r.status;e.network=r.status>=500||r.status===429;throw e}
+ return r.json();
+}
+// A closed SID can become live again. Bypass both browser and intermediary
+// caches, including negative responses for the previous attachment.
+function readSnapshot(id){
+ return rawApi(`/api/sessions/${id}?lite=1&_=${Date.now()}`,undefined,'GET','no-store');
+}
+async function api(path,data,method='POST'){
+ const match=path.match(/^\/api\/sessions\/([a-f0-9]{12})(.*)$/);
+ const epoch=callEpoch,token=attachment,rev=revision;
+ const played=match&&/^\/played\/\d+$/.test(match[2]);
+ const current=()=>!ended&&epoch===callEpoch&&token===attachment&&match[1]===sid&&revision===rev;
+ let attempt=0;
+ for(;;)try{return await rawApi(path,data,method)}catch(e){
+  // A played receipt is idempotent. Its timeout says nothing about the
+  // SSE or the running decoder. Keep retrying only for the same reply.
+  if(played){
+   if(!current())return;
+   if(e.network||e instanceof SyntaxError){
+    const delay=Math.min(10000,500*2**Math.min(attempt++,5));
+    mark('played_retry',{sequence:Number(match[2].split('/').pop()),revision:rev,attempt,delay});
+    await new Promise(resolve=>setTimeout(resolve,delay));
+    if(!current())return;
+    continue;
+   }
+  }
+  if([404,410].includes(e.status)&&match&&match[1]===sid&&!ended&&epoch===callEpoch&&token===attachment){
+   await ensure(match[1]);connection.noticePending=true;
+   if(ended||epoch!==callEpoch||!sid)throw e;
+   await connection.connect();
+   if(ended||epoch!==callEpoch||!sid)throw e;
+   const suffix=match[2];
+   // Old reply acknowledgements must never cancel or mutate a new session's reply.
+   const result=/^\/(cancel|played\/)/.test(suffix)?{revision,superseded:true}:await rawApi(`/api/sessions/${sid}${suffix}`,data,method);
+   return result;
+  }
+  if(e.network)failConnection('http');throw e;
+ }
+}
+function restoreTurns(turns){
+ const latest=turns.at(-1),previous=turns.at(-2);
+ $('conversationCurrent').hidden=!latest;$('conversationEmpty').hidden=!!latest;
+ $('transcript').textContent=latest?.user||'—';$('reply').textContent=latest?.reply||'';
+ $('conversationPrevious').hidden=!previous;
+ const ds=$('conversationPrevious').querySelectorAll('dd');
+ ds[0].textContent=previous?.user||'';ds[1].textContent=previous?.reply||'';
+}
+const character='einstein';
+function showRole(cid,name){
+ const role=characters.find(c=>c.id===cid);
+ if(!role){
+  const title=(name||'Guest')+' · AI';
+  label($('roleName'),title,title,title,title);
+  return;
+ }
+ const title=(cid==='einstein'?'Albert Einstein':role.prompt_name)+' · AI';
+ label($('roleName'),role.name,title,title,title);
+}
+function receiveRole(cid,name){
+ if(!cid||cid===player.character)return;
+ // Keep the prefetched speech stream and old frame until the new head plays.
+ player.discardIdle();player.lastEndpoint=null;
+ player.character=cid;
+ showRole(cid,name);
+ mark('role_changed',{character:cid,revision});
+}
+function showTurn(text){if($('transcript').textContent&&$('transcript').textContent!=='—'){$('conversationPrevious').hidden=false;const ds=$('conversationPrevious').querySelectorAll('dd');ds[0].textContent=$('transcript').textContent;ds[1].textContent=$('reply').textContent;}
+ $('conversationCurrent').hidden=false;$('conversationEmpty').hidden=true;$('transcript').textContent=text;$('reply').textContent='';}
+const delayNotice='这一段还没准备好，可以直接说下一句。';
+function clearWait(){player.worldWaiting=false;rendering=false;if($('error').textContent===translate(delayNotice))label($('error'),'');clearTimeout(timer12);clearTimeout(timerDeadline);waiting=null}
+// Only a fully downloaded, decoded direct child can become part of a
+// typed turn. Never wait for a speculative fetch or commit a grandchild.
+// Voice already sent its screen token with the microphone gate.
+function takeWaitChild(){
+ const t=idlePool[0], item=t?.item, current=player.current;
+ if(!item||item!==player.dynamicIdle||!item.continuous||!(item.world_shot||item.scene_shot)||
+    !validTicket(t)||!validChild(t,item,player.lastEndpoint)||item.session!==sid||
+    current.item.kind!=='h3idle'||current.held||player.switching)return;
+ const v=player.pool.get(item.url)?.video;
+ const remaining=current.item.duration-player.mediaTime(current);
+ if(!(remaining>0&&remaining+item.duration<=8.5)||!v||v.error||v.readyState<3||
+    v.buffered.length!==1||v.buffered.start(0)>.05||v.buffered.end(0)<item.duration-.08)return;
+ idlePool.shift();
+ player.dynamicIdle=null;
+ item.waitBridge=true;
+ return item;
+}
+function startWait(typed=false){clearWait();
+ const screen=screenEndpoint(), child=typed&&screen&&takeWaitChild();
+ player.worldWaiting=!!screen||smooth;
+ if(screen)cancelIdle('world_input');
+ if(child){
+  player.dynamicIdle=child;
+  mark('world_wait_child',{parent:screen,id:child.id});
+ }
+ const token=++turnToken;waiting={token,revision,started:performance.now()};mark('wait_started',{token,revision});
+ timer12=setTimeout(()=>{if(waiting?.token!==token)return;lock(false);player.thinking=true;phase('thinking');mark('wait_released_12s',{revision});report(Error(delayNotice))},12000);
+ timerDeadline=setTimeout(async()=>{if(waiting?.token!==token)return;const old=waiting.revision;rejectedRevisions.add(old);clearWait();lock(false);if(cutscene)finishStop();mark('segment_timeout_160s',{revision:old});report(Error('这一段等待超时，可以直接说下一句。'));
+  try{const r=await api(`/api/sessions/${sid}/cancel`,{revision:old});if(revision===old){adoptRevision(r.revision,'http_ack')}}catch(e){report(e)}
+ },160000);
+ return child?.id||screen;
+}
+function serverClosed(reason){
+ // A different page can close our shared SID. Only a command or a real
+ // inactivity timeout ends this attachment. Local hangup already stopped it.
+ if(ended)return;
+ if(reason==='command'||(reason==='timeout'&&!joining)){
+  hangup(reason==='timeout'?'timeout':'server');return;
+ }
+ failConnection('sse');
+}
+function handleEvent(e,session){
+ if(session!==sid){mark('event_dropped',{reason:'obsolete_session',event_session:session,current_session:sid});return;}
+ const cursor=Number(e.lastEventId||0);
+ if(cursor&&cursor<=eventCursor)return;
+ if(cursor)eventCursor=cursor;
+ let d;try{d=JSON.parse(e.data)}catch{mark('event_dropped',{reason:'invalid_json'});return;}
+ if(d.event==='reanchor'&&d.mode==='manual'){
+  redrawLabel();
+  label($('toolStatus'),'已重绘，新片段即将播放。','Redrawn. The new clip will play shortly.','再描画しました。まもなく再生します。','다시 그렸습니다. 곧 재생됩니다.');
+  return;
+ }
+ if(d.event==='session_closed'){serverClosed(d.reason);return}
+ if(['settings','segment','generating','reply_delta'].includes(d.event))mark('event_received',{event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});
+ if(d.revision<revision||rejectedRevisions.has(d.revision)){mark('event_dropped',{reason:rejectedRevisions.has(d.revision)?'rejected_revision':'stale_revision',event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});return;}
+ if(Number.isInteger(d.revision))adoptRevision(d.revision,'sse:'+d.event);
+ if(d.event==='language')syncLanguage(d);
+ if(d.event==='cancelled'&&d.reason==='playback'){finishStop();return}
+ if(d.event==='direction'&&waiting&&locked&&d.revision===revision){
+  const status={camera:'正在调整镜头',scene:'正在准备画面',action:'正在准备动作',reply:'正在准备回答'}[d.intent];
+  if(status){
+   label($('phase'),status);
+   mark('direction_feedback',{revision,intent:d.intent});
+  }
+ }
+ if(d.event==='generating'){
+  const whole=smooth&&d.segment_count>1&&(d.continuous_audio||d.cutscene);
+  if((d.cutscene||whole)&&d.role==='head'){
+   if(cutscene)return;
+   cutscene={revision,first:d.sequence,last:d.sequence-1,ready:0,released:false,pending:[],whole,count:d.segment_count,downloads:[]};
+   lock(true);
+  }
+  if(cutscene&&d.sequence<=cutscene.last)return;
+  rendering=true;
+  if(!rolling()||d.role!=='head')cancelIdle('foreground');
+ }
+ if(d.event==='segment'){cancelIdle('foreground');receiveRole(d.character,d.role_name)}
+ if(d.event==='segment'){
+  d.continuousHead=continuousIdle&&d.final_segment&&!!d.shot_version;
+  clearWait();mark('segment_received',{sequence:d.sequence,role:d.role,frames:d.frames});
+  if(cutscene)queueCutscene(d);
+  else player.enqueue(d).catch(report);
+ }
+ if(d.event==='generating'){
+  const item={...d,whole:cutscene?.whole,adaptiveReserve:$('dbgReserve')?.checked===true,url:`/api/sessions/${sid}/segments/${d.sequence}.mp4?revision=${d.revision}`,duration:124/24};
+  mark('media_prefetch',{sequence:d.sequence});player.prepareSegment(item)?.catch(e=>{mark('player_error',{sequence:d.sequence,message:e.message,stage:'prefetch'});report(e)});
+  if(cutscene?.whole&&d.role==='head')cutscene.stream=player.speechStream;
+ }
+ if(d.event==='generating'&&d.role==='continuation')startWait();
+ if(d.event==='reply_delta'){$('reply').textContent+=d.text;}
+ if(d.event==='transcript' && !recognitionPending){$('transcript').textContent=d.text;}
+ if(d.event==='error'){
+  if(cutscene)stop().catch(report);
+  else player.speechStream?.finish();
+  clearWait();report(Error(d.message),d.stage);lock(false);mark('backend_failure',{stage:d.stage,reason:d.message})
+ }
+ if(d.event==='session_resumed'){mark('session_resumed',{session:sid});clearWait();lock(false);connection.noticePending=true;}
+}
+async function openEvents(){
+ if(ended||!sid)return;
+ if(events?.readyState===EventSource.OPEN)return;
+ closeEvents();const session=sid,stream=new EventSource(`/api/sessions/${session}/events?after=${eventCursor}`);events=stream;
+ await new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{stream.close();reject(Error('事件连接超时，正在自动恢复。'))},8000);
+  stream.onopen=()=>{clearTimeout(timer);if(events!==stream)return;connection.update({events:'open',service:'up'});mark('sse_open',{session});resolve()};
+  stream.onerror=()=>{clearTimeout(timer);if(events!==stream)return;bridgeMedia();failConnection('sse');reject(Error('事件连接中断，正在自动恢复。'))};
+  stream.onmessage=e=>{if(events===stream)handleEvent(e,session)};
+ });
+}
+async function attachCall(epoch){
+ const id=rememberedSession()||remembered;
+ let s;
+ if(id){
+  // A pagehide beacon may still be flushing the previous event log.
+  for(let attempt=0;epoch===callEpoch;attempt++){
+   try{s=await rawApi('/api/sessions/'+id+'/resume',{});break}
+   catch(e){
+    if([404,410].includes(e.status))break;
+    if(e.status!==409||attempt>=5)throw e;
+    await new Promise(resolve=>setTimeout(resolve,100*2**attempt));
+   }
+  }
+ }
+ if(epoch!==callEpoch){
+  if(s)notifyClose(s.id,false,s.attachment);
+  return;
+ }
+ if(!s)s=await rawApi('/api/sessions',{character,prompt:$('prompt').value});
+ rememberSession(s.id);remembered=s.id;
+ if(epoch!==callEpoch){notifyClose(s.id,false,s.attachment);return}
+ attachment=s.attachment;eventCursor=s.cursor;
+ redrawLabel(s.redraw_pending);
+ label($('toolStatus'),'');
+ adoptRevision(s.revision,'call_attach',{reset:true});syncLanguage(s);
+ continuousIdle=idlePrefetch&&s.continuous_idle===true;
+ $('prompt').value=appliedPrompt=s.prompt;
+ restoreTurns(s.turns);
+ showRole(s.preset,s.role_name);
+ await player.setCharacter(s.preset,s.preview,s.shot_version,!!s.fields?.world,!!s.scene_shot);
+ if(epoch!==callEpoch){notifyClose(s.id,false,s.attachment);return}
+ sid=s.id;player.thinking=false;phase('listening');
+ window.callUI.engineWait?.(s.engine_loading);
+ mark(id===sid?'session_resumed':'session_created',{session:sid});
+}
+async function ensure(invalid=null){
+ if(ended)throw Error('通话已结束');
+ const epoch=callEpoch;
+ if(ensurePromise){await ensurePromise;if(!ended&&!sid)return ensure();return}
+ ensurePromise=(async()=>{
+  if(sid&&invalid!==sid){
+   // Joining voice or getting an online event on a live stream needs no reattach.
+   if(events?.readyState===EventSource.OPEN)return;
+   try{
+    const s=await readSnapshot(sid);
+    if(epoch!==callEpoch||s.id!==sid||!adoptRevision(s.revision,'session_snapshot'))return;
+    syncLanguage(s);
+    // The stop request may have been lost. Only retry against the same
+    // attachment and a snapshot that still owns the cancelled revision.
+    if(cancelledScene===revision&&rejectedRevisions.has(revision)){
+     const old=revision,token=attachment;
+     const r=await rawApi('/api/sessions/'+s.id+'/cancel',{revision:old});
+     if(epoch===callEpoch&&s.id===sid&&token===attachment&&revision===old){
+      adoptRevision(r.revision,'cancel_recovered');
+      if(!r.superseded)finishStop();
+     }
+    }
+    return;
+   }catch(e){if(![404,410].includes(e.status))throw e}
+  }
+  if(epoch!==callEpoch)return;
+  if(sid){
+   closeEvents();closeVoice();sid=null;clearWait();lock(false);rejectedRevisions.clear();
+   player.releaseCurrent();connection.noticePending=true;
+  }
+  await attachCall(epoch);
+ })();try{await ensurePromise}finally{ensurePromise=null}
+}
+async function recoverConnection(){
+ const epoch=callEpoch;
+ try{await initialize();if(epoch!==callEpoch)return;await ensure();if(epoch!==callEpoch||ended||!sid)return;connection.update({service:'up'});await openEvents();if(epoch!==callEpoch)return;if(active)await openVoice();else connection.update({voice:'off'});}
+ catch(e){if(e.network)failConnection('http');throw e}
+}
+async function submit(text){if(!text?.trim())return;if(cutscene){rejectedRevisions.add(revision);finishStop()}const epoch=callEpoch;player.interrupted=null;const restarting=resumeCall();idleInput(true);player.inputAt=mark('input_submit',{source:'typed'}).at_ms;await player.unlock();await restarting;await initialize();if(epoch!==callEpoch)return;if(!sid||connection.state.service!=='up')await ensure();await openEvents();if(epoch!==callEpoch||!sid)return;clearWait();player.queue=[];player.thinking=true;showTurn(text);lock(true);phase('thinking');const screen=startWait(true);
+ try{const r=await api(`/api/sessions/${sid}/messages`,{text,screen,idle_anchor:player.current?.item.id,idle_fallback:player.current?.item.kind});
+ if(epoch!==callEpoch)return;
+ if(r.control==='hangup')return hangup('server');
+ if(adoptRevision(r.revision,'http_ack')){
+  syncLanguage(r);
+  if(r.control==='playback')return finishStop();
+ }
+ if(waiting)waiting.revision=revision}catch(e){clearWait();lock(false);if(e.network)failConnection('http');throw e}}
+function voiceMessage(e){
+ let d;try{d=JSON.parse(e.data)}catch{return}
+ if(d.control==='blocked'){
+  if(d.epoch===voiceEpoch){voiceAck=d.epoch;node?.port.postMessage({enabled:!gateBlocked&&!micBlocked()&&!d.blocked,epoch:voiceEpoch});mark('microphone_gate_ack',{epoch:d.epoch,blocked:d.blocked})}return;
+ }
+ if(d.control==='ready')return;
+ if(typeof d.partial==='string'){
+  if(capturing && !gateBlocked && d.epoch===voiceEpoch && d.revision===revision)echoDictation(d.partial);
+  return;
+ }
+ if(d.phase==='capturing')echoDictation('');
+ if(d.phase==='transcribing')recognitionPending=true;
+ if(d.text && d.revision<revision){abandonRecognition();return}
+ if(d.error||d.ignored||d.control==='playback')abandonRecognition();
+ if(d.text && d.revision>=revision){
+  recognitionPending=false;
+  echoDictation(d.text,true);
+ }
+ if(d.ignored&&d.phase==='listening'){
+  clearWait();capturing=false;player.thinking=false;lock(false);
+  phase('listening');mark('voice_ignored');return;
+ }
+ if(d.phase==='capturing')idleInput(true);
+ if(d.phase==='transcribing'){player.inputAt=mark('input_submit',{source:'microphone',at_ms:lastCaptureSound??performance.now(),method:'last voiced captured block; includes VAD and ASR wait'}).at_ms;mark('vad_end_received');if(lastCaptureSound!==null)mark('speech_end',{at_ms:lastCaptureSound,method:'last captured 100ms block RMS > 0.008 before server VAD end'});lock(true);startWait()}
+ if(d.error){clearWait();report(Error(d.error));lock(false);syncBlocked(true);return}
+ if(d.control==='playback'){
+  if(adoptRevision(d.revision,'voice_ack'))finishStop();
+  return;
+ }
+ if(d.phase)phase(d.phase);
+ if(d.text){
+  if(d.revision<revision)return;
+  syncLanguage(d);
+  const inProgress=d.revision===revision&&(rendering||player.buffering||
+    player.current?.item.revision===revision&&player.state==='speech'||player.queue.length);
+  showTurn(d.text);
+  if(!inProgress){
+   lock(true);adoptRevision(d.revision,'voice_ack');player.thinking=true;
+   player.acknowledge();startWait();
+  }
+
+ }
+}
+async function openVoice(){
+ if(!active||ws?.readyState===WebSocket.OPEN)return;
+ closeVoice();connection.update({voice:'connecting'});const session=sid,socket=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/api/sessions/${session}/voice?dictation=1`);ws=socket;
+ await new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{socket.close();reject(Error('麦克风连接超时，正在自动重连；文字对话可用。'))},8000);
+  socket.cancelOpen=()=>{clearTimeout(timer);resolve()};
+  socket.onopen=()=>{clearTimeout(timer);if(ws!==socket)return;connection.update({voice:'open'});syncBlocked(true);mark('ws_open',{session});resolve()};
+  socket.onmessage=e=>{if(ws===socket&&session===sid)voiceMessage(e)};
+  socket.onerror=()=>{if(ws===socket)mark('ws_error',{session})};
+  socket.onclose=e=>{
+   clearTimeout(timer);if(ws!==socket)return;
+   mark('ws_closed',{code:e.code,session});
+   if(e.code===4000&&session===sid)serverClosed(e.reason);
+   // The voice endpoint can detect a lost session before the old SSE stream closes.
+   else if(active)failConnection(e.code===4404?'session':'voice');
+   reject(Error('麦克风连接中断，正在自动重连；文字对话可用。'));
+  };
+ });
+}
+// Session type describes intent. Neither it nor the default sink identifies a physical speaker.
+let playbackRequested=false,captureTicket=0,reopening=false,outputScan=0;
+function outputTarget(){return player.directAudio?player.directVideo:player.audio}
+function audioMark(reason,extra={}){
+ let type,state;
+ try{type=navigator.audioSession?.type;state=navigator.audioSession?.state}catch{}
+ const target=outputTarget();
+ mark('audio_session',{reason,type:type??'unavailable',state:state??'unknown',
+  mic:mic?.getAudioTracks()[0]?.readyState??'off',input_state:ctx?.state,direct:player.directAudio,
+  sink:!target?.setSinkId?'unavailable':target.sinkId?'selected':'default',
+  media_playback:$('mediaPlayback').checked,...extra});
+}
+function setSession(type){
+ try{
+  if(!navigator.audioSession)return;
+  navigator.audioSession.type=type;
+  playbackRequested=type==='playback';
+  audioMark('request',{requested:type});
+ }catch(e){audioMark('request_failed',{requested:type,error:e.name})}
+}
+function stopCapture(){
+ ++captureTicket;reopening=false;
+ source?.disconnect();source=null;
+ mic?.getTracks().forEach(t=>{t.onended=null;t.stop()});mic=null;
+}
+async function openCapture(input,ticket=++captureTicket){
+ // WebKit can reject getUserMedia with InvalidStateError under a playback override.
+ if(playbackRequested)setSession('auto');
+ audioMark('opening');
+ let stream;
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+ }catch(e){
+  if(ticket!==captureTicket)return false;
+  audioMark('open_failed',{error:e.name});throw deviceError(e);
+ }
+ if(ticket!==captureTicket||input!==ctx){stream.getTracks().forEach(t=>t.stop());return false}
+ mic=stream;
+ const track=stream.getAudioTracks()[0];
+ if(!track||track.readyState!=='live')throw deviceError({name:'NotFoundError'});
+ if(!active)observations.devices.push({kind:'microphone',permission:'granted',label:track.label,settings:track.getSettings()});
+ track.onended=()=>{
+  if(mic!==stream)return;
+  audioMark('ended');releaseMic();report(deviceError({name:'NotFoundError'}));
+ };
+ source=input.createMediaStreamSource(stream);
+ audioMark('opened');
+ refreshOutputs();
+ return true;
+}
+function syncCapture(){
+ // Keep the voice socket and its epoch/ack protocol alive across a whole answer.
+ // Never reopen in an inter-segment gap, during the echo guard or while muted.
+ const playing=speechPending||player.state==='speech'||player.state==='buffering';
+ if(muted||($('mediaPlayback').checked&&playing)){
+  if(mic||reopening){
+   stopCapture();setSession('playback');audioMark(muted?'muted':'released');
+  }
+ }else if(!mic&&!reopening&&!locked&&!playing&&!document.hidden&&performance.now()>=echoUntil&&connection.state.voice==='open'){
+  reopenCapture(ctx);
+ }
+ renderMic();
+}
+async function reopenCapture(input){
+ reopening=true;
+ const ticket=++captureTicket;
+ let timer;
+ try{
+  input.resume().catch(()=>{});
+  if(!await openCapture(input,ticket)||ticket!==captureTicket)return;
+  if(input.state!=='running'){
+   await Promise.race([input.resume(),new Promise((resolve,reject)=>{timer=setTimeout(reject,3000)})]);
+   if(ticket!==captureTicket)return;
+  }
+  source.connect(node);reopening=false;
+  syncBlocked(true);
+ }catch(e){
+  if(ticket!==captureTicket)return;
+  releaseMic();report(e);
+ }finally{clearTimeout(timer)}
+}
+$('mediaPlayback').onchange=()=>{audioMark('preference');syncBlocked()};
+
+// Only list named, exposed outputs. Never infer a speaker from list order or override headphones.
+async function refreshOutputs(){
+ const target=outputTarget(),scan=++outputScan;
+ if(!target?.setSinkId||!navigator.mediaDevices?.enumerateDevices)return;
+ try{
+  const devices=await navigator.mediaDevices.enumerateDevices();
+  if(scan!==outputScan||!mic||target!==outputTarget())return;
+  const outputs=devices.filter(d=>d.kind==='audiooutput'&&d.label&&d.deviceId&&d.deviceId!=='default');
+  const select=$('audioOutput');
+  select.replaceChildren(new Option('系统默认',''),...outputs.map(d=>new Option(d.label,d.deviceId)));
+  if(target.sinkId&&!outputs.some(d=>d.deviceId===target.sinkId))select.add(new Option('已选设备暂不可用',target.sinkId));
+  label(select.options[0],'系统默认');
+  if(select.length>outputs.length+1)label(select.options[select.length-1],'已选设备暂不可用');
+  select.value=target.sinkId||'';
+  $('outputLabel').hidden=select.length<2;
+  audioMark('outputs',{count:outputs.length});
+ }catch(e){audioMark('outputs_failed',{error:e.name})}
+}
+navigator.mediaDevices?.addEventListener?.('devicechange',()=>{
+ if(mic){audioMark('devicechange');refreshOutputs()}
+});
+$('audioOutput').onchange=async()=>{
+ const target=outputTarget(),select=$('audioOutput'),epoch=callEpoch;
+ if(!target?.setSinkId||!active)return;
+ select.disabled=true;
+ try{
+  await target.setSinkId(select.value);
+  if(epoch!==callEpoch)return;
+  label($('audioNotice'),'');audioMark('output_selected');
+ }catch(e){
+  if(epoch!==callEpoch)return;
+  label($('audioNotice'),'无法切换输出，请检查系统音频设置。');
+  audioMark('output_failed',{error:e.name});
+ }finally{
+  select.disabled=false;select.value=target.sinkId||'';
+ }
+};
+
+function deviceError(e){return Error(({NotAllowedError:'麦克风权限被拒绝，请在浏览器及系统设置中允许麦克风。',NotFoundError:'未找到麦克风，请连接录音设备。',NotReadableError:'麦克风被占用或系统无法读取，请检查设备。',OverconstrainedError:'录音设备不支持请求参数，请更换设备。'})[e.name]||'麦克风接入失败，请检查权限和设备；文字对话仍可使用。')}
+async function releaseMic(){
+ ++micAttempt;joining=false;
+ active=false;capturing=false;closeVoice();stopCapture();
+ abandonRecognition();
+ if(playbackRequested)setSession('auto');
+ node?.disconnect();const closed=ctx?.close().catch(()=>{});ctx=null;node=null;
+ $('audioOptions').hidden=true;label($('audioNotice'),'');
+ connection.update({voice:'off',microphone:'off'});
+ await closed;
+}
+async function join(){
+ if(active||joining)return;const epoch=callEpoch;const restarting=resumeCall();joining=true;connection.update({microphone:'requesting'});
+ const attempt=++micAttempt;
+ // Renew immediately, before health checks and the microphone permission prompt.
+ notifyIdle(false,null,false);
+ try{
+  player.unlock();
+  const InputAudioContext=window.AudioContext||window.webkitAudioContext;
+  if(!InputAudioContext)throw Error('当前浏览器不支持麦克风音频处理，请使用文字对话。');
+  ctx=new InputAudioContext();ctx.resume().catch(()=>{});
+  await restarting;await initialize();if(attempt!==micAttempt)return;await ensure();const health=await api('/api/health',undefined,'GET');if(attempt!==micAttempt)return;if(!health.microphone_enabled)throw Error('麦克风未启用，请先使用文字对话。');
+  if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Error('当前连接无法访问麦克风，请使用安全连接；文字对话仍可使用。');
+  const input=ctx;
+  if(!await openCapture(input)||input!==ctx)return;
+  if(input.state!=='running')await input.resume();
+  if(input!==ctx)return;
+  if(!input.audioWorklet||!window.AudioWorkletNode)throw Error('当前浏览器不支持语音采集模块，请使用文字对话。');
+  await input.audioWorklet.addModule('/static/pcm-worklet.js?v=20261212d');
+  if(input!==ctx)return;
+  node=new AudioWorkletNode(input,'pcm');
+  node.port.onmessage=e=>{
+   if(epoch!==callEpoch)return;
+   const d=e.data;if(d?.type==='level'){if(!micBlocked()&&d.epoch===voiceEpoch&&d.rms>.008){lastCaptureSound=performance.now();if(!rolling())idleInput()}return}
+   if(d?.type!=='pcm')return;
+   if(ws?.readyState!==WebSocket.OPEN||micBlocked()||gateBlocked||voiceAck!==voiceEpoch||d.epoch!==voiceEpoch){voiceStats.discarded++;return}
+   const packet=new Uint8Array(d.buffer.byteLength+4);new DataView(packet.buffer).setUint32(0,voiceEpoch,true);packet.set(new Uint8Array(d.buffer),4);ws.send(packet);voiceStats.sent++;
+  };
+  if(epoch!==callEpoch)return;
+  source.connect(node);node.connect(ctx.destination);active=true;$('audioOptions').hidden=false;
+  connection.update({microphone:'ready'});
+  await connection.connect();
+  if(attempt!==micAttempt)return;
+  if(connection.state.voice!=='open' && !connection.running)await connection.connect();
+  if(attempt!==micAttempt)return;
+  if(connection.state.voice==='open')label($('error'),'');
+  if(!locked)phase('listening');
+ }catch(e){if(attempt!==micAttempt)return;releaseMic();connection.update({microphone:'failed'});report(e)}
+ finally{if(attempt===micAttempt){joining=false;connection.update({})}}
+}
+let stoppedRevision=-1;
+function finishStop(){
+ if(recognitionPending || capturing)abandonRecognition();
+ if(stoppedRevision===revision)return;
+ stoppedRevision=revision;
+ cancelIdle('stop',true);capturing=false;clearWait();clearGrace();turnToken++;
+ if(cutscene){cancelledScene=revision;discardCutscene()}
+ else player.stopPlayback();
+ player.drained=true;lock(false);phase('listening');
+}
+async function stop(){
+ const session=sid,old=revision;
+ if(session)rejectedRevisions.add(old);
+ finishStop();
+ if(session)try{
+  const r=await api(`/api/sessions/${session}/cancel`,{revision:old});
+  if(sid===session&&revision===old)adoptRevision(r.revision,'http_ack');
+ }catch(e){report(e)}
+}
+function notifyClose(id,leaving=false,token=attachment){
+ const url='/api/sessions/'+id,query='?attachment='+encodeURIComponent(token);
+ if(leaving&&navigator.sendBeacon?.(url+'/hangup'+query))return;
+ return fetch(url+query,{method:'DELETE',keepalive:true}).then(r=>{
+  if(!r.ok)throw Error('挂断请求失败');
+ }).catch(()=>navigator.sendBeacon?.(url+'/hangup'+query));
+}
+async function hangup(reason='manual'){
+ const old=sid;
+ resumeOnReturn=reason==='timeout'&&document.hidden;
+ cutscene=null;cancelledScene=null;clearGrace();ended=true;callEpoch++;sid=null;
+ window.callUI.engineWait?.(null);
+ cancelIdle('hangup');
+ redrawLabel();label($('toolStatus'),'');
+ connection.stop();closeEvents();clearWait();clearTimeout(gateTimer);
+ const notification=old&&['manual','pagehide'].includes(reason)?notifyClose(old,reason==='pagehide'):null;
+ const cleanup=releaseMic();
+ if(recording){
+  recording=false;label($('record'),'录制画面');
+  player.stopRecording('call-'+Date.now()).catch(report);
+ }
+ player.hangup();lock(false);speechPending=false;
+ mediaTelemetry.length=0;rejectedRevisions.clear();
+ eventCursor=0;attachment=null;
+ connection.update({status:'closed',events:'closed',voice:'off',service:'unknown'});
+ label($('phase'),reason==='server'?'通话已结束':'已挂断');
+ label($('error'),'');
+ mark('hangup',{reason});
+ await Promise.all([notification,cleanup]);
+}
+function resumeCall(){
+ if(!ended)return;
+ ended=false;resumeOnReturn=false;idleSilence=performance.now();idleEgg=false;
+ player.resumeCall();phase('listening');
+ return connection.connect();
+}
+// Polling only reconciles playback. Do not feed a stale/missing snapshot into
+// api()'s command replay or tear down healthy SSE and voice transports.
+let pollBusy=false;setInterval(async()=>{
+ if(!sid||pollBusy||connection.state.status!=='online'||connection.running)return;pollBusy=true;
+ const session=sid,token=attachment,stream=events;
+ const current=()=>!ended&&sid===session&&attachment===token&&events===stream&&connection.state.status==='online';
+ try{
+  const snapshot=await readSnapshot(session);
+  if(!current()||snapshot.id!==session)return;
+  window.callUI.engineWait?.(snapshot.engine_loading);
+  window.callUI.restartAvailability?.(snapshot.restart_blocked);
+  if(snapshot.revision>=revision){syncLanguage(snapshot);receiveRole(snapshot.character,snapshot.role_name)}
+  if(snapshot.revision!==revision){
+   if(snapshot.revision>revision)adoptRevision(snapshot.revision,'poll');
+   return;
+  }
+  player.drained=snapshot.drained;
+  if(!waiting&&snapshot.drained&&!snapshot.pending&&!player.queue.length&&!player.buffering&&player.state!=='speech'){
+   lock(false);player.thinking=false;phase('listening');
+  }
+ }
+ catch(e){if(current())mark('snapshot_failed',{status:e.status||0,stream:stream?.readyState})}
+ finally{pollBusy=false}
+},3000);
+$('language').onchange=async e=>{
+ const command=e.target.selectedOptions[0].dataset.command;
+ try{await submit(command)}catch(error){report(error)}
+ finally{e.target.value=window.callUI.code}
+};
+$('redraw').onclick=async()=>{
+ if(!sid||ended||redrawBusy||redrawQueued)return;
+ const session=sid,token=attachment;
+ redrawBusy=true;$('redraw').disabled=true;
+ cancelIdle('redraw');
+ try{
+  const result=await rawApi('/api/sessions/'+session+'/redraw?attachment='+encodeURIComponent(token),{});
+  if(session!==sid||token!==attachment)return;
+  redrawLabel(result.queued);
+  if(result.queued){
+   idleRetryAt=0;
+   label($('toolStatus'),'下一段续接时重绘。','Redrawing the next continuation.','次の続きで再描画します。','다음 구간을 다시 그립니다.');
+  }else label($('toolStatus'),'当前生成配置不支持重绘。','Redraw unavailable for this configuration.','現在の設定では再描画できません。','현재 설정에서 다시 그릴 수 없습니다.');
+ }catch(e){if(session===sid&&token===attachment)report(e)}
+ finally{
+  redrawBusy=false;
+  $('redraw').disabled=redrawQueued||ended||!sid||connection.state.status!=='online';
+ }
+};
+$('stop').onclick=()=>stop().catch(report);$('hangup').onclick=()=>hangup().catch(report);
+async function settings(){
+ changingSettings++;
+ cancelIdle('settings',true);
+ try{await applySettings()}finally{changingSettings--}
+}
+let appliedPrompt='';
+async function applySettings(){
+ await resumeCall();await ensure();if(ended||!sid)return;
+ const old=appliedPrompt;
+ const r=await api(`/api/sessions/${sid}/settings`,{prompt:$('prompt').value});
+ adoptRevision(r.revision,'http_ack');
+
+ appliedPrompt=$('prompt').value;
+ label($('before'),old||'默认人设',old||'Default persona',old||undefined,old||undefined);
+ label($('after'),appliedPrompt||'默认人设',appliedPrompt||'Default persona',appliedPrompt||undefined,appliedPrompt||undefined);
+ label($('change-state'),'已应用到下一段');
+}
+$('apply').onclick=()=>settings().catch(report);
+$('record').onclick=async()=>{try{if(!recording){await player.startRecording();recording=true;label($('record'),'停止并保存录制')}else{const r=await player.stopRecording('call-'+Date.now());recording=false;label($('record'),'录制画面');label($('recordStatus'),'已保存 '+r.duration_s.toFixed(1)+' 秒','Saved '+r.duration_s.toFixed(1)+' s',r.duration_s.toFixed(1)+' 秒を保存しました',r.duration_s.toFixed(1)+'초 저장됨')}}catch(e){report(e)}};
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)cancelIdle('hidden',true);
+ else if(ended&&resumeOnReturn)resumeCall();
+ else if(active)syncBlocked();
+});
+window.addEventListener('offline',()=>{cancelIdle('offline',true);bridgeMedia();failConnection('http')});window.addEventListener('online',()=>{if(!ended)connection.connect()});
+window.addEventListener('pagehide',()=>hangup('pagehide'));
+window.addEventListener('pageshow',e=>{if(e.persisted&&ended)resumeCall()});
+async function initialize(){
+ if(initialized)return;if(initPromise)return initPromise;
+ initPromise=(async()=>{
+  characters=await rawApi('/api/characters',undefined,'GET');const assets=await rawApi('/api/assets',undefined,'GET');
+  await player.setup(characters,assets);
+  initialized=true;
+ })();try{await initPromise}finally{initPromise=null}
+}
+// One direct child and at most one metadata-only successor. A slot stays
+// occupied through POST, preload and play(), until clip_start confirms it.
+const idlePool=[];
+const idleBeats=['breathe','glance','hum','collar','hair','stretch','cup','smile'];
+let idleEpoch=0,idleIndex=0,idleSilence=performance.now(),idleEgg=false;
+let changingSettings=0,idleRetryAt=0,idleInputAt=-Infinity;
+
+function notifyIdle(interrupt,anchor,background=!interrupt){
+ if(ended||!sid)return;
+ return fetch(`/api/sessions/${sid}/idle/activity`,{method:'POST',keepalive:interrupt,
+  headers:{'Content-Type':'application/json','X-H3-Background':background?'1':'0'},
+  body:JSON.stringify({interrupt,revision,anchor:anchor||player.current?.item.id,fallback:player.current?.item.kind,
+   remaining:rolling()&&!player.current.breath?player.current.item.duration-player.mediaTime(player.current):null})}).catch(()=>{});
+}
+function cancelIdle(reason,yieldServer=false){
+ idleEpoch++;
+ const pending=idlePool.splice(0);
+ // A published head may arrive before the committed child starts.
+ if(reason!=='foreground'||!(player.dynamicIdle?.waitBridge||player.startingIdle?.waitBridge))
+  player.interruptIdle(reason==='input'||reason==='settings');
+ for(const ticket of pending){
+  ticket.controller.abort();
+  if(ticket.item)player.discardIdle(ticket.item);
+ }
+ if(pending.length)mark('idle_discarded',{reason,count:pending.length});
+ // Aborting fetch alone cannot stop a server job. The existing activity
+ // endpoint checks revision and bumps the server epoch for interruptions.
+ if(yieldServer&&pending.some(t=>t.requesting))notifyIdle(true,null,true);
+}
+function idleInput(force=false){
+ // Level samples must not refresh last_seen or defer every prefetch.
+ // Confirmed VAD onset and the input field still signal real activity.
+ const now=performance.now(),keep=rolling();
+ const notify=force||now-idleInputAt>=300||(!keep&&idlePool.length>0);
+ if(!keep){cancelIdle('input');idleRetryAt=now+300}
+ idleSilence=now;idleEgg=false;
+ if(notify){idleInputAt=now;notifyIdle(!keep,null,false)}
+}
+function idleAllowed(){
+ if(cutscene?.whole&&!cutscene.released)return false;
+ if(waiting&&screenEndpoint())return false;
+ const current=player.current?.item;
+ if(redrawBusy||ended||!current||!sid||changingSettings||connection.stopped||player.disconnected||player.buffering||player.queue.length||
+    connection.state.status!=='online'||document.hidden||navigator.onLine===false)return false;
+ if(rolling())return true;
+ if(capturing||waiting||player.listen||(!active&&$('input').value.trim()))return false;
+ const finalSpeech=current.shot_version&&player.state==='speech'&&current.final_segment&&current.revision===revision;
+ return finalSpeech||(!locked&&!player.thinking&&player.state!=='speech');
+}
+function validTicket(t){
+ const index=idlePool.indexOf(t);
+ return index>=0&&t.epoch===idleEpoch&&t.session===sid&&t.rev===revision&&t.rev===player.revision&&
+  t.cid===player.character&&t.version===player.current?.item.shot_version&&
+  t.parent===(index===0?player.lastEndpoint:idlePool[0].item.id)&&idleAllowed();
+}
+function validChild(t,item,parent){
+ return item?.kind==='h3idle'&&!!item.id&&!!item.url&&item.id!==parent&&item.id!==player.lastEndpoint&&
+  item.parent===parent&&item.character===t.cid&&
+  (!t.version||(item.version===t.version&&item.audible===false));
+}
+function dropIdle(t,reason){
+ const index=idlePool.indexOf(t);
+ if(index<0)return;
+ idleRetryAt=performance.now()+250;
+ if(index===0)cancelIdle(reason,true);
+ else{
+  idlePool.pop();
+  mark('idle_discarded',{reason,parent:t.parent});
+ }
+}
+async function postIdle(t,body){
+ t.requesting=true;
+ try{
+  const r=await fetch(`/api/sessions/${t.session}/idle/next`,{method:'POST',
+   headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify(body),signal:t.controller.signal});
+  if(r.status===410)return null; // Background prefetch never owns call lifetime.
+  if(r.status===204)return null;
+  if(!r.ok)throw Error('待机片段暂未准备好');
+  return await r.json();
+ }finally{t.requesting=false}
+}
+async function requestIdle(parent,version,fallback){
+ const egg=!version&&!idleEgg&&performance.now()-idleSilence>=30000;
+ const beat=version?'breathe':egg?'egg':idleBeats[idleIndex%idleBeats.length];
+ const t={parent,version,egg,session:sid,rev:revision,cid:player.character,epoch:idleEpoch,
+  controller:new AbortController()};
+ idlePool.push(t);
+ mark('idle_request',{parent,version,lookahead:idlePool.length===2});
+ try{
+  const current=player.current,v=current.entry.video;
+  const remaining=current.held||current.breath?0:Math.max(0,(current.item.duration||0)-player.mediaTime(current));
+  const lead=remaining+(t===idlePool[0]?0:idlePool[0].item.duration);
+  if(waiting&&rolling()&&lead>6.5)return dropIdle(t,'covered');
+  const item=await postIdle(t,{beat,parent,version,fallback,continuous:rolling(),lead});
+  if(!item)return dropIdle(t,'deferred');
+  if(!validTicket(t)||!validChild(t,item,parent))return dropIdle(t,'chain');
+  onIdleJSON(t,item);
+ }catch(e){
+  if(t.controller.signal.aborted)return;
+  mark('idle_fallback',{message:e.message});
+  dropIdle(t,'request_error');
+ }
+}
+function onIdleJSON(t,item){
+ if(t.version){item.shot_version=t.version;item.continuous=rolling();item.world_shot=!!item.director_prompt?.state?.world}
+ t.item=item;
+ mark('idle_json',{id:item.id,parent:t.parent});
+ // An early grandchild stays JSON-only, even on an immediate cache hit.
+ if(t===idlePool[0])prefetchIdle();
+}
+async function pumpPlayback(t){
+ if(t.loading||!validTicket(t)||t!==idlePool[0])return;
+ t.loading=true;
+ const item=t.item;
+ try{
+  if(t.egg){
+   // Legacy opening beat pair, outside the versioned lookahead path.
+   const follow=await postIdle(t,{beat:'breathe',parent:item.id});
+   if(!validTicket(t)||!validChild(t,follow,item.id))return dropIdle(t,'egg');
+   item.afterIdle=follow;
+   await player.preload(follow);
+   if(!validTicket(t))return dropIdle(t,'egg');
+  }
+  await player.preload(item);
+  if(!validTicket(t)||t!==idlePool[0]||item.parent!==player.lastEndpoint)return dropIdle(t,'stale');
+  player.dynamicIdle=item;
+  if(t.egg){idleEgg=true;idleIndex=0}else if(!t.version)idleIndex++;
+  mark('idle_ready',{id:item.id,parent:t.parent,beat:item.beat});
+ }catch(e){
+  if(t.controller.signal.aborted)return;
+  mark('idle_fallback',{message:e.message});
+  dropIdle(t,'preload_error');
+ }
+}
+function prefetchIdle(){
+ const head=idlePool[0];
+ if(head&&!validTicket(head))return cancelIdle('stale',true);
+ if(!idleAllowed()||player.switching)return;
+ const current=player.current.item,version=current.shot_version;
+ if(!head){
+  if(rendering||player.dynamicIdle||performance.now()<idleRetryAt)return;
+  if(!version&&(current.kind==='h3idle'||performance.now()-idleSilence<10000))return;
+  return requestIdle(player.lastEndpoint,version,current.kind);
+ }
+ if(!head.item)return;
+ // Start the direct MP4 first, without waiting for its Blob or playback.
+ pumpPlayback(head);
+ // A cache hit can arrive even before the final speech frame reaches canvas.
+ if(player.state==='speech'&&!player.current.firstFrame)return;
+ if(!rendering&&idlePrefetch&&version&&idlePool.length===1&&performance.now()>=idleRetryAt&&
+    head.item.parent===player.lastEndpoint&&head.item.audible===false){
+  requestIdle(head.item.id,version,head.item.kind);
+ }
+}
+setInterval(prefetchIdle,250);
+$('input').addEventListener('input',()=>idleInput());
+// Included inside v2's copy of the call module. Capture, playback gating,
+// voice acknowledgements and submission all remain owned by the call client.
+const field = $('input');
+const micButton = $('mute');
+let micAttempt = 0;
+let typedDraft = '';
+let clearTimer;
+let recognitionPending = false;
+
+function renderMic() {
+  const enabled = active || joining;
+  const starting = joining && !active;
+  if (field.readOnly !== enabled) {
+    if (enabled) {
+      typedDraft = field.value;
+      field.blur();
+    }
+    clearTimeout(clearTimer);
+    field.value = enabled ? '' : typedDraft;
+    field.disabled = field.readOnly = enabled;
+    if (enabled) field.inputMode = 'none';
+    else field.removeAttribute('inputmode');
+    $('send').disabled = $('send').hidden = enabled;
+    $('chat').classList.toggle('dictating', enabled);
+  }
+  micButton.setAttribute('aria-pressed', String(enabled));
+  micButton.setAttribute('aria-busy', String(starting));
+  const name = enabled
+    ? ['关闭麦克风','Turn microphone off','マイクをオフにする','마이크 끄기']
+    : ['开启麦克风','Turn microphone on','マイクをオンにする','마이크 켜기'];
+  if (micButton.textContent !== translate(...name)) label(micButton, ...name);
+  const hint = !enabled ? translate('说点什么…','Message…','メッセージ…','메시지…')
+    : starting ? translate('正在接入麦克风')
+    : connection.state.voice !== 'open' ? translate('麦克风重连中')
+    : recognitionPending ? translate('正在识别…')
+    : micBlocked() ? translate('麦克风暂停')
+    : translate('正在听…','Listening…','聞いています…','듣고 있어요…');
+  if (field.placeholder !== hint) field.placeholder = hint;
+}
+new MutationObserver(renderMic).observe(document.documentElement, {attributes:true, attributeFilter:['lang']});
+
+function echoDictation(text, final = false) {
+  if (!active) return;
+  clearTimeout(clearTimer);
+  field.value = text;
+  field.scrollLeft = field.scrollWidth;
+  if (final) clearTimer = setTimeout(() => { field.value = ''; }, 4000);
+}
+
+// Disconnecting a microphone must not cancel an already submitted reply.
+function abandonRecognition() {
+  if (recognitionPending) {
+    recognitionPending = false;
+    clearWait();
+    player.thinking = false;
+    lock(false);
+  }
+  if (capturing) capturing = false;
+  if (!ended && !locked && player.state !== 'speech') phase('listening');
+  echoDictation('');
+}
+
+micButton.onclick = () => {
+  if (joining || active) releaseMic().catch(report);
+  else join().catch(report);
+};
+
+$('chat').onsubmit = async event => {
+  event.preventDefault();
+  if (field.readOnly) return;
+  const text = field.value;
+  try {
+    await submit(text);
+    // A slow HTTP acknowledgement must not clear a later dictation or edit.
+    if (field.readOnly) {
+      if (typedDraft === text) typedDraft = '';
+    } else if (field.value === text) field.value = '';
+  } catch (e) {
+    if (e.network) failConnection('http');
+    report(e);
+  }
+};
+renderMic();
+
+connection.connect();
+
+</script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
+<body>
+<main>
+  <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">
+    <option value="zh" data-locale="zh" data-command="说普通话">普通话</option>
+    <option selected value="en" data-locale="en" data-command="Switch to English">English</option>
+    <option value="ja" data-locale="ja" data-command="日本語で話して">日本語</option>
+    <option value="sc" data-locale="zh" data-command="用四川话说">四川话</option>
+    <option value="yue" data-locale="zh" data-command="请讲粤语">粤语</option>
+    <option value="dongbei" data-locale="zh" data-command="说东北话">东北话</option>
+    <option value="en-GB" data-locale="en" data-command="Speak English with a British accent">英式英语</option>
+    <option value="en-US" data-locale="en" data-command="Speak English with an American accent">美式英语</option>
+    <option value="ko" data-locale="ko" data-command="한국어로 말해 주세요">한국어</option>
+  </select><span id="connection" role="status">文字对话</span></header>
+  <aside id="embeddedBrowserHint" hidden aria-label="浏览器建议" style="margin:8px 0;padding:10px 12px;border:1px solid #dcb66a;border-radius:10px;background:#fff7df;color:#553b16">
+    当前是<span id="embeddedBrowserName"></span>内置浏览器，通话可能卡顿。建议复制链接，用 Chrome 或 Safari 打开。
+    <button id="embeddedCopyLink" type="button">复制链接</button>
+    <input id="embeddedManualLink" aria-label="要复制的通话链接" type="text" readonly hidden>
+    <span id="embeddedCopyResult" role="status"></span>
+  </aside>
+  <p id="modelStatus" role="status" aria-live="polite" hidden></p>
+  <button id="cancelPreparation" type="button" hidden>取消准备</button>
+  <dialog id="modelBusy" aria-labelledby="modelBusyTitle" aria-describedby="modelBusyText">
+    <h2 id="modelBusyTitle">机器正忙</h2>
+    <p id="modelBusyText">这台机器正忙，请 5 分钟后再试。</p>
+    <form method="dialog"><button autofocus>知道了</button></form>
+  </dialog>
+  <strong id="roleName">Albert Einstein · AI</strong>
+  
+  <section id="call">
+    <aside hidden id="networkQuality" data-grade="measuring" aria-label="通话网络质量">
+      <div class="net-title" role="status">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 8a16 16 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="20" r="1.3" stroke="none" fill="currentColor"/></svg>
+        <span id="networkGrade">网络正在测</span>
+      </div>
+      <p class="net-brief"><span title="下行画面和声音丢包率中较高的一项">丢包 <b id="networkLossBrief">—</b></span><span>RTT <b id="networkRTT">—</b></span></p>
+      <details class="net-details"><summary>详情</summary>
+        <p class="net-values"><span>下行丢包（画面 / 声音） <b id="networkLoss">— / —</b></span><span>上行声音丢包 <b id="networkUp">—</b></span><span>下行抖动 <b id="networkJitter">—</b></span><span>收到的画面 <b id="networkVideo">— · — · —</b></span></p>
+      </details>
+      <p id="networkAdvice" hidden>画面可能会糊，建议换 Wi‑Fi 或换个位置。</p>
+    </aside>
+    <div class="stage" style="background:transparent"><canvas id="scene" style="visibility:hidden" width="320" height="512" aria-label="实时角色画面"></canvas><div id="roomWait" hidden>
+        <div class="room-wait-card">
+          <span class="room-wait-spinner" aria-hidden="true"></span>
+          <p id="roomWaitTitle" role="status"></p>
+          <p id="roomWaitElapsed"></p>
+        </div>
+      </div><p id="roomSpeak" role="status" hidden>可以开始说话了</p><span id="phase" role="status">正在连接…</span></div>
+    <form id="chat"><input id="input" aria-label="输入对话" placeholder="说句话，或输入招招手、换个衣服" required><button id="send">发送</button></form>
+    <section id="conversation" aria-labelledby="conversationTitle">
+      <h2 id="conversationTitle">通话文字 <span>最近两轮 · 最新在上</span></h2>
+      <div id="conversationScroll" tabindex="0" aria-labelledby="conversationTitle">
+        <p id="conversationEmpty">说话后，识别和回复会显示在这里。</p>
+        <dl class="chat-turn" id="conversationCurrent" hidden><dt>识别</dt><dd id="transcript">—</dd><dt>回复</dt><dd id="reply">—</dd></dl>
+        <dl class="chat-turn" id="conversationPrevious" hidden><dt>识别</dt><dd>—</dd><dt>回复</dt><dd>—</dd></dl>
+        <dl class="chat-turn" id="conversationEarlier" hidden><dt>识别</dt><dd>—</dd><dt>回复</dt><dd>—</dd></dl>
+      </div>
+    </section>
+        <div class="controls"><button id="mute" type="button" aria-pressed="false">麦克风未接入</button><button id="stop" type="button" disabled>停止朗读</button><button id="redraw" type="button" disabled aria-live="polite" title="立即重绘">立即重绘</button><button id="hangup" type="button" class="danger">挂断</button></div>
+    <section id="audioOptions" hidden style="font-size:13px;line-height:1.6;margin:4px 0 8px">
+      <label id="outputLabel" hidden>对白输出<select id="audioOutput"></select></label>
+      <label style="display:flex;align-items:center;gap:6px">
+        <input type="checkbox" id="mediaPlayback" autocomplete="off" style="flex:none;width:18px;height:18px;accent-color:#35634f">
+        声音偏轻？试用媒体播放
+      </label>
+      <div style="color:#53665c">回复时关麦，播完自动恢复，浏览器可能再次请求授权。</div>
+      <div id="audioNotice" role="status"></div>
+    </section>
+    <p id="toolStatus" role="status" aria-live="polite"></p>
+    <p id="searchPage" role="status" aria-live="polite"></p>
+    <ol id="sources" aria-label="搜索结果链接"></ol>
+    <p id="networkPath" role="status" aria-live="polite">网络路径：正在检测…</p>
+    <p id="session"></p><label for="prompt">即时提示词</label><textarea id="prompt" rows="3"></textarea><button id="apply">应用到下一段</button><p id="change-state"></p><details><summary>提示词修改前后</summary><p id="before">默认人设</p><p id="after">默认人设</p></details><button id="record">录制画面</button><p id="recordStatus"></p>
+  </section>
+<details id="debugPanel"><summary>生成选项（自动保存，下一段生效）</summary>
+<section class="anchor-control">
+  <label class="reserve-line"><strong>长回复先攒几段再开播</strong>
+    <input id="dbgReserve" type="checkbox" role="switch" autocomplete="off" aria-describedby="reserveHint">
+  </label>
+  <p id="reserveHint">长歌播放更连贯，但开播会更晚。下次回复生效。</p>
+</section>
+<p class="lora-roots" id="dbgSparkStatus" role="status">Spark …</p>
+<div class="dbg-grid">
+<label>step-cache <select id="dbgStep"><option value="">默认</option><option value="off">off</option><option value="reuse">reuse</option><option value="tea">tea</option></select></label>
+<label>ref-cache <select id="dbgRef"><option value="">默认</option><option value="off">off</option><option value="on">on</option></select></label>
+<label>steps <input id="dbgSteps" min="1" max="16" type="number" step="1"></label>
+<label>sampler <select id="dbgSampler"><option value="">默认</option><option value="euler_ancestral">euler_ancestral</option><option value="euler">euler</option><option value="piflow">piflow</option></select></label>
+<label>CFG <input id="dbgCfg" type="number" min="0" step="any" placeholder="1.0"></label>
+<label>SwiGLU quant <select id="dbgSwiglu"><option value="">默认</option><option value="on">on</option><option value="off">off</option></select></label>
+<label class="wide">世界过场时长（秒） <input id="dbgWorldSeconds" type="number" required min="5" max="60" step="1" value="30" aria-describedby="worldSecondsHint"></label>
+<p class="wide lora-roots" id="worldSecondsHint">5–60 秒，默认 30 秒。下次从通话进入游戏或电影时生效。</p>
+<label class="wide">负向提示词 <input id="dbgNegative" type="text" autocomplete="off" placeholder="prompt-neg"></label>
+<div class="wide crf-line">
+<label for="dbgCrfPreset">编码质量 CRF</label>
+<select id="dbgCrfPreset"><option value="27">27</option><option value="23">23</option><option value="20">20</option><option value="custom">自定义</option></select>
+<input id="dbgCrf" aria-label="CRF" hidden type="number" min="0" max="51" step="1" placeholder="27" aria-describedby="crfHint">
+</div>
+</div>
+<p class="lora-roots">CFG 大于 1 时才使用负向提示词。</p>
+<p class="lora-roots" id="crfHint">CRF 为 0–51 的整数，默认 27。数值越低，画质越高，文件通常越大。</p>
+<section class="anchor-control" aria-labelledby="anchorTitle">
+  <div class="anchor-line">
+    <label><input type="checkbox" role="switch" id="dbgAnchor" disabled><strong id="anchorTitle">Anchor 漂移控制</strong></label>
+    <label>强度 <input id="dbgAnchorStrength" required type="number" min="0" max="1" step="0.01" value="0.25" disabled></label>
+  </div>
+  <div class="anchor-line">
+    <output id="dbgAnchorState" aria-live="polite">默认关闭 · 强度 0.25</output>
+    <button type="button" id="dbgAnchorReset" disabled>恢复关闭</button>
+  </div>
+  <p>设置会保留到下次通话。首段建立参考，续接时渐入。实验功能可能影响人物比例与动作。</p>
+</section>
+<button id="dbgApply" type="button">应用</button>
+<button id="dbgReset" type="button">恢复生成默认值</button> <span id="dbgStatus" role="status"></span>
+</details>
+<details id="enginePanel"><summary>引擎启动参数（改动后需重启）</summary>
+<div class="dbg-grid">
+<label>分辨率 <select id="engSize">
+  <option value="320x512">320 × 512</option><option value="320x576">320 × 576</option><option value="352x544">352 × 544</option>
+  <option value="384x640">384 × 640</option><option value="384x672">384 × 672</option>
+  <option value="416x704">416 × 704</option><option value="416x736">416 × 736</option><option value="448x800">448 × 800</option>
+  <option value="448x640">448 × 640</option><option value="512x640">512 × 640</option>
+  <option value="">自定义</option>
+</select></label>
+<small>默认 320 × 512，宽高须为 32 的倍数。提高分辨率可能导致段间停顿。</small>
+<label>宽度 (px) <input id="engWidth" required type="number" min="256" max="1280" step="32"></label>
+<label>高度 (px) <input id="engHeight" required type="number" min="256" max="1280" step="32"></label>
+<label>VAE 解码 <select id="engVae"><option value="int8">int8</option><option value="int4">int4</option></select></label>
+<label>CUDA Graph <select id="engGraph"><option value="off">off</option><option value="auto">auto</option><option value="on">on</option></select></label>
+<label>Spark <select id="engSpark"><option value="off">off</option><option value="on">on</option></select></label>
+<label>Spark min-rows <input id="engRows" required type="number" step="1" min="0" max="2147483647"></label>
+<label>Spark topk <input id="engTopk" required type="number" step="any" min="0" max="1"></label>
+<label>Spark warmup <input id="engWarm" required type="number" step="any" min="0" max="1"></label>
+</div>
+<p class="lora-roots" id="engSparkStatus" role="status">Spark …</p>
+<section class="lora-section">
+  <div class="comfy-head">
+    <label for="comfyPath"><strong>ComfyUI 路径</strong></label>
+    <select id="comfyChoices" aria-label="本机安装"><option value="">本机安装</option></select>
+  </div>
+  <input id="comfyPath" type="text" autocomplete="off" spellcheck="false" aria-describedby="comfyStatus">
+  <div id="comfyStatus" class="lora-roots" role="status"></div>
+  <div class="lora-head"><strong>LoRA</strong><span id="loraCount"></span>
+    <button id="loraAdd" type="button">+ 添加 LoRA</button>
+  </div>
+  <div class="lora-roots"><b>扫描目录</b> <span id="loraSource"></span>
+    <div id="loraMissing" role="status"></div>
+  </div>
+  <div class="lora-labels"><span>文件</span><span>强度</span><span>模式</span></div>
+  <div id="loraRows"></div>
+  <template id="loraTemplate">
+    <div class="lora-row">
+      <input type="search" autocomplete="off" spellcheck="false" aria-expanded="false">
+      <input type="number" min="-10" max="10" step="any" required>
+      <select><option>fold</option><option>branch</option><option>ref</option></select>
+      <button type="button" class="remove-layer">×</button>
+      <div class="lora-menu" hidden></div>
+    </div>
+  </template>
+</section>
+<div id="engKeepRow" hidden>
+  <label><span id="engKeepLabel"></span><input type="checkbox" style="width:auto" id="engKeep"></label>
+</div>
+<button id="engRestart" type="button">应用并重启</button>
+<button id="engReset" type="button" style="background:#7a7f78">重置为默认</button>
+<span id="engStatus" role="status"></span>
+</details>
+  <p id="error" role="alert"></p>
+</main>
+<details id="promptPanel"><summary>导演提示词（最近一段）</summary>
+<div class="dbg-grid" style="grid-template-columns:1fr">
+<label style="justify-content:flex-start">段号 <span id="lpSeq">—</span> · 尺寸 <span id="lpSize">—</span> · 步数 <span id="lpSteps">—</span> · 采样器 <span id="lpSampler">—</span></label>
+<div id="lpAction" style="overflow-wrap:anywhere"></div>
+<textarea id="lastPrompt" rows="8" readonly style="width:100%;font-size:12px"></textarea>
+<label style="justify-content:flex-start">状态快照</label>
+<textarea id="lastState" rows="4" readonly style="width:100%;font-size:12px"></textarea>
+<button id="lpRefresh" type="button">刷新</button> <span id="lpStatus"></span>
+</div>
+</details>
+<script src="/static/i18n.js?v=20261218-reserve1"></script>
+<script>
+(function(){
+  const {label,translate}=window.callUI;
+  window.callUI.init();
+  window.callUI.setLanguage('en');
+  const promptPanel=document.getElementById('promptPanel');
+  let promptItem, promptSession;
+  function currentShot(){
+    const clip=window.h3?.player?.current;
+    // A local tail bridge still displays the previous H3 clip.
+    return clip?.breath ? clip.entry?.item : clip?.item;
+  }
+  async function loadLastPrompt(){const sid=window.h3?.session;if(!sid)return;
+    const item=currentShot();
+    promptItem=item;
+    promptSession=sid;
+    try{
+      const query=item?.sequence ? '?sequence='+item.sequence : '';
+      let d=item?.director_prompt;
+      if(!d){
+        const response=await fetch(`/api/sessions/${sid}/prompt${query}`);
+        if(!response.ok)throw Error('HTTP '+response.status);
+        d=await response.json();
+      }
+      if(window.h3.session!==sid || currentShot()!==item)return;
+      const role={head:'首段',continuation:'续接段',idle:'待机段'}[d.role];
+      const source={new:'本段写入',inherited:'继承快照',none:'无'}[d.action_source];
+      const mode={keep:'保留',once:'仅本段',ongoing:'持续',silence:'持续沉默',stop:'停止并清空'}[d.action_mode];
+      const action=source
+        ? [role,mode,d.conflicts_active?'原动作冲突失效':'','active_action 来源 '+source,d.state?.active_action].filter(Boolean).join(' · ')
+        : 'active_action 来源未记录';
+      const info=source?[d.role,d.action_mode,d.conflicts_active?'Previous action cleared':'',
+        'active_action from '+d.action_source,d.state?.active_action].filter(Boolean).join(' · '):'No action source recorded';
+      const status=(cleared,from,missing)=>source?[d.role,d.action_mode,d.conflicts_active?cleared:'',
+        from+d.action_source,d.state?.active_action].filter(Boolean).join(' · '):missing;
+      label(document.getElementById('lpAction'),action,info,
+        status('前の動作を解除','動作の参照元 ', '参照元なし'),status('이전 동작 해제','동작 출처 ','출처 없음'));
+      document.getElementById('lpSeq').textContent=d.sequence||'—';
+      document.getElementById('lpSize').textContent=d.size||'—';
+      document.getElementById('lpSteps').textContent=d.steps||'—';
+      document.getElementById('lpSampler').textContent=d.sampler||'—';
+      document.getElementById('lastPrompt').value=d.prompt||translate('(还没有生成)');
+      document.getElementById('lastState').value=d.state?JSON.stringify(d.state,null,1):'';
+      label(document.getElementById('lpStatus'),new Date().toLocaleTimeString());
+    }catch(e){if(window.h3.session===sid && currentShot()===item)label(document.getElementById('lpStatus'),'读取失败 '+e.message,'Operation failed.','操作に失敗しました。','작업에 실패했습니다.');}}
+  document.getElementById('lpRefresh').addEventListener('click',loadLastPrompt);
+  promptPanel.addEventListener('toggle',()=>{if(promptPanel.open)loadLastPrompt()});
+  setInterval(()=>{
+    if(promptPanel.open && (window.h3?.session!==promptSession || currentShot()!==promptItem))loadLastPrompt();
+  },200);
+})();
+</script>
+<script src="/static/settings.js?v=20261219-engine1"></script>
+<div id="overlay">
+  <div class="top">
+    <div class="identity">
+      <div class="status"></div>
+    </div>
+    <button id="gear" class="glass icon" type="button" aria-haspopup="dialog" aria-controls="settings" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M10 2h4l.6 2.2 1.7.7 2-1.1 2 2-1.1 2 .7 1.7L22 10v4l-2.1.5-.7 1.7 1.1 2-2 2-2-1.1-1.7.7L14 22h-4l-.6-2.2-1.7-.7-2 1.1-2-2 1.1-2-.7-1.7L2 14v-4l2.1-.5.7-1.7-1.1-2 2-2 2 1.1 1.7-.7Z"/>
+        <circle cx="12" cy="12" r="3.5"/>
+      </svg>
+    </button>
+  </div>
+  <div class="bottom">
+    <div id="dialogue" hidden><span dir="auto"></span></div>
+    <div class="dock"></div>
+  </div>
+</div>
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="settingsTitle"></h2>
+      <button id="closeSettings" type="button" class="icon" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <label class="language-row"><span></span></label>
+      <label class="caption-row">
+        <span></span>
+        <input id="showCaptions" type="checkbox" role="switch" checked>
+      </label>
+      <details id="historyPanel"><summary></summary></details>
+      <details id="livePrompt"><summary></summary></details>
+      <details id="callInfo"><summary></summary></details>
+    </div>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const find = selector => document.querySelector(selector);
+  const root = document.documentElement;
+  const settings = $('settings');
+  const {label, translate} = window.callUI;
+  const watch = (element, update, options = {childList:true, subtree:true, characterData:true}) => {
+    new MutationObserver(update).observe(element, options);
+    update();
+  };
+
+  // Move v1 nodes intact. Its form, media, translation and setting handlers
+  // continue to own all session and engine changes.
+  const controls = find('.controls');
+  find('.identity').prepend($('roleName'));
+  const engineWait = document.createElement('span');
+  engineWait.id = 'engineWait';
+  engineWait.hidden = true;
+  find('.status').append($('connection'), $('phase'), engineWait);
+  let countdown;
+  window.callUI.engineWait = loading => {
+    clearInterval(countdown);
+    const visible = !!loading && Number.isFinite(loading.elapsed_s) && loading.estimate_s > 0;
+    engineWait.hidden = !visible;
+    $('phase').hidden = visible;
+    if (!visible) return;
+    const started = performance.now() - loading.elapsed_s * 1000;
+    const tick = () => {
+      const elapsed = Math.max(0, Math.floor((performance.now() - started) / 1000));
+      const left = loading.estimate_s - elapsed;
+      const time = left > 0 ? `≈${left}s` : `${elapsed}s`;
+      label(engineWait, left > 0 ? '引擎加载中 ' + time : '引擎加载中 · 已等 ' + time,
+        left > 0 ? 'Loading engine ' + time : 'Loading engine · ' + time + ' elapsed',
+        'エンジン読込中 ' + time, '엔진 로딩 중 ' + time);
+    };
+    tick();
+    countdown = setInterval(tick, 1000);
+  };
+  controls.replaceChildren($('redraw'), $('stop'), $('mute'), $('hangup'));
+  find('.dock').append(controls, $('chat'));
+  find('.language-row').append($('language'));
+  // Both restored turns and streaming replies stay inside the modal.
+  const title = $('conversationTitle');
+  label(title.firstChild, '聊天历史', 'Chat history', 'チャット履歴', '채팅 기록');
+  find('#historyPanel summary').append(title);
+  $('historyPanel').append($('conversation'));
+  const livePrompt = $('livePrompt');
+  livePrompt.querySelector('summary').append(find('label[for=prompt]'));
+  livePrompt.append($('prompt'), $('apply'), $('change-state'), $('before').closest('details'));
+  $('callInfo').append($('networkQuality'), $('networkPath'), $('session'), $('record'), $('recordStatus'));
+  find('.sheet-body').append($('audioOptions'), $('debugPanel'), $('enginePanel'), livePrompt,
+    $('promptPanel'), $('callInfo'), $('searchPage'), $('sources'), $('embeddedBrowserHint'));
+  find('.bottom').prepend($('modelStatus'), $('cancelPreparation'), $('toolStatus'));
+  find('header').remove();
+  $('input').enterKeyHint = 'send';
+  $('input').autocomplete = 'off';
+
+  label($('settingsTitle'), '设置', 'Settings', '設定', '설정');
+  label(find('.language-row span'), '对白语言');
+  label(find('.caption-row span'), '对白字幕', 'Dialogue captions', '会話の字幕', '대화 자막');
+  const toggle = $('showCaptions'), dialogue = $('dialogue'), lines = dialogue.firstElementChild;
+  const preference = 'h3-v2-captions';
+  try { toggle.checked = localStorage.getItem(preference) !== 'off'; } catch {}
+  let speaking;
+  // Long segments advance two lines at a time on the player's media clock.
+  // This also handles pauses, resumed clips and shared MediaSource offsets.
+  function pageCaption() {
+    if (!speaking || dialogue.hidden || !lines.clientHeight) return;
+    const pages = Math.ceil(lines.scrollHeight / lines.clientHeight);
+    const position = window.h3.player.mediaTime(speaking) / speaking.item.duration || 0;
+    const page = Math.max(0, Math.min(pages - 1, Math.floor(position * pages)));
+    lines.scrollTop = page * lines.clientHeight;
+  }
+  window.callUI.showCaption = current => {
+    speaking?.entry.video.removeEventListener('timeupdate', pageCaption);
+    speaking = current;
+    lines.textContent = toggle.checked ? current?.item.text?.trim() || '' : '';
+    dialogue.hidden = !lines.textContent;
+    if (!dialogue.hidden) {
+      current.entry.video.addEventListener('timeupdate', pageCaption);
+      pageCaption();
+    }
+  };
+  new ResizeObserver(pageCaption).observe(lines);
+  toggle.onchange = () => {
+    window.callUI.showCaption(speaking);
+    try { localStorage.setItem(preference, toggle.checked ? 'on' : 'off'); } catch {}
+  };
+  label(find('#callInfo summary'), '通话与录制', 'Call & recording', '通話と録画', '통화 및 녹화');
+  function localize() {
+    $('gear').title = $('gear').ariaLabel = $('settingsTitle').textContent;
+    $('closeSettings').title = $('closeSettings').ariaLabel = translate('关闭', 'Close', '閉じる', '닫기');
+  }
+  watch(root, localize, {attributes:true, attributeFilter:['lang']});
+
+  $('gear').onclick = () => {
+    find('.sheet-body').prepend($('error'));
+    settings.showModal();
+    $('gear').setAttribute('aria-expanded', 'true');
+  };
+  $('closeSettings').onclick = () => settings.close();
+  settings.onclick = event => { if (event.target === settings) settings.close(); };
+  settings.onclose = () => {
+    $('connectionNotice').append($('error'));
+    $('gear').setAttribute('aria-expanded', 'false');
+    $('promptPanel').open = false; // stop the v1 prompt inspector while hidden
+    $('gear').focus({preventScroll:true});
+  };
+  const groups = [...find('.sheet-body').children].filter(node => node.tagName === 'DETAILS');
+  for (const group of groups) {
+    group.addEventListener('toggle', () => {
+      if (!group.open) return;
+      for (const other of groups) if (other !== group) other.open = false;
+      group.querySelector('summary').scrollIntoView({block:'nearest'});
+    });
+  }
+
+  // The app replaces button text (including for queued redraws). Keep that
+  // accessible name and use CSS masks for artwork that survives relabeling.
+  const icons = {
+    hangup: 'M2 14v-1c0-6 20-6 20 0v1a1 1 0 0 1-1 1h-4l-1-3a17 17 0 0 0-8 0l-1 3H3a1 1 0 0 1-1-1Z',
+    redraw: 'M20 10a8.2 8.2 0 1 0-.8 6M20 4v6h-6',
+    mute: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1M12 18v4M9 22h6',
+    muted: 'M3 3l18 18M9 4a3.1 3.1 0 0 1 6 1v6M9 9v2a3 3 0 0 0 4 3M5 10v1a7 7 0 0 0 11 6M19 10v1l-.4 2M12 18v4M9 22h6',
+    send: 'M12 20V4m-7 7 7-7 7 7',
+    stop: 'M6 6h12v12H6Z'
+  };
+  for (const [id, path] of Object.entries(icons)) {
+    const fill = ['hangup','stop'].includes(id) ? 'black' : 'none';
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="'+fill+'" d="'+path+'"/></svg>';
+    root.style.setProperty('--'+id, 'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")');
+    if (id === 'muted') continue;
+    const button = $(id);
+    button.classList.add('glass');
+    button.style.setProperty('--glyph', 'var(--'+id+')');
+    watch(button, () => { button.title = button.textContent; });
+  }
+  function syncCall() {
+    $('hangup').hidden = window.h3?.connection.status === 'closed';
+    root.dataset.online = String(window.h3?.connection.status === 'online');
+  }
+  watch($('connection'), syncCall);
+  watch($('audioOptions'), syncCall, {attributes:true, attributeFilter:['hidden']});
+  const status = $('toolStatus');
+  let statusTimer;
+  watch(status, () => {
+    clearTimeout(statusTimer);
+    status.hidden = !status.textContent;
+    if (!status.hidden) statusTimer = setTimeout(() => { status.hidden = true; }, 4500);
+  });
+
+  // Mirror v1's portrait options. Custom sizes still use v1's validation,
+  // autosave and explicit engine restart. Never resize the video buffer here.
+  const preset = $('engSize');
+  for (const option of [...preset.options]) {
+    if (!option.value) continue;
+    const [w,h] = option.value.split('x').map(Number);
+    if (h > w && !preset.querySelector('[value="'+h+'x'+w+'"]'))
+      preset.add(new Option(h+' × '+w, h+'x'+w), preset.options.length-1);
+  }
+  function layout(w,h) {
+    if (w && h) root.dataset.layout = w > h ? 'landscape' : 'portrait';
+  }
+  function configuredSize() {
+    const w = $('engWidth'), h = $('engHeight');
+    if (w.validity.valid && h.validity.valid) layout(w.valueAsNumber, h.valueAsNumber);
+  }
+  for (const field of [preset, $('engWidth'), $('engHeight')])
+    field.addEventListener('change', configuredSize);
+  // v1 populates these inputs programmatically on load and reset.
+  watch(preset, configuredSize, {attributes:true, attributeFilter:['disabled']});
+  const scene = $('scene');
+  watch(scene, () => {
+    // The opening library loop is 512×320 even on a portrait engine. It is
+    // letterboxed like any other frame, but does not dictate the UI layout.
+    const item = window.h3?.player.current?.item;
+    if (item?.kind === 'breathe' || item?.kind === 'listen') return;
+    if (scene.style.visibility === 'visible') layout(scene.width, scene.height);
+  }, {attributes:true, attributeFilter:['width','height','style']});
+
+  // Lock the stage to the pre-keyboard layout viewport. WebViews can shrink
+  // innerHeight, pan the visual viewport, or do both. Only the controls follow.
+  const vv = window.visualViewport;
+  let fullHeight = innerHeight, fullWidth = innerWidth;
+  function fit() {
+    const editor = document.activeElement?.matches('input, textarea');
+    const keyboard = root.classList.contains('keyboard');
+    // Ignore even small intermediate steps of a keyboard resize animation.
+    if ((!editor && !keyboard) || innerWidth !== fullWidth || innerHeight > fullHeight) {
+      fullWidth = innerWidth;
+      fullHeight = innerHeight;
+    }
+    const visible = vv?.height || innerHeight;
+    root.style.setProperty('--stage-h', fullHeight+'px');
+    root.style.setProperty('--view-h', visible+'px');
+    root.style.setProperty('--view-y', (vv?.offsetTop || 0)+'px');
+    root.classList.toggle('keyboard', visible < fullHeight - 80);
+    root.classList.toggle('short-view', visible < 190);
+    if (editor && settings.open) document.activeElement.scrollIntoView({block:'nearest'});
+  }
+  window.addEventListener('resize', fit);
+  vv?.addEventListener('resize', fit);
+  vv?.addEventListener('scroll', fit);
+  document.addEventListener('focusin', fit);
+  fit();
+})();
+
+</script>
+</body></html>

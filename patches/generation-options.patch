@@ -1,0 +1,462 @@
+diff --git a/releases/latent-20261214-live/Start-Web.ps1 b/releases/latent-20261214-live/Start-Web.ps1
+--- a/releases/latent-20261214-live/Start-Web.ps1
++++ b/releases/latent-20261214-live/Start-Web.ps1
+@@ -17,7 +17,6 @@
+ $env:H3_EARLY_TAIL='1'
+ $env:H3_BINARY_CANVAS='1'
+ $env:H3_NVML='1'
+-$env:H3_SAMPLER='euler_ancestral'
+ $env:H3_HEAD_FRAMES='100'
+ $env:H3_WINDOW_MODE='chain124'
+ $env:H3_ENABLE_LEGACY_TTS='0'
+diff --git a/releases/latent-20261214-live/app/engine.py b/releases/latent-20261214-live/app/engine.py
+--- a/releases/latent-20261214-live/app/engine.py
++++ b/releases/latent-20261214-live/app/engine.py
+@@ -6,12 +6,14 @@
+   cuda_graph  off | on | auto     CUDA Graph
+   spark       off | on            稀疏注意力（仅启动设置）
+   spark_min_rows / spark_topk / spark_warmup
++
++启动默认值（可在生成选项中按段覆盖）：
+   step_cache  off | reuse | tea
+   ref_cache   off | on
+   steps       4                   启动默认步数
+   sampler     euler | euler_ancestral | piflow
+ 
+-会话级参数（每段可覆盖，无需重启）在 server 的 /debug 接口，见 native_worker。
++生成选项存于 debug。对白、沉默与待机统一调用 generation_options。
+ """
+ import json, os, threading, math, subprocess, time, urllib.request
+ from pathlib import Path
+@@ -27,7 +29,9 @@
+ CHECKPOINT = 'D:/AI/models/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors'
+ TEXT_ENCODER = 'D:/GITHUB/H3LiveChat/runtime/models/qwen32-int4.safetensors'
+ _write_lock = threading.Lock()
+-DEBUG_KEYS = {'step_cache','ref_cache','steps','sampler','crf','swiglu_quant'}
++STARTUP_GENERATION_KEYS = ('step_cache', 'ref_cache', 'sampler')
++DEBUG_KEYS = {*STARTUP_GENERATION_KEYS, 'steps', 'crf', 'swiglu_quant', 'cfg', 'prompt-neg'}
++DEFAULT_CRF = 27
+ 
+ DEFAULTS = {
+     'width': 320, 'height': 512,
+@@ -70,19 +74,20 @@
+ # Tela takes width x height on every request, not on the serve command.
+ # Keep a single immutable pair until the next successful engine start.
+ def activate(cfg):
+-    global resolution, active_spark, active_steps
++    global resolution, active_spark, active_steps, active_generation
+     resolution = dimensions(cfg)
+-    active_steps = int(cfg.get('steps', DEFAULTS['steps']))
++    active_steps = int(cfg.get('steps') or DEFAULTS['steps'])
++    active_generation = {k: cfg.get(k) or DEFAULTS[k] for k in STARTUP_GENERATION_KEYS}
+     active_spark = {k: cfg.get(k, DEFAULTS[k]) for k in SPARK_KEYS}
+ 
+ 
+ SPARK_KEYS = ('spark', 'spark_min_rows', 'spark_topk', 'spark_warmup')
+ 
+ 
+-def resolve_steps(debug=None):
+-    """One session override for all clips, otherwise use the running engine."""
+-    value = (debug or {}).get('steps')
+-    return active_steps if value in (None, '') else int(value)
++def generation_options(debug=None):
++    # Snapshot once per request. The publisher uses this same clip's CRF.
++    overrides = validate_debug(debug or {})
++    return dict(active_generation, steps=active_steps, cfg=1.0, crf=DEFAULT_CRF) | overrides
+ 
+ 
+ def resolve_spark(payload):
+@@ -92,8 +97,17 @@
+ 
+ 
+ def public_config(cfg):
+-    # Old debug.spark* entries are retained on disk for rollback only.
+-    return dict(cfg, debug={k: v for k, v in cfg['debug'].items() if k in DEBUG_KEYS})
++    # Legacy clients could persist unvalidated values. Ignore a bad field
++    # without losing other valid overrides or rewriting the user's file.
++    debug = {}
++    for key, value in (cfg.get('debug') or {}).items():
++        if key == 'swiglu_quant' and type(value) is bool:
++            value = 'on' if value else 'off'
++        try:
++            debug.update(validate_debug({key: value}))
++        except (ValueError, TypeError, OverflowError):
++            continue
++    return dict(cfg, debug=debug)
+ 
+ 
+ def size():
+@@ -109,12 +123,26 @@
+         raise ValueError('调试选项格式错误')
+     result = {}
+     for key, value in options.items():
+-        if key not in DEBUG_KEYS or value in (None, ''):
++        if key not in DEBUG_KEYS or value is None or (isinstance(value, str) and not value.strip()):
+             continue
+         if key in CHOICES and value not in CHOICES[key]:
+             raise ValueError(f'{key} 只能是 {CHOICES[key]}')
++        if key == 'swiglu_quant' and value not in ('on', 'off'):
++            raise ValueError('swiglu_quant 只能是 on 或 off')
++        if key == 'prompt-neg' and not isinstance(value, str):
++            raise ValueError('prompt-neg 必须是文本')
++        if key == 'cfg':
++            if type(value) not in (int, float, str):
++                raise ValueError('CFG 必须为非负数')
++            value = float(value)
++            if not math.isfinite(value) or not 0 <= value <= 3.4028234e38:
++                raise ValueError('CFG 必须为有限非负数')
+         if key in ('steps','crf'):
++            if type(value) is not int and not (isinstance(value, str) and value.isdecimal()):
++                raise ValueError(f'{key} 必须是整数')
+             value = int(value)
++            if key == 'crf' and not 0 <= value <= 51:
++                raise ValueError('CRF 范围为 0 到 51')
+             if key == 'steps' and not 1 <= value <= 16:
+                 raise ValueError('步数范围为 1 到 16')
+         result[key] = value
+diff --git a/releases/latent-20261214-live/app/idle.py b/releases/latent-20261214-live/app/idle.py
+--- a/releases/latent-20261214-live/app/idle.py
++++ b/releases/latent-20261214-live/app/idle.py
+@@ -124,8 +124,8 @@
+         'prompt': f'The {subject} in <Picture 1>. {held} {visual}',
+         'refs': [str(first)], 'first_frame': str(first), 'audio': audio,
+         'size': engine.size(),
+-        'frames': 124, 'steps': engine.resolve_steps(debug),
+-        'cfg': 1, 'seed': int.from_bytes(os.urandom(4),'big') % 2147483647, 'sampler': 'euler_ancestral',
++        'frames': 124, 'seed': int.from_bytes(os.urandom(4),'big') % 2147483647,
++        **engine.generation_options(debug),
+     }
+     return beat, audible, engine.resolve_spark(payload)
+ 
+@@ -278,7 +278,7 @@
+    fps=payload.get('_publish_fps',media.FPS)
+    post=postprocess.paths(payload,directory/(key+'.tail.png'))
+    publication=await asyncio.to_thread(media.publish_video,directory/(key+'.raw.mp4'),directory/(key+'.mp4'),
+-                           target=frames if skip or '_publish_fps' in payload else None,skip=skip,plate=plate,fps=fps,post=post)
++                           target=frames if skip or '_publish_fps' in payload else None,skip=skip,plate=plate,fps=fps,post=post,crf=payload['crf'])
+    # Never condition a successor on the corrected display pixels.
+    await asyncio.to_thread(tail,directory/(key+('.raw.mp4' if post else '.mp4')),directory/(key+'.tail.png'))
+    if use_context:
+@@ -289,6 +289,7 @@
+    if '_publish_fps' in payload:item.update(fps=fps,native_frames=payload['frames'],skip_frames=skip)
+    if skip:item.update(native_frames=payload['frames'],skip_frames=skip,prefix_steps=handoff.PREFIX_STEPS)
+    if use_context:item.update(handoff=kind,continuity=continuity)
++   if 'crf' in publication:item['crf']=publication['crf']
+    if post and 'postprocess' in publication:item['postprocess']=publication['postprocess']
+    if soften and soften['applied']:item['idle_soften']=soften
+    (directory/(key+'.json')).write_text(json.dumps(item,ensure_ascii=False),'utf-8')
+diff --git a/releases/latent-20261214-live/app/latent.py b/releases/latent-20261214-live/app/latent.py
+--- a/releases/latent-20261214-live/app/latent.py
++++ b/releases/latent-20261214-live/app/latent.py
+@@ -139,7 +139,7 @@
+     from . import engine
+     payload = {'prompt': ' || '.join(prompts), 'refs': [str(reference)] if reference else [],
+                'audio': 'none' if silent else 'generate', 'size': size or engine.size(), 'frames': WINDOW+STRIDE*(len(texts)-1),
+-               'steps': engine.resolve_steps(debug), 'cfg': 1, 'seed': seed, 'sampler': os.getenv('H3_SAMPLER','euler_ancestral')}
++               'seed': seed, **engine.generation_options(debug)}
+     if len(texts)>1:
+         payload.update(window_frames=WINDOW, window_overlap=OVERLAP, window_blend='warmup:2:22')
+     validate(payload, texts, codes)
+diff --git a/releases/latent-20261214-live/app/media.py b/releases/latent-20261214-live/app/media.py
+--- a/releases/latent-20261214-live/app/media.py
++++ b/releases/latent-20261214-live/app/media.py
+@@ -281,6 +281,7 @@
+                   handoff=payload.get('_handoff','off'),tail_header=r.request.headers.get('X-H3-Tail'),
+                   canvas='canvas' in wire,binary_canvas=isinstance(wire.get('canvas'),bytes),refs=bool(wire.get('refs')),first_frame='first_frame' in wire,
+                   parent_sha256=payload.get('_digest'))
++        info['generation']={k:wire[k] for k in sorted(engine.DEBUG_KEYS) if k in wire}
+         if anchor:
+             info['anchor']=dict(mode='capture' if capture else 'apply',strength=anchor['strength'])
+         try:
+@@ -413,12 +414,13 @@
+     return data.getvalue()
+ 
+ 
+-def publish_video(src, dst, target=None, *, plate=None, skip=0, fps=FPS, post=None):
++def publish_video(src, dst, target=None, *, plate=None, skip=0, fps=FPS, post=None, crf=None):
+     """Preserve native frame geometry; cap bitrate and put MP4 metadata first."""
+     import os
+     temp=storage.temporary(dst)
+     try:
+         options={}
++        if crf is not None:options['crf']=crf
+         if post:options['post']=post
+         if target is not None:options['target']=target
+         if skip:options['skip']=skip
+@@ -429,7 +431,7 @@
+         return result
+     finally:temp.unlink(missing_ok=True)
+ 
+-def _publish_video(src,dst,target=None,plate=None,skip=0,fps=FPS,post=None):
++def _publish_video(src,dst,target=None,plate=None,skip=0,fps=FPS,post=None,crf=None):
+     import os, shutil, subprocess
+     if (skip or fps!=FPS) and not target:raise ValueError('missing publication window')
+     if not target and os.getenv('H3_TRANSCODE', '1') != '1':
+@@ -440,7 +442,7 @@
+     with av.open(str(src)) as source:
+         stream = source.streams.video[0]
+         w, h = stream.width, stream.height
+-    crf = os.getenv('H3_PUBLISH_CRF', '27')
++    crf = os.getenv('H3_PUBLISH_CRF', '27') if crf is None else str(crf)
+     br = os.getenv('H3_PUBLISH_AUDIO_KBPS', '48')
+     vf='';audio=[];info={};drop=[]
+     if target:
+@@ -511,8 +513,10 @@
+             return info
+ 
+     scale = f'scale={w}:{h}:flags=lanczos+accurate_rnd+full_chroma_int'
++    # x264 lossless requires High 4:4:4 Predictive and cannot use VBV.
++    limits = [] if crf == '0' else ['-maxrate', maxrate, '-bufsize', maxrate, '-profile:v', 'main']
+     output = ['-c:v', 'libx264', '-preset', 'veryfast',
+-            '-crf', crf, '-maxrate', maxrate, '-bufsize', maxrate, '-profile:v', 'main', '-pix_fmt', 'yuv420p', '-g', '24',
++            '-crf', crf, *limits, '-pix_fmt', 'yuv420p', '-g', '24',
+             '-c:a', 'aac', '-b:a', f'{br}k', '-ac', '1', '-movflags', '+faststart', str(dst)]
+     if post:
+         from . import postprocess
+@@ -570,8 +574,10 @@
+         video.thread_type = 'FRAME'
+         video.width, video.height = info['width'], info['height']
+         video.pix_fmt = 'yuv420p'
+-        video.options = {'preset': 'veryfast', 'crf': str(info['crf']), 'maxrate': maxrate,
+-                         'bufsize': maxrate, 'profile': 'main', 'g': '24'}
++        options = {'preset': 'veryfast', 'crf': str(info['crf']), 'g': '24'}
++        if info['crf'] != 0:
++            options.update(maxrate=maxrate, bufsize=maxrate, profile='main')
++        video.options = options
+         track = next(iter(source.streams.audio), None)
+         if track and drop:
+             sound = out.add_stream('aac', rate=track.rate)
+diff --git a/releases/latent-20261214-live/app/native_worker.py b/releases/latent-20261214-live/app/native_worker.py
+--- a/releases/latent-20261214-live/app/native_worker.py
++++ b/releases/latent-20261214-live/app/native_worker.py
+@@ -73,7 +73,7 @@
+         s.pipeline_error=None
+         published=[]
+         anchor=director.tail(record)
+-        from . import handoff,engine
++        from . import handoff
+         kind=handoff.mode()
+         compact=dialogue.compact_windows(parts) if continuous_audio and kind=='latent' else set()
+         use_context=kind!='off'
+@@ -123,12 +123,6 @@
+                 payload=latent.request(texts,reference,subject=subject,visual=delivery,
+                     seed=s.seed if s.seed is not None else int.from_bytes(os.urandom(4),'big') % 2147483647,
+                     directions=[shot],character=c,debug=dbg)
+-                for _k,_v in dbg.items():
+-                    if _k not in engine.DEBUG_KEYS or _k=='steps':continue
+-                    if _k=='crf':
+-                        try: _v=int(float(_v))
+-                        except Exception: continue
+-                    payload[_k]=_v
+                 if not directed and not silent:
+                     # The short head discards two fresh frames and provides
+                     # less playback time than the next render + publication.
+@@ -236,7 +230,7 @@
+                 _,prepared=await pipeline.settle(
+                     pipeline.cpu(trace,'anchor_decode',idle.tail,out,raw.with_suffix('.tail.png'),sequence=seq),
+                     pipeline.publish(s,trace,seq,revision,out,final,target=frames,skip=skip,silent=silent,
+-                                     post=postprocess.paths(payload,tail_path)))
++                                     post=postprocess.paths(payload,tail_path),crf=payload['crf']))
+                 if prepared is None or s.closed or s.revision!=revision:break
+                 if use_context:
+                     marker=raw.with_suffix('.tail.handoff')
+@@ -298,6 +292,7 @@
+                     if continuity!='bootstrap':
+                         event.update(continuity=continuity,cross_chunk_continuity=continuity,
+                                      decoded_frame_feedback_encodes=int(kind=='video'))
++                if 'crf' in prepared:event['crf']=prepared['crf']
+                 if 'postprocess' in prepared:event['postprocess']=prepared['postprocess']
+                 if 'subtitle_repair' in prepared:
+                     event['subtitle_repair']=prepared['subtitle_repair']
+diff --git a/releases/latent-20261214-live/app/pipeline.py b/releases/latent-20261214-live/app/pipeline.py
+--- a/releases/latent-20261214-live/app/pipeline.py
++++ b/releases/latent-20261214-live/app/pipeline.py
+@@ -19,13 +19,14 @@
+         finally:trace.add(stage,begin,time.perf_counter(),device='cpu',**meta)
+     return await asyncio.to_thread(run)
+ 
+-async def publish(s,trace,seq,revision,out,final,predecessor=None,*,target=None,plate=None,silent=False,skip=0,post=None):
++async def publish(s,trace,seq,revision,out,final,predecessor=None,*,target=None,plate=None,silent=False,skip=0,post=None,crf=None):
+     from . import media,native_asr
+     async def audio():
+         if silent:return {'audio_onset_s':None}
+         with trace.span('audio_presence_check',device='cpu',sequence=seq):return await native_asr.read_audio(final if skip else out)
+     from functools import partial
+     encode=partial(media.publish_video,out,final,target if skip or target==100 else None,plate=plate,skip=skip)
++    if crf is not None:encode=partial(encode,crf=crf)
+     if post:encode=partial(encode,post=post)
+     publication_task=cpu(trace,'publish_transcode',encode,sequence=seq)
+     if skip:
+@@ -35,6 +36,7 @@
+     else:
+         prepared,publication=await settle(audio(),publication_task)
+         if target==100:prepared['native_frames']=publication['native_frames']
++    if 'crf' in publication:prepared['crf']=publication['crf']
+     if 'postprocess' in publication:prepared['postprocess']=publication['postprocess']
+     if 'subtitle_repair' in publication:
+         prepared['subtitle_repair']=publication['subtitle_repair']
+diff --git a/releases/latent-20261214-live/static/app.css b/releases/latent-20261214-live/static/app.css
+--- a/releases/latent-20261214-live/static/app.css
++++ b/releases/latent-20261214-live/static/app.css
+@@ -108,6 +108,13 @@
+ 
+ #debugPanel{margin-top:10px;font-size:12px}#debugPanel summary{cursor:pointer}#debugPanel .dbg-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 10px;margin:8px 0}#debugPanel label{display:flex;gap:6px;align-items:center;justify-content:space-between}#debugPanel input,#debugPanel select{width:96px;padding:4px;font-size:12px}
+ 
++#debugPanel .dbg-grid .wide{grid-column:1/-1}
++#debugPanel .crf-line{display:flex;align-items:center;gap:6px}
++#debugPanel .crf-line label{margin-right:auto}
++#debugPanel #dbgNegative{flex:1;min-width:0;max-width:none}
++#debugPanel .dbg-grid label{min-width:0;overflow-wrap:anywhere}
++#debugPanel .dbg-grid select{min-width:0}
++#debugPanel #dbgReset{background:transparent;color:#285641}
+ #debugPanel .anchor-control{background:#f2f6f1;border-radius:12px;padding:10px 12px;margin:12px 0}
+ #debugPanel .anchor-line{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:13px}
+ #debugPanel #dbgAnchor{flex:none;appearance:none;cursor:pointer;background:#77847e;width:34px;height:20px;border:0;border-radius:10px;padding:3px;margin:0}
+diff --git a/releases/latent-20261214-live/static/i18n.js b/releases/latent-20261214-live/static/i18n.js
+--- a/releases/latent-20261214-live/static/i18n.js
++++ b/releases/latent-20261214-live/static/i18n.js
+@@ -66,6 +66,11 @@
+     "录制画面": ["Record", "録画", "녹화"],
+     "生成选项（自动保存，下一段生效）": ["Generation settings · autosaved for the next clip", "生成設定（自動保存・次の区間から有効）", "생성 설정 (자동 저장 · 다음 구간부터 적용)"],
+     "默认": ["Default", "既定", "기본값"],
++    "负向提示词": ["Negative prompt", "ネガティブプロンプト", "네거티브 프롬프트"],
++    "CFG 大于 1 时才使用负向提示词。": ["The negative prompt applies when CFG is above 1.", "ネガティブプロンプトは CFG が 1 を超えると適用されます。", "CFG가 1보다 클 때만 네거티브 프롬프트가 적용됩니다."],
++    "编码质量 CRF": ["Encoding quality · CRF", "エンコード品質 CRF", "인코딩 품질 CRF"],
++    "CRF 为 0–51 的整数，默认 27。数值越低，画质越高，文件通常越大。": ["CRF ranges from 0 to 51. The default is 27. Lower values improve quality and usually increase file size.", "CRF は 0～51 の整数です。既定値は 27 です。低いほど高画質になり、通常はファイルが大きくなります。", "CRF는 0~51의 정수이며 기본값은 27입니다. 낮을수록 화질이 높아지고 보통 파일 크기도 커집니다."],
++    "恢复生成默认值": ["Reset generation settings", "生成設定をリセット", "생성 설정 초기화"],
+     "Anchor 漂移控制": ["Anchor drift control", "Anchor のずれ補正", "Anchor 드리프트 보정"],
+     "强度": ["Strength", "強度", "강도"],
+     "默认关闭 · 强度 0.25": ["Off by default · strength 0.25", "既定はオフ・強度 0.25", "기본 꺼짐 · 강도 0.25"],
+@@ -75,15 +80,11 @@
+     "引擎启动参数（改动后需重启）": ["Engine settings · restart required", "エンジン設定（再起動が必要）", "엔진 설정 (재시작 필요)"],
+     "VAE 解码": ["VAE decoder", "VAE デコード", "VAE 디코딩"],
+     "默认 spark": ["Default spark", "既定の spark", "기본 spark"],
+-    "默认 step-cache": ["Default step-cache", "既定の step-cache", "기본 step-cache"],
+-    "默认 ref-cache": ["Default ref-cache", "既定の ref-cache", "기본 ref-cache"],
+     "分辨率": ["Resolution", "解像度", "해상도"],
+     "自定义": ["Custom", "カスタム", "사용자 지정"],
+     "宽度 (px)": ["Width (px)", "幅 (px)", "너비 (px)"],
+     "高度 (px)": ["Height (px)", "高さ (px)", "높이 (px)"],
+     "默认 320 × 512，宽高须为 32 的倍数。提高分辨率可能导致段间停顿。": ["Default 320 × 512. Use multiples of 32. Higher resolutions may cause pauses between clips.", "既定は 320 × 512。32 の倍数を指定してください。高解像度では再生が途切れることがあります。", "기본값 320 × 512. 32의 배수를 입력하세요. 해상도가 높으면 구간 사이에 끊길 수 있습니다."],
+-    "默认步数": ["Default steps", "既定のステップ数", "기본 단계 수"],
+-    "默认采样器": ["Default sampler", "既定のサンプラー", "기본 샘플러"],
+     "重启引擎": ["Restart engine", "エンジンを再起動", "엔진 재시작"],
+     "重置为默认": ["Restore defaults", "既定値に戻す", "기본값 복원"],
+     "导演提示词（最近一段）": ["Director prompt · latest clip", "演出指示（直近の区間）", "연출 프롬프트 (최근 구간)"],
+diff --git a/releases/latent-20261214-live/static/index.html b/releases/latent-20261214-live/static/index.html
+--- a/releases/latent-20261214-live/static/index.html
++++ b/releases/latent-20261214-live/static/index.html
+@@ -1,6 +1,6 @@
+ <!doctype html>
+ <html lang="en" data-speech="en">
+-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261216-resolution"><script type="module" src="/static/app.js?v=20261216-resolution"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
++<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261217-options"><script type="module" src="/static/app.js?v=20261216-resolution"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
+ <body>
+ <main>
+   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">
+@@ -81,7 +81,17 @@
+ <label>ref-cache <select id="dbgRef"><option value="">默认</option><option value="off">off</option><option value="on">on</option></select></label>
+ <label>steps <input id="dbgSteps" min="1" max="16" type="number" step="1"></label>
+ <label>sampler <select id="dbgSampler"><option value="">默认</option><option value="euler_ancestral">euler_ancestral</option><option value="euler">euler</option><option value="piflow">piflow</option></select></label>
+-</div>
++<label>CFG <input id="dbgCfg" type="number" min="0" step="any" placeholder="1.0"></label>
++<label>SwiGLU quant <select id="dbgSwiglu"><option value="">默认</option><option value="on">on</option><option value="off">off</option></select></label>
++<label class="wide">负向提示词 <input id="dbgNegative" type="text" autocomplete="off" placeholder="prompt-neg"></label>
++<div class="wide crf-line">
++<label for="dbgCrfPreset">编码质量 CRF</label>
++<select id="dbgCrfPreset"><option value="27">27</option><option value="23">23</option><option value="20">20</option><option value="custom">自定义</option></select>
++<input id="dbgCrf" aria-label="CRF" hidden type="number" min="0" max="51" step="1" placeholder="27" aria-describedby="crfHint">
++</div>
++</div>
++<p class="lora-roots">CFG 大于 1 时才使用负向提示词。</p>
++<p class="lora-roots" id="crfHint">CRF 为 0–51 的整数，默认 27。数值越低，画质越高，文件通常越大。</p>
+ <section class="anchor-control" aria-labelledby="anchorTitle">
+   <div class="anchor-line">
+     <label><input type="checkbox" role="switch" id="dbgAnchor" disabled><strong id="anchorTitle">Anchor 漂移控制</strong></label>
+@@ -93,7 +103,8 @@
+   </div>
+   <p>设置会保留到下次通话。首段建立参考，续接时渐入。实验功能可能影响人物比例与动作。</p>
+ </section>
+-<button id="dbgApply" type="button">应用</button> <span id="dbgStatus" role="status"></span>
++<button id="dbgApply" type="button">应用</button>
++<button id="dbgReset" type="button">恢复生成默认值</button> <span id="dbgStatus" role="status"></span>
+ </details>
+ <details id="enginePanel"><summary>引擎启动参数（改动后需重启）</summary>
+ <div class="dbg-grid">
+@@ -113,10 +124,6 @@
+ <label>Spark min-rows <input id="engRows" required type="number" step="1" min="0" max="2147483647"></label>
+ <label>Spark topk <input id="engTopk" required type="number" step="any" min="0" max="1"></label>
+ <label>Spark warmup <input id="engWarm" required type="number" step="any" min="0" max="1"></label>
+-<label>默认 step-cache <select id="engStep"><option value="off">off</option><option value="reuse">reuse</option><option value="tea">tea</option></select></label>
+-<label>默认 ref-cache <select id="engRef"><option value="off">off</option><option value="on">on</option></select></label>
+-<label>默认步数 <input id="engSteps" required type="number" step="1" min="1" max="16"></label>
+-<label>默认采样器 <select id="engSampler"><option value="euler">euler</option><option value="euler_ancestral">euler_ancestral</option><option value="piflow">piflow</option></select></label>
+ </div>
+ <p class="lora-roots" id="engSparkStatus" role="status">Spark …</p>
+ <section class="lora-section">
+@@ -160,7 +167,7 @@
+ <button id="lpRefresh" type="button">刷新</button> <span id="lpStatus"></span>
+ </div>
+ </details>
+-<script src="/static/i18n.js?v=20261216-resolution"></script>
++<script src="/static/i18n.js?v=20261217-options"></script>
+ <script>
+ (function(){
+   const {label,translate}=window.callUI;
+@@ -213,5 +220,5 @@
+   },200);
+ })();
+ </script>
+-<script src="/static/settings.js?v=20261216-generation"></script>
++<script src="/static/settings.js?v=20261217-options"></script>
+ </body></html>
+diff --git a/releases/latent-20261214-live/static/settings.js b/releases/latent-20261214-live/static/settings.js
+--- a/releases/latent-20261214-live/static/settings.js
++++ b/releases/latent-20261214-live/static/settings.js
+@@ -19,9 +19,23 @@
+   };
+   width.onchange=height.onchange=saveSize;
+   const engine = {width:'engWidth',height:'engHeight',vae_dec:'engVae',cuda_graph:'engGraph',spark:'engSpark',
+-    spark_min_rows:'engRows',spark_topk:'engTopk',spark_warmup:'engWarm',step_cache:'engStep',
+-    ref_cache:'engRef',steps:'engSteps',sampler:'engSampler'};
+-  const debug = {step_cache:'dbgStep',ref_cache:'dbgRef',steps:'dbgSteps',sampler:'dbgSampler'};
++    spark_min_rows:'engRows',spark_topk:'engTopk',spark_warmup:'engWarm'};
++  const debug = {step_cache:'dbgStep',ref_cache:'dbgRef',steps:'dbgSteps',sampler:'dbgSampler',
++    crf:'dbgCrf',swiglu_quant:'dbgSwiglu',cfg:'dbgCfg','prompt-neg':'dbgNegative'};
++  const crf=$('dbgCrf'), crfPreset=$('dbgCrfPreset');
++  function syncCrf(){
++    const value=crf.value || '27';
++    crfPreset.value=['27','23','20'].includes(value)?value:'custom';
++    crf.hidden=crfPreset.value!=='custom';
++  }
++  crfPreset.onchange=e=>{
++    crf.hidden=crfPreset.value!=='custom';
++    if(!crf.hidden){
++      e.stopPropagation();
++      crf.focus();crf.select();
++    }else crf.value=crfPreset.value==='27'?'':crfPreset.value;
++  };
++  crf.onchange=()=>{if(crf.validity.valid)syncCrf();};
+   const grid = $('loraRows'), status = $('engStatus'), dbgStatus = $('dbgStatus');
+   const toggle = $('dbgAnchor'), strength = $('dbgAnchorStrength');
+   const panels = [$('debugPanel'),$('enginePanel')];
+@@ -234,6 +248,7 @@
+       for(const [k,id] of Object.entries(map))$(id).value=source[k]??'';
+     }
+     syncSize();
++    syncCrf();
+     toggle.checked=cfg.anchor.enabled;
+     strength.value=cfg.anchor.strength;
+     anchorState();
+@@ -267,6 +282,11 @@
+   }
+   $('loraAdd').onclick=()=>addLayer();
+   $('dbgApply').onclick=saveDebug;
++  $('dbgReset').onclick=()=>{
++    for(const id of Object.values(debug))$(id).value='';
++    syncCrf();
++    save({debug:{}},dbgStatus);
++  };
+   $('dbgAnchorReset').onclick=()=>{toggle.checked=false;strength.value=0.25;saveDebug();};
+   $('debugPanel').onchange=saveDebug;
+   for(const [key,id] of Object.entries(engine))if(!$(id).onchange)$(id).onchange=()=>{

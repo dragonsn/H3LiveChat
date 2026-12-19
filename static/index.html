@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en" data-speech="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261218-reserve1"><script type="module" src="/static/app.js?v=20261219-smooth1"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
+<body>
+<main>
+  <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">
+    <option value="zh" data-locale="zh" data-command="说普通话">普通话</option>
+    <option selected value="en" data-locale="en" data-command="Switch to English">English</option>
+    <option value="ja" data-locale="ja" data-command="日本語で話して">日本語</option>
+    <option value="sc" data-locale="zh" data-command="用四川话说">四川话</option>
+    <option value="yue" data-locale="zh" data-command="请讲粤语">粤语</option>
+    <option value="dongbei" data-locale="zh" data-command="说东北话">东北话</option>
+    <option value="en-GB" data-locale="en" data-command="Speak English with a British accent">英式英语</option>
+    <option value="en-US" data-locale="en" data-command="Speak English with an American accent">美式英语</option>
+    <option value="ko" data-locale="ko" data-command="한국어로 말해 주세요">한국어</option>
+  </select><span id="connection" role="status">未加入</span></header>
+  <aside id="embeddedBrowserHint" hidden aria-label="浏览器建议" style="margin:8px 0;padding:10px 12px;border:1px solid #dcb66a;border-radius:10px;background:#fff7df;color:#553b16">
+    当前是<span id="embeddedBrowserName"></span>内置浏览器，通话可能卡顿。建议复制链接，用 Chrome 或 Safari 打开。
+    <button id="embeddedCopyLink" type="button">复制链接</button>
+    <input id="embeddedManualLink" aria-label="要复制的通话链接" type="text" readonly hidden>
+    <span id="embeddedCopyResult" role="status"></span>
+  </aside>
+  <p id="modelStatus" role="status" aria-live="polite" hidden></p>
+  <button id="cancelPreparation" type="button" hidden>取消准备</button>
+  <dialog id="modelBusy" aria-labelledby="modelBusyTitle" aria-describedby="modelBusyText">
+    <h2 id="modelBusyTitle">机器正忙</h2>
+    <p id="modelBusyText">这台机器正忙，请 5 分钟后再试。</p>
+    <form method="dialog"><button autofocus>知道了</button></form>
+  </dialog>
+  <form id="joinForm"><strong id="roleName">Albert Einstein · AI</strong><button id="join">加入通话</button><p id="joinHint">可直接在下方输入文字；麦克风需单独启用。</p></form>
+  
+  <section id="call">
+    <aside hidden id="networkQuality" data-grade="measuring" aria-label="通话网络质量">
+      <div class="net-title" role="status">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 8a16 16 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="20" r="1.3" stroke="none" fill="currentColor"/></svg>
+        <span id="networkGrade">网络正在测</span>
+      </div>
+      <p class="net-brief"><span title="下行画面和声音丢包率中较高的一项">丢包 <b id="networkLossBrief">—</b></span><span>RTT <b id="networkRTT">—</b></span></p>
+      <details class="net-details"><summary>详情</summary>
+        <p class="net-values"><span>下行丢包（画面 / 声音） <b id="networkLoss">— / —</b></span><span>上行声音丢包 <b id="networkUp">—</b></span><span>下行抖动 <b id="networkJitter">—</b></span><span>收到的画面 <b id="networkVideo">— · — · —</b></span></p>
+      </details>
+      <p id="networkAdvice" hidden>画面可能会糊，建议换 Wi‑Fi 或换个位置。</p>
+    </aside>
+    <div class="stage" style="background:transparent"><canvas id="scene" style="visibility:hidden" width="320" height="512" aria-label="实时角色画面"></canvas><div id="roomWait" hidden>
+        <div class="room-wait-card">
+          <span class="room-wait-spinner" aria-hidden="true"></span>
+          <p id="roomWaitTitle" role="status"></p>
+          <p id="roomWaitElapsed"></p>
+        </div>
+      </div><p id="roomSpeak" role="status" hidden>可以开始说话了</p><span id="phase" role="status">正在连接…</span></div>
+    <form id="chat"><input id="input" aria-label="输入对话" placeholder="说句话，或输入招招手、换个衣服" required><button id="send">发送</button></form>
+    <section id="conversation" aria-labelledby="conversationTitle">
+      <h2 id="conversationTitle">通话文字 <span>最近两轮 · 最新在上</span></h2>
+      <div id="conversationScroll" tabindex="0" aria-labelledby="conversationTitle">
+        <p id="conversationEmpty">说话后，识别和回复会显示在这里。</p>
+        <dl class="chat-turn" id="conversationCurrent" hidden><dt>识别</dt><dd id="transcript">—</dd><dt>回复</dt><dd id="reply">—</dd></dl>
+        <dl class="chat-turn" id="conversationPrevious" hidden><dt>识别</dt><dd>—</dd><dt>回复</dt><dd>—</dd></dl>
+        <dl class="chat-turn" id="conversationEarlier" hidden><dt>识别</dt><dd>—</dd><dt>回复</dt><dd>—</dd></dl>
+      </div>
+    </section>
+        <div class="controls"><button id="mute" type="button" aria-pressed="false">麦克风未接入</button><button id="stop" type="button" disabled>停止朗读</button><button id="redraw" type="button" disabled aria-live="polite" title="立即重绘">立即重绘</button><button id="hangup" type="button" class="danger">挂断</button></div>
+    <section id="audioOptions" hidden style="font-size:13px;line-height:1.6;margin:4px 0 8px">
+      <label id="outputLabel" hidden>对白输出<select id="audioOutput"></select></label>
+      <label style="display:flex;align-items:center;gap:6px">
+        <input type="checkbox" id="mediaPlayback" autocomplete="off" style="flex:none;width:18px;height:18px;accent-color:#35634f">
+        声音偏轻？试用媒体播放
+      </label>
+      <div style="color:#53665c">回复时关麦，播完自动恢复，浏览器可能再次请求授权。</div>
+      <div id="audioNotice" role="status"></div>
+    </section>
+    <p id="toolStatus" role="status" aria-live="polite"></p>
+    <p id="searchPage" role="status" aria-live="polite"></p>
+    <ol id="sources" aria-label="搜索结果链接"></ol>
+    <p id="networkPath" role="status" aria-live="polite">网络路径：正在检测…</p>
+    <p id="session"></p><label for="prompt">即时提示词</label><textarea id="prompt" rows="3"></textarea><button id="apply">应用到下一段</button><p id="change-state"></p><details><summary>提示词修改前后</summary><p id="before">默认人设</p><p id="after">默认人设</p></details><button id="record">录制画面</button><p id="recordStatus"></p>
+  </section>
+<details id="debugPanel"><summary>生成选项（自动保存，下一段生效）</summary>
+<section class="anchor-control">
+  <label class="reserve-line"><strong>长回复先攒几段再开播</strong>
+    <input id="dbgReserve" type="checkbox" role="switch" autocomplete="off" aria-describedby="reserveHint">
+  </label>
+  <p id="reserveHint">长歌播放更连贯，但开播会更晚。下次回复生效。</p>
+</section>
+<p class="lora-roots" id="dbgSparkStatus" role="status">Spark …</p>
+<div class="dbg-grid">
+<label>step-cache <select id="dbgStep"><option value="">默认</option><option value="off">off</option><option value="reuse">reuse</option><option value="tea">tea</option></select></label>
+<label>ref-cache <select id="dbgRef"><option value="">默认</option><option value="off">off</option><option value="on">on</option></select></label>
+<label>steps <input id="dbgSteps" min="1" max="16" type="number" step="1"></label>
+<label>sampler <select id="dbgSampler"><option value="">默认</option><option value="euler_ancestral">euler_ancestral</option><option value="euler">euler</option><option value="piflow">piflow</option></select></label>
+<label>CFG <input id="dbgCfg" type="number" min="0" step="any" placeholder="1.0"></label>
+<label>SwiGLU quant <select id="dbgSwiglu"><option value="">默认</option><option value="on">on</option><option value="off">off</option></select></label>
+<label class="wide">世界过场时长（秒） <input id="dbgWorldSeconds" type="number" required min="5" max="60" step="1" value="30" aria-describedby="worldSecondsHint"></label>
+<p class="wide lora-roots" id="worldSecondsHint">5–60 秒，默认 30 秒。下次从通话进入游戏或电影时生效。</p>
+<label class="wide">负向提示词 <input id="dbgNegative" type="text" autocomplete="off" placeholder="prompt-neg"></label>
+<div class="wide crf-line">
+<label for="dbgCrfPreset">编码质量 CRF</label>
+<select id="dbgCrfPreset"><option value="27">27</option><option value="23">23</option><option value="20">20</option><option value="custom">自定义</option></select>
+<input id="dbgCrf" aria-label="CRF" hidden type="number" min="0" max="51" step="1" placeholder="27" aria-describedby="crfHint">
+</div>
+</div>
+<p class="lora-roots">CFG 大于 1 时才使用负向提示词。</p>
+<p class="lora-roots" id="crfHint">CRF 为 0–51 的整数，默认 27。数值越低，画质越高，文件通常越大。</p>
+<section class="anchor-control" aria-labelledby="anchorTitle">
+  <div class="anchor-line">
+    <label><input type="checkbox" role="switch" id="dbgAnchor" disabled><strong id="anchorTitle">Anchor 漂移控制</strong></label>
+    <label>强度 <input id="dbgAnchorStrength" required type="number" min="0" max="1" step="0.01" value="0.25" disabled></label>
+  </div>
+  <div class="anchor-line">
+    <output id="dbgAnchorState" aria-live="polite">默认关闭 · 强度 0.25</output>
+    <button type="button" id="dbgAnchorReset" disabled>恢复关闭</button>
+  </div>
+  <p>设置会保留到下次通话。首段建立参考，续接时渐入。实验功能可能影响人物比例与动作。</p>
+</section>
+<button id="dbgApply" type="button">应用</button>
+<button id="dbgReset" type="button">恢复生成默认值</button> <span id="dbgStatus" role="status"></span>
+</details>
+<details id="enginePanel"><summary>引擎启动参数（改动后需重启）</summary>
+<div class="dbg-grid">
+<label>分辨率 <select id="engSize">
+  <option value="320x512">320 × 512</option><option value="320x576">320 × 576</option><option value="352x544">352 × 544</option>
+  <option value="384x640">384 × 640</option><option value="384x672">384 × 672</option>
+  <option value="416x704">416 × 704</option><option value="416x736">416 × 736</option><option value="448x800">448 × 800</option>
+  <option value="448x640">448 × 640</option><option value="512x640">512 × 640</option>
+  <option value="">自定义</option>
+</select></label>
+<small>默认 320 × 512，宽高须为 32 的倍数。提高分辨率可能导致段间停顿。</small>
+<label>宽度 (px) <input id="engWidth" required type="number" min="256" max="1280" step="32"></label>
+<label>高度 (px) <input id="engHeight" required type="number" min="256" max="1280" step="32"></label>
+<label>VAE 解码 <select id="engVae"><option value="int8">int8</option><option value="int4">int4</option></select></label>
+<label>CUDA Graph <select id="engGraph"><option value="off">off</option><option value="auto">auto</option><option value="on">on</option></select></label>
+<label>Spark <select id="engSpark"><option value="off">off</option><option value="on">on</option></select></label>
+<label>Spark min-rows <input id="engRows" required type="number" step="1" min="0" max="2147483647"></label>
+<label>Spark topk <input id="engTopk" required type="number" step="any" min="0" max="1"></label>
+<label>Spark warmup <input id="engWarm" required type="number" step="any" min="0" max="1"></label>
+</div>
+<p class="lora-roots" id="engSparkStatus" role="status">Spark …</p>
+<section class="lora-section">
+  <div class="comfy-head">
+    <label for="comfyPath"><strong>ComfyUI 路径</strong></label>
+    <select id="comfyChoices" aria-label="本机安装"><option value="">本机安装</option></select>
+  </div>
+  <input id="comfyPath" type="text" autocomplete="off" spellcheck="false" aria-describedby="comfyStatus">
+  <div id="comfyStatus" class="lora-roots" role="status"></div>
+  <div class="lora-head"><strong>LoRA</strong><span id="loraCount"></span>
+    <button id="loraAdd" type="button">+ 添加 LoRA</button>
+  </div>
+  <div class="lora-roots"><b>扫描目录</b> <span id="loraSource"></span>
+    <div id="loraMissing" role="status"></div>
+  </div>
+  <div class="lora-labels"><span>文件</span><span>强度</span><span>模式</span></div>
+  <div id="loraRows"></div>
+  <template id="loraTemplate">
+    <div class="lora-row">
+      <input type="search" autocomplete="off" spellcheck="false" aria-expanded="false">
+      <input type="number" min="-10" max="10" step="any" required>
+      <select><option>fold</option><option>branch</option><option>ref</option></select>
+      <button type="button" class="remove-layer">×</button>
+      <div class="lora-menu" hidden></div>
+    </div>
+  </template>
+</section>
+<div id="engKeepRow" hidden>
+  <label><span id="engKeepLabel"></span><input type="checkbox" style="width:auto" id="engKeep"></label>
+</div>
+<button id="engRestart" type="button">应用并重启</button>
+<button id="engReset" type="button" style="background:#7a7f78">重置为默认</button>
+<span id="engStatus" role="status"></span>
+</details>
+  <p id="error" role="alert"></p>
+</main>
+<details id="promptPanel"><summary>导演提示词（最近一段）</summary>
+<div class="dbg-grid" style="grid-template-columns:1fr">
+<label style="justify-content:flex-start">段号 <span id="lpSeq">—</span> · 尺寸 <span id="lpSize">—</span> · 步数 <span id="lpSteps">—</span> · 采样器 <span id="lpSampler">—</span></label>
+<div id="lpAction" style="overflow-wrap:anywhere"></div>
+<textarea id="lastPrompt" rows="8" readonly style="width:100%;font-size:12px"></textarea>
+<label style="justify-content:flex-start">状态快照</label>
+<textarea id="lastState" rows="4" readonly style="width:100%;font-size:12px"></textarea>
+<button id="lpRefresh" type="button">刷新</button> <span id="lpStatus"></span>
+</div>
+</details>
+<script src="/static/i18n.js?v=20261218-reserve1"></script>
+<script>
+(function(){
+  const {label,translate}=window.callUI;
+  window.callUI.init();
+  window.callUI.setLanguage('en');
+  const promptPanel=document.getElementById('promptPanel');
+  let promptItem, promptSession;
+  function currentShot(){
+    const clip=window.h3?.player?.current;
+    // A local tail bridge still displays the previous H3 clip.
+    return clip?.breath ? clip.entry?.item : clip?.item;
+  }
+  async function loadLastPrompt(){const sid=window.h3?.session;if(!sid)return;
+    const item=currentShot();
+    promptItem=item;
+    promptSession=sid;
+    try{
+      const query=item?.sequence ? '?sequence='+item.sequence : '';
+      let d=item?.director_prompt;
+      if(!d){
+        const response=await fetch(`/api/sessions/${sid}/prompt${query}`);
+        if(!response.ok)throw Error('HTTP '+response.status);
+        d=await response.json();
+      }
+      if(window.h3.session!==sid || currentShot()!==item)return;
+      const role={head:'首段',continuation:'续接段',idle:'待机段'}[d.role];
+      const source={new:'本段写入',inherited:'继承快照',none:'无'}[d.action_source];
+      const mode={keep:'保留',once:'仅本段',ongoing:'持续',silence:'持续沉默',stop:'停止并清空'}[d.action_mode];
+      const action=source
+        ? [role,mode,d.conflicts_active?'原动作冲突失效':'','active_action 来源 '+source,d.state?.active_action].filter(Boolean).join(' · ')
+        : 'active_action 来源未记录';
+      const info=source?[d.role,d.action_mode,d.conflicts_active?'Previous action cleared':'',
+        'active_action from '+d.action_source,d.state?.active_action].filter(Boolean).join(' · '):'No action source recorded';
+      const status=(cleared,from,missing)=>source?[d.role,d.action_mode,d.conflicts_active?cleared:'',
+        from+d.action_source,d.state?.active_action].filter(Boolean).join(' · '):missing;
+      label(document.getElementById('lpAction'),action,info,
+        status('前の動作を解除','動作の参照元 ', '参照元なし'),status('이전 동작 해제','동작 출처 ','출처 없음'));
+      document.getElementById('lpSeq').textContent=d.sequence||'—';
+      document.getElementById('lpSize').textContent=d.size||'—';
+      document.getElementById('lpSteps').textContent=d.steps||'—';
+      document.getElementById('lpSampler').textContent=d.sampler||'—';
+      document.getElementById('lastPrompt').value=d.prompt||translate('(还没有生成)');
+      document.getElementById('lastState').value=d.state?JSON.stringify(d.state,null,1):'';
+      label(document.getElementById('lpStatus'),new Date().toLocaleTimeString());
+    }catch(e){if(window.h3.session===sid && currentShot()===item)label(document.getElementById('lpStatus'),'读取失败 '+e.message,'Operation failed.','操作に失敗しました。','작업에 실패했습니다.');}}
+  document.getElementById('lpRefresh').addEventListener('click',loadLastPrompt);
+  promptPanel.addEventListener('toggle',()=>{if(promptPanel.open)loadLastPrompt()});
+  setInterval(()=>{
+    if(promptPanel.open && (window.h3?.session!==promptSession || currentShot()!==promptItem))loadLastPrompt();
+  },200);
+})();
+</script>
+<script src="/static/settings.js?v=20261219-engine1"></script>
+</body></html>

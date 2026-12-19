@@ -1,0 +1,186 @@
+{
+  "recordings": {
+    "base": {
+      "pixels": [
+        780,
+        1688
+      ],
+      "seconds": 93.8,
+      "bps": 2665148,
+      "video": "vp9",
+      "audio": null
+    },
+    "portrait": {
+      "pixels": [
+        780,
+        1688
+      ],
+      "seconds": 159.32,
+      "bps": 3275504,
+      "video": "vp9",
+      "audio": null
+    },
+    "landscape": {
+      "pixels": [
+        1688,
+        780
+      ],
+      "seconds": 197.96,
+      "bps": 3126817,
+      "video": "vp9",
+      "audio": null
+    },
+    "back": {
+      "pixels": [
+        780,
+        1688
+      ],
+      "seconds": 42.96,
+      "bps": 2530016,
+      "video": "vp9",
+      "audio": null
+    },
+    "restore": {
+      "pixels": [
+        780,
+        1688
+      ],
+      "seconds": 21.04,
+      "bps": 2100324,
+      "video": "vp9",
+      "audio": null
+    }
+  },
+  "inputs": {
+    "hello": 5.64,
+    "ask": 5.32,
+    "stop": 6.805,
+    "stopvoice": 5.13,
+    "cast": 5.43,
+    "return": 5.87,
+    "scene": 6.37,
+    "outfit": 5.445,
+    "anime": 5.39,
+    "sing": 7.03,
+    "long": 7.23,
+    "city": 7.575,
+    "sit": 6.15,
+    "stand": 5.89,
+    "prop": 6.135,
+    "arena": 7.185,
+    "power": 6.135,
+    "wave": 5.8
+  },
+  "edits": {
+    "promo": {
+      "pixels": [
+        720,
+        1280
+      ],
+      "seconds": 113.56,
+      "bps": 5154609,
+      "video": "h264",
+      "audio": "aac",
+      "subtitles": 21,
+      "chapters": 24
+    },
+    "promo-landscape": {
+      "pixels": [
+        1280,
+        720
+      ],
+      "seconds": 33.88,
+      "bps": 6450831,
+      "video": "h264",
+      "audio": "aac",
+      "subtitles": 7,
+      "chapters": 7
+    }
+  },
+  "waiting_for_action": {
+    "sit": {
+      "samples": 93,
+      "freeze_ms": 202,
+      "max_delta": 15.776,
+      "sampling_ms": 109
+    },
+    "stand": {
+      "samples": 90,
+      "freeze_ms": 201,
+      "max_delta": 46.539,
+      "sampling_ms": 113
+    },
+    "prop": {
+      "samples": 78,
+      "freeze_ms": 208,
+      "max_delta": 11.552,
+      "sampling_ms": 111
+    },
+    "power": {
+      "samples": 83,
+      "freeze_ms": 204,
+      "max_delta": 32.859,
+      "sampling_ms": 110
+    }
+  },
+  "sha256": {
+    "audio/anime.wav": "6cafec3de1cbd42575d8fb10524a7333e82e5b59da247ddc6b2beb2082625e4e",
+    "audio/arena.wav": "ab379d3740d36488dbf2cc059cb8f3b67c35179d4dcfaf0f42cb3074feca06e0",
+    "audio/ask.wav": "3d93fdb4d164b55c9170cef58520a37d055bafa2c55ed05cb4d104b6e9dc0636",
+    "audio/cast.wav": "37b15f47e5e344abaa6dd9c7baea641c5edee1fc53829ae8fe9363d5910d5016",
+    "audio/city.wav": "b4f60cea387960d7f3592817c034d3cf4118536d00933a8ebcfcc541ef16186f",
+    "audio/hello.wav": "81012d664b1a3a6b9fb227188eba4e0fdf17df3dffd579a51c444cd263f93f02",
+    "audio/long.wav": "30f81913fa9967a26031a0b9453b23c15b6af0d80dfdc3842f4fc349af1afe35",
+    "audio/outfit.wav": "1450722edd661667def31645f2d1e1c9154c6d74970b990ab411d4576dbeb9ad",
+    "audio/power.wav": "150e464dfd02e17e86472ed9a7567430d10562509fe21be23e862a86fce0d124",
+    "audio/prop.wav": "f33f29da3b180104f322a13a56ee7bc94aef2ab91cdc5f69f5ef53af2a92d85e",
+    "audio/return.wav": "b65522f383de8729b94a339a9f78c19979f971b73b49b9dfef894f11aa1c9eac",
+    "audio/scene.wav": "1d82d1f861ad23b315b44da94451e3677fa14f4e694f9a78d62355d280266fc8",
+    "audio/sing.wav": "dbbce7795f7e9787716573ae6ff496254d8b4d595c55d77068ed0a99cb275b30",
+    "audio/sit.wav": "d855cb37a4f1a9d96eef86c2b22ca241a9709c1d457e403cb0da440b25663c08",
+    "audio/stand.wav": "9b295121c32f6c30fffb5d88267874dd2a8b424148e97285d9a7355b08c4ffad",
+    "audio/stop.wav": "bfd80a68c1dec42ef2f6907654e381f0af65778a7ec37f4071118cabb8f42eec",
+    "audio/stopvoice.wav": "8c26fb5b35165b4912801154da26ac888f6eaa9fb30a7fe5c3e95420fad6fed5",
+    "audio/wave.wav": "4aeca7883e09088c2763fd21fac1a1a2daa68dce26e4b08062b317e799c492c3",
+    "raw/back.webm": "d0212e831bb35a1f007e7452272abf9b202ad2e921bded0931d378f5c99187d7",
+    "raw/base.webm": "1c2ee709c8be2d64b6cc9151b08f008654379f43ee0b15ddae38b122a3591307",
+    "raw/landscape.webm": "9b1a74a3c493a3502bf17f0e359f169fa736a31cc7691490291c4c4c7eff5efc",
+    "raw/portrait.webm": "bbf6bf26f207dbaf344d85b0506eaf2717f701ae748867a6c734aa102b017e8b",
+    "raw/restore.webm": "1ffe578127bd4992c926393b03582ba7fc3e6e2824b6ba8c814cef4f508440fb",
+    "promo-landscape.mp4": "ed550c77f1778c8c3b199d9f8b32c1b1da89217775cea1487d235ab6eaee4731",
+    "promo.mp4": "e8c2e3b1449c8c2165be71bc331548896827876506cbdd1cde05f29b355c2303",
+    "promo-landscape.srt": "094ddb2357ef4c79ade627bb46812e11c8959f7708cf3ad349c55211e7a3bea4",
+    "promo.srt": "4282426aff2a50afe2241d78f2e732dbbc99e44cf16fc5c8e71b74f493516eed",
+    "focus/anime.mp4": "5016e815be332cabcbcaba686995040acf1dc125657e9b4384b8c965ffb3a120",
+    "focus/arena.mp4": "ce10fe1473f607853dc18cf3f9a08704397ab64ba93ec487b56a770837d11ac4",
+    "focus/ask.mp4": "7ce05e3d5e2d435b23d3f4dfec0a02ead056f700ea1d0a36fa2171f67a2474b4",
+    "focus/cast.mp4": "e53fbe37df1870aeacf1ef6eab583068ce7135a9320599e0e8ddeb50ef4a60e0",
+    "focus/city.mp4": "71f1aa61af69db0a40fb1aebdbdf4709da41d3cef6901ac52b7d275f1897f9e7",
+    "focus/hello.mp4": "898d56b62a75795f8d7531881a58afe3e8932657ff39cd6ae40491f2de71a108",
+    "focus/long.mp4": "46de6ea919da161b0ab73fcb3883829df6c25b3fc1782bb594d67f39a589d1c0",
+    "focus/outfit.mp4": "4b9b36672776e0b33e4a1175b5be7c9e6409532f5c9b3a0306f19694fa63344c",
+    "focus/power.mp4": "03ba83860f642786896b0c30ae48d1c2217ecf9155a3587f1ce2a8ab8c1310d1",
+    "focus/prop.mp4": "049cbb10a397c59a6bc94ebd8d4c6753c409dae3f9f8df18f36dcc6692271dc9",
+    "focus/return.mp4": "8cf4f8e10a3c486fe9b1caa1dc575db96f88c0226a4da1cb22f11190b705a88f",
+    "focus/scene.mp4": "31730a30d79fe80f9753b003a1bd1f5006a31ae3509d7a057441372507ca8731",
+    "focus/sing.mp4": "867a5cd065cf3d97f2f8b2ab25db8133dd8480aa710fdb14cd1684b640b803f2",
+    "focus/sit.mp4": "1efc07577c8289d3c2f1c6945a7b4b506c7319a75d70ccb5eea4ae09781c35a6",
+    "focus/stand.mp4": "279efef6f5ac887a26bb94a8a5351a72463a897c0632f609dd00602863edf1b0",
+    "focus/stop.mp4": "f8e6e3831072a4ae50c878a9ed454543f97759397ce47a14f898122e100f8c01",
+    "focus/stopvoice.mp4": "df31c48ab5f0ec16e32a43a68daf54f6bd7a139a0041aff57ac996b1f7e4d0a7",
+    "focus/wave.mp4": "aaaf997ae8d84bd2182cb59e9fe11821ff34b5d3ebc52b71f342520ee06d618f",
+    "frames/01-microphone.png": "82cfe4bba7de0bf8bf468b13821f985f04c3dfd9e9faea71ad79c26cf6d13949",
+    "frames/02-portrait.png": "35992c6cc92395b8f49f74bc676323722bd2dfada6cb338f44bb4ec5dcc08a98",
+    "frames/03-landscape.png": "a6c45152e0a2e271a700908d43bb21923c63dcd3853cfdca496a785d0788ca1f",
+    "frames/04-platform.png": "a6c71745e34c7f22628af50a80896854d38b52a5b18484df70183c0f1843a4b1",
+    "frames/05-fight.png": "ea72640bed10e85b4f618cebea091aa569d49fdfbf2229cf175412fdb2151693",
+    "frames/06-japanese.png": "b4e67e7a33bdb6d26beec335290303980cd89ca99e4a1d0c7985de4c0d247cb8",
+    "frames/07-settings.png": "98d5641f76eff1effd57d296b2c3c21c0cecccc29e28a80968befa70173ac1b1",
+    "frames/08-request.png": "464c06927295b3a1991738f0c0c486e23f4b50d3396a033df863f6c30bb5a6ca",
+    "frames/09-tifa.png": "447bdd41d486618f975265d568028c39f5a96280759585edfa2e2753c52aac30",
+    "frames/10-cover.png": "4a6048b4f6ea5f1be34259f593aaae3e257c9a9dfc52fe75a6befcb2c3fda61b",
+    "frames/story-preview.png": "e62c300a64c578ce7b15f8d81512adb281988016c5a4c6a217695733f917fe49",
+    "commands.json": "f65d878202a243c6c0f4b6fb87f0282a225068b79e6eb20bc9a0662054150d85",
+    "report.json": "8650b2e8a1137c7b3af81db4f18740cd5936fe15bfe88d85ecab09091b8cbaba"
+  }
+}

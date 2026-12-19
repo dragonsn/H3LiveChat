@@ -1,0 +1,36 @@
+{
+  "japan": {
+    "caption": "おはよう。",
+    "audio": [
+      {
+        "expected": "おはよう。",
+        "recognized": "おはよう",
+        "detected_language": "ja",
+        "exact": true
+      }
+    ],
+    "speech_onset_ms": 33,
+    "source_sequence": 9,
+    "interval": [
+      0.0,
+      4.88
+    ]
+  },
+  "thanks": {
+    "caption": "ありがとう。",
+    "audio": [
+      {
+        "expected": "ありがとう。",
+        "recognized": "ありがとう",
+        "detected_language": "ja",
+        "exact": true
+      }
+    ],
+    "speech_onset_ms": 16,
+    "source_sequence": 10,
+    "interval": [
+      0.0,
+      4.11
+    ]
+  }
+}

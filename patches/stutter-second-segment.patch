@@ -1,0 +1,129 @@
+diff --git a/releases/latent-20261214-live/static/speech-stream.js b/releases/latent-20261214-live/static/speech-stream.js
+--- a/releases/latent-20261214-live/static/speech-stream.js
++++ b/releases/latent-20261214-live/static/speech-stream.js
+@@ -146,6 +146,8 @@
+       if(this.cancelled)return;
+       clearTimeout(this.watchdog);
+       if(!bytes)throw Error('empty fragmented response');
++      // Every append for this sequence has completed, even if playback stalled.
++      this.completed=item.sequence;
+       if(!item.streamOffset&&!this.sampled)this.start();
+       this.emit('speech_download',{sequence:item.sequence,bytes,stream:true,
+         headers_ms:Math.round(data.headers-data.start),body_ms:Math.round(performance.now()-data.headers)});
+diff --git a/releases/latent-20261214-live/static/player.js b/releases/latent-20261214-live/static/player.js
+--- a/releases/latent-20261214-live/static/player.js
++++ b/releases/latent-20261214-live/static/player.js
+@@ -1,4 +1,4 @@
+-import {SpeechStream} from './speech-stream.js?v=20261215-net1';
++import {SpeechStream} from './speech-stream.js?v=20261215-net2';
+ // Keep the last presented image on the scene canvas until a successor decodes.
+ export class CharacterPlayer {
+   constructor(canvas,onEvent){
+@@ -76,6 +76,7 @@
+           e.mediaError=true;
+           if(e.stream){e.stream.fail('media error');return}
+         }
++        if(ev==='waiting'&&e.stream&&!e.stall)e.stall={time:video.currentTime};
+         if(ev==='ended'&&video.ended&&this.current?.entry===e)this.current.ended=true;
+         this.emit('media',{name:ev,element_id:video.dataset.mediaId,sequence:e.item.sequence,revision:e.item.revision,
+           url:String(e.item.url).split('/').slice(-2).join('/'),rs:video.readyState,network_state:video.networkState,
+@@ -91,7 +92,7 @@
+   prepareSegment(item){
+     if(this.stopped||this.disconnected||item.revision!==this.revision)return;
+     if(item.sequence<=this.lastSequence||this.queue.some(q=>q.sequence===item.sequence))return;
+-    if(item.role==='head'&&item.continuous_audio&&!this.speechStream&&SpeechStream.supported()){
++    if(item.role==='head'&&item.continuous_audio&&!this.speechStream&&!this.streamStalled&&SpeechStream.supported()){
+       try{this.speechStream=new SpeechStream(reason=>this.recoverStream(reason),this.emit,(next,reason)=>{
+         this.emit('stream_fallback',{sequence:next.sequence,reason});
+         if(this.directAudio)this.downloadSpeech(next);
+@@ -139,10 +140,38 @@
+     for(const ticket of this.speechDownloads.values())ticket.controller.abort();
+     this.speechDownloads.clear();
+   }
+-  recoverStream(reason){
++  checkStreamProgress(now){
++    const current=this.current, entry=current?.entry, stall=entry?.stall;
++    if(!stall||entry.stream!==this.speechStream||current.held||this.switching)return;
++    const {video,item}=entry;
++    if(video.ended||Math.abs(video.currentTime-stall.time)>.02){
++      entry.stall=null;
++      return;
++    }
++    // Start the clock only once the *current* clip is fully appended. Allow
++    // slow downloads, a normal wait at the next boundary and background tabs.
++    if(video.paused||video.seeking||document.hidden||item.revision!==this.revision||
++       !(entry.stream.completed>=item.sequence)||this.mediaTime(current)>=item.duration-.1){
++      stall.since=null;
++      return;
++    }
++    if(now-stall.last>500)stall.since=null;
++    stall.last=now;
++    stall.since??=now;
++    if(now-stall.since<1500)return;
++    this.streamStalled=true;
++    const ranges=video.buffered, buffered=[];
++    for(let i=0;i<Math.min(6,ranges.length);i++)buffered.push([ranges.start(i),ranges.end(i)]);
++    this.recoverStream('playback stalled after append',{
++      source:entry.stream.source.constructor.name,completed:entry.stream.completed,
++      t:video.currentTime,rs:video.readyState,buffered
++    });
++  }
++  recoverStream(reason,details={}){
+     const stream=this.speechStream;
+     if(!stream)return;
+-    this.emit('stream_fallback',{reason});
++    this.emit('stream_fallback',{reason,...details,
++      sequence:this.current?.entry.stream===stream?this.current.item.sequence:undefined});
+     this.speechStream=null;stream.cancel();
+     const entry=this.loadingEntry?.stream===stream?this.loadingEntry:
+       this.current?.entry.stream===stream?this.current.entry:null;
+@@ -631,7 +660,10 @@
+   }
+   tick(now){
+     if(this.stopped)return;
+-    if(this.speechStream)this.advanceStream(now);
++    if(this.speechStream){
++      this.advanceStream(now);
++      this.checkStreamProgress(now);
++    }
+     if(this.queue.length&&this.state!=='speech'&&!this.switching&&!this.disconnected&&this.failedItem!==this.queue[0].url)this.play(this.queue[0],'speech');
+     const current=this.current;
+     let presented=false;
+diff --git a/releases/latent-20261214-live/static/app.js b/releases/latent-20261214-live/static/app.js
+--- a/releases/latent-20261214-live/static/app.js
++++ b/releases/latent-20261214-live/static/app.js
+@@ -1,4 +1,4 @@
+-import {CharacterPlayer} from './player.js?v=20261215-net1';
++import {CharacterPlayer} from './player.js?v=20261215-net2';
+ import {ConnectionState} from './connection.js?v=20261215-close1';
+ const $=id=>document.getElementById(id);
+ const idlePrefetch=new URLSearchParams(location.search).get('idlePrefetch')!=='0';
+@@ -20,7 +20,7 @@
+ const rejectedRevisions=new Set();
+ function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','media','clip_start','speech_end','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','stream_fallback','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
+ // Diagnostic delivery cannot change the call's connection state or block media.
+-setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261215-net1',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
++setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261215-net2',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
+ const noticeBar=document.createElement('aside');noticeBar.id='connectionNotice';noticeBar.append($('error'));document.querySelector('main').prepend(noticeBar);$('error').setAttribute('role','status');
+ function chineseError(e){
+  const m=e?.message||String(e);
+@@ -78,7 +78,7 @@
+  else if(serviceDown)$('error').textContent='连接暂时中断，正在自动恢复；文字已保留。';
+  syncBlocked();
+ }});
+-window.h3={idlePrefetch,build:'20261215-net1',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
++window.h3={idlePrefetch,build:'20261215-net2',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
+ mark('app_build',{build:window.h3.build,direct_audio:player.directAudio});
+ // All server revisions pass through this one monotonic update. Local text
+ // history is not a session revision; a restored player must adopt the snapshot.
+diff --git a/releases/latent-20261214-live/static/index.html b/releases/latent-20261214-live/static/index.html
+--- a/releases/latent-20261214-live/static/index.html
++++ b/releases/latent-20261214-live/static/index.html
+@@ -1,6 +1,6 @@
+ <!doctype html>
+ <html lang="zh-CN">
+-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="stylesheet" href="/static/app.css?v=20261213-vk10-03"><script src="/static/face-camera.js" defer></script><script type="module" src="/static/app.js?v=20261215-net1"></script><script src="/static/embedded-browser.js" defer></script></head>
++<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="stylesheet" href="/static/app.css?v=20261213-vk10-03"><script src="/static/face-camera.js" defer></script><script type="module" src="/static/app.js?v=20261215-net2"></script><script src="/static/embedded-browser.js" defer></script></head>
+ <body>
+ <main>
+   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><span id="connection" role="status">未加入</span></header>

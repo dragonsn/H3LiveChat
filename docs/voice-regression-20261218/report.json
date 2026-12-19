@@ -1,0 +1,1753 @@
+{
+  "voice": "Microsoft Zira Desktop",
+  "locale": "en-US",
+  "started": "2026-12-18T11:12:11.308931",
+  "base": "http://127.0.0.1:8870",
+  "groups": [
+    {
+      "name": "base",
+      "size": "416x416",
+      "sid": "ea8cdd508ba2"
+    },
+    {
+      "name": "portrait",
+      "size": "384x640",
+      "sid": "feb0f44ec5bd"
+    },
+    {
+      "name": "landscape",
+      "size": "640x384",
+      "sid": "cd987db79b49"
+    },
+    {
+      "name": "back",
+      "size": "384x640",
+      "sid": "d19f6d75bed8"
+    },
+    {
+      "name": "restore",
+      "size": "416x416",
+      "sid": "1d6e3d9460ab"
+    }
+  ],
+  "cases": [
+    {
+      "id": "hello",
+      "group": "base",
+      "say": "Say hello to me in English.",
+      "asr": "hello",
+      "expect": "Show live dictation, then play the greeting with English captions.",
+      "checks": {
+        "keyboard": true,
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "spoken": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true
+      },
+      "sid": "ea8cdd508ba2",
+      "audio": "audio/hello.wav",
+      "start_ms": 16174.099999427795,
+      "heard": "Say hello to me in English.",
+      "revision": 1,
+      "layout": {
+        "size": "416x416",
+        "layout": "portrait",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          390,
+          844
+        ],
+        "caption": "Hello there! Curiosity is the",
+        "hidden": false
+      },
+      "reply": "Hello there! Curiosity is the best way to begin any conversation.",
+      "word_errors": 0,
+      "word_count": 6,
+      "first_ms": 7486,
+      "first_at_ms": 27597.3,
+      "sound_at_ms": 28947.2,
+      "end_ms": 38442.800000190735,
+      "sequences": [
+        1,
+        2
+      ],
+      "actual": "einstein · 416x416 · 2 clip(s)",
+      "playback": {
+        "samples": 109,
+        "freeze_ms": 108,
+        "max_delta": 50.57,
+        "sampling_ms": 108
+      },
+      "max_join_ms": 16,
+      "detail": "Longest join 16 ms",
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "Hello there! Curiosity is the ",
+          "recognized": "hello there curiosity is the",
+          "detected_language": "en",
+          "exact": true
+        },
+        {
+          "expected": "best way to begin any conversation.",
+          "recognized": "best way to begin any conversation",
+          "detected_language": "en",
+          "exact": true
+        }
+      ],
+      "seconds": 22.45,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "ask",
+      "group": "base",
+      "say": "What's your favorite color?",
+      "asr": "colou?r",
+      "expect": "Toggle captions during the answer and verify the last two exchanges in order.",
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "caption_off": true,
+        "caption_on": true,
+        "two_turns": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "spoken": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true
+      },
+      "sid": "ea8cdd508ba2",
+      "audio": "audio/ask.wav",
+      "start_ms": 38794.199999809265,
+      "heard": "What's your favorite color?",
+      "revision": 2,
+      "layout": {
+        "size": "416x416",
+        "layout": "portrait",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          390,
+          844
+        ],
+        "caption": "I have a soft spot for violet, the color of the short wavelengths at",
+        "hidden": false
+      },
+      "reply": "I have a soft spot for violet, the color of the short wavelengths at the edge of visible light. It is a little like curiosity itself: quiet, a bit mysterious, and always inviting you to look closer.",
+      "history_ms": 64635.5,
+      "turns": [
+        "What's your favorite color?",
+        "I have a soft spot for violet, the color of the short wavelengths at the edge of visible light. It is a little like curiosity itself: quiet, a bit mysterious, and always inviting you to look closer.",
+        "Say hello to me in English.",
+        "Hello there! Curiosity is the best way to begin any conversation."
+      ],
+      "word_errors": 0,
+      "word_count": 4,
+      "first_ms": 7059,
+      "first_at_ms": 48963.1,
+      "sound_at_ms": 49063.2,
+      "end_ms": 66832.5,
+      "sequences": [
+        3,
+        4,
+        5
+      ],
+      "actual": "einstein · 416x416 · 3 clip(s)",
+      "playback": {
+        "samples": 179,
+        "freeze_ms": 110,
+        "max_delta": 26.792,
+        "sampling_ms": 110
+      },
+      "max_join_ms": 16,
+      "detail": "Longest join 16 ms",
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "I have a soft spot for violet, the color of the short wavelengths at ",
+          "recognized": "i have a soft spot for violet the color of the short wavelength at a",
+          "detected_language": "en",
+          "exact": false
+        },
+        {
+          "expected": "the edge of visible light. It is a little like curiosity ",
+          "recognized": "the edge of visible light it is a little like curiosity",
+          "detected_language": "en",
+          "exact": true
+        },
+        {
+          "expected": "itself: quiet, a bit mysterious, and always inviting you to look closer.",
+          "recognized": "quiet a bit mysterious and always inviting you to look closer",
+          "detected_language": "en",
+          "exact": false
+        }
+      ],
+      "seconds": 28.19,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "stop",
+      "group": "base",
+      "say": "Tell me a twenty second story about outer space.",
+      "asr": "story",
+      "expect": "Press Stop during playback. Verify cancellation, an empty queue and no further frames from the old reply.",
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "stopped": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "stop_ack": true,
+        "cancelled": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true
+      },
+      "sid": "ea8cdd508ba2",
+      "audio": "audio/stop.wav",
+      "start_ms": 67144.80000019073,
+      "heard": "Tell me a twenty-second story about outer space.",
+      "revision": 3,
+      "layout": {
+        "size": "416x416",
+        "layout": "portrait",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          390,
+          844
+        ],
+        "caption": "Imagine a tiny star, no bigger than a grain of sand.",
+        "hidden": false
+      },
+      "stop_ms": 79304.80000019073,
+      "reply": "Imagine a tiny star, no bigger than a grain of sand.",
+      "word_errors": 0,
+      "word_count": 9,
+      "stop_latency_ms": 30,
+      "detail": "Stop latency 30 ms",
+      "first_ms": 6915,
+      "first_at_ms": 78662,
+      "sound_at_ms": 78928.6,
+      "end_ms": 80808.80000019073,
+      "sequences": [
+        6
+      ],
+      "actual": "einstein · 416x416 · 1 clip(s)",
+      "playback": {
+        "samples": 22,
+        "freeze_ms": 108,
+        "max_delta": 18.096,
+        "sampling_ms": 108
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "Imagine a tiny star, no bigger than a grain of sand.",
+          "recognized": "imagine a tiny star no bigger than a grain of sand",
+          "detected_language": "en",
+          "exact": true
+        }
+      ],
+      "seconds": 13.81,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "stopvoice",
+      "group": "base",
+      "say": "Please stop reading.",
+      "asr": "stop reading",
+      "expect": "Recognize the English playback control while listening. Verify cancellation without creating a new reply.",
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "control": true,
+        "cancelled": true
+      },
+      "sid": "ea8cdd508ba2",
+      "audio": "audio/stopvoice.wav",
+      "start_ms": 81166.89999961853,
+      "heard": "Please stop reading.",
+      "revision": 5,
+      "reply": "",
+      "word_errors": 0,
+      "word_count": 3,
+      "actual": "Playback control · True",
+      "end_ms": 85923,
+      "seconds": 4.89,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "size-base",
+      "expect": "Select 384x640 in Settings and verify saved dimensions and automatic layout.",
+      "checks": {
+        "only_size_changed": true
+      },
+      "at_ms": 86242.19999980927,
+      "actual": "384x640 · portrait",
+      "selected_ms": 87916.69999980927,
+      "seconds": 2.5,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "hangup-base",
+      "expect": "Hang up, stop playback, close the session, exit the engine and release GPU memory.",
+      "checks": {
+        "closed": true,
+        "sleeping": true,
+        "engine_gone": true,
+        "vram": true
+      },
+      "actual": "Live sessions 0, GPU memory 15087 → 1977 MiB",
+      "seconds": 3.42,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "cast",
+      "group": "portrait",
+      "say": "Switch to the archived character.",
+      "asr": "archived-cast",
+      "expect": "Switch to the archived character. Check the director, session and player.",
+      "cast": "archived-cast",
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "character": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true
+      },
+      "sid": "feb0f44ec5bd",
+      "audio": "audio/cast.wav",
+      "start_ms": 17155.800000190735,
+      "heard": "Switch to the archived character.",
+      "revision": 1,
+      "layout": {
+        "size": "384x640",
+        "layout": "portrait",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          390,
+          844
+        ],
+        "caption": "Good day. Shall we let an apple ask the first question?",
+        "hidden": false
+      },
+      "reply": "Good day. Shall we let an apple ask the first question?",
+      "word_errors": 0,
+      "word_count": 4,
+      "first_ms": 8177,
+      "first_at_ms": 28549.6,
+      "sound_at_ms": 28849.7,
+      "end_ms": 33391.300000190735,
+      "sequences": [
+        1
+      ],
+      "actual": "archived-cast · 384x640 · 1 clip(s)",
+      "playback": {
+        "samples": 48,
+        "freeze_ms": 106,
+        "max_delta": 70.026,
+        "sampling_ms": 106
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "en-GB"
+      ],
+      "output_asr": [
+        {
+          "expected": "Good day. Shall we let an apple ask the first question?",
+          "recognized": "good day shall we let an apple ask the first question",
+          "detected_language": "en",
+          "exact": true
+        }
+      ],
+      "seconds": 16.36,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "return",
+      "group": "portrait",
+      "say": "Switch back to Albert Einstein.",
+      "asr": "einstein",
+      "expect": "Switch back to Einstein and play the new character.",
+      "cast": "einstein",
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "character": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true
+      },
+      "sid": "feb0f44ec5bd",
+      "audio": "audio/return.wav",
+      "start_ms": 33709,
+      "heard": "Switch back to Albert Einstein.",
+      "revision": 2,
+      "layout": {
+        "size": "384x640",
+        "layout": "portrait",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          390,
+          844
+        ],
+        "caption": "Ah, back to me. Shall we ask a beam of light a question?",
+        "hidden": false
+      },
+      "reply": "Ah, back to me. Shall we ask a beam of light a question?",
+      "word_errors": 0,
+      "word_count": 5,
+      "first_ms": 6879,
+      "first_at_ms": 44149,
+      "sound_at_ms": 44332.3,
+      "end_ms": 48938.89999961853,
+      "sequences": [
+        2
+      ],
+      "actual": "einstein · 384x640 · 1 clip(s)",
+      "playback": {
+        "samples": 48,
+        "freeze_ms": 195,
+        "max_delta": 34.557,
+        "sampling_ms": 103
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "Ah, back to me. Shall we ask a beam of light a question?",
+          "recognized": "ah back to me shall we ask a beam of lighter question",
+          "detected_language": "en",
+          "exact": false
+        }
+      ],
+      "seconds": 15.34,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "scene",
+      "group": "portrait",
+      "say": "Change the background to a beach at sunset.",
+      "asr": "beach|sunset",
+      "expect": "Change the background to a beach at sunset without entering a game world.",
+      "field": "scene",
+      "match": "beach|sea|ocean|sunset|coast|shore",
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "visual_edit": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true,
+        "background_only": true
+      },
+      "sid": "feb0f44ec5bd",
+      "audio": "audio/scene.wav",
+      "start_ms": 49286.39999961853,
+      "heard": "Change the background to a beach at sunset.",
+      "revision": 3,
+      "layout": {
+        "size": "384x640",
+        "layout": "portrait",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          390,
+          844
+        ],
+        "caption": "A beach at sunset, then. Even light takes its time there.",
+        "hidden": false
+      },
+      "reply": "A beach at sunset, then. Even light takes its time there.",
+      "word_errors": 0,
+      "word_count": 8,
+      "first_ms": 8497,
+      "first_at_ms": 61881.7,
+      "sound_at_ms": 62165,
+      "end_ms": 67745.5,
+      "sequences": [
+        3
+      ],
+      "actual": "einstein · 384x640 · 1 clip(s)",
+      "playback": {
+        "samples": 59,
+        "freeze_ms": 106,
+        "max_delta": 35.771,
+        "sampling_ms": 106
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "A beach at sunset, then. Even light takes its time there.",
+          "recognized": "a beach at sunset then even light takes its time there",
+          "detected_language": "en",
+          "exact": true
+        }
+      ],
+      "seconds": 18.61,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "outfit",
+      "group": "portrait",
+      "say": "Put on a bright red jacket.",
+      "asr": "red",
+      "expect": "Show a new red outfit.",
+      "field": "outfit",
+      "match": "red|scarlet|crimson",
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "visual_edit": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true
+      },
+      "sid": "feb0f44ec5bd",
+      "audio": "audio/outfit.wav",
+      "start_ms": 68117,
+      "heard": "Put on a bright red jacket.",
+      "revision": 4,
+      "layout": {
+        "size": "384x640",
+        "layout": "portrait",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          390,
+          844
+        ],
+        "caption": "Red, like a photon with somewhere to be.",
+        "hidden": false
+      },
+      "reply": "Red, like a photon with somewhere to be.",
+      "word_errors": 0,
+      "word_count": 6,
+      "first_ms": 7593,
+      "first_at_ms": 78914.3,
+      "sound_at_ms": 79964.3,
+      "end_ms": 84765.30000019073,
+      "sequences": [
+        4
+      ],
+      "actual": "einstein · 384x640 · 1 clip(s)",
+      "playback": {
+        "samples": 58,
+        "freeze_ms": 104,
+        "max_delta": 30.339,
+        "sampling_ms": 104
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "Red, like a photon with somewhere to be.",
+          "recognized": "red like a photon with somewhere to be",
+          "detected_language": "en",
+          "exact": true
+        }
+      ],
+      "seconds": 16.8,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "anime",
+      "group": "portrait",
+      "say": "Make it look like an anime.",
+      "asr": "anime|animation",
+      "expect": "Apply an anime or cartoon style.",
+      "field": "style",
+      "match": "anime|manga|cartoon|animat|cel.shad",
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "visual_edit": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true
+      },
+      "sid": "feb0f44ec5bd",
+      "audio": "audio/anime.wav",
+      "start_ms": 85157.10000038147,
+      "heard": "Make it look like an anime.",
+      "revision": 5,
+      "layout": {
+        "size": "384x640",
+        "layout": "portrait",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          390,
+          844
+        ],
+        "caption": "Anime, then. Even the sunset gets a little more expressive.",
+        "hidden": false
+      },
+      "reply": "Anime, then. Even the sunset gets a little more expressive.",
+      "word_errors": 0,
+      "word_count": 6,
+      "first_ms": 8831,
+      "first_at_ms": 97163.6,
+      "sound_at_ms": 97430.2,
+      "end_ms": 103090.60000038147,
+      "sequences": [
+        5
+      ],
+      "actual": "einstein · 384x640 · 1 clip(s)",
+      "playback": {
+        "samples": 59,
+        "freeze_ms": 107,
+        "max_delta": 34.99,
+        "sampling_ms": 107
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "Anime, then. Even the sunset gets a little more expressive.",
+          "recognized": "anime then even the sunset gets a little more expressive",
+          "detected_language": "en",
+          "exact": true
+        }
+      ],
+      "seconds": 18.09,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "sing",
+      "group": "portrait",
+      "say": "Please sing the words, stars dance above the sea.",
+      "asr": "sing",
+      "expect": "Check the singing prompt, audio onset, captions and playback through the last frame.",
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "spoken": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true,
+        "lyrics": true,
+        "singing": true
+      },
+      "sid": "feb0f44ec5bd",
+      "audio": "audio/sing.wav",
+      "start_ms": 103420.30000019073,
+      "heard": "Please sing the words: \"Stars dance above the sea.\"",
+      "revision": 6,
+      "layout": {
+        "size": "384x640",
+        "layout": "portrait",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          390,
+          844
+        ],
+        "caption": "Stars dance above the sea.",
+        "hidden": false
+      },
+      "reply": "Stars dance above the sea.",
+      "word_errors": 0,
+      "word_count": 9,
+      "first_ms": 7480,
+      "first_at_ms": 115696.1,
+      "sound_at_ms": 115796.2,
+      "end_ms": 120622.5,
+      "sequences": [
+        6
+      ],
+      "actual": "einstein · 384x640 · 1 clip(s)",
+      "playback": {
+        "samples": 50,
+        "freeze_ms": 107,
+        "max_delta": 16.737,
+        "sampling_ms": 107
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "Stars dance above the sea.",
+          "recognized": "stars dance above the sea",
+          "detected_language": "en",
+          "exact": true
+        }
+      ],
+      "seconds": 17.36,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "long",
+      "group": "portrait",
+      "say": "Tell me a fifteen second story about a star in the ocean.",
+      "asr": "story",
+      "expect": "Play at least two story segments in order without a stall.",
+      "min": 2,
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "spoken": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true
+      },
+      "sid": "feb0f44ec5bd",
+      "audio": "audio/long.wav",
+      "start_ms": 121032.60000038147,
+      "heard": "Tell me a fifteen-second story about a star in the ocean.",
+      "revision": 7,
+      "layout": {
+        "size": "384x640",
+        "layout": "portrait",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          390,
+          844
+        ],
+        "caption": "A small star slipped from the sky one evening.",
+        "hidden": false
+      },
+      "reply": "A small star slipped from the sky one evening. It sank into the sea and glowed beneath the waves. The ocean kept it warm, and the fish called it home.",
+      "word_errors": 0,
+      "word_count": 12,
+      "first_ms": 8966,
+      "first_at_ms": 134995.4,
+      "sound_at_ms": 135445.3,
+      "end_ms": 151363.80000019073,
+      "sequences": [
+        7,
+        8,
+        9
+      ],
+      "actual": "einstein · 384x640 · 3 clip(s)",
+      "playback": {
+        "samples": 164,
+        "freeze_ms": 695,
+        "max_delta": 20.07,
+        "sampling_ms": 108
+      },
+      "max_join_ms": 16,
+      "detail": "Longest join 16 ms",
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "A small star slipped from the sky one evening.",
+          "recognized": "a small star slipped from the sky one evening",
+          "detected_language": "en",
+          "exact": true
+        },
+        {
+          "expected": "It sank into the sea and glowed beneath the waves.",
+          "recognized": "it sank into the sea and glowed beneath the waves",
+          "detected_language": "en",
+          "exact": true
+        },
+        {
+          "expected": "The ocean kept it warm, and the fish called it home.",
+          "recognized": "the ocean kept it warm and the fish called it home",
+          "detected_language": "en",
+          "exact": true
+        }
+      ],
+      "seconds": 30.56,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "size-portrait",
+      "expect": "Select 640x384 in Settings and verify saved dimensions and automatic layout.",
+      "checks": {
+        "only_size_changed": true
+      },
+      "at_ms": 151676.19999980927,
+      "actual": "640x384 · landscape",
+      "selected_ms": 153302.10000038147,
+      "seconds": 2.48,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "hangup-portrait",
+      "expect": "Hang up, stop playback, close the session, exit the engine and release GPU memory.",
+      "checks": {
+        "closed": true,
+        "sleeping": true,
+        "engine_gone": true,
+        "vram": true
+      },
+      "actual": "Live sessions 0, GPU memory 15173 → 1977 MiB",
+      "seconds": 3.12,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "city",
+      "group": "landscape",
+      "say": "Enter a neon city in an open world game like G T A five.",
+      "asr": "city|street|neon",
+      "expect": "Enter an original city game with rules and a camera. Start the cutscene before the last segment arrives.",
+      "world": "city|urban|street|neon|theft|gta|metropolis",
+      "min": 2,
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true,
+        "new_world": true,
+        "cutscene": true,
+        "streaming": true
+      },
+      "sid": "cd987db79b49",
+      "audio": "audio/city.wav",
+      "start_ms": 16436.39999961853,
+      "heard": "Enter a neon city in an open-world game like GTA 5.",
+      "revision": 1,
+      "layout": {
+        "size": "640x384",
+        "layout": "landscape",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          844,
+          390
+        ],
+        "caption": "Well, this city certainly bends the light.",
+        "hidden": false
+      },
+      "reply": "Well, this city certainly bends the light. A moving frame changes what we see. Let us test the city's acceleration. Every red light is a small experiment. The city responds to every action. Curiosity is the best steering wheel.",
+      "word_errors": 0,
+      "word_count": 12,
+      "first_ms": 24154,
+      "first_at_ms": 46941.9,
+      "sound_at_ms": 46992,
+      "end_ms": 79267.30000019073,
+      "sequences": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "actual": "einstein · 640x384 · 6 clip(s)",
+      "playback": {
+        "samples": 323,
+        "freeze_ms": 109,
+        "max_delta": 74.333,
+        "sampling_ms": 109
+      },
+      "max_join_ms": 16,
+      "detail": "Playback began 18484 ms before the final segment arrived",
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "Well, this city certainly bends the light.",
+          "recognized": "well this city certainly bends the light",
+          "detected_language": "en",
+          "exact": true
+        },
+        {
+          "expected": "A moving frame changes what we see.",
+          "recognized": "a moving frame changes what we see",
+          "detected_language": "en",
+          "exact": true
+        },
+        {
+          "expected": "Let us test the city's acceleration.",
+          "recognized": "let us test the city's acceleration",
+          "detected_language": "en",
+          "exact": true
+        },
+        {
+          "expected": "Every red light is a small experiment.",
+          "recognized": "every red light is a small experiment",
+          "detected_language": "en",
+          "exact": true
+        },
+        {
+          "expected": "The city responds to every action.",
+          "recognized": "the city responds to every action",
+          "detected_language": "en",
+          "exact": true
+        },
+        {
+          "expected": "Curiosity is the best steering wheel.",
+          "recognized": "curiosity is the best steering wheel",
+          "detected_language": "en",
+          "exact": true
+        }
+      ],
+      "overlap_ms": 18484,
+      "seconds": 63.02,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "sit",
+      "group": "landscape",
+      "say": "Sit down on that bench and stay seated.",
+      "asr": "sit|bench|seated",
+      "expect": "Stay in the city and sit on the bench. Check motion across the transition.",
+      "motion": "sit|seat|bench",
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true,
+        "action": true,
+        "same_world": true,
+        "transition": true
+      },
+      "sid": "cd987db79b49",
+      "audio": "audio/sit.wav",
+      "start_ms": 79774.0999994278,
+      "heard": "Sit down on that bench and stay seated.",
+      "revision": 2,
+      "layout": {
+        "size": "640x384",
+        "layout": "landscape",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          844,
+          390
+        ],
+        "caption": "A bench is a fine laboratory for",
+        "hidden": false
+      },
+      "reply": "A bench is a fine laboratory for patience. I will stay seated and observe.",
+      "word_errors": 0,
+      "word_count": 8,
+      "first_ms": 9251,
+      "first_at_ms": 92956.8,
+      "sound_at_ms": 92973.4,
+      "end_ms": 105679.30000019073,
+      "sequences": [
+        7,
+        8
+      ],
+      "actual": "einstein · 640x384 · 2 clip(s)",
+      "playback": {
+        "samples": 127,
+        "freeze_ms": 499,
+        "max_delta": 45.453,
+        "sampling_ms": 106
+      },
+      "max_join_ms": 16,
+      "detail": "Wait loops 1, peak image delta 45.453",
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "A bench is a fine laboratory for ",
+          "recognized": "a bench is a fine laboratory for",
+          "detected_language": "en",
+          "exact": true
+        },
+        {
+          "expected": "patience. I will stay seated and observe.",
+          "recognized": "patience i will stay seated and observe",
+          "detected_language": "en",
+          "exact": true
+        }
+      ],
+      "wait_loops": 1,
+      "transition": {
+        "samples": 142,
+        "freeze_ms": 499,
+        "max_delta": 45.453,
+        "sampling_ms": 108
+      },
+      "seconds": 26.08,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "stand",
+      "group": "landscape",
+      "say": "Now stand up, please.",
+      "asr": "stand",
+      "expect": "Stand up in the same world and check playback continuity.",
+      "motion": "stand|upright|rise|rising",
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true,
+        "action": true,
+        "same_world": true,
+        "transition": true
+      },
+      "sid": "cd987db79b49",
+      "audio": "audio/stand.wav",
+      "start_ms": 106167.69999980927,
+      "heard": "Now stand up, please.",
+      "revision": 3,
+      "layout": {
+        "size": "640x384",
+        "layout": "landscape",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          844,
+          390
+        ],
+        "caption": "Up we go. A change of position changes the view.",
+        "hidden": false
+      },
+      "reply": "Up we go. A change of position changes the view.",
+      "word_errors": 0,
+      "word_count": 4,
+      "first_ms": 8986,
+      "first_at_ms": 118855.7,
+      "sound_at_ms": 119205.7,
+      "end_ms": 126262.5,
+      "sequences": [
+        9
+      ],
+      "actual": "einstein · 640x384 · 1 clip(s)",
+      "playback": {
+        "samples": 74,
+        "freeze_ms": 109,
+        "max_delta": 42.789,
+        "sampling_ms": 109
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "Up we go. A change of position changes the view.",
+          "recognized": "up we go a change of position changes the view",
+          "detected_language": "en",
+          "exact": true
+        }
+      ],
+      "wait_loops": 1,
+      "detail": "Wait loops 1, peak image delta 42.789",
+      "transition": {
+        "samples": 89,
+        "freeze_ms": 198,
+        "max_delta": 42.789,
+        "sampling_ms": 113
+      },
+      "seconds": 20.25,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "prop",
+      "group": "landscape",
+      "say": "Take out a water pistol and hold it up.",
+      "asr": "water|pistol",
+      "expect": "Raise a water pistol in the same world and check continuity.",
+      "motion": "gun|pistol|blaster|squirt",
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true,
+        "action": true,
+        "same_world": true,
+        "transition": true
+      },
+      "sid": "cd987db79b49",
+      "audio": "audio/prop.wav",
+      "start_ms": 126644.5,
+      "heard": "Take out a water pistol and hold it up.",
+      "revision": 4,
+      "layout": {
+        "size": "640x384",
+        "layout": "landscape",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          844,
+          390
+        ],
+        "caption": "A water pistol: a small experiment in pressure and aim.",
+        "hidden": false
+      },
+      "reply": "A water pistol: a small experiment in pressure and aim.",
+      "word_errors": 0,
+      "word_count": 9,
+      "first_ms": 7857,
+      "first_at_ms": 138271.6,
+      "sound_at_ms": 138288.3,
+      "end_ms": 145909.30000019073,
+      "sequences": [
+        10
+      ],
+      "actual": "einstein · 640x384 · 1 clip(s)",
+      "playback": {
+        "samples": 77,
+        "freeze_ms": 111,
+        "max_delta": 27.336,
+        "sampling_ms": 111
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "A water pistol: a small experiment in pressure and aim.",
+          "recognized": "a water pistol a small experiment in pressure and aim",
+          "detected_language": "en",
+          "exact": true
+        }
+      ],
+      "wait_loops": 1,
+      "detail": "Wait loops 1, peak image delta 27.336",
+      "transition": {
+        "samples": 92,
+        "freeze_ms": 111,
+        "max_delta": 27.336,
+        "sampling_ms": 111
+      },
+      "seconds": 19.44,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "arena",
+      "group": "landscape",
+      "say": "Switch to a side view arcade fighting game on a rooftop.",
+      "asr": "arcade|fighting|rooftop",
+      "expect": "Switch worlds and verify fighting rules, a side view and the landscape canvas.",
+      "world": "fight|arcade|arena|rooftop|combat|brawl",
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true,
+        "new_world": true,
+        "side_view": true
+      },
+      "sid": "cd987db79b49",
+      "audio": "audio/arena.wav",
+      "start_ms": 146222.0999994278,
+      "heard": "Switch to a side view arcade fighting game on a rooftop.",
+      "revision": 5,
+      "layout": {
+        "size": "640x384",
+        "layout": "landscape",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          844,
+          390
+        ],
+        "caption": "A rooftop duel. Let us test momentum.",
+        "hidden": false
+      },
+      "reply": "A rooftop duel. Let us test momentum.",
+      "word_errors": 0,
+      "word_count": 11,
+      "first_ms": 9319,
+      "first_at_ms": 160354.1,
+      "sound_at_ms": 160354.1,
+      "end_ms": 166328.69999980927,
+      "sequences": [
+        11
+      ],
+      "actual": "einstein · 640x384 · 1 clip(s)",
+      "playback": {
+        "samples": 60,
+        "freeze_ms": 110,
+        "max_delta": 34.445,
+        "sampling_ms": 110
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "A rooftop duel. Let us test momentum.",
+          "recognized": "a rooftop duel let us test from a mention",
+          "detected_language": "en",
+          "exact": false
+        }
+      ],
+      "seconds": 20.25,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "power",
+      "group": "landscape",
+      "say": "Keep firing blue energy blasts.",
+      "asr": "blue|energy|blast",
+      "expect": "Keep the fighting world, persist the action and play a generated follow-up clip.",
+      "motion": "wave|energy|attack|blast|blue|power",
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true,
+        "action": true,
+        "same_world": true,
+        "transition": true,
+        "ongoing": true,
+        "successor": true
+      },
+      "sid": "cd987db79b49",
+      "audio": "audio/power.wav",
+      "start_ms": 166764.39999961853,
+      "heard": "Keep firing blue energy blasts.",
+      "revision": 6,
+      "layout": {
+        "size": "640x384",
+        "layout": "landscape",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          844,
+          390
+        ],
+        "caption": "Blue energy blasts, steady and bright.",
+        "hidden": false
+      },
+      "reply": "Blue energy blasts, steady and bright.",
+      "word_errors": 0,
+      "word_count": 5,
+      "first_ms": 8301,
+      "first_at_ms": 178936.6,
+      "sound_at_ms": 179020,
+      "end_ms": 190452.39999961853,
+      "sequences": [
+        12
+      ],
+      "actual": "einstein · 640x384 · 1 clip(s)",
+      "playback": {
+        "samples": 115,
+        "freeze_ms": 110,
+        "max_delta": 42.18,
+        "sampling_ms": 110
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "Blue energy blasts, steady and bright.",
+          "recognized": "blue energy blasts s grand steady and bright",
+          "detected_language": "en",
+          "exact": false
+        }
+      ],
+      "wait_loops": 1,
+      "detail": "Wait loops 1, peak image delta 42.18",
+      "transition": {
+        "samples": 130,
+        "freeze_ms": 110,
+        "max_delta": 42.18,
+        "sampling_ms": 110
+      },
+      "seconds": 23.84,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "size-landscape",
+      "expect": "Select 384x640 in Settings and verify saved dimensions and automatic layout.",
+      "checks": {
+        "only_size_changed": true
+      },
+      "at_ms": 190844.5999994278,
+      "actual": "384x640 · portrait",
+      "selected_ms": 192450.89999961853,
+      "seconds": 2.45,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "hangup-landscape",
+      "expect": "Hang up, stop playback, close the session, exit the engine and release GPU memory.",
+      "checks": {
+        "closed": true,
+        "sleeping": true,
+        "engine_gone": true,
+        "vram": true
+      },
+      "actual": "Live sessions 0, GPU memory 15165 → 1975 MiB",
+      "seconds": 3.11,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "wave",
+      "group": "back",
+      "say": "Look at the camera and wave goodbye.",
+      "asr": "wave|goodbye|camera",
+      "expect": "Return to portrait and wave goodbye on the new canvas.",
+      "motion": "wav|hand",
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true,
+        "action": true
+      },
+      "sid": "d19f6d75bed8",
+      "audio": "audio/wave.wav",
+      "start_ms": 17122.300000190735,
+      "heard": "Look at the camera and wave goodbye.",
+      "revision": 1,
+      "layout": {
+        "size": "384x640",
+        "layout": "portrait",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          390,
+          844
+        ],
+        "caption": "Goodbye, and keep asking questions.",
+        "hidden": false
+      },
+      "reply": "Goodbye, and keep asking questions.",
+      "word_errors": 0,
+      "word_count": 7,
+      "first_ms": 8322,
+      "first_at_ms": 29044.4,
+      "sound_at_ms": 30111,
+      "end_ms": 36778.5,
+      "sequences": [
+        1
+      ],
+      "actual": "einstein · 384x640 · 1 clip(s)",
+      "playback": {
+        "samples": 77,
+        "freeze_ms": 109,
+        "max_delta": 63.625,
+        "sampling_ms": 109
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "Goodbye, and keep asking questions.",
+          "recognized": "goodbye and keep asking questions",
+          "detected_language": "en",
+          "exact": true
+        }
+      ],
+      "seconds": 19.8,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "hangup-back",
+      "expect": "Hang up, stop playback, close the session, exit the engine and release GPU memory.",
+      "checks": {
+        "closed": true,
+        "sleeping": true,
+        "engine_gone": true,
+        "vram": true
+      },
+      "actual": "Live sessions 0, GPU memory 15157 → 1975 MiB",
+      "seconds": 3.11,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "hangup-restore",
+      "expect": "Hang up, stop playback, close the session, exit the engine and release GPU memory.",
+      "checks": {
+        "closed": true,
+        "sleeping": true,
+        "engine_gone": true,
+        "vram": true
+      },
+      "actual": "Live sessions 0, GPU memory 15069 → 1975 MiB",
+      "seconds": 3.14,
+      "failed": [],
+      "pass": true
+    }
+  ],
+  "original": "416x416",
+  "release": "latent-20261214-live",
+  "gpu_before": 1967,
+  "elapsed_s": 534.75,
+  "active_sessions": 0,
+  "gpu_after": 1964,
+  "resolution_after": "416x416",
+  "restored": true,
+  "visual_review": {
+    "sit": {
+      "result": "FAIL",
+      "note": "At 01:39.9 the character is seated on the bench. By 01:42.6 he has left it and at 01:47.8 he sits on a car. The director still specifies the bench."
+    },
+    "stand": {
+      "result": "INCONCLUSIVE",
+      "note": "The character is already moving at 01:53.1, before the new clip starts at 02:00.6. The recording cannot establish that the command caused him to stand up from the bench."
+    }
+  }
+}

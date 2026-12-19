@@ -1,0 +1,1653 @@
+{
+  "voice": "Microsoft Zira Desktop",
+  "locale": "en-US",
+  "started": "2026-12-18T11:45:25.249049",
+  "base": "http://127.0.0.1:8870",
+  "groups": [
+    {
+      "name": "landscape",
+      "size": "640x384",
+      "sid": "c45e3f14e307"
+    },
+    {
+      "name": "portrait",
+      "size": "384x640",
+      "sid": "27a0da871f5c"
+    },
+    {
+      "name": "restore",
+      "size": "416x416",
+      "sid": "f9bfbd180194"
+    }
+  ],
+  "cases": [
+    {
+      "id": "intro",
+      "group": "landscape",
+      "say": "Switch to Tifa.",
+      "prompt": "Switch to Tifa.",
+      "asr": "tifa",
+      "title": "Meet Tifa",
+      "expect": "Switch from the default character to Tifa and greet the caller in English.",
+      "language": "en",
+      "switch_role": true,
+      "criteria": [
+        "One English mic transcript with matching keywords and at most 20% word edits",
+        "Tifa guest identity in session, director, rendered segments and player",
+        "Ordered frames, correct aspect ratio and no playback interruption",
+        "Change guest ID via speech",
+        "English director decision and speech prompt"
+      ],
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": false,
+        "english_asr": false,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true,
+        "guest": true,
+        "same_cast": true,
+        "role_transition": true,
+        "spoken": true,
+        "caption_visible": true
+      },
+      "sid": "c45e3f14e307",
+      "audio": "audio/intro.wav",
+      "start_ms": 16449.20000076294,
+      "heard": "切换到TIFA。",
+      "revision": 1,
+      "layout": {
+        "size": "640x384",
+        "layout": "landscape",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          844,
+          390
+        ],
+        "caption": "Hey. I'm Tifa. What's on your mind?",
+        "hidden": false
+      },
+      "reply": "Hey. I'm Tifa. What's on your mind?",
+      "word_errors": 2,
+      "word_count": 3,
+      "first_ms": 7089,
+      "first_at_ms": 27245.7,
+      "sound_at_ms": 27262.4,
+      "end_ms": 32184.10000038147,
+      "sequences": [
+        1
+      ],
+      "actual": "guest-522dfa7cf8d16575 · 640x384 · 1 clip(s)",
+      "playback": {
+        "samples": 49,
+        "freeze_ms": 112,
+        "max_delta": 90.93,
+        "sampling_ms": 112
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "Hey. I'm Tifa. What's on your mind?",
+          "recognized": "hey i'm tifa what's on your mind",
+          "detected_language": "en",
+          "exact": true
+        }
+      ],
+      "identity": "Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII",
+      "scene": "A plain dark background.",
+      "active_world": "",
+      "camera": "",
+      "prompts": [
+        "One character. Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long straight black hair falling past her shoulders, a slim athletic build and a small scar across her left cheek. A plain dark background. Clean live-action footage, natural realistic movement, unobstructed picture. The character speaks in English: <d>[English] Hey. I'm Tifa. What's on your mind?</d>"
+      ],
+      "seconds": 15.92,
+      "failed": [
+        "word_accuracy",
+        "english_asr"
+      ],
+      "pass": false,
+      "live_pass": false,
+      "live_failed": [
+        "word_accuracy",
+        "english_asr"
+      ],
+      "spoken_sequences": [
+        1
+      ]
+    },
+    {
+      "id": "sky",
+      "group": "landscape",
+      "say": "As Tifa enter a side scrolling platform game and describe the floating islands in English.",
+      "prompt": "As Tifa enter a side scrolling platform game and describe the floating islands in English.",
+      "asr": "platform.*island",
+      "title": "Cloud runner",
+      "expect": "Start a side-scrolling game among floating islands with an English introduction.",
+      "language": "en",
+      "world": "sky|island|floating|cloud|platform",
+      "side": true,
+      "opening": true,
+      "criteria": [
+        "One English mic transcript with matching keywords and at most 20% word edits",
+        "Tifa guest identity in session, director, rendered segments and player",
+        "Ordered frames, correct aspect ratio and no playback interruption",
+        "New world, rules and camera matching sky|island|floating|cloud|platform",
+        "Compare first frame time with arrival of the final segment",
+        "English director decision and speech prompt"
+      ],
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true,
+        "new_world": true,
+        "guest": true,
+        "same_cast": true,
+        "role_transition": true,
+        "side_view": true,
+        "streaming": true,
+        "spoken": true,
+        "caption_visible": true
+      },
+      "sid": "c45e3f14e307",
+      "audio": "audio/sky.wav",
+      "start_ms": 32564.70000076294,
+      "heard": "As Tifa enters a side scrolling platform game and describes the floating islands in English.",
+      "revision": 2,
+      "layout": {
+        "size": "640x384",
+        "layout": "landscape",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          844,
+          390
+        ],
+        "caption": "So this is the Floating Isles.",
+        "hidden": false
+      },
+      "reply": "So this is the Floating Isles. The islands drift like slow clouds. That bridge is out. I'll jump it. Lanterns float between the islands. The clouds below look endless. Let's see how far these isles go.",
+      "word_errors": 2,
+      "word_count": 15,
+      "first_ms": 22527,
+      "first_at_ms": 61794.3,
+      "sound_at_ms": 61810.9,
+      "end_ms": 92219.5,
+      "sequences": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "actual": "guest-522dfa7cf8d16575 · 640x384 · 6 clip(s)",
+      "playback": {
+        "samples": 305,
+        "freeze_ms": 109,
+        "max_delta": 71.951,
+        "sampling_ms": 109
+      },
+      "max_join_ms": 16,
+      "detail": "cutscene · 6 clips · arrival of last clip relative to first frame 18234 ms",
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "So this is the Floating Isles.",
+          "recognized": "so this is the floating aisles",
+          "detected_language": "en",
+          "exact": false
+        },
+        {
+          "expected": "The islands drift like slow clouds.",
+          "recognized": "the islands drift like slow clouds",
+          "detected_language": "en",
+          "exact": true
+        },
+        {
+          "expected": "That bridge is out. I'll jump it.",
+          "recognized": "jumping",
+          "detected_language": "en",
+          "exact": false
+        },
+        {
+          "expected": "Lanterns float between the islands.",
+          "recognized": "lanerns float between the islands",
+          "detected_language": "en",
+          "exact": false
+        },
+        {
+          "expected": "The clouds below look endless.",
+          "recognized": "the clouds below look endless",
+          "detected_language": "en",
+          "exact": true
+        },
+        {
+          "expected": "Let's see how far these isles go.",
+          "recognized": "let's see how far these aisles go",
+          "detected_language": "en",
+          "exact": false
+        }
+      ],
+      "identity": "Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII",
+      "scene": "A chain of grassy floating islands above a sea of clouds, with a broken stone bridge and drifting lanterns.",
+      "active_world": "Floating Isles Platformer",
+      "camera": "Side view, full-body player centered, terrain scrolling past their feet.",
+      "prompts": [
+        "Camera: Side view, full-body player centered, terrain scrolling past their feet. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. 2D side-scrolling pixel art with crisp sprites and parallax layers. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long straight black hair falling past her shoulders, a slim athletic build and a small scar across her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. A chain of grassy floating islands above a sea of clouds, with a broken stone bridge and drifting lanterns. Bright high sun with soft cloud bounce. Warm gold and sky blue with soft pastel clouds. World rules: The player runs, jumps and lands on floating platforms; the isles bob and react to each footfall. Setting: Floating Isles Platformer. Landing on the first island. The player drops onto a grassy floating island, knees bending as the turf dips under her boots. Camera: Side view, full-body player centered, terrain scrolling past their feet. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. In-scene dialogue over the continuous action. Keep the same view and eyeline throughout speech. Fluid motion, unobstructed picture. Sound: Soft thud and wind chime. The character speaks in English: <d>[English] So this is the Floating Isles.</d>",
+        "Camera: Side view, full-body player centered, terrain scrolling past their feet. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. 2D side-scrolling pixel art with crisp sprites and parallax layers. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long straight black hair falling past her shoulders, a slim athletic build and a small scar across her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. A chain of grassy floating islands above a sea of clouds, with a broken stone bridge and drifting lanterns. Bright high sun with soft cloud bounce. Warm gold and sky blue with soft pastel clouds. World rules: The player runs, jumps and lands on floating platforms; the isles bob and react to each footfall. Setting: Floating Isles Platformer. Looking across the isles. The player steps to the island edge and looks across the drifting chain of islands. Camera: Side view, full-body player centered, terrain scrolling past their feet. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. In-scene dialogue over the continuous action. Keep the same view and eyeline throughout speech. Fluid motion, unobstructed picture. Sound: Wind and distant bells. The character speaks in English: <d>[English] The islands drift like slow clouds.</d>",
+        "Camera: Side view, full-body player centered, terrain scrolling past their feet. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. 2D side-scrolling pixel art with crisp sprites and parallax layers. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long straight black hair falling past her shoulders, a slim athletic build and a small scar across her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. A chain of grassy floating islands above a sea of clouds, with a broken stone bridge and drifting lanterns. Bright high sun with soft cloud bounce. Warm gold and sky blue with soft pastel clouds. World rules: The player runs, jumps and lands on floating platforms; the isles bob and react to each footfall. Setting: Floating Isles Platformer. Jumping the broken bridge. The player runs and leaps across the broken stone bridge, landing on the next island as it bobs. Camera: Side view, full-body player centered, terrain scrolling past their feet. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. In-scene dialogue over the continuous action. Keep the same view and eyeline throughout speech. Fluid motion, unobstructed picture. Sound: Footsteps, whoosh, landing thump. The character speaks in English: <d>[English] That bridge is out. I'll jump it.</d>",
+        "Camera: Side view, full-body player centered, terrain scrolling past their feet. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. 2D side-scrolling pixel art with crisp sprites and parallax layers. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long straight black hair falling past her shoulders, a slim athletic build and a small scar across her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. A chain of grassy floating islands above a sea of clouds, with a broken stone bridge and drifting lanterns. Bright high sun with soft cloud bounce. Warm gold and sky blue with soft pastel clouds. World rules: The player runs, jumps and lands on floating platforms; the isles bob and react to each footfall. Setting: Floating Isles Platformer. Reaching for a lantern. The player reaches up and brushes a drifting lantern, which spins and rises away. Camera: Side view, full-body player centered, terrain scrolling past their feet. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. In-scene dialogue over the continuous action. Keep the same view and eyeline throughout speech. Fluid motion, unobstructed picture. Sound: Paper rustle and chime. The character speaks in English: <d>[English] Lanterns float between the islands.</d>",
+        "Camera: Side view, full-body player centered, terrain scrolling past their feet. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. 2D side-scrolling pixel art with crisp sprites and parallax layers. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long straight black hair falling past her shoulders, a slim athletic build and a small scar across her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. A chain of grassy floating islands above a sea of clouds, with a broken stone bridge and drifting lanterns. Bright high sun with soft cloud bounce. Warm gold and sky blue with soft pastel clouds. World rules: The player runs, jumps and lands on floating platforms; the isles bob and react to each footfall. Setting: Floating Isles Platformer. Peering over the edge. The player kneels at the island rim and peers down into the cloud sea. Camera: Side view, full-body player centered, terrain scrolling past their feet. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. In-scene dialogue over the continuous action. Keep the same view and eyeline throughout speech. Fluid motion, unobstructed picture. Sound: Soft wind and distant echo. The character speaks in English: <d>[English] The clouds below look endless.</d>",
+        "Camera: Side view, full-body player centered, terrain scrolling past their feet. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. 2D side-scrolling pixel art with crisp sprites and parallax layers. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long straight black hair falling past her shoulders, a slim athletic build and a small scar across her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. A chain of grassy floating islands above a sea of clouds, with a broken stone bridge and drifting lanterns. Bright high sun with soft cloud bounce. Warm gold and sky blue with soft pastel clouds. World rules: The player runs, jumps and lands on floating platforms; the isles bob and react to each footfall. Setting: Floating Isles Platformer. Running toward the next island. The player rises and runs toward the next floating island, leaping as the terrain scrolls. Camera: Side view, full-body player centered, terrain scrolling past their feet. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. In-scene dialogue over the continuous action. Keep the same view and eyeline throughout speech. Fluid motion, unobstructed picture. Sound: Footsteps and a rising jump whoosh. The character speaks in English: <d>[English] Let's see how far these isles go.</d>"
+      ],
+      "overlap_ms": 18234,
+      "entry": "cutscene",
+      "seconds": 59.8,
+      "failed": [],
+      "pass": true,
+      "live_pass": true,
+      "live_failed": [],
+      "spoken_sequences": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "id": "leap",
+      "group": "landscape",
+      "say": "As Tifa on the floating islands jump across the gap and shout here we go in English.",
+      "prompt": "As Tifa on the floating islands jump across the gap and shout here we go in English.",
+      "asr": "jump.*gap",
+      "title": "Leap across the gap",
+      "expect": "Jump across a gap in the same game while calling out in English.",
+      "language": "en",
+      "action": "jump|leap|vault|hop",
+      "criteria": [
+        "One English mic transcript with matching keywords and at most 20% word edits",
+        "Tifa guest identity in session, director, rendered segments and player",
+        "Ordered frames, correct aspect ratio and no playback interruption",
+        "Keep the same world and guest, require action cues matching jump|leap|vault|hop",
+        "English director decision and speech prompt"
+      ],
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true,
+        "guest": true,
+        "same_cast": true,
+        "role_transition": true,
+        "same_world": true,
+        "directed_action": true,
+        "spoken": true,
+        "caption_visible": true
+      },
+      "sid": "c45e3f14e307",
+      "audio": "audio/leap.wav",
+      "start_ms": 92570.5,
+      "heard": "As Tifas on the floating islands jump across the gap and shout, \"Here we go!\" in English.",
+      "revision": 3,
+      "layout": {
+        "size": "640x384",
+        "layout": "landscape",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          844,
+          390
+        ],
+        "caption": "Here we go!",
+        "hidden": false
+      },
+      "reply": "Here we go!",
+      "word_errors": 1,
+      "word_count": 17,
+      "first_ms": 9320,
+      "first_at_ms": 108192.5,
+      "sound_at_ms": 108325.8,
+      "end_ms": 113867.10000038147,
+      "sequences": [
+        8
+      ],
+      "actual": "guest-522dfa7cf8d16575 · 640x384 · 1 clip(s)",
+      "playback": {
+        "samples": 57,
+        "freeze_ms": 104,
+        "max_delta": 45.971,
+        "sampling_ms": 104
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "Here we go!",
+          "recognized": "there we go",
+          "detected_language": "en",
+          "exact": false
+        }
+      ],
+      "identity": "Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII",
+      "scene": "A chain of grassy floating islands above a sea of clouds, with a broken stone bridge and drifting lanterns.",
+      "active_world": "Floating Isles Platformer",
+      "camera": "Side view, full-body player centered, terrain scrolling past their feet.",
+      "prompts": [
+        "Camera: Side view, full-body player centered, terrain scrolling past their feet. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. 2D side-scrolling pixel art with crisp sprites and parallax layers. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long straight black hair falling past her shoulders, a slim athletic build and a small scar across her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. A chain of grassy floating islands above a sea of clouds, with a broken stone bridge and drifting lanterns. Bright high sun with soft cloud bounce. Warm gold and sky blue with soft pastel clouds. World rules: The player runs, jumps and lands on floating platforms; the isles bob and react to each footfall. Setting: Floating Isles Platformer. Jump across the gap. The player crouches, springs forward across the broken bridge gap, and lands on the next floating island with both feet visible. Camera: Side view, full-body player centered, terrain scrolling past their feet. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. In-scene dialogue over the continuous action. Keep the same view and eyeline throughout speech. Fluid motion, unobstructed picture. The character speaks in English: <d>[English] Here we go!</d>"
+      ],
+      "seconds": 21.42,
+      "failed": [],
+      "pass": true,
+      "live_pass": true,
+      "live_failed": [],
+      "spoken_sequences": [
+        8
+      ]
+    },
+    {
+      "id": "coin",
+      "group": "landscape",
+      "say": "As Tifa on the next island collect a gold coin and cheer in English.",
+      "prompt": "As Tifa on the next island collect a gold coin and cheer in English.",
+      "asr": "gold.*coin",
+      "title": "Find the gold coin",
+      "expect": "Reach for the gold coin and celebrate in English.",
+      "language": "en",
+      "action": "coin|collect|pick up",
+      "criteria": [
+        "One English mic transcript with matching keywords and at most 20% word edits",
+        "Tifa guest identity in session, director, rendered segments and player",
+        "Ordered frames, correct aspect ratio and no playback interruption",
+        "Keep the same world and guest, require action cues matching coin|collect|pick up",
+        "English director decision and speech prompt"
+      ],
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true,
+        "guest": true,
+        "same_cast": true,
+        "role_transition": true,
+        "same_world": true,
+        "directed_action": true,
+        "spoken": true,
+        "caption_visible": true
+      },
+      "sid": "c45e3f14e307",
+      "audio": "audio/coin.wav",
+      "start_ms": 114199.80000019073,
+      "heard": "As Tifa on the next island collects a gold coin and cheers in English.",
+      "revision": 4,
+      "layout": {
+        "size": "640x384",
+        "layout": "landscape",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          844,
+          390
+        ],
+        "caption": "Got it! That's one more for the climb!",
+        "hidden": false
+      },
+      "reply": "Got it! That's one more for the climb!",
+      "word_errors": 2,
+      "word_count": 14,
+      "first_ms": 9934,
+      "first_at_ms": 129608.3,
+      "sound_at_ms": 129658.2,
+      "end_ms": 135274.60000038147,
+      "sequences": [
+        9
+      ],
+      "actual": "guest-522dfa7cf8d16575 · 640x384 · 1 clip(s)",
+      "playback": {
+        "samples": 57,
+        "freeze_ms": 106,
+        "max_delta": 34.974,
+        "sampling_ms": 106
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "Got it! That's one more for the climb!",
+          "recognized": "got it that's one more from the fly",
+          "detected_language": "en",
+          "exact": false
+        }
+      ],
+      "identity": "Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII",
+      "scene": "A chain of grassy floating islands above a sea of clouds, with a broken stone bridge and drifting lanterns.",
+      "active_world": "Floating Isles Platformer",
+      "camera": "Side view, full-body player centered, terrain scrolling past their feet.",
+      "prompts": [
+        "Camera: Side view, full-body player centered, terrain scrolling past their feet. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. 2D side-scrolling pixel art with crisp sprites and parallax layers. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long straight black hair falling past her shoulders, a slim athletic build and a small scar across her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. A chain of grassy floating islands above a sea of clouds, with a broken stone bridge and drifting lanterns. Bright high sun with soft cloud bounce. Warm gold and sky blue with soft pastel clouds. World rules: The player runs, jumps and lands on floating platforms; the isles bob and react to each footfall. Setting: Floating Isles Platformer. Coin pickup and cheer. The player lands on the next island, scoops up a spinning gold coin, and pumps one fist overhead with a bright grin. Camera: Side view, full-body player centered, terrain scrolling past their feet. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. In-scene dialogue over the continuous action. Keep the same view and eyeline throughout speech. Fluid motion, unobstructed picture. The character speaks in English: <d>[English] Got it! That's one more for the climb!</d>"
+      ],
+      "seconds": 21.22,
+      "failed": [],
+      "pass": true,
+      "live_pass": true,
+      "live_failed": [],
+      "spoken_sequences": [
+        9
+      ]
+    },
+    {
+      "id": "duel",
+      "group": "landscape",
+      "say": "As Tifa enter a side view fighting game in a lava arena and challenge your rival in English.",
+      "prompt": "As Tifa enter a side view fighting game in a lava arena and challenge your rival in English.",
+      "asr": "fight.*lava",
+      "title": "The lava arena",
+      "expect": "Change to a side-view fighting game and challenge an opponent in English.",
+      "language": "en",
+      "world": "lava|volcan|fight|magma|arena",
+      "side": true,
+      "criteria": [
+        "One English mic transcript with matching keywords and at most 20% word edits",
+        "Tifa guest identity in session, director, rendered segments and player",
+        "Ordered frames, correct aspect ratio and no playback interruption",
+        "New world, rules and camera matching lava|volcan|fight|magma|arena",
+        "Compare first frame time with arrival of the final segment",
+        "English director decision and speech prompt"
+      ],
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true,
+        "new_world": true,
+        "guest": true,
+        "same_cast": true,
+        "role_transition": true,
+        "side_view": true,
+        "streaming": true,
+        "spoken": true
+      },
+      "sid": "c45e3f14e307",
+      "audio": "audio/duel.wav",
+      "start_ms": 135730,
+      "heard": "As Tifa enters a side-view fighting game in a lava arena and challenges your rival in English.",
+      "revision": 5,
+      "layout": {
+        "size": "640x384",
+        "layout": "landscape",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          844,
+          390
+        ],
+        "caption": "",
+        "hidden": true
+      },
+      "reply": "Stay down. I'm not done climbing yet.",
+      "word_errors": 2,
+      "word_count": 18,
+      "first_ms": 22439,
+      "first_at_ms": 164956.8,
+      "sound_at_ms": 164940.3,
+      "end_ms": 190604.60000038147,
+      "sequences": [
+        10,
+        11,
+        12,
+        13,
+        14
+      ],
+      "actual": "guest-522dfa7cf8d16575 · 640x384 · 5 clip(s)",
+      "playback": {
+        "samples": 256,
+        "freeze_ms": 108,
+        "max_delta": 64.146,
+        "sampling_ms": 108
+      },
+      "max_join_ms": 16,
+      "detail": "cutscene · 5 clips · arrival of last clip relative to first frame 12202 ms",
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "Stay down. I'm not done climbing yet.",
+          "recognized": "stay down i'm not dumped on my yet",
+          "detected_language": "en",
+          "exact": false
+        }
+      ],
+      "identity": "Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII",
+      "scene": "A cracked basalt arena ringed by glowing lava falls. The player stands on the left facing a towering rival in scorched black armor on the right.",
+      "active_world": "Lava Arena Fighter",
+      "camera": "Locked side view, both full bodies and feet visible, player left facing rival right.",
+      "prompts": [
+        "Upright composition, level horizon, heads above feet, ground along the bottom edge. Camera: Locked side view, both full bodies and feet visible, player left facing rival right. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. 2D arcade pixel art with chunky sprites and animated lava parallax. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long straight black hair falling past her shoulders, a slim athletic build and a small scar across her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. A cracked basalt arena ringed by glowing lava falls. The player stands on the left facing a towering rival in scorched black armor on the right. Orange lava glow from below with harsh white rim light. Molten orange and charcoal black with hot white highlights. World rules: The player moves left and right, jumps, blocks and strikes; hits recoil and the arena shakes. Setting: Lava Arena Fighter. Challenge stance. The player steps forward on the left, plants both feet, raises her fists and faces the armored rival on the right. Camera: Locked side view, both full bodies and feet visible, player left facing rival right. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. Fluid motion, unobstructed picture. Sound: Lava bubbling and a heavy boot stomp. Only ambience and synchronized effects, no speech.",
+        "Upright composition, level horizon, heads above feet, ground along the bottom edge. Camera: Locked side view, both full bodies and feet visible, player left facing rival right. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. 2D arcade pixel art with chunky sprites and animated lava parallax. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long straight black hair falling past her shoulders, a slim athletic build and a small scar across her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. A cracked basalt arena ringed by glowing lava falls. The player stands on the left facing a towering rival in scorched black armor on the right. Orange lava glow from below with harsh white rim light. Molten orange and charcoal black with hot white highlights. World rules: The player moves left and right, jumps, blocks and strikes; hits recoil and the arena shakes. Setting: Lava Arena Fighter. Opening strike. The player lunges right and drives a straight punch into the rival's guard, knocking him back a step as sparks fly. Camera: Locked side view, both full bodies and feet visible, player left facing rival right. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. Fluid motion, unobstructed picture. Sound: Sharp impact and armor clang. Only ambience and synchronized effects, no speech.",
+        "Upright composition, level horizon, heads above feet, ground along the bottom edge. Camera: Locked side view, both full bodies and feet visible, player left facing rival right. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. 2D arcade pixel art with chunky sprites and animated lava parallax. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long straight black hair falling past her shoulders, a slim athletic build and a small scar across her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. A cracked basalt arena ringed by glowing lava falls. The player stands on the left facing a towering rival in scorched black armor on the right. Orange lava glow from below with harsh white rim light. Molten orange and charcoal black with hot white highlights. World rules: The player moves left and right, jumps, blocks and strikes; hits recoil and the arena shakes. Setting: Lava Arena Fighter. Counter exchange. The rival swings a heavy fist; the player ducks under it and answers with a rising uppercut that snaps his head back. Camera: Locked side view, both full bodies and feet visible, player left facing rival right. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. Fluid motion, unobstructed picture. Sound: Whoosh, then a ringing hit. Only ambience and synchronized effects, no speech.",
+        "Upright composition, level horizon, heads above feet, ground along the bottom edge. Camera: Locked side view, both full bodies and feet visible, player left facing rival right. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. 2D arcade pixel art with chunky sprites and animated lava parallax. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long straight black hair falling past her shoulders, a slim athletic build and a small scar across her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. A cracked basalt arena ringed by glowing lava falls. The player stands on the left facing a towering rival in scorched black armor on the right. Orange lava glow from below with harsh white rim light. Molten orange and charcoal black with hot white highlights. World rules: The player moves left and right, jumps, blocks and strikes; hits recoil and the arena shakes. Setting: Lava Arena Fighter. Finishing blow. The player spins into a high kick that catches the rival's chest, sending him crashing onto his back as the arena quakes. Camera: Locked side view, both full bodies and feet visible, player left facing rival right. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. Fluid motion, unobstructed picture. Sound: Thunderous crash and rock rumble. Only ambience and synchronized effects, no speech.",
+        "Upright composition, level horizon, heads above feet, ground along the bottom edge. Camera: Locked side view, both full bodies and feet visible, player left facing rival right. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. 2D arcade pixel art with chunky sprites and animated lava parallax. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long straight black hair falling past her shoulders, a slim athletic build and a small scar across her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. A cracked basalt arena ringed by glowing lava falls. The player stands on the left facing a towering rival in scorched black armor on the right. Orange lava glow from below with harsh white rim light. Molten orange and charcoal black with hot white highlights. World rules: The player moves left and right, jumps, blocks and strikes; hits recoil and the arena shakes. Setting: Lava Arena Fighter. Victory stance. The player lowers her fists, breathes out and looks down at the fallen rival before glancing toward the far gate. Camera: Locked side view, both full bodies and feet visible, player left facing rival right. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. In-scene dialogue over the continuous action. Keep the same view and eyeline throughout speech. Fluid motion, unobstructed picture. Sound: Lava hiss and settling dust. The character speaks in English: <d>[English] Stay down. I'm not done climbing yet.</d>"
+      ],
+      "overlap_ms": 12202,
+      "entry": "cutscene",
+      "seconds": 55.17,
+      "failed": [],
+      "pass": true,
+      "live_pass": false,
+      "live_failed": [
+        "spoken"
+      ],
+      "spoken_sequences": [
+        14
+      ]
+    },
+    {
+      "id": "kick",
+      "group": "landscape",
+      "say": "As Tifa in the lava arena spin and kick your rival while shouting in English.",
+      "prompt": "As Tifa in the lava arena spin and kick your rival while shouting in English.",
+      "asr": "kick",
+      "title": "Spinning kick",
+      "expect": "Spin into a kick in the arena while calling out in English.",
+      "language": "en",
+      "action": "kick|spin",
+      "criteria": [
+        "One English mic transcript with matching keywords and at most 20% word edits",
+        "Tifa guest identity in session, director, rendered segments and player",
+        "Ordered frames, correct aspect ratio and no playback interruption",
+        "Keep the same world and guest, require action cues matching kick|spin",
+        "English director decision and speech prompt"
+      ],
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true,
+        "guest": true,
+        "same_cast": true,
+        "role_transition": true,
+        "same_world": true,
+        "directed_action": true,
+        "spoken": true,
+        "caption_visible": true
+      },
+      "sid": "c45e3f14e307",
+      "audio": "audio/kick.wav",
+      "start_ms": 191026.60000038147,
+      "heard": "As Tifa in the Lava Arena spin and kick your rival while shouting in English.",
+      "revision": 6,
+      "layout": {
+        "size": "640x384",
+        "layout": "landscape",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          844,
+          390
+        ],
+        "caption": "Take this!",
+        "hidden": false
+      },
+      "reply": "Take this!",
+      "word_errors": 0,
+      "word_count": 15,
+      "first_ms": 8861,
+      "first_at_ms": 205888.6,
+      "sound_at_ms": 205938.5,
+      "end_ms": 211504.4000005722,
+      "sequences": [
+        15
+      ],
+      "actual": "guest-522dfa7cf8d16575 · 640x384 · 1 clip(s)",
+      "playback": {
+        "samples": 56,
+        "freeze_ms": 112,
+        "max_delta": 38.641,
+        "sampling_ms": 112
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "Take this!",
+          "recognized": "ぜ",
+          "detected_language": "ja",
+          "exact": false
+        }
+      ],
+      "identity": "Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII",
+      "scene": "A cracked basalt arena ringed by glowing lava falls. The player stands on the left facing a towering rival in scorched black armor on the right.",
+      "active_world": "Lava Arena Fighter",
+      "camera": "Locked side view, both full bodies and feet visible, player left facing rival right.",
+      "prompts": [
+        "Upright composition, level horizon, heads above feet, ground along the bottom edge. Camera: Locked side view, both full bodies and feet visible, player left facing rival right. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. 2D arcade pixel art with chunky sprites and animated lava parallax. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long straight black hair falling past her shoulders, a slim athletic build and a small scar across her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. A cracked basalt arena ringed by glowing lava falls. The player stands on the left facing a towering rival in scorched black armor on the right. Orange lava glow from below with harsh white rim light. Molten orange and charcoal black with hot white highlights. World rules: The player moves left and right, jumps, blocks and strikes; hits recoil and the arena shakes. Setting: Lava Arena Fighter. Spinning kick. The player pivots on one foot, spins through a full turn and drives a high kick into the rival's chest, then lands in a braced stance with both feet on the arena floor. Camera: Locked side view, both full bodies and feet visible, player left facing rival right. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. In-scene dialogue over the continuous action. Keep the same view and eyeline throughout speech. Fluid motion, unobstructed picture. The character speaks in English: <d>[English] Take this!</d>"
+      ],
+      "seconds": 20.64,
+      "failed": [],
+      "pass": true,
+      "live_pass": true,
+      "live_failed": [],
+      "spoken_sequences": [
+        15
+      ]
+    },
+    {
+      "id": "ice",
+      "group": "landscape",
+      "say": "In the lava arena keep firing blue energy blasts and count to three in English.",
+      "prompt": "In the lava arena keep firing blue energy blasts and count to three in English.",
+      "asr": "energy.*blast",
+      "title": "Blue against red",
+      "expect": "Fire energy blasts and count aloud in the same arena.",
+      "language": "en",
+      "action": "energy|blast|blue",
+      "criteria": [
+        "One English mic transcript with matching keywords and at most 20% word edits",
+        "Tifa guest identity in session, director, rendered segments and player",
+        "Ordered frames, correct aspect ratio and no playback interruption",
+        "Keep the same world and guest, require action cues matching energy|blast|blue",
+        "English director decision and speech prompt"
+      ],
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true,
+        "guest": true,
+        "same_cast": true,
+        "role_transition": true,
+        "same_world": true,
+        "directed_action": true,
+        "spoken": true,
+        "caption_visible": true
+      },
+      "sid": "c45e3f14e307",
+      "audio": "audio/ice.wav",
+      "start_ms": 211837,
+      "heard": "In the lava arena, keep firing blue energy blasts and count to three in English.",
+      "revision": 7,
+      "layout": {
+        "size": "640x384",
+        "layout": "landscape",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          844,
+          390
+        ],
+        "caption": "One! Two! Three! Keep your guard up! Stay with",
+        "hidden": false
+      },
+      "reply": "One! Two! Three! Keep your guard up! Stay with me! Don't give up now! We finish this together!",
+      "word_errors": 0,
+      "word_count": 15,
+      "first_ms": 9581,
+      "first_at_ms": 227587.7,
+      "sound_at_ms": 227637.7,
+      "end_ms": 238580.5,
+      "sequences": [
+        16,
+        17
+      ],
+      "actual": "guest-522dfa7cf8d16575 · 640x384 · 2 clip(s)",
+      "playback": {
+        "samples": 110,
+        "freeze_ms": 599,
+        "max_delta": 55.563,
+        "sampling_ms": 110
+      },
+      "max_join_ms": 16,
+      "detail": "Longest join 16 ms",
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "One! Two! Three! Keep your guard up! Stay with ",
+          "recognized": "one two three keep your guard up stay",
+          "detected_language": "en",
+          "exact": false
+        },
+        {
+          "expected": "me! Don't give up now! We finish this together!",
+          "recognized": "get on now we once to we finish them together",
+          "detected_language": "en",
+          "exact": false
+        }
+      ],
+      "identity": "Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII",
+      "scene": "A cracked basalt arena ringed by glowing lava falls. The player stands on the left facing a towering rival in scorched black armor on the right.",
+      "active_world": "Lava Arena Fighter",
+      "camera": "Locked side view, both full bodies and feet visible, player left facing rival right.",
+      "prompts": [
+        "Upright composition, level horizon, heads above feet, ground along the bottom edge. Camera: Locked side view, both full bodies and feet visible, player left facing rival right. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. 2D arcade pixel art with chunky sprites and animated lava parallax. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long straight black hair falling past her shoulders, a slim athletic build and a small scar across her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. A cracked basalt arena ringed by glowing lava falls. The player stands on the left facing a towering rival in scorched black armor on the right. Orange lava glow from below with harsh white rim light. Molten orange and charcoal black with hot white highlights. World rules: The player moves left and right, jumps, blocks and strikes; hits recoil and the arena shakes. Setting: Lava Arena Fighter. Rapid blue energy blasts. The player braces on the left, thrusts both palms forward in a steady rhythm, and fires repeated blue energy blasts toward the rival on the right while counting aloud. Camera: Locked side view, both full bodies and feet visible, player left facing rival right. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. In-scene dialogue over the continuous action. Keep the same view and eyeline throughout speech. Fluid motion, unobstructed picture. The character speaks in English: <d>[English] One! Two! Three! Keep your guard up! Stay with </d>",
+        "Upright composition, level horizon, heads above feet, ground along the bottom edge. Camera: Locked side view, both full bodies and feet visible, player left facing rival right. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. 2D arcade pixel art with chunky sprites and animated lava parallax. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, a martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long straight black hair falling past her shoulders, a slim athletic build and a small scar across her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. A cracked basalt arena ringed by glowing lava falls. The player stands on the left facing a towering rival in scorched black armor on the right. Orange lava glow from below with harsh white rim light. Molten orange and charcoal black with hot white highlights. World rules: The player moves left and right, jumps, blocks and strikes; hits recoil and the arena shakes. Setting: Lava Arena Fighter. Rapid blue energy blasts. The player braces on the left, thrusts both palms forward in a steady rhythm, and fires repeated blue energy blasts toward the rival on the right while counting aloud. Camera: Locked side view, both full bodies and feet visible, player left facing rival right. Upright composition, level horizon, heads above feet, ground along the bottom edge. Vertical portrait frame, sky at the top. All heads point straight up and feet point down. Full figures in profile, constant screen scale on a horizontal floor. The camera stays perpendicular to the action plane. In-scene dialogue over the continuous action. Keep the same view and eyeline throughout speech. Fluid motion, unobstructed picture. The character speaks in English: <d>[English] me! Don't give up now! We finish this together!</d>"
+      ],
+      "seconds": 26.92,
+      "failed": [],
+      "pass": true,
+      "live_pass": true,
+      "live_failed": [],
+      "spoken_sequences": [
+        16,
+        17
+      ]
+    },
+    {
+      "id": "size-landscape",
+      "expect": "Select 384x640 in Settings and verify saved dimensions and automatic layout.",
+      "checks": {
+        "only_size_changed": true
+      },
+      "at_ms": 238912.20000076294,
+      "actual": "384x640 · portrait",
+      "selected_ms": 240547.10000038147,
+      "seconds": 2.47,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "hangup-landscape",
+      "expect": "Hang up, stop playback, close the session, exit the engine and release GPU memory.",
+      "checks": {
+        "closed": true,
+        "sleeping": true,
+        "engine_gone": true,
+        "vram": true
+      },
+      "actual": "Live sessions 0, GPU memory 15165 → 1977 MiB",
+      "seconds": 3.53,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "recast",
+      "group": "portrait",
+      "say": "Switch to Tifa Lockhart in silver armor and greet me in English.",
+      "prompt": "Switch to Tifa Lockhart in silver armor and greet me in English.",
+      "asr": "tifa",
+      "title": "A new frame",
+      "expect": "Reconnect in portrait with Tifa wearing silver armor, as in the reference clip.",
+      "language": "en",
+      "switch_role": true,
+      "criteria": [
+        "One English mic transcript with matching keywords and at most 20% word edits",
+        "Tifa guest identity in session, director, rendered segments and player",
+        "Ordered frames, correct aspect ratio and no playback interruption",
+        "Change guest ID via speech",
+        "English director decision and speech prompt"
+      ],
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true,
+        "guest": true,
+        "same_cast": true,
+        "role_transition": true,
+        "spoken": true,
+        "caption_visible": true
+      },
+      "sid": "27a0da871f5c",
+      "audio": "audio/recast.wav",
+      "start_ms": 20085.79999923706,
+      "heard": "Switch to Tifa Lockhart in silver armor and greet me in English.",
+      "revision": 1,
+      "layout": {
+        "size": "384x640",
+        "layout": "portrait",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          390,
+          844
+        ],
+        "caption": "Hey there. I'm Tifa. Ready to talk, or maybe spar a little?",
+        "hidden": false
+      },
+      "reply": "Hey there. I'm Tifa. Ready to talk, or maybe spar a little?",
+      "word_errors": 0,
+      "word_count": 12,
+      "first_ms": 9054,
+      "first_at_ms": 34565.1,
+      "sound_at_ms": 34631.7,
+      "end_ms": 40465.699999809265,
+      "sequences": [
+        1
+      ],
+      "actual": "guest-498bd0e663a22a90 · 384x640 · 1 clip(s)",
+      "playback": {
+        "samples": 59,
+        "freeze_ms": 111,
+        "max_delta": 80.302,
+        "sampling_ms": 111
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "Hey there. I'm Tifa. Ready to talk, or maybe spar a little?",
+          "recognized": "hey there i'm tifa ready to talk or maybe spa a little",
+          "detected_language": "en",
+          "exact": false
+        }
+      ],
+      "identity": "Tifa Lockhart, fictional martial artist and bar owner from Final Fantasy VII",
+      "scene": "A plain dark background.",
+      "active_world": "",
+      "camera": "",
+      "prompts": [
+        "Friendly greeting. Tifa stands relaxed in her silver armor, lifts one hand in a small wave, and settles into an open, welcoming stance. One character. Tifa Lockhart, fictional martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long dark brown hair with a side-swept fringe, a slim athletic build, and a small dark mark on her left cheek. Wearing fitted silver armor with dark gloves and sturdy boots. A plain dark background. Clean live-action footage, natural realistic movement, unobstructed picture. The character speaks in English: <d>[English] Hey there. I'm Tifa. Ready to talk, or maybe spar a little?</d>"
+      ],
+      "spoken_sequences": [
+        1
+      ],
+      "seconds": 20.62,
+      "failed": [],
+      "pass": true,
+      "live_pass": true,
+      "live_failed": []
+    },
+    {
+      "id": "film",
+      "group": "portrait",
+      "say": "Enter the movie Orbital Dawn as Tifa on a space station and speak English.",
+      "prompt": "Enter the movie Orbital Dawn as Tifa on a space station and speak English.",
+      "asr": "movie.*(orbital|orbit).*station",
+      "title": "Orbital Dawn",
+      "expect": "Enter the original sci-fi film Orbital Dawn aboard a space station and speak English.",
+      "language": "en",
+      "world": "orbit|space|station|earth|sci.fi",
+      "opening": true,
+      "criteria": [
+        "One English mic transcript with matching keywords and at most 20% word edits",
+        "Tifa guest identity in session, director, rendered segments and player",
+        "Ordered frames, correct aspect ratio and no playback interruption",
+        "New world, rules and camera matching orbit|space|station|earth|sci.fi",
+        "Compare first frame time with arrival of the final segment",
+        "English director decision and speech prompt"
+      ],
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true,
+        "new_world": true,
+        "guest": true,
+        "same_cast": true,
+        "role_transition": true,
+        "streaming": true,
+        "spoken": false
+      },
+      "sid": "27a0da871f5c",
+      "audio": "audio/film.wav",
+      "start_ms": 40958.199999809265,
+      "heard": "Enter the movie Orbital Dawn as Tifa on a space station and speak English.",
+      "revision": 2,
+      "layout": {
+        "size": "384x640",
+        "layout": "portrait",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          390,
+          844
+        ],
+        "caption": "",
+        "hidden": true
+      },
+      "reply": "",
+      "word_errors": 0,
+      "word_count": 14,
+      "first_ms": 26084,
+      "first_at_ms": 72930.2,
+      "sound_at_ms": 72930.2,
+      "end_ms": 103446.5,
+      "sequences": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "actual": "guest-498bd0e663a22a90 · 384x640 · 6 clip(s)",
+      "playback": {
+        "samples": 305,
+        "freeze_ms": 110,
+        "max_delta": 45.409,
+        "sampling_ms": 110
+      },
+      "max_join_ms": 16,
+      "detail": "cutscene · 6 clips · arrival of last clip relative to first frame 18414 ms",
+      "languages": [
+        "en"
+      ],
+      "output_asr": [],
+      "identity": "Tifa Lockhart, fictional martial artist and bar owner from Final Fantasy VII",
+      "scene": "A dim orbital station corridor. The player stands beside a flickering control console while a suited engineer rushes past with a sparking cable.",
+      "active_world": "Orbital Dawn",
+      "camera": "Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn.",
+      "prompts": [
+        "Camera: Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn. Rear tracking shot. The back of the lead stays visible from head to boots at gameplay distance. The camera follows behind through turns. The lead faces the path ahead. Cinematic live-action science fiction film. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, fictional martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long dark brown hair with a side-swept fringe, a slim athletic build, and a small dark mark on her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. Wearing fitted silver armor with dark gloves and sturdy boots. A dim orbital station corridor. The player stands beside a flickering control console while a suited engineer rushes past with a sparking cable. Cold emergency strobes and soft console glow. Steel blue shadows with amber warning highlights. World rules: The player moves freely through the station, interacts with crew and consoles, and reacts to alarms and drifting debris. Setting: Orbital Dawn. Follow the path from directly behind the lead, matching speed and turns at constant distance. Steadying at the console. The player braces beside the flickering console as the engineer hurries past, then turns toward the sparking cable. Keep the moving lead clearly in the foreground throughout this camera move. Camera: Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn. Rear tracking shot. The back of the lead stays visible from head to boots at gameplay distance. The camera follows behind through turns. The lead faces the path ahead. Fluid motion, unobstructed picture. Sound: Alarm chirps, hurried footsteps, electrical crackle. Only ambience and synchronized effects, no speech.",
+        "Camera: Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn. Rear tracking shot. The back of the lead stays visible from head to boots at gameplay distance. The camera follows behind through turns. The lead faces the path ahead. Cinematic live-action science fiction film. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, fictional martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long dark brown hair with a side-swept fringe, a slim athletic build, and a small dark mark on her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. Wearing fitted silver armor with dark gloves and sturdy boots. A dim orbital station corridor. The player stands beside a flickering control console while a suited engineer rushes past with a sparking cable. Cold emergency strobes and soft console glow. Steel blue shadows with amber warning highlights. World rules: The player moves freely through the station, interacts with crew and consoles, and reacts to alarms and drifting debris. Setting: Orbital Dawn. Follow the path from directly behind the lead, matching speed and turns at constant distance. Reaching for the cable. The player steps forward and catches the loose cable before it whips across the corridor. Keep the moving lead clearly in the foreground throughout this camera move. Camera: Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn. Rear tracking shot. The back of the lead stays visible from head to boots at gameplay distance. The camera follows behind through turns. The lead faces the path ahead. Fluid motion, unobstructed picture. Sound: Cable snap, boot scrape, warning tone. Only ambience and synchronized effects, no speech.",
+        "Camera: Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn. Rear tracking shot. The back of the lead stays visible from head to boots at gameplay distance. The camera follows behind through turns. The lead faces the path ahead. Cinematic live-action science fiction film. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, fictional martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long dark brown hair with a side-swept fringe, a slim athletic build, and a small dark mark on her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. Wearing fitted silver armor with dark gloves and sturdy boots. A dim orbital station corridor. The player stands beside a flickering control console while a suited engineer rushes past with a sparking cable. Cold emergency strobes and soft console glow. Steel blue shadows with amber warning highlights. World rules: The player moves freely through the station, interacts with crew and consoles, and reacts to alarms and drifting debris. Setting: Orbital Dawn. Follow the path from directly behind the lead, matching speed and turns at constant distance. Checking the console. The player presses the console panel and watches the status lights settle from red to amber. Keep the moving lead clearly in the foreground throughout this camera move. Camera: Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn. Rear tracking shot. The back of the lead stays visible from head to boots at gameplay distance. The camera follows behind through turns. The lead faces the path ahead. Fluid motion, unobstructed picture. Sound: Panel beeps, relay click, distant hull groan. Only ambience and synchronized effects, no speech.",
+        "Camera: Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn. Rear tracking shot. The back of the lead stays visible from head to boots at gameplay distance. The camera follows behind through turns. The lead faces the path ahead. Cinematic live-action science fiction film. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, fictional martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long dark brown hair with a side-swept fringe, a slim athletic build, and a small dark mark on her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. Wearing fitted silver armor with dark gloves and sturdy boots. A dim orbital station corridor. The player stands beside a flickering control console while a suited engineer rushes past with a sparking cable. Cold emergency strobes and soft console glow. Steel blue shadows with amber warning highlights. World rules: The player moves freely through the station, interacts with crew and consoles, and reacts to alarms and drifting debris. Setting: Orbital Dawn. Follow the path from directly behind the lead, matching speed and turns at constant distance. Turning to the engineer. The player turns toward the engineer and gestures for them to secure the hatch. Keep the moving lead clearly in the foreground throughout this camera move. Camera: Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn. Rear tracking shot. The back of the lead stays visible from head to boots at gameplay distance. The camera follows behind through turns. The lead faces the path ahead. Fluid motion, unobstructed picture. Sound: Hatch motor whine, muffled voices. Only ambience and synchronized effects, no speech.",
+        "Camera: Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn. Rear tracking shot. The back of the lead stays visible from head to boots at gameplay distance. The camera follows behind through turns. The lead faces the path ahead. Cinematic live-action science fiction film. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, fictional martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long dark brown hair with a side-swept fringe, a slim athletic build, and a small dark mark on her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. Wearing fitted silver armor with dark gloves and sturdy boots. A dim orbital station corridor. The player stands beside a flickering control console while a suited engineer rushes past with a sparking cable. Cold emergency strobes and soft console glow. Steel blue shadows with amber warning highlights. World rules: The player moves freely through the station, interacts with crew and consoles, and reacts to alarms and drifting debris. Setting: Orbital Dawn. Follow the path from directly behind the lead, matching speed and turns at constant distance. Holding the corridor. The player plants their feet as the station shudders, then steadies the engineer against the wall. Keep the moving lead clearly in the foreground throughout this camera move. Camera: Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn. Rear tracking shot. The back of the lead stays visible from head to boots at gameplay distance. The camera follows behind through turns. The lead faces the path ahead. Fluid motion, unobstructed picture. Sound: Deep structural rumble, loose metal rattling. Only ambience and synchronized effects, no speech.",
+        "Camera: Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn. Rear tracking shot. The back of the lead stays visible from head to boots at gameplay distance. The camera follows behind through turns. The lead faces the path ahead. Cinematic live-action science fiction film. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, fictional martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long dark brown hair with a side-swept fringe, a slim athletic build, and a small dark mark on her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. Wearing fitted silver armor with dark gloves and sturdy boots. A dim orbital station corridor. The player stands beside a flickering control console while a suited engineer rushes past with a sparking cable. Cold emergency strobes and soft console glow. Steel blue shadows with amber warning highlights. World rules: The player moves freely through the station, interacts with crew and consoles, and reacts to alarms and drifting debris. Setting: Orbital Dawn. Follow the path from directly behind the lead, matching speed and turns at constant distance. Watching the lights recover. The player looks down the corridor as the emergency strobes fade and the console glows steady. Keep the moving lead clearly in the foreground throughout this camera move. Camera: Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn. Rear tracking shot. The back of the lead stays visible from head to boots at gameplay distance. The camera follows behind through turns. The lead faces the path ahead. Fluid motion, unobstructed picture. Sound: Alarm fades, steady hum, relieved breath. Only ambience and synchronized effects, no speech."
+      ],
+      "overlap_ms": 18414,
+      "entry": "cutscene",
+      "spoken_sequences": [],
+      "seconds": 62.69,
+      "failed": [
+        "spoken"
+      ],
+      "pass": false,
+      "live_pass": false,
+      "live_failed": [
+        "spoken"
+      ]
+    },
+    {
+      "id": "window",
+      "group": "portrait",
+      "say": "On the space station point at Earth and say blue planet in English.",
+      "prompt": "On the space station point at Earth and say blue planet in English.",
+      "asr": "point.*earth",
+      "title": "The blue planet",
+      "expect": "Point at Earth and say blue planet in the same film.",
+      "language": "en",
+      "action": "point|gesture|extend|raise",
+      "criteria": [
+        "One English mic transcript with matching keywords and at most 20% word edits",
+        "Tifa guest identity in session, director, rendered segments and player",
+        "Ordered frames, correct aspect ratio and no playback interruption",
+        "Keep the same world and guest, require action cues matching point|gesture|extend|raise",
+        "English director decision and speech prompt"
+      ],
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true,
+        "guest": true,
+        "same_cast": true,
+        "role_transition": true,
+        "same_world": true,
+        "directed_action": true,
+        "spoken": true,
+        "caption_visible": true
+      },
+      "sid": "27a0da871f5c",
+      "audio": "audio/window.wav",
+      "start_ms": 103844.19999980927,
+      "heard": "On the space station point at Earth, and say \"blue planet\" in English.",
+      "revision": 3,
+      "layout": {
+        "size": "384x640",
+        "layout": "portrait",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          390,
+          844
+        ],
+        "caption": "Blue planet.",
+        "hidden": false
+      },
+      "reply": "Blue planet.",
+      "word_errors": 0,
+      "word_count": 13,
+      "first_ms": 8596,
+      "first_at_ms": 117761.8,
+      "sound_at_ms": 117828.4,
+      "end_ms": 123417.79999923706,
+      "sequences": [
+        8
+      ],
+      "actual": "guest-498bd0e663a22a90 · 384x640 · 1 clip(s)",
+      "playback": {
+        "samples": 57,
+        "freeze_ms": 111,
+        "max_delta": 46.865,
+        "sampling_ms": 111
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "Blue planet.",
+          "recognized": "blue planet",
+          "detected_language": "en",
+          "exact": true
+        }
+      ],
+      "identity": "Tifa Lockhart, fictional martial artist and bar owner from Final Fantasy VII",
+      "scene": "A dim orbital station corridor. The player stands beside a flickering control console while a suited engineer rushes past with a sparking cable.",
+      "active_world": "Orbital Dawn",
+      "camera": "Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn.",
+      "prompts": [
+        "Camera: Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn. Rear tracking shot. The back of the lead stays visible from head to boots at gameplay distance. The camera follows behind through turns. The lead faces the path ahead. Cinematic live-action science fiction film. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, fictional martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long dark brown hair with a side-swept fringe, a slim athletic build, and a small dark mark on her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. Wearing fitted silver armor with dark gloves and sturdy boots. A dim orbital station corridor. The player stands beside a flickering control console while a suited engineer rushes past with a sparking cable. Cold emergency strobes and soft console glow. Steel blue shadows with amber warning highlights. World rules: The player moves freely through the station, interacts with crew and consoles, and reacts to alarms and drifting debris. Setting: Orbital Dawn. Point at Earth. The player raises her right arm and points toward the viewport, then lowers it. Camera: Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn. Rear tracking shot. The back of the lead stays visible from head to boots at gameplay distance. The camera follows behind through turns. The lead faces the path ahead. In-scene dialogue over the continuous action. Keep the same view and eyeline throughout speech. Fluid motion, unobstructed picture. The character speaks in English: <d>[English] Blue planet.</d>"
+      ],
+      "spoken_sequences": [
+        8
+      ],
+      "seconds": 19.72,
+      "failed": [],
+      "pass": true,
+      "live_pass": true,
+      "live_failed": []
+    },
+    {
+      "id": "japan",
+      "group": "portrait",
+      "say": "As Tifa on the station look at the camera and say good morning in Japanese.",
+      "prompt": "As Tifa on the station look at the camera and say good morning in Japanese.",
+      "asr": "morning.*japanese",
+      "title": "Good morning • Japanese",
+      "expect": "Face the camera and greet the viewer in Japanese.",
+      "language": "ja",
+      "action": "camera|lens|look|face|gaze",
+      "meaning": "おはよう",
+      "subtitle": "Good morning.",
+      "criteria": [
+        "One English mic transcript with matching keywords and at most 20% word edits",
+        "Tifa guest identity in session, director, rendered segments and player",
+        "Ordered frames, correct aspect ratio and no playback interruption",
+        "Keep the same world and guest, require action cues matching camera|lens|look|face|gaze",
+        "Japanese prompt, visible Japanese caption, audio onset and independent Japanese speech transcript matching the greeting"
+      ],
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "guest": true,
+        "same_cast": true,
+        "role_transition": true,
+        "same_world": true,
+        "directed_action": true,
+        "spoken": true,
+        "caption_visible": true,
+        "japanese_direction": true,
+        "japanese_prompt": true,
+        "japanese_caption": true,
+        "japanese_audio": true,
+        "av_onset": true
+      },
+      "sid": "27a0da871f5c",
+      "audio": "audio/japan.wav",
+      "start_ms": 123762.5999994278,
+      "heard": "As Tifa on the station look at the camera and say good morning in Japanese.",
+      "revision": 4,
+      "layout": {
+        "size": "384x640",
+        "layout": "portrait",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          390,
+          844
+        ],
+        "caption": "おはよう。",
+        "hidden": false
+      },
+      "reply": "おはよう。",
+      "word_errors": 0,
+      "word_count": 15,
+      "first_ms": 8889,
+      "first_at_ms": 138444.2,
+      "sound_at_ms": 138477.6,
+      "end_ms": 144196.0999994278,
+      "sequences": [
+        9
+      ],
+      "actual": "guest-498bd0e663a22a90 · 384x640 · 1 clip(s)",
+      "playback": {
+        "samples": 57,
+        "freeze_ms": 112,
+        "max_delta": 37.094,
+        "sampling_ms": 112
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "ja"
+      ],
+      "output_asr": [
+        {
+          "expected": "おはよう。",
+          "recognized": "おはよう",
+          "detected_language": "ja",
+          "exact": true
+        }
+      ],
+      "identity": "Tifa Lockhart, fictional martial artist and bar owner from Final Fantasy VII",
+      "scene": "A dim orbital station corridor. The player stands beside a flickering control console while a suited engineer rushes past with a sparking cable.",
+      "active_world": "Orbital Dawn",
+      "camera": "Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn.",
+      "prompts": [
+        "Camera: Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn. Rear tracking shot. The back of the lead stays visible from head to boots at gameplay distance. The camera follows behind through turns. The lead faces the path ahead. Cinematic live-action science fiction film. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, fictional martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long dark brown hair with a side-swept fringe, a slim athletic build, and a small dark mark on her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. Wearing fitted silver armor with dark gloves and sturdy boots. A dim orbital station corridor. The player stands beside a flickering control console while a suited engineer rushes past with a sparking cable. Cold emergency strobes and soft console glow. Steel blue shadows with amber warning highlights. World rules: The player moves freely through the station, interacts with crew and consoles, and reacts to alarms and drifting debris. Setting: Orbital Dawn. Turn to camera and greet. The player turns her head and shoulders toward the camera, meets the lens, and gives a small warm nod. Camera: Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn. Rear tracking shot. The back of the lead stays visible from head to boots at gameplay distance. The camera follows behind through turns. The lead faces the path ahead. In-scene dialogue over the continuous action. Keep the same view and eyeline throughout speech. Fluid motion, unobstructed picture. The character speaks in natural Japanese with a native Tokyo accent and Japanese pitch patterns: <d>[Japanese] おはよう。</d>"
+      ],
+      "spoken_sequences": [
+        9
+      ],
+      "av_start_delta_ms": 33,
+      "detail": "Audio vs first frame 33 ms · check lip motion in the recording",
+      "seconds": 20.58,
+      "failed": [],
+      "pass": true,
+      "live_pass": true,
+      "live_failed": []
+    },
+    {
+      "id": "thanks",
+      "group": "portrait",
+      "say": "On the space station bow to the camera and say thank you in Japanese.",
+      "prompt": "On the space station bow to the camera and say thank you in Japanese.",
+      "asr": "thank.*japanese",
+      "title": "Thank you • Japanese",
+      "expect": "Bow on the station and thank the viewer in Japanese.",
+      "language": "ja",
+      "action": "bow|bend|incline|dip",
+      "meaning": "ありがと|有難",
+      "subtitle": "Thank you.",
+      "criteria": [
+        "One English mic transcript with matching keywords and at most 20% word edits",
+        "Tifa guest identity in session, director, rendered segments and player",
+        "Ordered frames, correct aspect ratio and no playback interruption",
+        "Keep the same world and guest, require action cues matching bow|bend|incline|dip",
+        "Japanese prompt, visible Japanese caption, audio onset and independent Japanese speech transcript matching the greeting"
+      ],
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "guest": true,
+        "same_cast": true,
+        "role_transition": true,
+        "same_world": true,
+        "directed_action": true,
+        "spoken": true,
+        "caption_visible": true,
+        "japanese_direction": true,
+        "japanese_prompt": true,
+        "japanese_caption": true,
+        "japanese_audio": true,
+        "av_onset": true
+      },
+      "sid": "27a0da871f5c",
+      "audio": "audio/thanks.wav",
+      "start_ms": 144516.69999980927,
+      "heard": "On the space station, bow to the camera and say thank you in Japanese.",
+      "revision": 5,
+      "layout": {
+        "size": "384x640",
+        "layout": "portrait",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          390,
+          844
+        ],
+        "caption": "ありがとう。",
+        "hidden": false
+      },
+      "reply": "ありがとう。",
+      "word_errors": 0,
+      "word_count": 14,
+      "first_ms": 9180,
+      "first_at_ms": 159243.5,
+      "sound_at_ms": 159260,
+      "end_ms": 164903.0999994278,
+      "sequences": [
+        10
+      ],
+      "actual": "guest-498bd0e663a22a90 · 384x640 · 1 clip(s)",
+      "playback": {
+        "samples": 56,
+        "freeze_ms": 109,
+        "max_delta": 31.714,
+        "sampling_ms": 109
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "ja"
+      ],
+      "output_asr": [
+        {
+          "expected": "ありがとう。",
+          "recognized": "ありがとう",
+          "detected_language": "ja",
+          "exact": true
+        }
+      ],
+      "identity": "Tifa Lockhart, fictional martial artist and bar owner from Final Fantasy VII",
+      "scene": "A dim orbital station corridor. The player stands beside a flickering control console while a suited engineer rushes past with a sparking cable.",
+      "active_world": "Orbital Dawn",
+      "camera": "Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn.",
+      "prompts": [
+        "Camera: Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn. Rear tracking shot. The back of the lead stays visible from head to boots at gameplay distance. The camera follows behind through turns. The lead faces the path ahead. Cinematic live-action science fiction film. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, fictional martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long dark brown hair with a side-swept fringe, a slim athletic build, and a small dark mark on her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. Wearing fitted silver armor with dark gloves and sturdy boots. A dim orbital station corridor. The player stands beside a flickering control console while a suited engineer rushes past with a sparking cable. Cold emergency strobes and soft console glow. Steel blue shadows with amber warning highlights. World rules: The player moves freely through the station, interacts with crew and consoles, and reacts to alarms and drifting debris. Setting: Orbital Dawn. Bow to camera. The player faces the camera, bends forward at the waist in a respectful bow, then rises and looks toward the camera. Camera: Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn. Rear tracking shot. The back of the lead stays visible from head to boots at gameplay distance. The camera follows behind through turns. The lead faces the path ahead. In-scene dialogue over the continuous action. Keep the same view and eyeline throughout speech. Fluid motion, unobstructed picture. The character speaks in natural Japanese with a native Tokyo accent and Japanese pitch patterns: <d>[Japanese] ありがとう。</d>"
+      ],
+      "spoken_sequences": [
+        10
+      ],
+      "av_start_delta_ms": 16,
+      "detail": "Audio vs first frame 16 ms · check lip motion in the recording",
+      "seconds": 20.51,
+      "failed": [],
+      "pass": true,
+      "live_pass": true,
+      "live_failed": []
+    },
+    {
+      "id": "home",
+      "group": "portrait",
+      "say": "As Tifa on the station wave to the camera and switch back to English to say goodbye.",
+      "prompt": "As Tifa on the station wave to the camera and switch back to English to say goodbye.",
+      "asr": "english.*goodbye",
+      "title": "Back to English",
+      "expect": "Return to English and wave to the viewer on the station.",
+      "language": "en",
+      "action": "wav|hand",
+      "restore_en": true,
+      "criteria": [
+        "One English mic transcript with matching keywords and at most 20% word edits",
+        "Tifa guest identity in session, director, rendered segments and player",
+        "Ordered frames, correct aspect ratio and no playback interruption",
+        "Keep the same world and guest, require action cues matching wav|hand",
+        "English director decision and speech prompt"
+      ],
+      "checks": {
+        "mic_on": true,
+        "asr": true,
+        "echo": true,
+        "mic_off": true,
+        "partial": true,
+        "ws_final": true,
+        "partial_echo": true,
+        "voice_only": true,
+        "no_errors": true,
+        "word_accuracy": true,
+        "english_asr": true,
+        "director": true,
+        "segments": true,
+        "ordered_frames": true,
+        "finished": true,
+        "layout": true,
+        "join": true,
+        "moving": true,
+        "no_interruption": true,
+        "english_direction": true,
+        "english_prompt": true,
+        "english_reply": true,
+        "guest": true,
+        "same_cast": true,
+        "role_transition": true,
+        "same_world": true,
+        "directed_action": true,
+        "spoken": true,
+        "caption_visible": true,
+        "english_audio": true
+      },
+      "sid": "27a0da871f5c",
+      "audio": "audio/home.wav",
+      "start_ms": 165273.89999961853,
+      "heard": "As Tifa on the station waved to the camera and switched back to English to say goodbye.",
+      "revision": 6,
+      "layout": {
+        "size": "384x640",
+        "layout": "portrait",
+        "fit": "contain",
+        "bg": "rgb(0, 0, 0)",
+        "full": true,
+        "viewport": [
+          390,
+          844
+        ],
+        "caption": "Take care out there. Goodbye.",
+        "hidden": false
+      },
+      "reply": "Take care out there. Goodbye.",
+      "word_errors": 2,
+      "word_count": 17,
+      "first_ms": 8762,
+      "first_at_ms": 180209.3,
+      "sound_at_ms": 180309.2,
+      "end_ms": 185937.5,
+      "sequences": [
+        11
+      ],
+      "actual": "guest-498bd0e663a22a90 · 384x640 · 1 clip(s)",
+      "playback": {
+        "samples": 58,
+        "freeze_ms": 113,
+        "max_delta": 35.964,
+        "sampling_ms": 113
+      },
+      "max_join_ms": 0,
+      "languages": [
+        "en"
+      ],
+      "output_asr": [
+        {
+          "expected": "Take care out there. Goodbye.",
+          "recognized": "take care out there goodbye",
+          "detected_language": "en",
+          "exact": true
+        }
+      ],
+      "identity": "Tifa Lockhart, fictional martial artist and bar owner from Final Fantasy VII",
+      "scene": "A dim orbital station corridor. The player stands beside a flickering control console while a suited engineer rushes past with a sparking cable.",
+      "active_world": "Orbital Dawn",
+      "camera": "Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn.",
+      "prompts": [
+        "Camera: Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn. Rear tracking shot. The back of the lead stays visible from head to boots at gameplay distance. The camera follows behind through turns. The lead faces the path ahead. Cinematic live-action science fiction film. Upright composition, ground along the bottom edge. The foreground player and on-screen protagonist is Tifa Lockhart, fictional martial artist and bar owner from Final Fantasy VII. Young woman with a heart-shaped face, large dark reddish-brown eyes, long dark brown hair with a side-swept fringe, a slim athletic build, and a small dark mark on her left cheek. Show this lead exactly once as a clearly visible moving body in the same style as the world. Keep distinctive features readable at player scale, simplifying freely. Track this body throughout as the surroundings react to its movements. Clean full-bleed view without HUD or overlays. Scenery alone fills the background. Wearing fitted silver armor with dark gloves and sturdy boots. A dim orbital station corridor. The player stands beside a flickering control console while a suited engineer rushes past with a sparking cable. Cold emergency strobes and soft console glow. Steel blue shadows with amber warning highlights. World rules: The player moves freely through the station, interacts with crew and consoles, and reacts to alarms and drifting debris. Setting: Orbital Dawn. Wave goodbye. The player raises her right hand and waves once toward the camera, then lowers it. Camera: Third-person tracking behind the visible player at full-body scale, keeping the lead centered as corridors turn. Rear tracking shot. The back of the lead stays visible from head to boots at gameplay distance. The camera follows behind through turns. The lead faces the path ahead. In-scene dialogue over the continuous action. Keep the same view and eyeline throughout speech. Fluid motion, unobstructed picture. The character speaks in English: <d>[English] Take care out there. Goodbye.</d>"
+      ],
+      "spoken_sequences": [
+        11
+      ],
+      "seconds": 20.84,
+      "failed": [],
+      "pass": true,
+      "live_pass": true,
+      "live_failed": []
+    },
+    {
+      "id": "hangup-portrait",
+      "expect": "Hang up, stop playback, close the session, exit the engine and release GPU memory.",
+      "checks": {
+        "closed": true,
+        "sleeping": true,
+        "engine_gone": true,
+        "vram": true
+      },
+      "actual": "Live sessions 0, GPU memory 15172 → 1982 MiB",
+      "seconds": 3.11,
+      "failed": [],
+      "pass": true
+    },
+    {
+      "id": "hangup-restore",
+      "expect": "Hang up, stop playback, close the session, exit the engine and release GPU memory.",
+      "checks": {
+        "closed": true,
+        "sleeping": true,
+        "engine_gone": true,
+        "vram": true
+      },
+      "actual": "Live sessions 0, GPU memory 15078 → 1982 MiB",
+      "seconds": 3.11,
+      "failed": [],
+      "pass": true
+    }
+  ],
+  "original": "416x416",
+  "release": "latent-20261214-live",
+  "gpu_before": 1967,
+  "elapsed_s": 398.27,
+  "active_sessions": 0,
+  "gpu_after": 1972,
+  "resolution_after": "416x416",
+  "restored": true,
+  "capture_sources": [
+    {
+      "started": "2026-12-18T11:45:25.249049",
+      "elapsed_s": 459.62,
+      "restored": true,
+      "selected": [
+        "landscape"
+      ]
+    },
+    {
+      "started": "2026-12-18T11:53:07.376079",
+      "elapsed_s": 225.0,
+      "restored": true,
+      "selected": [
+        "portrait",
+        "restore"
+      ]
+    }
+  ],
+  "rechecked": true
+}

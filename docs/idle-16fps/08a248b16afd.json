@@ -1,0 +1,2995 @@
+{
+ "sid": "08a248b16afd",
+ "chrome": "156.0.8078.35",
+ "build": "20261215-idle2",
+ "prefetch": true,
+ "origin": 1797272062971.9,
+ "errors": [],
+ "server": [
+  {
+   "name": "ensure",
+   "start": 1797272062.315878,
+   "end": 1797272062.3890402
+  },
+  {
+   "name": "ensure",
+   "start": 1797272063.3826492,
+   "end": 1797272063.4509933
+  },
+  {
+   "name": "ensure",
+   "start": 1797272064.4478078,
+   "end": 1797272064.5138903
+  },
+  {
+   "name": "ensure",
+   "start": 1797272065.5230834,
+   "end": 1797272065.5915875
+  },
+  {
+   "name": "command",
+   "start": 1797272066.2930388,
+   "end": 1797272066.3382254,
+   "usage": 0
+  },
+  {
+   "name": "ensure",
+   "start": 1797272066.3382254,
+   "end": 1797272066.3382254
+  },
+  {
+   "name": "ensure",
+   "start": 1797272066.595972,
+   "end": 1797272066.683063
+  },
+  {
+   "name": "ensure",
+   "start": 1797272067.7055056,
+   "end": 1797272068.1186385
+  },
+  {
+   "name": "ensure",
+   "start": 1797272069.1191304,
+   "end": 1797272069.2315044
+  },
+  {
+   "name": "render",
+   "start": 1797272066.3382254,
+   "end": 1797272070.172465,
+   "timing": {
+    "request_prepare_s": 0.007531399838626385,
+    "ready_wait_s": 0.010391800664365292,
+    "post_s": 0.032704100012779236,
+    "job_wait_s": 3.7738021994009614,
+    "download_s": 0.002880300395190716,
+    "write_s": 0.001702600158751011,
+    "tail_s": 0.002752400003373623
+   },
+   "tela": {
+    "cache_hit": false,
+    "decode_ms": 1361.3799,
+    "dit_ms": 1924.6324157714844,
+    "encode_ms": 36.4609,
+    "io_ms": 196.3721,
+    "wall_ms": 3750.2438
+   },
+   "queue": {
+    "before_jobs_in_progress": 0,
+    "before_jobs_queued": 0,
+    "samples": [
+     {
+      "offset_s": 0.034204499796032906,
+      "epoch": 1797272066.3913612,
+      "status": "queued"
+     },
+     {
+      "offset_s": 0.0701876999810338,
+      "epoch": 1797272066.4273446,
+      "status": "in_progress"
+     },
+     {
+      "offset_s": 3.8065026998519897,
+      "epoch": 1797272070.1636596,
+      "status": "completed"
+     }
+    ],
+    "lower_bound_s": 4.70038503408432e-06,
+    "upper_bound_s": 0.0701876999810338
+   },
+   "job": "vid_00000135_01f8a5c5"
+  },
+  {
+   "name": "publish_video",
+   "start": 1797272070.172465,
+   "end": 1797272070.2885652
+  },
+  {
+   "name": "ensure",
+   "start": 1797272070.2244396,
+   "end": 1797272070.291606
+  },
+  {
+   "name": "tail",
+   "start": 1797272070.2885652,
+   "end": 1797272070.3265688
+  },
+  {
+   "name": "save",
+   "start": 1797272070.3265688,
+   "end": 1797272070.334015
+  },
+  {
+   "name": "next",
+   "start": 1797272066.2691877,
+   "end": 1797272070.3370402,
+   "status": 200
+  },
+  {
+   "name": "command",
+   "start": 1797272070.3675542,
+   "end": 1797272070.4157162,
+   "usage": 91
+  },
+  {
+   "name": "next",
+   "start": 1797272070.3395863,
+   "end": 1797272070.4157162,
+   "status": 204
+  },
+  {
+   "name": "command",
+   "start": 1797272070.788434,
+   "end": 1797272070.8377407,
+   "usage": 0
+  },
+  {
+   "name": "ensure",
+   "start": 1797272070.8377407,
+   "end": 1797272070.8377407
+  },
+  {
+   "name": "ensure",
+   "start": 1797272071.299938,
+   "end": 1797272071.3692985
+  },
+  {
+   "name": "ensure",
+   "start": 1797272072.378338,
+   "end": 1797272072.4471624
+  },
+  {
+   "name": "ensure",
+   "start": 1797272073.4267716,
+   "end": 1797272073.4923875
+  },
+  {
+   "name": "render",
+   "start": 1797272070.8377407,
+   "end": 1797272074.1849055,
+   "timing": {
+    "request_prepare_s": 0.007719900459051132,
+    "ready_wait_s": 0.0104819992557168,
+    "post_s": 0.02834950014948845,
+    "job_wait_s": 3.2892823005095124,
+    "download_s": 0.004346000030636787,
+    "write_s": 0.0017437003552913666,
+    "tail_s": 0.002447499893605709
+   },
+   "tela": {
+    "cache_hit": true,
+    "decode_ms": 1075.5001,
+    "dit_ms": 1923.8283996582031,
+    "encode_ms": 0.0149,
+    "io_ms": 195.505,
+    "wall_ms": 3283.4917
+   },
+   "queue": {
+    "before_jobs_in_progress": 0,
+    "before_jobs_queued": 0,
+    "samples": [
+     {
+      "offset_s": 0.0298055000603199,
+      "epoch": 1797272070.8857481,
+      "status": "queued"
+     },
+     {
+      "offset_s": 0.053414300084114075,
+      "epoch": 1797272070.909357,
+      "status": "in_progress"
+     },
+     {
+      "offset_s": 3.317629400640726,
+      "epoch": 1797272074.173572,
+      "status": "completed"
+     }
+    ],
+    "lower_bound_s": 3.3993273973464966e-06,
+    "upper_bound_s": 0.053414300084114075
+   },
+   "job": "vid_00000263_bbc6a1c8"
+  },
+  {
+   "name": "publish_video",
+   "start": 1797272074.1849055,
+   "end": 1797272074.2957177
+  },
+  {
+   "name": "tail",
+   "start": 1797272074.2957177,
+   "end": 1797272074.3285885
+  },
+  {
+   "name": "save",
+   "start": 1797272074.3301191,
+   "end": 1797272074.3372636
+  },
+  {
+   "name": "next",
+   "start": 1797272070.7772617,
+   "end": 1797272074.3398006,
+   "status": 200
+  },
+  {
+   "name": "command",
+   "start": 1797272074.364624,
+   "end": 1797272074.400389,
+   "usage": 100
+  },
+  {
+   "name": "next",
+   "start": 1797272074.3413167,
+   "end": 1797272074.400389,
+   "status": 204
+  },
+  {
+   "name": "ensure",
+   "start": 1797272074.5195053,
+   "end": 1797272074.5887964
+  },
+  {
+   "name": "command",
+   "start": 1797272074.7846615,
+   "end": 1797272075.1368375,
+   "usage": 0
+  },
+  {
+   "name": "ensure",
+   "start": 1797272075.1368375,
+   "end": 1797272075.1368375
+  },
+  {
+   "name": "ensure",
+   "start": 1797272075.6044865,
+   "end": 1797272075.6729393
+  },
+  {
+   "name": "ensure",
+   "start": 1797272076.6740878,
+   "end": 1797272076.7424226
+  },
+  {
+   "name": "ensure",
+   "start": 1797272077.7415807,
+   "end": 1797272077.807274
+  },
+  {
+   "name": "render",
+   "start": 1797272075.1368375,
+   "end": 1797272078.5232973,
+   "timing": {
+    "request_prepare_s": 0.0076538994908332825,
+    "ready_wait_s": 0.009292500093579292,
+    "post_s": 0.031691400334239006,
+    "job_wait_s": 3.329012199304998,
+    "download_s": 0.003283900208771229,
+    "write_s": 0.0017042998224496841,
+    "tail_s": 0.0027903998270630836
+   },
+   "tela": {
+    "cache_hit": true,
+    "decode_ms": 1074.3415,
+    "dit_ms": 1923.1903686523438,
+    "encode_ms": 0.0188,
+    "io_ms": 201.466,
+    "wall_ms": 3301.2549
+   },
+   "queue": {
+    "before_jobs_in_progress": 0,
+    "before_jobs_queued": 0,
+    "samples": [
+     {
+      "offset_s": 0.032991199754178524,
+      "epoch": 1797272075.186775,
+      "status": "queued"
+     },
+     {
+      "offset_s": 0.05698939971625805,
+      "epoch": 1797272075.2107732,
+      "status": "in_progress"
+     },
+     {
+      "offset_s": 3.360701000317931,
+      "epoch": 1797272078.514485,
+      "status": "completed"
+     }
+    ],
+    "lower_bound_s": 3.200024366378784e-06,
+    "upper_bound_s": 0.05698939971625805
+   },
+   "job": "vid_00000385_be9948d4"
+  },
+  {
+   "name": "publish_video",
+   "start": 1797272078.5232973,
+   "end": 1797272078.6355755
+  },
+  {
+   "name": "tail",
+   "start": 1797272078.6355755,
+   "end": 1797272078.6697593
+  },
+  {
+   "name": "save",
+   "start": 1797272078.6697593,
+   "end": 1797272078.6783786
+  },
+  {
+   "name": "next",
+   "start": 1797272074.7710426,
+   "end": 1797272078.6803973,
+   "status": 200
+  },
+  {
+   "name": "command",
+   "start": 1797272078.7078745,
+   "end": 1797272078.7509155,
+   "usage": 1
+  },
+  {
+   "name": "ensure",
+   "start": 1797272078.7524598,
+   "end": 1797272078.7524598
+  },
+  {
+   "name": "ensure",
+   "start": 1797272078.8085248,
+   "end": 1797272078.8766086
+  },
+  {
+   "name": "ensure",
+   "start": 1797272079.8763306,
+   "end": 1797272079.9457524
+  },
+  {
+   "name": "ensure",
+   "start": 1797272080.9506485,
+   "end": 1797272081.0498023
+  },
+  {
+   "name": "ensure",
+   "start": 1797272082.0437732,
+   "end": 1797272082.1119926
+  },
+  {
+   "name": "render",
+   "start": 1797272078.7524598,
+   "end": 1797272082.1211002,
+   "timing": {
+    "request_prepare_s": 0.0093299001455307,
+    "ready_wait_s": 0.012602999806404114,
+    "post_s": 0.044877300038933754,
+    "job_wait_s": 3.290300600230694,
+    "download_s": 0.004099499434232712,
+    "write_s": 0.0017934003844857216,
+    "tail_s": 0.003224399872124195
+   },
+   "tela": {
+    "cache_hit": true,
+    "decode_ms": 1071.9095,
+    "dit_ms": 1929.1735534667969,
+    "encode_ms": 0.0201,
+    "io_ms": 204.4653,
+    "wall_ms": 3294.8682
+   },
+   "queue": {
+    "before_jobs_in_progress": 0,
+    "before_jobs_queued": 0,
+    "samples": [
+     {
+      "offset_s": 0.04796089977025986,
+      "epoch": 1797272078.8223536,
+      "status": "queued"
+     },
+     {
+      "offset_s": 0.08341090008616447,
+      "epoch": 1797272078.8578036,
+      "status": "in_progress"
+     },
+     {
+      "offset_s": 3.335173400118947,
+      "epoch": 1797272082.1095662,
+      "status": "completed"
+     }
+    ],
+    "lower_bound_s": 2.9001384973526e-06,
+    "upper_bound_s": 0.08341090008616447
+   },
+   "job": "vid_00000506_1737556a"
+  },
+  {
+   "name": "publish_video",
+   "start": 1797272082.1211002,
+   "end": 1797272082.234142
+  },
+  {
+   "name": "tail",
+   "start": 1797272082.234142,
+   "end": 1797272082.271574
+  },
+  {
+   "name": "save",
+   "start": 1797272082.271574,
+   "end": 1797272082.279141
+  },
+  {
+   "name": "next",
+   "start": 1797272078.6819189,
+   "end": 1797272082.2807214,
+   "status": 200
+  },
+  {
+   "name": "command",
+   "start": 1797272082.309273,
+   "end": 1797272082.5867674,
+   "usage": 0
+  },
+  {
+   "name": "ensure",
+   "start": 1797272082.5867674,
+   "end": 1797272082.5867674
+  },
+  {
+   "name": "ensure",
+   "start": 1797272083.0875595,
+   "end": 1797272083.1551926
+  },
+  {
+   "name": "ensure",
+   "start": 1797272084.1574779,
+   "end": 1797272084.2255921
+  },
+  {
+   "name": "ensure",
+   "start": 1797272085.2084763,
+   "end": 1797272085.2910278
+  },
+  {
+   "name": "render",
+   "start": 1797272082.5867674,
+   "end": 1797272085.970933,
+   "timing": {
+    "request_prepare_s": 0.007993399165570736,
+    "ready_wait_s": 0.010979300364851952,
+    "post_s": 0.028633300215005875,
+    "job_wait_s": 3.3267069002613425,
+    "download_s": 0.003362199291586876,
+    "write_s": 0.0016215993091464043,
+    "tail_s": 0.002420400269329548
+   },
+   "tela": {
+    "cache_hit": true,
+    "decode_ms": 1077.5736,
+    "dit_ms": 1922.3479919433594,
+    "encode_ms": 0.019,
+    "io_ms": 218.5439,
+    "wall_ms": 3303.5983
+   },
+   "queue": {
+    "before_jobs_in_progress": 0,
+    "before_jobs_queued": 0,
+    "samples": [
+     {
+      "offset_s": 0.030136999674141407,
+      "epoch": 1797272082.6358771,
+      "status": "queued"
+     },
+     {
+      "offset_s": 0.055386099964380264,
+      "epoch": 1797272082.6611261,
+      "status": "in_progress"
+     },
+     {
+      "offset_s": 3.355337199755013,
+      "epoch": 1797272085.9610772,
+      "status": "completed"
+     }
+    ],
+    "lower_bound_s": 5.09992241859436e-06,
+    "upper_bound_s": 0.055386099964380264
+   },
+   "job": "vid_00000629_0b8c6b51"
+  },
+  {
+   "name": "publish_video",
+   "start": 1797272085.970933,
+   "end": 1797272086.082188
+  },
+  {
+   "name": "tail",
+   "start": 1797272086.082188,
+   "end": 1797272086.1182473
+  },
+  {
+   "name": "save",
+   "start": 1797272086.1182473,
+   "end": 1797272086.1269472
+  },
+  {
+   "name": "next",
+   "start": 1797272082.284003,
+   "end": 1797272086.1284645,
+   "status": 200
+  },
+  {
+   "name": "command",
+   "start": 1797272086.1542933,
+   "end": 1797272086.2009768,
+   "usage": 1
+  },
+  {
+   "name": "ensure",
+   "start": 1797272086.2009768,
+   "end": 1797272086.2009768
+  },
+  {
+   "name": "ensure",
+   "start": 1797272086.290885,
+   "end": 1797272086.3571444
+  },
+  {
+   "name": "ensure",
+   "start": 1797272087.3585682,
+   "end": 1797272087.4274747
+  },
+  {
+   "name": "ensure",
+   "start": 1797272088.4514084,
+   "end": 1797272088.5185688
+  },
+  {
+   "name": "render",
+   "start": 1797272086.2009768,
+   "end": 1797272089.5896728,
+   "timing": {
+    "request_prepare_s": 0.007433999329805374,
+    "ready_wait_s": 0.010536200366914272,
+    "post_s": 0.04631610028445721,
+    "job_wait_s": 3.3155919993296266,
+    "download_s": 0.0031887004151940346,
+    "write_s": 0.0017292993143200874,
+    "tail_s": 0.002261199988424778
+   },
+   "tela": {
+    "cache_hit": true,
+    "decode_ms": 1070.317,
+    "dit_ms": 1932.3389587402344,
+    "encode_ms": 0.0146,
+    "io_ms": 205.5957,
+    "wall_ms": 3289.5909
+   },
+   "queue": {
+    "before_jobs_in_progress": 0,
+    "before_jobs_queued": 0,
+    "samples": [
+     {
+      "offset_s": 0.047552100382745266,
+      "epoch": 1797272086.266499,
+      "status": "queued"
+     },
+     {
+      "offset_s": 0.08136240020394325,
+      "epoch": 1797272086.3003094,
+      "status": "in_progress"
+     },
+     {
+      "offset_s": 3.3619048995897174,
+      "epoch": 1797272089.5808518,
+      "status": "completed"
+     }
+    ],
+    "lower_bound_s": 4.100613296031952e-06,
+    "upper_bound_s": 0.08136240020394325
+   },
+   "job": "vid_00000750_2defdc5f"
+  },
+  {
+   "name": "ensure",
+   "start": 1797272089.5299208,
+   "end": 1797272089.9327383
+  },
+  {
+   "name": "publish_video",
+   "start": 1797272089.5896728,
+   "end": 1797272089.9872599
+  },
+  {
+   "name": "tail",
+   "start": 1797272089.9872599,
+   "end": 1797272090.0243468
+  },
+  {
+   "name": "save",
+   "start": 1797272090.0243468,
+   "end": 1797272090.0319273
+  },
+  {
+   "name": "next",
+   "start": 1797272086.1315615,
+   "end": 1797272090.0344632,
+   "status": 200
+  },
+  {
+   "name": "command",
+   "start": 1797272090.1849616,
+   "end": 1797272090.2299383,
+   "usage": 0
+  },
+  {
+   "name": "ensure",
+   "start": 1797272090.2314496,
+   "end": 1797272090.2314496
+  },
+  {
+   "name": "ensure",
+   "start": 1797272090.9270236,
+   "end": 1797272090.9920027
+  },
+  {
+   "name": "ensure",
+   "start": 1797272092.0099287,
+   "end": 1797272092.078423
+  },
+  {
+   "name": "ensure",
+   "start": 1797272093.0624132,
+   "end": 1797272093.129478
+  },
+  {
+   "name": "render",
+   "start": 1797272090.2314496,
+   "end": 1797272093.5798526,
+   "timing": {
+    "request_prepare_s": 0.006647800095379353,
+    "ready_wait_s": 0.009822799824178219,
+    "post_s": 0.026053099893033504,
+    "job_wait_s": 3.2952148001641035,
+    "download_s": 0.003984599374234676,
+    "write_s": 0.0015511000528931618,
+    "tail_s": 0.0031081996858119965
+   },
+   "tela": {
+    "cache_hit": true,
+    "decode_ms": 1068.4242,
+    "dit_ms": 1930.8281860351562,
+    "encode_ms": 0.0145,
+    "io_ms": 208.5032,
+    "wall_ms": 3282.2323
+   },
+   "queue": {
+    "before_jobs_in_progress": 0,
+    "before_jobs_queued": 0,
+    "samples": [
+     {
+      "offset_s": 0.02727309986948967,
+      "epoch": 1797272090.2751932,
+      "status": "queued"
+     },
+     {
+      "offset_s": 0.05789049994200468,
+      "epoch": 1797272090.3058107,
+      "status": "in_progress"
+     },
+     {
+      "offset_s": 3.3212644001469016,
+      "epoch": 1797272093.5691845,
+      "status": "completed"
+     }
+    ],
+    "lower_bound_s": 3.4999102354049683e-06,
+    "upper_bound_s": 0.05789049994200468
+   },
+   "job": "vid_00000875_7685ffc6"
+  },
+  {
+   "name": "publish_video",
+   "start": 1797272093.5798526,
+   "end": 1797272093.6917777
+  },
+  {
+   "name": "tail",
+   "start": 1797272093.6917777,
+   "end": 1797272093.7263098
+  },
+  {
+   "name": "save",
+   "start": 1797272093.7278206,
+   "end": 1797272093.7399924
+  },
+  {
+   "name": "next",
+   "start": 1797272090.1616247,
+   "end": 1797272093.741504,
+   "status": 200
+  },
+  {
+   "name": "ensure",
+   "start": 1797272094.1145942,
+   "end": 1797272094.1821973
+  },
+  {
+   "name": "command",
+   "start": 1797272095.1442451,
+   "end": 1797272095.1910048,
+   "usage": 0
+  },
+  {
+   "name": "ensure",
+   "start": 1797272095.183378,
+   "end": 1797272095.2487934
+  },
+  {
+   "name": "ensure",
+   "start": 1797272095.1910048,
+   "end": 1797272095.2487934
+  },
+  {
+   "name": "ensure",
+   "start": 1797272096.2420323,
+   "end": 1797272096.311334
+  },
+  {
+   "name": "ensure",
+   "start": 1797272097.3120053,
+   "end": 1797272097.8199258
+  },
+  {
+   "name": "render",
+   "start": 1797272095.2487934,
+   "end": 1797272098.637298,
+   "timing": {
+    "request_prepare_s": 0.007324899546802044,
+    "ready_wait_s": 0.010348799638450146,
+    "post_s": 0.028379500843584538,
+    "job_wait_s": 3.33169539924711,
+    "download_s": 0.003191700205206871,
+    "write_s": 0.002076900564134121,
+    "tail_s": 0.0025693001225590706
+   },
+   "tela": {
+    "cache_hit": true,
+    "decode_ms": 1080.4909,
+    "dit_ms": 1931.7293090820312,
+    "encode_ms": 0.0187,
+    "io_ms": 211.495,
+    "wall_ms": 3320.1785
+   },
+   "queue": {
+    "before_jobs_in_progress": 0,
+    "before_jobs_queued": 0,
+    "samples": [
+     {
+      "offset_s": 0.02959070075303316,
+      "epoch": 1797272095.296058,
+      "status": "queued"
+     },
+     {
+      "offset_s": 0.05641010031104088,
+      "epoch": 1797272095.3228772,
+      "status": "in_progress"
+     },
+     {
+      "offset_s": 3.3600720008835196,
+      "epoch": 1797272098.6265392,
+      "status": "completed"
+     }
+    ],
+    "lower_bound_s": 3.300607204437256e-06,
+    "upper_bound_s": 0.05641010031104088
+   },
+   "job": "vid_00000999_28ce2e04"
+  },
+  {
+   "name": "publish_video",
+   "start": 1797272098.637298,
+   "end": 1797272098.7477217
+  },
+  {
+   "name": "tail",
+   "start": 1797272098.7477217,
+   "end": 1797272098.7919989
+  },
+  {
+   "name": "save",
+   "start": 1797272098.7919989,
+   "end": 1797272098.799564
+  },
+  {
+   "name": "next",
+   "start": 1797272095.112175,
+   "end": 1797272098.8010747,
+   "status": 200
+  },
+  {
+   "name": "ensure",
+   "start": 1797272098.830429,
+   "end": 1797272098.8986554
+  },
+  {
+   "name": "ensure",
+   "start": 1797272099.8903277,
+   "end": 1797272099.9586673
+  },
+  {
+   "name": "command",
+   "start": 1797272100.0929854,
+   "end": 1797272100.1353037,
+   "usage": 1
+  },
+  {
+   "name": "ensure",
+   "start": 1797272100.1353037,
+   "end": 1797272100.1353037
+  },
+  {
+   "name": "ensure",
+   "start": 1797272100.980293,
+   "end": 1797272101.0493453
+  },
+  {
+   "name": "ensure",
+   "start": 1797272102.0517151,
+   "end": 1797272102.1226811
+  },
+  {
+   "name": "ensure",
+   "start": 1797272103.1250715,
+   "end": 1797272103.1911771
+  },
+  {
+   "name": "render",
+   "start": 1797272100.1353037,
+   "end": 1797272103.5120833,
+   "timing": {
+    "request_prepare_s": 0.008140100166201591,
+    "ready_wait_s": 0.009396200068295002,
+    "post_s": 0.03296300023794174,
+    "job_wait_s": 3.3152897004038095,
+    "download_s": 0.00457409955561161,
+    "write_s": 0.0018394002690911293,
+    "tail_s": 0.002305099740624428
+   },
+   "tela": {
+    "cache_hit": true,
+    "decode_ms": 1076.7972,
+    "dit_ms": 1930.9329223632812,
+    "encode_ms": 0.0143,
+    "io_ms": 210.5479,
+    "wall_ms": 3301.7502
+   },
+   "queue": {
+    "before_jobs_in_progress": 0,
+    "before_jobs_queued": 0,
+    "samples": [
+     {
+      "offset_s": 0.034141600131988525,
+      "epoch": 1797272100.1869817,
+      "status": "queued"
+     },
+     {
+      "offset_s": 0.06908929999917746,
+      "epoch": 1797272100.2219293,
+      "status": "in_progress"
+     },
+     {
+      "offset_s": 3.3482491998001933,
+      "epoch": 1797272103.501089,
+      "status": "completed"
+     }
+    ],
+    "lower_bound_s": 3.100372850894928e-06,
+    "upper_bound_s": 0.06908929999917746
+   },
+   "job": "vid_00001122_6716eb5a"
+  },
+  {
+   "name": "publish_video",
+   "start": 1797272103.5120833,
+   "end": 1797272103.6248314
+  },
+  {
+   "name": "tail",
+   "start": 1797272103.6248314,
+   "end": 1797272103.6599998
+  },
+  {
+   "name": "save",
+   "start": 1797272103.6599998,
+   "end": 1797272103.6661742
+  },
+  {
+   "name": "next",
+   "start": 1797272100.0613134,
+   "end": 1797272103.6691952,
+   "status": 200
+  },
+  {
+   "name": "ensure",
+   "start": 1797272104.20545,
+   "end": 1797272104.2744777
+  },
+  {
+   "name": "command",
+   "start": 1797272105.0481288,
+   "end": 1797272105.4245245,
+   "usage": 1
+  },
+  {
+   "name": "ensure",
+   "start": 1797272105.3884556,
+   "end": 1797272105.454968
+  },
+  {
+   "name": "ensure",
+   "start": 1797272105.4260342,
+   "end": 1797272105.454968
+  },
+  {
+   "name": "ensure",
+   "start": 1797272106.4270818,
+   "end": 1797272106.494072
+  },
+  {
+   "name": "ensure",
+   "start": 1797272107.4948962,
+   "end": 1797272107.5885103
+  },
+  {
+   "name": "ensure",
+   "start": 1797272108.5943022,
+   "end": 1797272108.6639307
+  },
+  {
+   "name": "render",
+   "start": 1797272105.454968,
+   "end": 1797272108.8727422,
+   "timing": {
+    "request_prepare_s": 0.007716599851846695,
+    "ready_wait_s": 0.010731900110840797,
+    "post_s": 0.03837270010262728,
+    "job_wait_s": 3.3504574997350574,
+    "download_s": 0.003988900221884251,
+    "write_s": 0.001604200340807438,
+    "tail_s": 0.0024330997839570045
+   },
+   "tela": {
+    "cache_hit": true,
+    "decode_ms": 1078.9225,
+    "dit_ms": 1929.31396484375,
+    "encode_ms": 0.0187,
+    "io_ms": 229.3535,
+    "wall_ms": 3320.0067
+   },
+   "queue": {
+    "before_jobs_in_progress": 0,
+    "before_jobs_queued": 0,
+    "samples": [
+     {
+      "offset_s": 0.039884500205516815,
+      "epoch": 1797272105.513301,
+      "status": "queued"
+     },
+     {
+      "offset_s": 0.07319360040128231,
+      "epoch": 1797272105.54661,
+      "status": "in_progress"
+     },
+     {
+      "offset_s": 3.3888271003961563,
+      "epoch": 1797272108.8622437,
+      "status": "completed"
+     }
+    ],
+    "lower_bound_s": 3.60049307346344e-06,
+    "upper_bound_s": 0.07319360040128231
+   },
+   "job": "vid_00001246_90b66dc8"
+  },
+  {
+   "name": "publish_video",
+   "start": 1797272108.8727422,
+   "end": 1797272108.984252
+  },
+  {
+   "name": "tail",
+   "start": 1797272108.984252,
+   "end": 1797272109.019532
+  },
+  {
+   "name": "save",
+   "start": 1797272109.019532,
+   "end": 1797272109.0281298
+  },
+  {
+   "name": "next",
+   "start": 1797272105.0182898,
+   "end": 1797272109.0296586,
+   "status": 200
+  },
+  {
+   "name": "ensure",
+   "start": 1797272109.6730995,
+   "end": 1797272109.7402842
+  },
+  {
+   "name": "command",
+   "start": 1797272109.9903624,
+   "end": 1797272110.0273619,
+   "usage": 0
+  },
+  {
+   "name": "ensure",
+   "start": 1797272110.0273619,
+   "end": 1797272110.0273619
+  },
+  {
+   "name": "ensure",
+   "start": 1797272110.7547479,
+   "end": 1797272111.1710057
+  },
+  {
+   "name": "ensure",
+   "start": 1797272112.1755135,
+   "end": 1797272112.3106396
+  },
+  {
+   "name": "ensure",
+   "start": 1797272113.3186898,
+   "end": 1797272113.38483
+  },
+  {
+   "name": "render",
+   "start": 1797272110.0273619,
+   "end": 1797272113.4263709,
+   "timing": {
+    "request_prepare_s": 0.007150500081479549,
+    "ready_wait_s": 0.009617400355637074,
+    "post_s": 0.03187729977071285,
+    "job_wait_s": 3.3389045000076294,
+    "download_s": 0.005033999681472778,
+    "write_s": 0.0016462001949548721,
+    "tail_s": 0.0023309998214244843
+   },
+   "tela": {
+    "cache_hit": true,
+    "decode_ms": 1081.6549,
+    "dit_ms": 1933.4523010253906,
+    "encode_ms": 0.0169,
+    "io_ms": 212.002,
+    "wall_ms": 3306.9172
+   },
+   "queue": {
+    "before_jobs_in_progress": 0,
+    "before_jobs_queued": 0,
+    "samples": [
+     {
+      "offset_s": 0.03321640007197857,
+      "epoch": 1797272110.077346,
+      "status": "queued"
+     },
+     {
+      "offset_s": 0.05837089940905571,
+      "epoch": 1797272110.1025007,
+      "status": "in_progress"
+     },
+     {
+      "offset_s": 3.3707780996337533,
+      "epoch": 1797272113.4149077,
+      "status": "completed"
+     }
+    ],
+    "lower_bound_s": 4.00003045797348e-06,
+    "upper_bound_s": 0.05837089940905571
+   },
+   "job": "vid_00001369_e86b3f74"
+  },
+  {
+   "name": "publish_video",
+   "start": 1797272113.4263709,
+   "end": 1797272113.5434475
+  },
+  {
+   "name": "tail",
+   "start": 1797272113.5434475,
+   "end": 1797272113.5783858
+  },
+  {
+   "name": "save",
+   "start": 1797272113.5783858,
+   "end": 1797272113.5859978
+  },
+  {
+   "name": "next",
+   "start": 1797272109.9632857,
+   "end": 1797272113.5875082,
+   "status": 200
+  },
+  {
+   "name": "ensure",
+   "start": 1797272114.4017408,
+   "end": 1797272114.470285
+  },
+  {
+   "name": "command",
+   "start": 1797272114.9392684,
+   "end": 1797272114.975439,
+   "usage": 0
+  },
+  {
+   "name": "ensure",
+   "start": 1797272114.975439,
+   "end": 1797272114.975439
+  },
+  {
+   "name": "ensure",
+   "start": 1797272115.468542,
+   "end": 1797272115.8790138
+  },
+  {
+   "name": "ensure",
+   "start": 1797272116.8715365,
+   "end": 1797272116.9390767
+  },
+  {
+   "name": "ensure",
+   "start": 1797272117.9398694,
+   "end": 1797272118.0107574
+  },
+  {
+   "name": "render",
+   "start": 1797272114.975439,
+   "end": 1797272118.3752477,
+   "timing": {
+    "request_prepare_s": 0.007126700133085251,
+    "ready_wait_s": 0.009465300478041172,
+    "post_s": 0.025609799660742283,
+    "job_wait_s": 3.3463900005444884,
+    "download_s": 0.003909099847078323,
+    "write_s": 0.0018309000879526138,
+    "tail_s": 0.0029555000364780426
+   },
+   "tela": {
+    "cache_hit": true,
+    "decode_ms": 1078.0532,
+    "dit_ms": 1931.924072265625,
+    "encode_ms": 0.0146,
+    "io_ms": 221.39,
+    "wall_ms": 3306.99
+   },
+   "queue": {
+    "before_jobs_in_progress": 0,
+    "before_jobs_queued": 0,
+    "samples": [
+     {
+      "offset_s": 0.02681249938905239,
+      "epoch": 1797272115.0188437,
+      "status": "queued"
+     },
+     {
+      "offset_s": 0.03629659954458475,
+      "epoch": 1797272115.0283277,
+      "status": "in_progress"
+     },
+     {
+      "offset_s": 3.3719958001747727,
+      "epoch": 1797272118.3640268,
+      "status": "completed"
+     }
+    ],
+    "lower_bound_s": 3.4999102354049683e-06,
+    "upper_bound_s": 0.03629659954458475
+   },
+   "job": "vid_00001479_8a7da9d1"
+  },
+  {
+   "name": "publish_video",
+   "start": 1797272118.3752477,
+   "end": 1797272118.4939935
+  },
+  {
+   "name": "tail",
+   "start": 1797272118.4939935,
+   "end": 1797272118.5306256
+  },
+  {
+   "name": "save",
+   "start": 1797272118.5306256,
+   "end": 1797272118.5398026
+  },
+  {
+   "name": "next",
+   "start": 1797272114.9097762,
+   "end": 1797272118.5413108,
+   "status": 200
+  },
+  {
+   "name": "ensure",
+   "start": 1797272119.0203733,
+   "end": 1797272119.1041327
+  },
+  {
+   "name": "command",
+   "start": 1797272119.891166,
+   "end": 1797272120.0349793,
+   "usage": 0
+  },
+  {
+   "name": "ensure",
+   "start": 1797272120.0364969,
+   "end": 1797272120.0364969
+  },
+  {
+   "name": "ensure",
+   "start": 1797272120.0880148,
+   "end": 1797272120.1570811
+  },
+  {
+   "name": "ensure",
+   "start": 1797272121.1505206,
+   "end": 1797272121.2197137
+  },
+  {
+   "name": "ensure",
+   "start": 1797272122.2175393,
+   "end": 1797272122.3160365
+  },
+  {
+   "name": "ensure",
+   "start": 1797272123.3137217,
+   "end": 1797272123.3824785
+  },
+  {
+   "name": "render",
+   "start": 1797272120.0364969,
+   "end": 1797272123.418611,
+   "timing": {
+    "request_prepare_s": 0.008422300219535828,
+    "ready_wait_s": 0.011432199738919735,
+    "post_s": 0.040747400373220444,
+    "job_wait_s": 3.3111821999773383,
+    "download_s": 0.004264200106263161,
+    "write_s": 0.001480400562286377,
+    "tail_s": 0.0025195004418492317
+   },
+   "tela": {
+    "cache_hit": true,
+    "decode_ms": 1076.5612,
+    "dit_ms": 1930.7937622070312,
+    "encode_ms": 0.0149,
+    "io_ms": 215.7594,
+    "wall_ms": 3305.673
+   },
+   "queue": {
+    "before_jobs_in_progress": 0,
+    "before_jobs_queued": 0,
+    "samples": [
+     {
+      "offset_s": 0.04398510046303272,
+      "epoch": 1797272120.1003366,
+      "status": "queued"
+     },
+     {
+      "offset_s": 0.08165530022233725,
+      "epoch": 1797272120.1380067,
+      "status": "in_progress"
+     },
+     {
+      "offset_s": 3.351927200332284,
+      "epoch": 1797272123.4082785,
+      "status": "completed"
+     }
+    ],
+    "lower_bound_s": 3.700144588947296e-06,
+    "upper_bound_s": 0.08165530022233725
+   },
+   "job": "vid_00001603_7c22059c"
+  },
+  {
+   "name": "publish_video",
+   "start": 1797272123.418611,
+   "end": 1797272123.5312622
+  },
+  {
+   "name": "tail",
+   "start": 1797272123.5312622,
+   "end": 1797272123.5676239
+  },
+  {
+   "name": "save",
+   "start": 1797272123.5691314,
+   "end": 1797272123.5899408
+  },
+  {
+   "name": "next",
+   "start": 1797272119.8612933,
+   "end": 1797272123.5909455,
+   "status": 200
+  },
+  {
+   "name": "ensure",
+   "start": 1797272124.3824477,
+   "end": 1797272124.4512079
+  },
+  {
+   "name": "command",
+   "start": 1797272124.837027,
+   "end": 1797272124.884262,
+   "usage": 0
+  },
+  {
+   "name": "ensure",
+   "start": 1797272124.8857865,
+   "end": 1797272124.8857865
+  },
+  {
+   "name": "next",
+   "start": 1797272124.8126564,
+   "end": 1797272125.8674157,
+   "status": 204
+  },
+  {
+   "name": "ensure",
+   "start": 1797272125.4402,
+   "end": 1797272125.871941
+  },
+  {
+   "name": "ensure",
+   "start": 1797272126.8874147,
+   "end": 1797272126.9574656
+  }
+ ],
+ "marks": [
+  {
+   "name": "media",
+   "element_id": "3",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/listen.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 146.89999961853027,
+   "at_iso": "2026-12-14T18:14:23.118Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "2",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/breathe.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 150.39999961853027,
+   "at_iso": "2026-12-14T18:14:23.122Z",
+   "media_event": "canplay"
+  },
+  {
+   "parent": null,
+   "version": 4,
+   "lookahead": false,
+   "name": "idle_request",
+   "at_ms": 3297.6000003814697,
+   "at_iso": "2026-12-14T18:14:26.269Z"
+  },
+  {
+   "id": "3b7cca149492e9637b75bafd",
+   "parent": null,
+   "name": "idle_json",
+   "at_ms": 7367.10000038147,
+   "at_iso": "2026-12-14T18:14:30.339Z"
+  },
+  {
+   "parent": "3b7cca149492e9637b75bafd",
+   "version": 4,
+   "lookahead": true,
+   "name": "idle_request",
+   "at_ms": 7367.800000190735,
+   "at_iso": "2026-12-14T18:14:30.339Z"
+  },
+  {
+   "id": "3b7cca149492e9637b75bafd",
+   "parent": null,
+   "beat": "breathe",
+   "name": "idle_ready",
+   "at_ms": 7376.5,
+   "at_iso": "2026-12-14T18:14:30.348Z"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/3b7cca149492e9637b75bafd.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 7380.39999961853,
+   "at_iso": "2026-12-14T18:14:30.352Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/3b7cca149492e9637b75bafd.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 7389.800000190735,
+   "at_iso": "2026-12-14T18:14:30.361Z",
+   "media_event": "waiting"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/3b7cca149492e9637b75bafd.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 7389.89999961853,
+   "at_iso": "2026-12-14T18:14:30.361Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/3b7cca149492e9637b75bafd.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 7389.89999961853,
+   "at_iso": "2026-12-14T18:14:30.361Z",
+   "media_event": "playing"
+  },
+  {
+   "kind": "idle",
+   "motion": "h3idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "revision": null,
+   "duration": 4.9375,
+   "media_time": 0.001,
+   "id": "3b7cca149492e9637b75bafd",
+   "beat": "breathe",
+   "audible": false,
+   "name": "clip_start",
+   "at_ms": 7390.300000190735,
+   "at_iso": "2026-12-14T18:14:30.362Z"
+  },
+  {
+   "reason": "deferred",
+   "count": 1,
+   "name": "idle_discarded",
+   "at_ms": 7446,
+   "at_iso": "2026-12-14T18:14:30.417Z"
+  },
+  {
+   "parent": "3b7cca149492e9637b75bafd",
+   "version": 4,
+   "lookahead": false,
+   "name": "idle_request",
+   "at_ms": 7804.39999961853,
+   "at_iso": "2026-12-14T18:14:30.776Z"
+  },
+  {
+   "id": "8cdfe88f6b89b7c09ad6c99e",
+   "parent": "3b7cca149492e9637b75bafd",
+   "name": "idle_json",
+   "at_ms": 11369.300000190735,
+   "at_iso": "2026-12-14T18:14:34.341Z"
+  },
+  {
+   "parent": "8cdfe88f6b89b7c09ad6c99e",
+   "version": 4,
+   "lookahead": true,
+   "name": "idle_request",
+   "at_ms": 11369.89999961853,
+   "at_iso": "2026-12-14T18:14:34.341Z"
+  },
+  {
+   "id": "8cdfe88f6b89b7c09ad6c99e",
+   "parent": "3b7cca149492e9637b75bafd",
+   "beat": "breathe",
+   "name": "idle_ready",
+   "at_ms": 11379.5,
+   "at_iso": "2026-12-14T18:14:34.351Z"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/8cdfe88f6b89b7c09ad6c99e.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 11383.5,
+   "at_iso": "2026-12-14T18:14:34.355Z",
+   "media_event": "canplay"
+  },
+  {
+   "reason": "deferred",
+   "parent": "8cdfe88f6b89b7c09ad6c99e",
+   "name": "idle_discarded",
+   "at_ms": 11430,
+   "at_iso": "2026-12-14T18:14:34.401Z"
+  },
+  {
+   "parent": "8cdfe88f6b89b7c09ad6c99e",
+   "version": 4,
+   "lookahead": true,
+   "name": "idle_request",
+   "at_ms": 11797.800000190735,
+   "at_iso": "2026-12-14T18:14:34.769Z"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/3b7cca149492e9637b75bafd.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 4.938,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 12329,
+   "at_iso": "2026-12-14T18:14:35.300Z",
+   "media_event": "ended"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/8cdfe88f6b89b7c09ad6c99e.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 12340.300000190735,
+   "at_iso": "2026-12-14T18:14:35.312Z",
+   "media_event": "waiting"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/8cdfe88f6b89b7c09ad6c99e.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 12340.300000190735,
+   "at_iso": "2026-12-14T18:14:35.312Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/8cdfe88f6b89b7c09ad6c99e.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 12340.300000190735,
+   "at_iso": "2026-12-14T18:14:35.312Z",
+   "media_event": "playing"
+  },
+  {
+   "kind": "idle",
+   "motion": "h3idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "revision": null,
+   "duration": 4.9375,
+   "media_time": 0.0008,
+   "id": "8cdfe88f6b89b7c09ad6c99e",
+   "beat": "breathe",
+   "audible": false,
+   "name": "clip_start",
+   "at_ms": 12340.5,
+   "at_iso": "2026-12-14T18:14:35.312Z"
+  },
+  {
+   "id": "010c87111e1e650453d47c5b",
+   "parent": "8cdfe88f6b89b7c09ad6c99e",
+   "name": "idle_json",
+   "at_ms": 15709.89999961853,
+   "at_iso": "2026-12-14T18:14:38.681Z"
+  },
+  {
+   "parent": "010c87111e1e650453d47c5b",
+   "version": 4,
+   "lookahead": true,
+   "name": "idle_request",
+   "at_ms": 15710.5,
+   "at_iso": "2026-12-14T18:14:38.682Z"
+  },
+  {
+   "id": "010c87111e1e650453d47c5b",
+   "parent": "8cdfe88f6b89b7c09ad6c99e",
+   "beat": "breathe",
+   "name": "idle_ready",
+   "at_ms": 15721.800000190735,
+   "at_iso": "2026-12-14T18:14:38.693Z"
+  },
+  {
+   "name": "media",
+   "element_id": "6",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/010c87111e1e650453d47c5b.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 15727.699999809265,
+   "at_iso": "2026-12-14T18:14:38.699Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/8cdfe88f6b89b7c09ad6c99e.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 4.938,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 17278,
+   "at_iso": "2026-12-14T18:14:40.249Z",
+   "media_event": "ended"
+  },
+  {
+   "name": "media",
+   "element_id": "6",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/010c87111e1e650453d47c5b.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 17287.60000038147,
+   "at_iso": "2026-12-14T18:14:40.259Z",
+   "media_event": "waiting"
+  },
+  {
+   "name": "media",
+   "element_id": "6",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/010c87111e1e650453d47c5b.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 17287.699999809265,
+   "at_iso": "2026-12-14T18:14:40.259Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "6",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/010c87111e1e650453d47c5b.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 17287.699999809265,
+   "at_iso": "2026-12-14T18:14:40.259Z",
+   "media_event": "playing"
+  },
+  {
+   "kind": "idle",
+   "motion": "h3idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "revision": null,
+   "duration": 4.9375,
+   "media_time": 0.0008,
+   "id": "010c87111e1e650453d47c5b",
+   "beat": "breathe",
+   "audible": false,
+   "name": "clip_start",
+   "at_ms": 17288,
+   "at_iso": "2026-12-14T18:14:40.259Z"
+  },
+  {
+   "id": "6dbac9b8a432e6d158cac5b2",
+   "parent": "010c87111e1e650453d47c5b",
+   "name": "idle_json",
+   "at_ms": 19311.39999961853,
+   "at_iso": "2026-12-14T18:14:42.283Z"
+  },
+  {
+   "parent": "6dbac9b8a432e6d158cac5b2",
+   "version": 4,
+   "lookahead": true,
+   "name": "idle_request",
+   "at_ms": 19311.89999961853,
+   "at_iso": "2026-12-14T18:14:42.283Z"
+  },
+  {
+   "id": "6dbac9b8a432e6d158cac5b2",
+   "parent": "010c87111e1e650453d47c5b",
+   "beat": "breathe",
+   "name": "idle_ready",
+   "at_ms": 19323.60000038147,
+   "at_iso": "2026-12-14T18:14:42.295Z"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/6dbac9b8a432e6d158cac5b2.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 19327.5,
+   "at_iso": "2026-12-14T18:14:42.299Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "6",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/010c87111e1e650453d47c5b.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 4.938,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 22226.699999809265,
+   "at_iso": "2026-12-14T18:14:45.198Z",
+   "media_event": "ended"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/6dbac9b8a432e6d158cac5b2.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 22237.60000038147,
+   "at_iso": "2026-12-14T18:14:45.209Z",
+   "media_event": "waiting"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/6dbac9b8a432e6d158cac5b2.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 22237.60000038147,
+   "at_iso": "2026-12-14T18:14:45.209Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/6dbac9b8a432e6d158cac5b2.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 22237.60000038147,
+   "at_iso": "2026-12-14T18:14:45.209Z",
+   "media_event": "playing"
+  },
+  {
+   "kind": "idle",
+   "motion": "h3idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "revision": null,
+   "duration": 4.9375,
+   "media_time": 0.0007,
+   "id": "6dbac9b8a432e6d158cac5b2",
+   "beat": "breathe",
+   "audible": false,
+   "name": "clip_start",
+   "at_ms": 22237.89999961853,
+   "at_iso": "2026-12-14T18:14:45.209Z"
+  },
+  {
+   "id": "d84d40132696fc4ae5154065",
+   "parent": "6dbac9b8a432e6d158cac5b2",
+   "name": "idle_json",
+   "at_ms": 23159.199999809265,
+   "at_iso": "2026-12-14T18:14:46.131Z"
+  },
+  {
+   "parent": "d84d40132696fc4ae5154065",
+   "version": 4,
+   "lookahead": true,
+   "name": "idle_request",
+   "at_ms": 23159.800000190735,
+   "at_iso": "2026-12-14T18:14:46.131Z"
+  },
+  {
+   "id": "d84d40132696fc4ae5154065",
+   "parent": "6dbac9b8a432e6d158cac5b2",
+   "beat": "breathe",
+   "name": "idle_ready",
+   "at_ms": 23169.300000190735,
+   "at_iso": "2026-12-14T18:14:46.141Z"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d84d40132696fc4ae5154065.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 23174.10000038147,
+   "at_iso": "2026-12-14T18:14:46.146Z",
+   "media_event": "canplay"
+  },
+  {
+   "id": "4943f6b8f7701887bf78b1af",
+   "parent": "d84d40132696fc4ae5154065",
+   "name": "idle_json",
+   "at_ms": 27064.10000038147,
+   "at_iso": "2026-12-14T18:14:50.036Z"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/6dbac9b8a432e6d158cac5b2.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 4.937,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 27175.199999809265,
+   "at_iso": "2026-12-14T18:14:50.147Z",
+   "media_event": "ended"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d84d40132696fc4ae5154065.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 27188.199999809265,
+   "at_iso": "2026-12-14T18:14:50.160Z",
+   "media_event": "waiting"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d84d40132696fc4ae5154065.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 27188.199999809265,
+   "at_iso": "2026-12-14T18:14:50.160Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d84d40132696fc4ae5154065.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 27188.199999809265,
+   "at_iso": "2026-12-14T18:14:50.160Z",
+   "media_event": "playing"
+  },
+  {
+   "kind": "idle",
+   "motion": "h3idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "revision": null,
+   "duration": 4.9375,
+   "media_time": 0.0007,
+   "id": "d84d40132696fc4ae5154065",
+   "beat": "breathe",
+   "audible": false,
+   "name": "clip_start",
+   "at_ms": 27188.5,
+   "at_iso": "2026-12-14T18:14:50.160Z"
+  },
+  {
+   "parent": "4943f6b8f7701887bf78b1af",
+   "version": 4,
+   "lookahead": true,
+   "name": "idle_request",
+   "at_ms": 27189.199999809265,
+   "at_iso": "2026-12-14T18:14:50.161Z"
+  },
+  {
+   "id": "4943f6b8f7701887bf78b1af",
+   "parent": "d84d40132696fc4ae5154065",
+   "beat": "breathe",
+   "name": "idle_ready",
+   "at_ms": 27199.699999809265,
+   "at_iso": "2026-12-14T18:14:50.171Z"
+  },
+  {
+   "name": "media",
+   "element_id": "9",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/4943f6b8f7701887bf78b1af.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 27203.5,
+   "at_iso": "2026-12-14T18:14:50.175Z",
+   "media_event": "canplay"
+  },
+  {
+   "id": "f173099cd2d2d82952292507",
+   "parent": "4943f6b8f7701887bf78b1af",
+   "name": "idle_json",
+   "at_ms": 30772,
+   "at_iso": "2026-12-14T18:14:53.743Z"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d84d40132696fc4ae5154065.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 4.938,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 32127.5,
+   "at_iso": "2026-12-14T18:14:55.099Z",
+   "media_event": "ended"
+  },
+  {
+   "name": "media",
+   "element_id": "9",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/4943f6b8f7701887bf78b1af.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 32138.10000038147,
+   "at_iso": "2026-12-14T18:14:55.110Z",
+   "media_event": "waiting"
+  },
+  {
+   "name": "media",
+   "element_id": "9",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/4943f6b8f7701887bf78b1af.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 32138.199999809265,
+   "at_iso": "2026-12-14T18:14:55.110Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "9",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/4943f6b8f7701887bf78b1af.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 32138.199999809265,
+   "at_iso": "2026-12-14T18:14:55.110Z",
+   "media_event": "playing"
+  },
+  {
+   "kind": "idle",
+   "motion": "h3idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "revision": null,
+   "duration": 4.9375,
+   "media_time": 0.0007,
+   "id": "4943f6b8f7701887bf78b1af",
+   "beat": "breathe",
+   "audible": false,
+   "name": "clip_start",
+   "at_ms": 32138.5,
+   "at_iso": "2026-12-14T18:14:55.110Z"
+  },
+  {
+   "parent": "f173099cd2d2d82952292507",
+   "version": 4,
+   "lookahead": true,
+   "name": "idle_request",
+   "at_ms": 32139.199999809265,
+   "at_iso": "2026-12-14T18:14:55.111Z"
+  },
+  {
+   "id": "f173099cd2d2d82952292507",
+   "parent": "4943f6b8f7701887bf78b1af",
+   "beat": "breathe",
+   "name": "idle_ready",
+   "at_ms": 32155.60000038147,
+   "at_iso": "2026-12-14T18:14:55.127Z"
+  },
+  {
+   "name": "media",
+   "element_id": "10",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/f173099cd2d2d82952292507.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 32159.300000190735,
+   "at_iso": "2026-12-14T18:14:55.131Z",
+   "media_event": "canplay"
+  },
+  {
+   "id": "533ff58007cea0bf8779c083",
+   "parent": "f173099cd2d2d82952292507",
+   "name": "idle_json",
+   "at_ms": 35831.39999961853,
+   "at_iso": "2026-12-14T18:14:58.803Z"
+  },
+  {
+   "name": "media",
+   "element_id": "9",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/4943f6b8f7701887bf78b1af.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 4.938,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 37076.300000190735,
+   "at_iso": "2026-12-14T18:15:00.048Z",
+   "media_event": "ended"
+  },
+  {
+   "name": "media",
+   "element_id": "10",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/f173099cd2d2d82952292507.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 37087.39999961853,
+   "at_iso": "2026-12-14T18:15:00.059Z",
+   "media_event": "waiting"
+  },
+  {
+   "name": "media",
+   "element_id": "10",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/f173099cd2d2d82952292507.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 37087.39999961853,
+   "at_iso": "2026-12-14T18:15:00.059Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "10",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/f173099cd2d2d82952292507.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 37087.39999961853,
+   "at_iso": "2026-12-14T18:15:00.059Z",
+   "media_event": "playing"
+  },
+  {
+   "kind": "idle",
+   "motion": "h3idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "revision": null,
+   "duration": 4.9375,
+   "media_time": 0.0007,
+   "id": "f173099cd2d2d82952292507",
+   "beat": "breathe",
+   "audible": false,
+   "name": "clip_start",
+   "at_ms": 37087.699999809265,
+   "at_iso": "2026-12-14T18:15:00.059Z"
+  },
+  {
+   "parent": "533ff58007cea0bf8779c083",
+   "version": 4,
+   "lookahead": true,
+   "name": "idle_request",
+   "at_ms": 37088.39999961853,
+   "at_iso": "2026-12-14T18:15:00.060Z"
+  },
+  {
+   "id": "533ff58007cea0bf8779c083",
+   "parent": "f173099cd2d2d82952292507",
+   "beat": "breathe",
+   "name": "idle_ready",
+   "at_ms": 37102.39999961853,
+   "at_iso": "2026-12-14T18:15:00.074Z"
+  },
+  {
+   "name": "media",
+   "element_id": "11",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/533ff58007cea0bf8779c083.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 37107.199999809265,
+   "at_iso": "2026-12-14T18:15:00.079Z",
+   "media_event": "canplay"
+  },
+  {
+   "id": "27dbb14962e139281d9c9d70",
+   "parent": "533ff58007cea0bf8779c083",
+   "name": "idle_json",
+   "at_ms": 40698.699999809265,
+   "at_iso": "2026-12-14T18:15:03.670Z"
+  },
+  {
+   "name": "media",
+   "element_id": "10",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/f173099cd2d2d82952292507.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 4.938,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 42029.60000038147,
+   "at_iso": "2026-12-14T18:15:05.001Z",
+   "media_event": "ended"
+  },
+  {
+   "name": "media",
+   "element_id": "11",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/533ff58007cea0bf8779c083.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 42037.300000190735,
+   "at_iso": "2026-12-14T18:15:05.009Z",
+   "media_event": "waiting"
+  },
+  {
+   "name": "media",
+   "element_id": "11",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/533ff58007cea0bf8779c083.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 42037.300000190735,
+   "at_iso": "2026-12-14T18:15:05.009Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "11",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/533ff58007cea0bf8779c083.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 42037.300000190735,
+   "at_iso": "2026-12-14T18:15:05.009Z",
+   "media_event": "playing"
+  },
+  {
+   "kind": "idle",
+   "motion": "h3idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "revision": null,
+   "duration": 4.9375,
+   "media_time": 0.0008,
+   "id": "533ff58007cea0bf8779c083",
+   "beat": "breathe",
+   "audible": false,
+   "name": "clip_start",
+   "at_ms": 42037.60000038147,
+   "at_iso": "2026-12-14T18:15:05.009Z"
+  },
+  {
+   "parent": "27dbb14962e139281d9c9d70",
+   "version": 4,
+   "lookahead": true,
+   "name": "idle_request",
+   "at_ms": 42038.39999961853,
+   "at_iso": "2026-12-14T18:15:05.010Z"
+  },
+  {
+   "id": "27dbb14962e139281d9c9d70",
+   "parent": "533ff58007cea0bf8779c083",
+   "beat": "breathe",
+   "name": "idle_ready",
+   "at_ms": 42058.800000190735,
+   "at_iso": "2026-12-14T18:15:05.030Z"
+  },
+  {
+   "name": "media",
+   "element_id": "12",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/27dbb14962e139281d9c9d70.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 42062.60000038147,
+   "at_iso": "2026-12-14T18:15:05.034Z",
+   "media_event": "canplay"
+  },
+  {
+   "id": "90107c0abacc3e0170941aa3",
+   "parent": "27dbb14962e139281d9c9d70",
+   "name": "idle_json",
+   "at_ms": 46060.10000038147,
+   "at_iso": "2026-12-14T18:15:09.032Z"
+  },
+  {
+   "name": "media",
+   "element_id": "11",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/533ff58007cea0bf8779c083.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 4.938,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 46975.300000190735,
+   "at_iso": "2026-12-14T18:15:09.947Z",
+   "media_event": "ended"
+  },
+  {
+   "name": "media",
+   "element_id": "12",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/27dbb14962e139281d9c9d70.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 46988.300000190735,
+   "at_iso": "2026-12-14T18:15:09.960Z",
+   "media_event": "waiting"
+  },
+  {
+   "name": "media",
+   "element_id": "12",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/27dbb14962e139281d9c9d70.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 46988.300000190735,
+   "at_iso": "2026-12-14T18:15:09.960Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "12",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/27dbb14962e139281d9c9d70.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 46988.39999961853,
+   "at_iso": "2026-12-14T18:15:09.960Z",
+   "media_event": "playing"
+  },
+  {
+   "kind": "idle",
+   "motion": "h3idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "revision": null,
+   "duration": 4.9375,
+   "media_time": 0.0008,
+   "id": "27dbb14962e139281d9c9d70",
+   "beat": "breathe",
+   "audible": false,
+   "name": "clip_start",
+   "at_ms": 46988.699999809265,
+   "at_iso": "2026-12-14T18:15:09.960Z"
+  },
+  {
+   "parent": "90107c0abacc3e0170941aa3",
+   "version": 4,
+   "lookahead": true,
+   "name": "idle_request",
+   "at_ms": 46989.39999961853,
+   "at_iso": "2026-12-14T18:15:09.961Z"
+  },
+  {
+   "id": "90107c0abacc3e0170941aa3",
+   "parent": "27dbb14962e139281d9c9d70",
+   "beat": "breathe",
+   "name": "idle_ready",
+   "at_ms": 47002.60000038147,
+   "at_iso": "2026-12-14T18:15:09.974Z"
+  },
+  {
+   "name": "media",
+   "element_id": "13",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/90107c0abacc3e0170941aa3.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 47008,
+   "at_iso": "2026-12-14T18:15:09.979Z",
+   "media_event": "canplay"
+  },
+  {
+   "id": "9fbea9a1688bf167100698b2",
+   "parent": "90107c0abacc3e0170941aa3",
+   "name": "idle_json",
+   "at_ms": 50617.699999809265,
+   "at_iso": "2026-12-14T18:15:13.589Z"
+  },
+  {
+   "name": "media",
+   "element_id": "12",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/27dbb14962e139281d9c9d70.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 4.937,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 51926,
+   "at_iso": "2026-12-14T18:15:14.897Z",
+   "media_event": "ended"
+  },
+  {
+   "name": "media",
+   "element_id": "13",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/90107c0abacc3e0170941aa3.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 51937.300000190735,
+   "at_iso": "2026-12-14T18:15:14.909Z",
+   "media_event": "waiting"
+  },
+  {
+   "name": "media",
+   "element_id": "13",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/90107c0abacc3e0170941aa3.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 51937.300000190735,
+   "at_iso": "2026-12-14T18:15:14.909Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "13",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/90107c0abacc3e0170941aa3.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 51937.300000190735,
+   "at_iso": "2026-12-14T18:15:14.909Z",
+   "media_event": "playing"
+  },
+  {
+   "kind": "idle",
+   "motion": "h3idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "revision": null,
+   "duration": 4.9375,
+   "media_time": 0.0007,
+   "id": "90107c0abacc3e0170941aa3",
+   "beat": "breathe",
+   "audible": false,
+   "name": "clip_start",
+   "at_ms": 51937.60000038147,
+   "at_iso": "2026-12-14T18:15:14.909Z"
+  },
+  {
+   "parent": "9fbea9a1688bf167100698b2",
+   "version": 4,
+   "lookahead": true,
+   "name": "idle_request",
+   "at_ms": 51938.39999961853,
+   "at_iso": "2026-12-14T18:15:14.910Z"
+  },
+  {
+   "id": "9fbea9a1688bf167100698b2",
+   "parent": "90107c0abacc3e0170941aa3",
+   "beat": "breathe",
+   "name": "idle_ready",
+   "at_ms": 51948.699999809265,
+   "at_iso": "2026-12-14T18:15:14.920Z"
+  },
+  {
+   "name": "media",
+   "element_id": "14",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/9fbea9a1688bf167100698b2.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 51954,
+   "at_iso": "2026-12-14T18:15:14.925Z",
+   "media_event": "canplay"
+  },
+  {
+   "id": "cc06ab7c3f3ecca33e22d5e4",
+   "parent": "9fbea9a1688bf167100698b2",
+   "name": "idle_json",
+   "at_ms": 55571.60000038147,
+   "at_iso": "2026-12-14T18:15:18.543Z"
+  },
+  {
+   "name": "media",
+   "element_id": "13",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/90107c0abacc3e0170941aa3.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 4.938,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 56881.199999809265,
+   "at_iso": "2026-12-14T18:15:19.853Z",
+   "media_event": "ended"
+  },
+  {
+   "name": "media",
+   "element_id": "14",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/9fbea9a1688bf167100698b2.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 56887.699999809265,
+   "at_iso": "2026-12-14T18:15:19.859Z",
+   "media_event": "waiting"
+  },
+  {
+   "name": "media",
+   "element_id": "14",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/9fbea9a1688bf167100698b2.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 56887.800000190735,
+   "at_iso": "2026-12-14T18:15:19.859Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "14",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/9fbea9a1688bf167100698b2.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 56887.800000190735,
+   "at_iso": "2026-12-14T18:15:19.859Z",
+   "media_event": "playing"
+  },
+  {
+   "kind": "idle",
+   "motion": "h3idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "revision": null,
+   "duration": 4.9375,
+   "media_time": 0.001,
+   "id": "9fbea9a1688bf167100698b2",
+   "beat": "breathe",
+   "audible": false,
+   "name": "clip_start",
+   "at_ms": 56888.10000038147,
+   "at_iso": "2026-12-14T18:15:19.860Z"
+  },
+  {
+   "parent": "cc06ab7c3f3ecca33e22d5e4",
+   "version": 4,
+   "lookahead": true,
+   "name": "idle_request",
+   "at_ms": 56888.89999961853,
+   "at_iso": "2026-12-14T18:15:19.860Z"
+  },
+  {
+   "id": "cc06ab7c3f3ecca33e22d5e4",
+   "parent": "9fbea9a1688bf167100698b2",
+   "beat": "breathe",
+   "name": "idle_ready",
+   "at_ms": 56901.89999961853,
+   "at_iso": "2026-12-14T18:15:19.873Z"
+  },
+  {
+   "name": "media",
+   "element_id": "15",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/cc06ab7c3f3ecca33e22d5e4.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 56906.5,
+   "at_iso": "2026-12-14T18:15:19.878Z",
+   "media_event": "canplay"
+  },
+  {
+   "id": "45af2e6e3646990c9e6c4c4a",
+   "parent": "cc06ab7c3f3ecca33e22d5e4",
+   "name": "idle_json",
+   "at_ms": 60622,
+   "at_iso": "2026-12-14T18:15:23.593Z"
+  },
+  {
+   "name": "media",
+   "element_id": "14",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/9fbea9a1688bf167100698b2.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 4.938,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 61830.60000038147,
+   "at_iso": "2026-12-14T18:15:24.802Z",
+   "media_event": "ended"
+  },
+  {
+   "name": "media",
+   "element_id": "15",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/cc06ab7c3f3ecca33e22d5e4.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 61837.10000038147,
+   "at_iso": "2026-12-14T18:15:24.809Z",
+   "media_event": "waiting"
+  },
+  {
+   "name": "media",
+   "element_id": "15",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/cc06ab7c3f3ecca33e22d5e4.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 61837.199999809265,
+   "at_iso": "2026-12-14T18:15:24.809Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "15",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/cc06ab7c3f3ecca33e22d5e4.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 61837.199999809265,
+   "at_iso": "2026-12-14T18:15:24.809Z",
+   "media_event": "playing"
+  },
+  {
+   "kind": "idle",
+   "motion": "h3idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "revision": null,
+   "duration": 4.9375,
+   "media_time": 0.0007,
+   "id": "cc06ab7c3f3ecca33e22d5e4",
+   "beat": "breathe",
+   "audible": false,
+   "name": "clip_start",
+   "at_ms": 61837.39999961853,
+   "at_iso": "2026-12-14T18:15:24.809Z"
+  },
+  {
+   "parent": "45af2e6e3646990c9e6c4c4a",
+   "version": 4,
+   "lookahead": true,
+   "name": "idle_request",
+   "at_ms": 61838,
+   "at_iso": "2026-12-14T18:15:24.809Z"
+  },
+  {
+   "id": "45af2e6e3646990c9e6c4c4a",
+   "parent": "cc06ab7c3f3ecca33e22d5e4",
+   "beat": "breathe",
+   "name": "idle_ready",
+   "at_ms": 61852.5,
+   "at_iso": "2026-12-14T18:15:24.824Z"
+  },
+  {
+   "name": "media",
+   "element_id": "16",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/45af2e6e3646990c9e6c4c4a.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 61858.199999809265,
+   "at_iso": "2026-12-14T18:15:24.830Z",
+   "media_event": "canplay"
+  }
+ ]
+}

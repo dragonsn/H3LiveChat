@@ -1,0 +1,620 @@
+--- a/releases/latent-20261214-live/app/engine.py
++++ b/releases/latent-20261214-live/app/engine.py
+@@ -25,7 +25,8 @@
+ PORT = 8766
+ TELA = Path('C:/AI/ComfyUI_41/ComfyUI-Easy-Install/ComfyUI/custom_nodes/ComfyUI-Mie-Tela/.runtime/tela-v0.5.19/bin/tela.exe')
+ if handoff.mode() == 'latent':
+-    TELA = Path(os.getenv('H3_HANDOFF_TELA') or ROOT / 'bin' / 'tela-live7-anchor.exe')
++    binary = 'tela-live7-split.exe' if os.getenv('H3_SPLIT_HISTORY') == '1' else 'tela-live7-anchor.exe'
++    TELA = Path(os.getenv('H3_HANDOFF_TELA') or ROOT / 'bin' / binary)
+ CHECKPOINT = 'D:/AI/models/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors'
+ TEXT_ENCODER = 'D:/GITHUB/H3LiveChat/runtime/models/qwen32-int4.safetensors'
+ _write_lock = threading.Lock()
+--- a/releases/latent-20261214-live/app/handoff.py
++++ b/releases/latent-20261214-live/app/handoff.py
+@@ -8,7 +8,7 @@
+ import subprocess
+ 
+ import numpy as np
+-from . import storage
++from . import storage, refresh
+ 
+ PREFIX_STEPS = 7
+ OVERLAP = 22
+@@ -83,6 +83,11 @@
+ 
+ def request_log(payload):
+     """Keep full channel statistics out of the public runtime directory."""
++    if '_refresh' in payload:
++        payload = dict(payload)
++        state = payload.pop('_refresh')
++        payload['_refresh'] = dict(n=state['n'], age=state['age'],
++                                   automatic=state['auto'], manual=bool(state.get('ticket')))
+     if '_candidate' in payload:
+         payload = dict(payload)
+         del payload['_candidate']
+@@ -215,6 +220,7 @@
+ 
+ 
+ def prepare(wire, *, binary=False):
++    state = wire.pop('_refresh', None)
+     kind = wire.pop('_handoff')
+     anchor = wire.pop('_anchor', None)
+     path = wire.pop('_context', None)
+@@ -234,6 +240,7 @@
+         if not idle and (wire['frames'], wire.pop('_publish_frames')) not in WINDOWS.values():
+             raise ValueError('invalid live publication window')
+         raw = canvas(data, wire['size'], wire['frames'], speech=wire['audio'] == 'generate', anchor=anchor)
++        raw = refresh.condition_grid(raw, data, wire['size'], state)
+         wire['canvas'] = raw if binary else 'data:application/x-safetensors;base64,' + base64.b64encode(raw).decode()
+     else:
+         wire['refs'] = ['data:video/mp4;base64,' + base64.b64encode(data).decode()]
+--- a/releases/latent-20261214-live/app/idle.py
++++ b/releases/latent-20261214-live/app/idle.py
+@@ -178,7 +178,7 @@
+   if s.closed:return Response(status_code=204)
+   record=director.load(s)
+   cid=record['preset'] or s.cid
+-  revision=s.revision;ticket=epoch
++  revision=s.revision;ticket=epoch;redraw=getattr(s,'redraw_pending',None)
+   if body.get('version',record['version'])!=record['version']:return Response(status_code=204)
+   directory=CACHE/cid
+   first,parent,latest_seq=await resolve_anchor(s,body.get('parent'),body.get('fallback'))
+@@ -211,6 +211,11 @@
+     log('handoff_failed',parent=source,error=str(exc))
+     return Response(status_code=204)
+    handoff.plan_anchor(s,payload,idle=True)
++   from . import refresh
++   if refresh.active(payload):
++    await asyncio.to_thread(refresh.plan,s,payload,
++        scope=refresh.scope(cid,record['fields']),
++        allow=beat=='breathe' and refresh.portrait(cid,record['fields']))
+    if continuity!='bootstrap':plate=None
+    if kind=='latent' and not audible and payload['audio']=='none':
+     # Apply only here. A wordless director turn still uses dialogue timing.
+@@ -218,8 +223,10 @@
+     if flow and continuity=='latent':
+      window=handoff.FIRST_WINDOW if str(source).startswith('speech:') else handoff.CONTINUOUS_WINDOW
+     payload['frames'],payload['_publish_frames'],payload['_publish_fps']=window
+-  def with_prompt(item):
++  def with_prompt(item,job=None):
+    handoff.remember_anchor(s,payload,directory/(item['id']+'.tail.png'))
++   if use_context:
++    refresh.commit(s,payload,directory/(item['id']+'.tail.png'),item.get('segment_index',1),job,idle=True)
+    info=director.prompt_info(payload,record['fields'],item['id'],'continuation' if continuing else 'idle')
+    return dict(item,director_prompt=info)
+   if use_context and '_digest' in payload:
+@@ -233,6 +240,7 @@
+    png=directory/(key+'.tail.png')
+    if not png.is_file() or not png.with_suffix('.handoff').is_file() or not handoff.context_path(png,kind).is_file():hit=None
+    if hit and kind=='latent' and postprocess.enabled() and not handoff.context_path(png,kind).with_suffix('.soft.npz').is_file():hit=None
++  if redraw!=getattr(s,'redraw_pending',None):return Response(status_code=204)
+   if hit:log('idle_cache_hit',character=cid,beat=beat,id=key);return with_prompt(hit)
+   owner=asyncio.current_task()
+   def may_finish(x):
+@@ -255,7 +263,7 @@
+   async with httpx.AsyncClient(trust_env=False,timeout=2) as client:
+    health=(await client.get(tela+'/health')).json()
+   if health.get('jobs_in_progress') or health.get('jobs_queued') or not health.get('ready'):return Response(status_code=204)
+-  def cancelled():return director.load(s)["version"]!=latest_seq or ticket!=epoch or s.closed or stale() or busy() or (api_window and not getattr(s,'api_waiting',False))
++  def cancelled():return director.load(s)["version"]!=latest_seq or ticket!=epoch or redraw!=getattr(s,'redraw_pending',None) or s.closed or stale() or busy() or (api_window and not getattr(s,'api_waiting',False))
+   try:
+    for attempt in range(5 if flow else 1):
+     if cancelled() or gpu_lock.locked():return Response(status_code=204)
+@@ -298,7 +306,7 @@
+    (directory/(key+'.json')).write_text(json.dumps(item,ensure_ascii=False),'utf-8')
+    (directory/(key+'.request.json')).write_text(json.dumps(handoff.request_log(payload),ensure_ascii=False),'utf-8')
+    log('idle_render_done',**item,attention=result.get('job',{}).get('tela',{}).get('attention'),health_before=result['health_before'],health_after=result['health_after'])
+-   return with_prompt(item)
++   return with_prompt(item,result['job'].get('id'))
+   except media.Superseded:
+    log('idle_yielded',id=key,elapsed_s=time.perf_counter()-start);return Response(status_code=204)
+   except Exception as e:
+--- a/releases/latent-20261214-live/app/native_worker.py
++++ b/releases/latent-20261214-live/app/native_worker.py
+@@ -1,7 +1,7 @@
+ """Publish the short head first. Quality/ASR observe; never regenerate."""
+ import asyncio,time,os,tempfile
+ from pathlib import Path
+-from . import language,media,latent,native_asr,idle,director,storage,dialogue,postprocess
++from . import refresh,language,media,latent,native_asr,idle,director,storage,dialogue,postprocess
+ from .gpu_guard import guard
+ 
+ def inspect_native(path,count,overlap=latent.OVERLAP):
+@@ -151,13 +151,18 @@
+                     if candidate is None:
+                         continuity=await storage.run(handoff.condition,payload,parent,kind)
+                     else:
+-                        data,ref=candidate
++                        data,ref,pending=candidate
+                         continuity=handoff.candidate(payload,parent,data)
+                     if index in compact and continuity=='latent' and not directed:
+                         # A complete 124-frame render minus the handoff
+                         # prefix. Keep every new frame at its original fps.
+                         payload['frames'],payload['_publish_frames']=handoff.WINDOWS[102]
+                     handoff.plan_anchor(s,payload)
++                    if refresh.active(payload):
++                        await asyncio.to_thread(refresh.plan, s, payload,
++                            pending=pending if candidate is not None else None,
++                            scope=refresh.scope(cid,shot['fields']),
++                            allow=not cutscene and refresh.portrait(cid,shot['fields'],shot))
+                     if candidate is not None and '_anchor' in payload:
+                         payload['_anchor']['reference']=ref
+                     if continuity!='bootstrap':reference=None
+@@ -228,7 +233,8 @@
+                 if (overlap and index+1<len(chunks) and len(s.pipeline_outstanding)<capacity
+                         and pipeline.same_shot(shot,chunks[index+1][0]['shot'])):
+                     ref=result.get('anchor_reference',s.anchor_refs.get(payload.get('_context')))
+-                    ahead=asyncio.create_task(render(index+1,seq+1,tail_path,(result['tail_bytes'],ref)))
++                    ahead=asyncio.create_task(render(index+1,seq+1,tail_path,(result['tail_bytes'],ref,
++                        refresh.successor(payload,tail_path,result['tail_bytes']))))
+                 if result.get('pending_media'):
+                     # Start the next inference from the verified candidate, then
+                     # join the native writer. A failure cancels ahead in finally.
+@@ -257,7 +263,9 @@
+                 saved=director.commit(s,version,cid,shot['fields'],tail_path,record.get('guest'))
+                 uncommitted=None
+                 promoted.clear()
+-                if use_context:handoff.remember_anchor(s,payload,tail_path,result)
++                if use_context:
++                    handoff.remember_anchor(s,payload,tail_path,result)
++                    refresh.commit(s,payload,tail_path,seq,result['job'].get('id'))
+                 if changing:
+                     previous=s.cid
+                     s.cid=cid
+diff --git a/releases/latent-20261214-live/app/refresh.py b/releases/latent-20261214-live/app/refresh.py
+new file mode 100644
+--- /dev/null
++++ b/releases/latent-20261214-live/app/refresh.py
+@@ -0,0 +1,198 @@
++"""Dual history for seven-slot latent continuations. No global fallback."""
++import hashlib
++import json
++import logging
++import os
++from pathlib import Path
++from typing import NamedTuple
++
++import numpy as np
++
++
++class Link(NamedTuple):
++    root: str
++    sha: str
++    age: int
++    auto: bool
++    scope: str
++    parent_sha: str
++    ticket: str | None = None
++
++
++def enabled():
++    from . import handoff
++    return (os.getenv('H3_PREFIX_REFRESH') == 'pulse'
++            and os.getenv('H3_SPLIT_HISTORY') == '1'
++            and handoff.mode() == 'latent' and handoff.PREFIX_STEPS == 7)
++
++
++def active(p):
++    return (enabled() and p.get('_handoff') == 'latent'
++            and p.get('size') == '384x640' and p.get('steps') in (4, 8)
++            and p.get('denoise', 1) == 1 and not p.get('sigmas'))
++
++
++def portrait(cid, fields, shot=None):
++    # Only the known solo, stationary catalogue setups. Arbitrary guest,
++    # stage and styling descriptions carry no reliable head count.
++    from . import director
++    cast = director.CATALOG.get(cid)
++    if not cast or fields != director.initial_fields(cast):
++        return False
++    return not shot or (not any(shot.get(k) for k in
++                        ('cutscene', 'camera', 'action', 'conflicts_active'))
++                        and shot.get('action_mode') == 'keep'
++                        and shot.get('vocal', 'speech') == 'speech')
++
++
++def scope(cid, fields):
++    # Actions don't change the set. Never cross casts, outfits or sets.
++    held = {k: v for k, v in fields.items() if k not in
++            ('active_action', 'active_action_silent', 'pose')}
++    return digest(json.dumps([cid, held], sort_keys=True).encode())
++
++
++def digest(data):
++    return hashlib.sha256(data).hexdigest()
++
++
++def highpass(x):
++    h = x - .25 * (np.roll(x, 1, 2) + np.roll(x, -1, 2) +
++                   np.roll(x, 1, 3) + np.roll(x, -1, 3))
++    return float(np.sqrt(np.mean(h*h)))
++
++
++def due(x, root, age):
++    if age >= 8:
++        return True
++    if age < 4:
++        return False
++    ratio = highpass(x) / max(1.e-5, highpass(root))
++    distance = float(np.sqrt(np.mean((x-root)**2)))
++    return ratio >= 1.075 and distance >= .46
++
++
++def verified(path, expected):
++    data = Path(path).read_bytes()
++    if digest(data) != expected:
++        raise ValueError('refresh root changed')
++    return data
++
++
++def plan(session, p, *, scope, allow, pending=None):
++    """Only read session state here. A cancelled render consumes nothing."""
++    from .handoff import read_tail
++    if not active(p):
++        return
++    parent = p.get('_context')
++    ticket = getattr(session, 'redraw_pending', None)
++    if not parent:
++        p['_refresh'] = dict(root=None, age=0, n=0, auto=allow, scope=scope)
++        return
++    candidate = p.get('_candidate')
++    link = pending if candidate is not None else getattr(session, 'refresh_roots', {}).get(parent)
++    if not link or link.scope != scope or link.parent_sha != p['_digest']:
++        # A manual request on a legacy chain may seed a manual-only root.
++        # Never infer an automatic root from an arbitrary last frame.
++        if ticket:
++            p['_refresh'] = dict(root=None, age=0, n=0, auto=False, scope=scope)
++        return
++    if ticket == link.ticket:
++        ticket = None  # Speculative child of a not-yet-committed redraw.
++    auto = allow and link.auto
++    fire = False
++    if ticket or (auto and link.age >= 4):
++        try:
++            # Early-tail overlap can precede the very first disk write.
++            clean = (candidate if candidate is not None and parent == link.root
++                     else verified(link.root, link.sha))
++            if digest(clean) != link.sha:
++                return
++            r = read_tail(clean, p['size'])
++        except (OSError, ValueError, KeyError, TypeError):
++            return
++        x = read_tail(candidate or verified(parent, p['_digest']), p['size'])
++        fire = bool(ticket) or due(x, r, link.age)
++    p['_refresh'] = dict(root=link.root, sha=link.sha, age=link.age,
++                         n=7 if fire else 0, auto=auto, scope=scope, ticket=ticket)
++
++
++def successor(p, tail, data=None):
++    from .handoff import context_path
++    state = p.get('_refresh')
++    if not state:
++        return None
++    path = context_path(tail, 'latent')
++    sha = digest(data if data is not None else path.read_bytes())
++    return Link(state['root'] or str(path), state.get('sha', sha),
++                1 if state['n'] else state['age'] + 1, state['auto'],
++                state['scope'], sha, state.get('ticket'))
++
++
++def snapshot(session):
++    return Path(__file__).resolve().parents[1]/'handoff-cache'/session.id/'refresh.json'
++
++
++def restore(session):
++    # Reopen only this call's last committed speech branch, never pending work.
++    try:
++        saved = json.loads(snapshot(session).read_bytes())
++        link = Link(*saved['link'])
++        if (Path(saved['parent']).parent == snapshot(session).parent
++                and type(link.age) is int and link.age > 0 and type(link.auto) is bool
++                and isinstance(link.root, str) and isinstance(link.sha, str)):
++            session.refresh_roots[saved['parent']] = link
++    except (OSError, ValueError, KeyError, TypeError):
++        pass
++
++
++def commit(session, p, tail, segment, job, *, idle=False):
++    from . import handoff, storage
++    state = p.get('_refresh')
++    if not state:
++        return
++    path = str(handoff.context_path(tail, 'latent'))
++    try:
++        link = successor(p, tail)
++    except OSError:
++        return
++    roots = session.refresh_roots
++    roots[path] = link
++    while len(roots) > 512:
++        del roots[next(iter(roots))]
++    if not idle:
++        try:
++            storage.atomic_json(snapshot(session), dict(parent=path, link=link))
++        except OSError:
++            logging.getLogger('uvicorn.error').warning('Cannot save redraw lineage sid=%s', session.id)
++    if not state['n']:
++        return
++    if link.ticket and session.redraw_pending == link.ticket:
++        session.redraw_pending = None
++    session.redraw_count += 1
++    session.emit('reanchor', count=session.redraw_count, segment_index=segment,
++                 source='idle' if idle else 'speech', clip=Path(tail).name.split('.')[0],
++                 job=job, mode='manual' if link.ticket else 'auto',
++                 parent_age=state['age'], age=link.age, slots=state['n'])
++
++
++def append_read(grid, x, r):
++    import struct
++    n = int.from_bytes(grid[:8], 'little')
++    header = json.loads(grid[8:8+n])
++    offset = len(grid)-8-n
++    if header['video']['data_offsets'] != [0, offset] or x.shape != (24,7,40,24) or x.shape != r.shape:
++        raise ValueError('invalid split canvas')
++    read = np.ascontiguousarray(x + .90*(r-x), dtype='<f4')
++    header['h3_read_v1'] = dict(dtype='F32', shape=read.shape, data_offsets=[offset,offset+read.nbytes])
++    buf = json.dumps(header).encode()
++    buf += b' ' * (-len(buf) % 8)
++    return struct.pack('<Q', len(buf)) + buf + grid[8+n:] + read.tobytes()
++
++
++def condition_grid(raw, data, size, state):
++    if not state or not state['n']:
++        return raw
++    from .handoff import read_tail
++    root = data if digest(data) == state['sha'] else verified(state['root'], state['sha'])
++    return append_read(raw, read_tail(data, size), read_tail(root, size))
+--- a/releases/latent-20261214-live/app/server.py
++++ b/releases/latent-20261214-live/app/server.py
+@@ -9,7 +9,7 @@
+ from . import media,idle,latent,engine,loras,handoff,lifecycle,postprocess
+ from .profiling import Trace
+ from .gpu_guard import guard
+-from . import director, language
++from . import director, language, refresh
+ from .playout import Playout
+ from .native_worker import worker
+ from .utterance import bounded_text,sentences
+@@ -134,6 +134,9 @@
+         self.debug = preferences['debug']
+         self.anchor = preferences['anchor']
+         self.anchor_refs = {}
++        self.refresh_roots = {}
++        self.redraw_pending = None
++        self.redraw_count = 0
+         self.language, self.ui_language, self.preference = 'en', 'en', 'en'
+         self.language_revision = 0
+         self.history = []
+@@ -162,6 +165,8 @@
+             self.cid=restored['preset']
+             self.role_name=(restored.get('guest') or {}).get('prompt_name')
+             self.events=restored_events
++            self.redraw_count=sum(e['event']=='reanchor' for e in self.events)
++            refresh.restore(self)
+             self.revision=max(e.get('revision',0) for e in self.events)
+             self.sequence=max((e.get('sequence',0) for e in self.events),default=0)
+             for e in self.events:
+@@ -357,6 +362,8 @@
+                 head_render_frames=handoff.WINDOWS[FRAMES][0], head_publish_frames=handoff.WINDOWS[FRAMES][1])
+         result['long_dialogue'] = dict(auto_split=True, window_frames=latent.WINDOW,
+                                        single_plan=True,fragmented_mp4=True)
++        result['reanchor'] = dict(enabled=refresh.enabled(), mode=os.getenv('H3_PREFIX_REFRESH','off'),
++                                   split=os.getenv('H3_SPLIT_HISTORY')=='1', binary=engine.TELA.name)
+         result.update(session_timeout_s=lifecycle.TIMEOUT,active_sessions=sum(not s.closed for s in sessions.values()))
+         result.update(release='latent-20261214-live',handoff=mode,selftest=director.SELFTEST,
+                       cross_chunk_continuity='raw_tail_anchor' if mode=='off' else mode)
+@@ -400,7 +407,7 @@
+     s.attachment=uuid.uuid4().hex
+     lifecycle.log('attached',sid=s.id,status=200,cursor=len(s.events))
+     return dict(id=s.id,revision=s.revision,attachment=s.attachment,cursor=len(s.events),
+-                prompt=s.prompt,turns=published_history(s.events)[-2:],**shot,**s.language_state())
++                redraw_pending=bool(s.redraw_pending),prompt=s.prompt,turns=published_history(s.events)[-2:],**shot,**s.language_state())
+ 
+ 
+ @app.post('/api/sessions/{sid}/resume')
+@@ -519,6 +526,22 @@
+         await save_options(options)
+         s.emit('debug_settings',anchor=s.anchor,debug=s.debug)
+     return {'applied':s.debug,'anchor':s.anchor}
++
++@app.post('/api/sessions/{sid}/redraw')
++async def redraw(sid:str, attachment:str|None=None):
++    s=get_session(sid,activity=True)
++    if attachment and attachment!=s.attachment:
++        raise HTTPException(409,'通话连接已更换')
++    if not refresh.active(dict(_handoff=handoff.mode(),size=engine.size(),
++                               steps=engine.generation_options(s.debug)['steps'])):
++        return dict(queued=False)
++    if not s.redraw_pending:
++        s.redraw_pending=uuid.uuid4().hex
++        # Invalidate only this call's idle lookahead, never its current speech.
++        s.playout=Playout()
++        s.emit('redraw_queued',after_sequence=s.sequence)
++    return dict(queued=True)
++
+ 
+ @app.post('/api/sessions/{sid}/messages')
+ async def message(sid:str,body:Message):
+@@ -576,7 +599,7 @@
+                 event=s.events[cursor];cursor+=1
+                 # Full diagnostics stay on disk. Do not saturate a mobile link with
+                 # frame arrays, profiling trees and repeated GPU health snapshots.
+-                allowed={'language','session_closed','session','settings','reply_delta','transcript','segment','generating','generation_done','error','session_resumed','cancelled','direction'}
++                allowed={'reanchor','language','session_closed','session','settings','reply_delta','transcript','segment','generating','generation_done','error','session_resumed','cancelled','direction'}
+                 if event['event'] not in allowed:continue
+                 if event['event']=='direction':
+                     # Only the UI category crosses SSE, never the model trace.
+--- a/releases/latent-20261214-live/static/app.js
++++ b/releases/latent-20261214-live/static/app.js
+@@ -35,7 +35,7 @@
+ const rejectedRevisions=new Set();
+ function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','audio_session','input_submit','snapshot_failed','connection_retry','connection_restored','media','clip_start','speech_end','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
+ // Diagnostic delivery cannot change the call's connection state or block media.
+-setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261217-world',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
++setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261217-reanchor',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
+ const noticeBar=document.createElement('aside');noticeBar.id='connectionNotice';noticeBar.append($('error'));document.querySelector('main').prepend(noticeBar);$('error').setAttribute('role','status');
+ function chineseError(e){
+  const m=e?.message||String(e);
+@@ -89,8 +89,15 @@
+  }
+  if(type==='heartbeat')label($('networkPath'),'本机 H3 · 缓冲 '+d.buffer_s.toFixed(1)+' 秒','Local H3 · buffer '+d.buffer_s.toFixed(1)+' s','ローカル H3 · バッファ '+d.buffer_s.toFixed(1)+' 秒','로컬 H3 · 버퍼 '+d.buffer_s.toFixed(1)+'초');
+ });
++let redrawBusy=false,redrawQueued=false;
++function redrawLabel(pending=false){
++ redrawQueued=pending;
++ $('redraw').disabled=pending||redrawBusy||ended||!sid||connection.state.status!=='online';
++ label($('redraw'),...(pending?['已排队','Queued','予約済み','대기 중']:['立即重绘','Redraw now','今すぐ再描画','다시 그리기']));
++}
+ const connection=new ConnectionState({recover:recoverConnection,mark,changed:(s,notice)=>{
+  const serviceDown=s.service==='down';
++ $('redraw').disabled=redrawQueued||redrawBusy||ended||!sid||s.status!=='online';
+  if(s.status!=='online'&&idlePool.length)cancelIdle('disconnect',true);
+  if(!!player.disconnected!==serviceDown)player.setDisconnected(serviceDown);
+  if(player.interrupted)$('stop').disabled=false;
+@@ -101,7 +108,8 @@
+  else if(serviceDown)label($('error'),'连接暂时中断，正在自动恢复；文字已保留。');
+  syncBlocked();
+ }});
+-window.h3={get language(){return window.callUI.code},idlePrefetch,build:'20261217-world',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
++redrawLabel();
++window.h3={get language(){return window.callUI.code},idlePrefetch,build:'20261217-reanchor',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
+ mark('app_build',{build:window.h3.build,direct_audio:player.directAudio});
+ audioMark('load',{platform:/Android/.test(navigator.userAgent)?'android':
+  /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':'other'});
+@@ -218,6 +226,11 @@
+ function handleEvent(e,session){
+  if(session!==sid){mark('event_dropped',{reason:'obsolete_session',event_session:session,current_session:sid});return;}
+  eventCursor=Number(e.lastEventId||0);let d;try{d=JSON.parse(e.data)}catch{mark('event_dropped',{reason:'invalid_json'});return;}
++ if(d.event==='reanchor'&&d.mode==='manual'){
++  redrawLabel();
++  label($('toolStatus'),'已重绘，新片段即将播放。','Redrawn. The new clip will play shortly.','再描画しました。まもなく再生します。','다시 그렸습니다. 곧 재생됩니다.');
++  return;
++ }
+  if(d.event==='session_closed'){serverClosed(d.reason);return}
+  if(['settings','segment','generating','reply_delta'].includes(d.event))mark('event_received',{event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});
+  if(d.revision<revision||rejectedRevisions.has(d.revision)){mark('event_dropped',{reason:rejectedRevisions.has(d.revision)?'rejected_revision':'stale_revision',event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});return;}
+@@ -296,6 +309,8 @@
+  rememberSession(s.id);remembered=s.id;
+  if(epoch!==callEpoch){notifyClose(s.id,false,s.attachment);return}
+  attachment=s.attachment;eventCursor=s.cursor;
++ redrawLabel(s.redraw_pending);
++ label($('toolStatus'),'');
+  adoptRevision(s.revision,'call_attach',{reset:true});syncLanguage(s);
+  continuousIdle=idlePrefetch&&s.continuous_idle===true;
+  $('prompt').value=appliedPrompt=s.prompt;
+@@ -588,6 +603,7 @@
+  resumeOnReturn=reason==='timeout'&&document.hidden;
+  ended=true;callEpoch++;sid=null;
+  cancelIdle('hangup');
++ redrawLabel();label($('toolStatus'),'');
+  connection.stop();closeEvents();clearWait();clearTimeout(gateTimer);
+  const notification=old&&['manual','pagehide'].includes(reason)?notifyClose(old,reason==='pagehide'):null;
+  const cleanup=releaseMic();
+@@ -640,6 +656,25 @@
+ };
+ $('joinForm').onsubmit=e=>{e.preventDefault();join().catch(report)};
+ $('chat').onsubmit=async e=>{e.preventDefault();try{await submit($('input').value);$('input').value=''}catch(e){if(e.network)failConnection('http');report(e)}};
++$('redraw').onclick=async()=>{
++ if(!sid||ended||redrawBusy||redrawQueued)return;
++ const session=sid,token=attachment;
++ redrawBusy=true;$('redraw').disabled=true;
++ cancelIdle('redraw');
++ try{
++  const result=await rawApi('/api/sessions/'+session+'/redraw?attachment='+encodeURIComponent(token),{});
++  if(session!==sid||token!==attachment)return;
++  redrawLabel(result.queued);
++  if(result.queued){
++   idleRetryAt=0;
++   label($('toolStatus'),'下一段续接时重绘。','Redrawing the next continuation.','次の続きで再描画します。','다음 구간을 다시 그립니다.');
++  }else label($('toolStatus'),'当前生成配置不支持重绘。','Redraw unavailable for this configuration.','現在の設定では再描画できません。','현재 설정에서 다시 그릴 수 없습니다.');
++ }catch(e){if(session===sid&&token===attachment)report(e)}
++ finally{
++  redrawBusy=false;
++  $('redraw').disabled=redrawQueued||ended||!sid||connection.state.status!=='online';
++ }
++};
+ $('stop').onclick=()=>stop().catch(report);$('hangup').onclick=()=>hangup().catch(report);
+ $('mute').onclick=()=>{muted=!muted;syncBlocked();if(!active)showMic()};
+ async function settings(){
+@@ -715,7 +750,7 @@
+ }
+ function idleAllowed(){
+  const current=player.current?.item;
+- if(ended||!current||!sid||changingSettings||connection.stopped||player.disconnected||player.buffering||player.queue.length||
++ if(redrawBusy||ended||!current||!sid||changingSettings||connection.stopped||player.disconnected||player.buffering||player.queue.length||
+     connection.state.status!=='online'||document.hidden||navigator.onLine===false)return false;
+  if(rolling())return true;
+  if(capturing||waiting||player.listen||$('input').value.trim())return false;
+--- a/releases/latent-20261214-live/static/index.html
++++ b/releases/latent-20261214-live/static/index.html
+@@ -1,6 +1,6 @@
+ <!doctype html>
+ <html lang="en" data-speech="en">
+-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261217-options"><script type="module" src="/static/app.js?v=20261217-world"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
++<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261217-options"><script type="module" src="/static/app.js?v=20261217-reanchor"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
+ <body>
+ <main>
+   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">
+@@ -58,7 +58,7 @@
+         <dl class="chat-turn" id="conversationEarlier" hidden><dt>识别</dt><dd>—</dd><dt>回复</dt><dd>—</dd></dl>
+       </div>
+     </section>
+-        <div class="controls"><button id="mute" type="button" aria-pressed="false">麦克风未接入</button><button id="stop" type="button" disabled>停止朗读</button><button id="hangup" type="button" class="danger">挂断</button></div>
++        <div class="controls"><button id="mute" type="button" aria-pressed="false">麦克风未接入</button><button id="stop" type="button" disabled>停止朗读</button><button id="redraw" type="button" disabled aria-live="polite" title="立即重绘">立即重绘</button><button id="hangup" type="button" class="danger">挂断</button></div>
+     <section id="audioOptions" hidden style="font-size:13px;line-height:1.6;margin:4px 0 8px">
+       <label id="outputLabel" hidden>对白输出<select id="audioOutput"></select></label>
+       <label style="display:flex;align-items:center;gap:6px">
+--- a/releases/latent-20261214-live/Start-Web.ps1
++++ b/releases/latent-20261214-live/Start-Web.ps1
+@@ -25,6 +25,14 @@
+ $env:H3_SUBTITLE_REPAIR='0'
+ $env:H3_TELA_URL='http://127.0.0.1:8766'
+ if(!$env:H3_HANDOFF){$env:H3_HANDOFF='latent'}
++if($env:H3_HANDOFF -eq 'latent'){
++    if(!$env:H3_PREFIX_REFRESH){$env:H3_PREFIX_REFRESH='pulse'}
++    if(!$env:H3_SPLIT_HISTORY){$env:H3_SPLIT_HISTORY='1'}
++    $env:H3_HANDOFF_TELA=Join-Path $root 'bin\tela-live7-split.exe'
++    if((Get-FileHash -LiteralPath $env:H3_HANDOFF_TELA).Hash -ne '0B40E14719FB676A8E0CB92F91FDAED09CBBF333E21B1044B1D081921EBEDA29'){
++        throw 'Unexpected split binary'
++    }
++}
+ # DeepSeek first (2026-12-17, user asked: LAN Qwen was slow); local StraTa as fallback.
+ $env:H3_LLM_URL='https://api.deepseek.com/v1'
+ $env:H3_LLM_MODEL='deepseek-chat'
+--- a/scripts/live-latent.ps1
++++ b/scripts/live-latent.ps1
+@@ -15,7 +15,12 @@
+ $previousExe = Join-Path $live 'bin\tela.exe'
+ $live7 = Join-Path $live 'bin\tela-live7.exe'
+ $anchorExe = Join-Path $live 'bin\tela-live7-anchor.exe'
+-$env:H3_HANDOFF_TELA = if (Select-String -Quiet -SimpleMatch 'tela-live7-anchor.exe' -LiteralPath "$live/app/engine.py") {
++$splitExe = Join-Path $live 'bin\tela-live7-split.exe'
++$env:H3_HANDOFF_TELA = if (!$Original -and $env:H3_HANDOFF -eq 'latent') {
++    if (!$env:H3_PREFIX_REFRESH) { $env:H3_PREFIX_REFRESH='pulse' }
++    if (!$env:H3_SPLIT_HISTORY) { $env:H3_SPLIT_HISTORY='1' }
++    $splitExe
++} elseif (Select-String -Quiet -SimpleMatch 'tela-live7-anchor.exe' -LiteralPath "$live/app/engine.py") {
+     $anchorExe
+ } else { $live7 }
+ $oldExe = [IO.Path]::GetFullPath((Get-Content -Raw (Join-Path $root 'releases\backup-20261214-1816\manifest.json') | ConvertFrom-Json).source)
+@@ -40,7 +45,7 @@
+     & "$current\Stop-Web.ps1" -Port 8870 -CheckOnly
+ }
+ if ($tela) {
+-    if ($tela.ExecutablePath -notin $live7,$anchorExe,$previousExe,$oldExe -or
++    if ($tela.ExecutablePath -notin $splitExe,$live7,$anchorExe,$previousExe,$oldExe -or
+         $tela.CommandLine -notmatch ' serve --listen 127\.0\.0\.1:8766 ' -or
+         $tela.CommandLine -notlike '*H3LiveChat/runtime/models/qwen32-int4.safetensors*') {
+         throw 'Unknown Tela owner'
+@@ -50,7 +55,9 @@
+     # Pixel requests are supported by both binaries. Keep a warm server on a mode-only rollback.
+     if (!$Original -and $env:H3_HANDOFF -eq 'off') { $desired = $tela.ExecutablePath }
+ }
+-$hash = if ($desired -eq $anchorExe) {
++$hash = if ($desired -eq $splitExe) {
++    '0B40E14719FB676A8E0CB92F91FDAED09CBBF333E21B1044B1D081921EBEDA29'
++} elseif ($desired -eq $anchorExe) {
+     (Get-Content -Raw -LiteralPath "$root/docs/anchor-toggle/files.json" | ConvertFrom-Json).exe
+ } elseif ($desired -eq $live7) {
+     'FB6BF923902D71793A852B929BC441A78A2EAD715E3CB89709C9EC8A20E6535D'

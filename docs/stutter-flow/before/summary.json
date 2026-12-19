@@ -1,0 +1,111 @@
+{
+  "label": "before",
+  "session": "61c528da1d9b",
+  "chrome": "156.0.8078.35",
+  "webkit": null,
+  "voice": false,
+  "mobile": true,
+  "build": "20261215-idle2",
+  "seconds": 103.39,
+  "errors": [],
+  "turns": 6,
+  "clips": 17,
+  "wait12": 0,
+  "holds": [
+    {
+      "start_ms": 2627.9,
+      "end_ms": 11661.0,
+      "span_ms": 9033.1,
+      "kind": "tail-breathe"
+    },
+    {
+      "start_ms": 15860.8,
+      "end_ms": 15994.1,
+      "span_ms": 133.3,
+      "kind": "speech"
+    },
+    {
+      "start_ms": 17894.0,
+      "end_ms": 24160.4,
+      "span_ms": 6266.4,
+      "kind": "tail-breathe"
+    },
+    {
+      "start_ms": 29160.3,
+      "end_ms": 29160.3,
+      "span_ms": 0.0,
+      "kind": "speech"
+    },
+    {
+      "start_ms": 34793.3,
+      "end_ms": 39759.8,
+      "span_ms": 4966.5,
+      "kind": "h3idle"
+    },
+    {
+      "start_ms": 43959.7,
+      "end_ms": 44093.0,
+      "span_ms": 133.3,
+      "kind": "tail-breathe"
+    },
+    {
+      "start_ms": 51292.7,
+      "end_ms": 58659.1,
+      "span_ms": 7366.4,
+      "kind": "tail-breathe"
+    },
+    {
+      "start_ms": 67558.7,
+      "end_ms": 73558.4,
+      "span_ms": 5999.7,
+      "kind": "tail-breathe"
+    },
+    {
+      "start_ms": 77758.3,
+      "end_ms": 78024.9,
+      "span_ms": 266.6,
+      "kind": "tail-breathe"
+    },
+    {
+      "start_ms": 83958.1,
+      "end_ms": 89207.8,
+      "span_ms": 5249.7,
+      "kind": "h3idle"
+    },
+    {
+      "start_ms": 93407.7,
+      "end_ms": 93974.3,
+      "span_ms": 566.6,
+      "kind": "tail-breathe"
+    }
+  ],
+  "held_s": 39.982,
+  "dropped": 0,
+  "stalls": 0,
+  "yields": 6,
+  "gap_ms": {
+    "mean": 2522.381,
+    "median": 231.75,
+    "max": 9099.3
+  },
+  "frame_ms": {
+    "mean": 6527.35,
+    "median": 6182.9,
+    "max": 9098.3
+  },
+  "sound_ms": {
+    "mean": 6677.333,
+    "median": 6482.9,
+    "max": 9248.3
+  },
+  "reserve_s": {
+    "mean": 0,
+    "median": 0.0,
+    "max": 0
+  },
+  "parse_s": {
+    "mean": 1.555,
+    "median": 1.077,
+    "max": 4.626
+  }
+}

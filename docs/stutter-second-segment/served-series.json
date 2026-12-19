@@ -1,0 +1,251 @@
+{
+  "chrome": "156.0.8078.35",
+  "trials": [
+    {
+      "build": "20261215-net3",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          919,
+          0
+        ],
+        [
+          2,
+          5882,
+          2
+        ],
+        [
+          2,
+          6311,
+          258
+        ],
+        [
+          2,
+          8701,
+          1930
+        ],
+        [
+          3,
+          11756,
+          0
+        ],
+        [
+          4,
+          16722,
+          0
+        ],
+        [
+          5,
+          21709,
+          380
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          5882,
+          4960
+        ],
+        [
+          2,
+          11748,
+          4990
+        ],
+        [
+          3,
+          16715,
+          4990
+        ],
+        [
+          4,
+          21698,
+          4990
+        ],
+        [
+          5,
+          25599,
+          4250
+        ]
+      ],
+      "stalled": [
+        [
+          2,
+          "playback stalled after append",
+          6300
+        ]
+      ],
+      "repairs": [],
+      "routes": [
+        [
+          1,
+          "keyframes",
+          false
+        ]
+      ],
+      "recovered": [
+        [
+          6311,
+          0.258
+        ],
+        [
+          8701,
+          1.93
+        ]
+      ],
+      "interruptions": [
+        [
+          "speech_interrupted",
+          7986
+        ],
+        [
+          "connection_retry",
+          7986
+        ],
+        [
+          "speech_resumed",
+          8700
+        ],
+        [
+          "connection_restored",
+          8907
+        ]
+      ],
+      "error": [],
+      "queued": [],
+      "last": 5,
+      "mode": "series",
+      "cursors": [
+        0,
+        8
+      ],
+      "acks": [
+        1,
+        2,
+        2,
+        2,
+        3,
+        4,
+        5
+      ],
+      "position": [
+        6147.300000190735,
+        0.25766666666666715
+      ],
+      "removed": {
+        "offset": 4.958333333333333,
+        "ranges": [
+          [
+            0,
+            5.208332
+          ],
+          [
+            5.982333,
+            19.833343
+          ]
+        ]
+      },
+      "cut_at": [
+        7984,
+        1.92976
+      ],
+      "requests": [
+        [
+          1,
+          "gop"
+        ],
+        [
+          2,
+          "gop"
+        ],
+        [
+          3,
+          "gop"
+        ],
+        [
+          4,
+          "gop"
+        ],
+        [
+          5,
+          "native"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [
+        "connection_restored",
+        "connection_retry",
+        "input_submit",
+        "speech_interrupted",
+        "speech_resumed",
+        "speech_route"
+      ],
+      "resume_ms": 164,
+      "reconnect_ms": 717,
+      "pcm": [
+        {
+          "seq": 1,
+          "source_ms": 550,
+          "score": 1.0,
+          "output_ms": 1330
+        },
+        {
+          "seq": 1,
+          "source_ms": 2550,
+          "score": 0.9998,
+          "output_ms": 3330
+        },
+        {
+          "seq": 2,
+          "source_ms": 550,
+          "score": 0.9996,
+          "output_ms": 6456
+        },
+        {
+          "seq": 2,
+          "source_ms": 2550,
+          "score": 0.9999,
+          "output_ms": 9168
+        },
+        {
+          "seq": 3,
+          "source_ms": 550,
+          "score": 1.0,
+          "output_ms": 12142
+        },
+        {
+          "seq": 3,
+          "source_ms": 2550,
+          "score": 1.0,
+          "output_ms": 14142
+        },
+        {
+          "seq": 4,
+          "source_ms": 550,
+          "score": 1.0,
+          "output_ms": 17118
+        },
+        {
+          "seq": 4,
+          "source_ms": 2550,
+          "score": 0.975,
+          "output_ms": 19110
+        },
+        {
+          "seq": 5,
+          "source_ms": 550,
+          "score": 1.0,
+          "output_ms": 21718
+        },
+        {
+          "seq": 5,
+          "source_ms": 2550,
+          "score": 1.0,
+          "output_ms": 23718
+        }
+      ]
+    }
+  ],
+  "source": "closed-excerpt",
+  "after_append_throttle": true
+}

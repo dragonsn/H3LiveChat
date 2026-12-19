@@ -1,0 +1,32 @@
+{
+  "n": 600,
+  "p50_ms": 0.3923,
+  "p95_ms": 0.5335,
+  "calls_per_turn": 1,
+  "requests": {
+    "你好呀": {
+      "sha256": "ebad97ccfffef7820cce71ce2c6f9df870d9078c316ec3287309ef291899236a",
+      "bytes": 28470
+    },
+    "你开始一直跳舞": {
+      "sha256": "fff72d22d7c8878293357ad213d824c2bcc42ef3655f8b3b7697866cdebfe904",
+      "bytes": 28482
+    },
+    "坐下": {
+      "sha256": "13fc432ae87400f58030193990a94e06e8b5bf268d0cde8d768a7c525df09b7d",
+      "bytes": 28467
+    },
+    "镜头往左": {
+      "sha256": "b719b5b07b3b3cf12b4aa0ec084c209a0ecb61f1ec3971084c7b5a66d3a1a5e5",
+      "bytes": 28473
+    },
+    "换一件外套": {
+      "sha256": "f26aed9d68cd8891f9cdfe8523cf553221c1c3b6c71ba99c4717a65605b52aaf",
+      "bytes": 28476
+    },
+    "维持画风": {
+      "sha256": "c5ec8cef064a9c9e94290c89add2ead4e6a186ad1f7b3cee828dd4caadff93b0",
+      "bytes": 28473
+    }
+  }
+}

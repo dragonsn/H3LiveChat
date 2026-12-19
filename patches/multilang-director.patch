@@ -1,0 +1,1283 @@
+diff --git a/releases/latent-20261214-live/app/conversation.py b/releases/latent-20261214-live/app/conversation.py
+--- a/releases/latent-20261214-live/app/conversation.py
++++ b/releases/latent-20261214-live/app/conversation.py
+@@ -19,9 +19,13 @@
+ SHOT = obj(vocal={'enum':['speech', *latent.SONGS]}, reply=REPLY, action_mode={'enum':list(director.ACTION_MODES)},
+            conflicts_active={'type':'boolean'}, action_name=string(120), action=string(500), camera=string(500),
+            reset={'type':'boolean'}, changes=dict(type='array',maxItems=len(director.FIELDS),items=CHANGE))
+-SCHEMA = obj(requested_seconds=dict(type='integer',minimum=0), shots=dict(type='array',minItems=1,maxItems=8,items=SHOT))
++LANGUAGE = obj(switch_language={'type':'boolean'}, target={'enum':list(language.PROFILES)},
++               ui_language={'enum':sorted(set(language.LOCALES.values()))},
++               pinned={'type':'boolean'}, switch_only={'type':'boolean'})
++SCHEMA = obj(language=LANGUAGE, requested_seconds=dict(type='integer',minimum=0), shots=dict(type='array',minItems=1,maxItems=8,items=SHOT))
++LANGUAGE_VALIDATOR = Draft202012Validator(LANGUAGE)
+ VALIDATOR = Draft202012Validator(SCHEMA)
+-SYSTEM = """你是实时视频导演和出镜角色。按 JSON 先输出 requested_seconds（仅当明确要求本次说话或演唱时长才填秒数，否则填0，指定原话也填0），再输出 shots，根据 recent、当前语境和提问自己决定回答内容和长度。寒暄简洁，讲故事、解释或安慰时自然展开，讲到完整收尾，不凑字数。一个连续场景只给一个 shot，把整段回答写入同一个 reply，系统按语速自动分窗，只有动作、场景或唱法变化才另开 shot。
++SYSTEM = """你是实时视频导演和出镜角色。按 JSON 先输出 language 决策，再输出 requested_seconds（仅当明确要求本次说话或演唱时长才填秒数，否则填0，指定原话也填0），再输出 shots，根据 recent、当前语境和提问自己决定回答内容和长度。寒暄简洁，讲故事、解释或安慰时自然展开，讲到完整收尾，不凑字数。一个连续场景只给一个 shot，把整段回答写入同一个 reply，系统按语速自动分窗，只有动作、场景或唱法变化才另开 shot。
+ current_name 是当前姓名。单叫名字、打招呼或提及他人均为聊天，不换身份，不改画面。只有明确要求变身时才切换身份。
+ 新身份必须同时写 name（真实人物保留其常用英文写法，不另起中文名）、identity（性别、职业）、age、hair_style、hair_color、face（脸型）、build、other（独有外貌特征），写简短英文短语。换衣、改年龄、闲聊等不重写姓名和身份。
+ 说到做到。角色承诺立刻换衣时必须在同一段 changes 写 outfit，描述穿上后的颜色和款式。用户要求你说“我这就换件红衣服”时，台词照说，outfit 写 Wearing a bright red long-sleeved shirt。仅讨论衣服、否定或询问过去的事不换衣。
+@@ -38,7 +42,7 @@
+ 仅 once 和 ongoing 写 action_name（忠实翻译动作原名，保留专名、序号、流派）和 action（英文动作或保持的姿势，保留侧别、次数、节奏，运动写清身体轨迹，下肢动作明确全身和地面可见）。其余模式的 action_name 和 action 均为空字符串。
+ camera 只写本段摄影指令。自由忠实翻译原话，保留专业术语、轴、角度、方向、速度、路径和终点，必须说明开始、途经和最终视角，以及背景视差。闭合轨迹必须按先后写出完整路径，明确返回起始构图。移动的是相机而非人物，除非用户也指定动作。不要自行添加机位指令。仅有相机指令时，在 camera 内用英文明确相机移动带动前后景视差，保持已有动作，action_name 和 action 为空，reply 自然交流，不口述机位和角度。
+ changes 只列当段新增或覆盖的持久属性，每项 field 和 value，value 写变化后的可见英文终态，直接描述细节、颜色与形状，绝不复述旧值或过渡过程。一个字段只写一次，空值删除。只写本字段的属性，不交叉复制。唇色只放 lips，眼妆只放 eyes，makeup 只放其余妆容。动作只写 action，不在 changes 保存运动轨迹。只有与当前动作兼容的附加静止姿势写 pose，作为主要指令的持续姿势用 ongoing，不要重复写 pose。环境只写 scene，照明只写 lighting。场景切换彻底替换。年龄单独写 age，先写精确数字、年龄段、性别及符合该阶段的体态。学龄儿童按对应年级和身高比例呈现，穿得体日常衣服。身份切换用 identity，只写身份、职业、性别，不含发型、胡须、年龄或衣着。发型只能写形状，颜色只放 hair_color。reset 只在明确全部恢复预设时为 true。
+-不重复旧场景或历史动作。地点更换只写新地点，照明只描述光的颜色、强弱、方向。本轮 current 是唯一当前状态，覆盖角色预设。考虑用户的即时提示词，最新指令优先。严格返回 JSON，不要 Markdown。action 和 camera 每项限 60 英文词，不涉及的项必须是空字符串。状态修改只给 changes；无相机要求时 camera 必须为 ""。动态动作不要写到变化列表。例如单纯运动请求对应 {"requested_seconds":0,"shots":[{"vocal":"speech","reply":"跟着这个节奏一起来吧。","action_mode":"ongoing","conflicts_active":false,"action_name":"Rhythmic exercise","action":"Full-body view. The performer moves vigorously in rhythm, both arms sweep overhead as feet step apart, then lower as feet close.","camera":"","reset":false,"changes":[]}]}。"""
++不重复旧场景或历史动作。地点更换只写新地点，照明只描述光的颜色、强弱、方向。本轮 current 是唯一当前状态，覆盖角色预设。考虑用户的即时提示词，最新指令优先。严格返回 JSON，不要 Markdown。action 和 camera 每项限 60 英文词，不涉及的项必须是空字符串。状态修改只给 changes；无相机要求时 camera 必须为 ""。动态动作不要写到变化列表。例如单纯运动请求对应 {"language":{"switch_language":false,"target":"zh","ui_language":"zh","pinned":false,"switch_only":false},"requested_seconds":0,"shots":[{"vocal":"speech","reply":"跟着这个节奏一起来吧。","action_mode":"ongoing","conflicts_active":false,"action_name":"Rhythmic exercise","action":"Full-body view. The performer moves vigorously in rhythm, both arms sweep overhead as feet step apart, then lower as feet close.","camera":"","reset":false,"changes":[]}]}。"""
+ 
+ 
+ VOCAL_RULES = """
+@@ -59,26 +63,37 @@
+     return json.dumps(plan, ensure_ascii=False)
+ 
+ 
+-def timed_schema(hint, code='zh'):
++def timed_schema(hint):
+     from copy import deepcopy
+     schema=deepcopy(SCHEMA)
+-    slots=obj(**{key:string(80 if code == 'en' else 20) for key in hint['reply']})
++    slots=obj(**{key:string(dialogue.char_limit('en')) for key in hint['reply']})
+     schema['properties']['shots']['items']['properties']['reply']=dict(anyOf=[slots,string(1200)])
+     return schema
+ 
+ 
+-def validate_plan(data):
+-    # Persisted plans from earlier releases have no vocal field.
++def validate_plan(data, code='zh'):
++    # Legacy recordings and exact, local song cues have no language decision.
++    # Fresh model responses must supply it before reaching this decoder.
+     if isinstance(data, dict) and isinstance(data.get('shots'), list):
++        data.setdefault('language', dict(switch_language=False, target=code, ui_language=language.LOCALES[code],
++                                         pinned=False, switch_only=False))
+         for shot in data['shots']:
+             if isinstance(shot, dict):
+                 shot.setdefault('vocal', 'speech')
+     VALIDATOR.validate(data)
+ 
+ 
+-def decode(raw, before, *, greeting=False, message='', code='zh', switch_only=False):
+-    data = json.loads(raw)
++def decode(raw, before, *, greeting=False, message='', code='zh', switch_only=False, previous=None):
++    data = json.loads(raw) if isinstance(raw, str) else raw
++    if previous is not None and (not isinstance(data, dict) or 'language' not in data):
++        raise ValueError('缺少必填的 language 语言决策对象。')
+     if isinstance(data, dict):
++        if 'language' in data:
++            LANGUAGE_VALIDATOR.validate(data['language'])
++            if previous is not None:
++                language.check(data['language'], previous)
++            code = data['language']['target']
++            switch_only = data['language']['switch_only']
+         data.setdefault('requested_seconds', 0)  # existing director responses
+         if isinstance(data.get('shots'),list):
+             for item in data['shots']:
+@@ -95,7 +110,7 @@
+                         and all(isinstance(line,str) for line in lines)
+                         and any(len(line)>dialogue.char_limit(code) for line in lines)):
+                     item['reply']=language.join(lines)
+-    validate_plan(data)
++    validate_plan(data, code)
+     parts=[]
+     for item in data['shots']:
+         lines=item['reply'] if isinstance(item['reply'],list) else []
+@@ -134,7 +149,7 @@
+         # shorter. Rebalancing all lines for one short clause lost a whole
+         # window on a 40-second answer. Still reject empty or oversized slots.
+         minimum = 2.4 if len(lines)==target and target>1 else 2.75
+-        if text and lines and (singing or all(minimum<=dialogue.estimate(line)<=dialogue.LIMIT for line in lines)):
++        if text and lines and (singing or all(minimum<=dialogue.estimate(line, code=code)<=dialogue.LIMIT for line in lines)):
+             # A short refrain or an oversized verse must not erase other lyric boundaries.
+             windows=[part for line in lines for part in dialogue.split(line, singing=singing, code=code)]
+         else:
+@@ -145,7 +160,7 @@
+             if singing:
+                 direction['vocal'] = item['vocal']
+             latent.request([line], None, directions=[direction])
+-            parts.append(dict(text=line, shot=direction, estimated_s=dialogue.estimate(line, singing=singing)))
++            parts.append(dict(text=line, shot=direction, estimated_s=dialogue.estimate(line, singing=singing, code=code)))
+     return parts
+ 
+ 
+@@ -248,29 +263,31 @@
+     context={'current_name':name,'exact_dialogue_requested':verbatim,'recent':s.history[-4:] if s.history_version==record['version'] else [],
+              'current':record['fields'],'runtime_prompt':s.prompt,
+              'persona':record['fields'].get('identity') or preset['persona'],'user':message}
+-    code = getattr(s, 'language', None) or language.select(message, verbatim=verbatim)[0]
+-    switching = not verbatim and language.switch(message)[1]
+-    context['reply_language'] = language.SPOKEN[code]
+-    if code != 'zh' and not record['fields'].get('identity'):
++    previous = language.current(s)
++    context['current_language'] = previous
++    if not record['fields'].get('identity'):
+         context['persona'] = context['persona'].replace('用中文','').replace('中文交流，','')
+-    spoken, sung, short = (('8至10个英文单词', '4至5个英文单词', '8个英文单词') if code == 'en'
+-                           else ('17到19个汉字', '7至9个汉字', '十五字'))
++    spoken = '英语8至10个单词，日语13至16字，韩语13至16字，中文及方言17至19字'
++    sung = '英语4至5个单词，其他语言7至9字'
+     instruction=SYSTEM.replace('{spoken_length}',spoken)
+-    if code == 'en':
+-        instruction=instruction.replace('跟着这个节奏一起来吧。', "Come dance with me!")
+-    instruction+=f'\n用户只要一句短答时请控制在{short}以内，指定原话则逐字保留。'
++    instruction+='\n一句短答控制在英语8个词、其他语言15字以内。指定原话则逐字保留。'
+     if record['fields'].get('active_action_silent'):
+         instruction+='\n当前已被要求保持沉默，优先于口语回复规则。问候、闲聊、提问和叫名字都不解除沉默，必须返回 action_mode="keep"、conflicts_active=false、reply=""。只有明确解除沉默或要求重新说话才用 stop 并恢复台词。'
+     if greeting:
+         instruction+='\n本轮用户只是在喊你。用第一人称自然应声，别把自己的名字当成对方的名字，不复述名字。只回一句，画面保持不变。'
+     else:
+         context['identity_instruction']='仅当本轮要求变身，且对象是名人、公众人物或影视角色（含别称）时：name 直接写该人物的常用英文名（如 Albert Einstein），同时写 identity（性别、职业）、age（大致年龄）、nationality（国籍）、ethnicity（人种/族裔）、skin_tone（肤色）、hair_style、hair_color、face（脸型）、build、other（标志性特征）。全部用简短英文短语。目标长相要与本人基本一致，不要另起虚构姓名、不要换成其他族裔、不要只学穿衣风格。reply 直接以该人物身份自然聊天，不自我介绍。'
+-    hint=dialogue.timing_hint(message,code) if not verbatim else None
++    hint=dialogue.timing_hint(message) if not verbatim else None
+     if hint:
+         context['timing_hint']=hint
+         instruction+=f'\n本轮如指定说话或演唱时长，同一镜头的 reply 改为 timing_hint 中固定键名的对象，每个键对应五秒，演唱{sung}，普通对白{spoken}。台词连贯，一句话可以跨两格，在自然停顿处用逗号相接。'
+     instruction += VOCAL_RULES.replace('{sung_length}',sung)
+-    instruction += language.instructions(code,message,verbatim)
++    instruction += language.DIRECTOR
++    if not previous['pinned']:
++        instruction += '\n当前是自动跟随模式！每轮独立判断最新 user 的主语言。例如上一轮日语，本轮用英语寒暄就应切换 target=en、ui_language=en、switch_language=true、pinned=false。除明确指定外不能沿用 recent 的语种。'
++    if record['fields'].get('active_action_silent'):
++        instruction += '\n沉默期间单纯指定说某种语言或口音（包括“开始说某种方言”）不解除沉默。只更新 language，switch_only=true，action_mode=keep，reply=""。明确要求解除沉默或继续说话才恢复。'
++    instruction += '\nswitch_only=true 且不沉默时，仅一句短答，英文不超过8词，其余不超过15字，不说语言名称，直接用新语言说与眼前场景有关的内容。'
+     messages=[{'role':'system','content':instruction},
+               {'role':'user','content':json.dumps(context,ensure_ascii=False)}]
+     # Only an entire command takes this path. Prose, quotes inside a longer
+@@ -283,18 +300,17 @@
+             if direct is not None:
+                 raw = direct
+             else:
+-                raw,timing=await call(messages,url,trace,**({'schema':timed_schema(hint,code)} if hint else {}))
++                raw,timing=await call(messages,url,trace,**({'schema':timed_schema(hint)} if hint else {}))
+                 calls.append(timing)
+             if s.closed or s.revision!=revision:
+                 raise asyncio.CancelledError()
+             try:
+-                parts=decode(raw,record['fields'],greeting=greeting,message=message,code=code,switch_only=switching)
+-                if switching and not record['fields'].get('active_action_silent'):
+-                    reply=language.join(p['text'] for p in parts)
+-                    if (code == 'en' and (not re.search('[a-zA-Z]',reply) or re.search('[一-鿿]',reply))
+-                            or code != 'en' and not re.search('[一-鿿]',reply)):
+-                        raise ValueError('请只用指定语言回应。'+language.RULES[code])
+-                seconds=json.loads(raw).get('requested_seconds',0)
++                data=json.loads(raw)
++                if direct is not None:
++                    data['language']=dict(previous, switch_language=False, switch_only=False)
++                parts=decode(data,record['fields'],greeting=greeting,message=message,previous=previous)
++                decision=data['language']
++                seconds=data['requested_seconds']
+                 break
+             except (ValueError,ValidationError) as exc:
+                 if direct is not None or attempt:raise
+@@ -306,7 +322,7 @@
+         s.api_waiting=False
+     if director.load()['version']!=record['version']:
+         raise ValueError('当前画面已变化，请重试。')
+-    return dict(text=language.join(p['text'] for p in parts),parts=parts,record=record,
++    return dict(text=language.join(p['text'] for p in parts),parts=parts,record=record,language=decision,
+                 timing=dict(segment_count=len(parts),requested_seconds=seconds,
+                             window_estimates_s=[p['estimated_s'] for p in parts],
+                             estimated_s=round(sum(p['estimated_s'] for p in parts),3),
+diff --git a/releases/latent-20261214-live/app/dialogue.py b/releases/latent-20261214-live/app/dialogue.py
+--- a/releases/latent-20261214-live/app/dialogue.py
++++ b/releases/latent-20261214-live/app/dialogue.py
+@@ -8,24 +8,27 @@
+ MAX_CHARS = 30
+ PAUSE = "，、：；,;:"
+ STOP = "。！？.!?…"
+-CLOSING = "”’）】》)]"
+-OPENING = "“‘（【《(["
++CLOSING = "”’）】》」』)]"
++OPENING = "“‘（【《「『(["
++SMALL_KANA = 'ゃゅょぁぃぅぇぉャュョァィゥェォ'
+ TOKEN = re.compile(r"[A-Za-z]+(?:['-][A-Za-z]+)*|.", re.S)
+ 
+ 
+ def char_limit(code):
+     # English needs more characters per syllable. The time budget never changes.
+-    return 80 if code == 'en' else MAX_CHARS
++    return 80 if code.startswith('en') else MAX_CHARS
+ 
+ 
+ def timing_hint(message, code='zh'):
+     """Budget hint only. A duration mentioned in a question need not be a request."""
+-    match = re.search(r'(\d+|[一二两三四五六七八九十]{1,3})[\s-]*(分钟|秒|minutes?\b|seconds?\b)', message.lower())
++    # These are durations, never language selectors.
++    numbers = {'ten':'10','fifteen':'15','twenty':'20','thirty':'30','forty':'40','sixty':'60'}
++    match = re.search(r'(\d+|[一二两三四五六七八九十]{1,3}|\b(?:ten|fifteen|twenty|thirty|forty|sixty)\b)[\s-]*(分钟|秒|分間?|초|분|minutes?\b|seconds?\b)', message.lower())
+     if not match:
+         return None
+     amount, unit = match.groups()
+     digits = '零一二三四五六七八九'
+-    amount = amount.replace('两','二')
++    amount = numbers.get(amount,amount).replace('两','二')
+     if amount.isdecimal():
+         if len(amount)>3:return None
+         value = int(amount)
+@@ -36,22 +39,19 @@
+         value = digits.index(tens or '一')*10+digits.index(ones or '零')
+     else:
+         return None
+-    seconds = value*(60 if unit=='分钟' or unit.startswith('minute') else 1)
++    seconds = value*(60 if unit in ('分钟','分','分間','분') or unit.startswith('minute') else 1)
+     if not 10<=seconds<=300:return None
+     count = round(seconds/5)
+-    if code == 'en':
+-        return dict(if_requested_seconds=seconds, total_windows=count,
+-                    instruction='If requested, use every slot. 8-10 spoken words or 4-5 sung words per slot. Finish the story.',
+-                    reply={f's{i+1:02d}':'line' if i<count-1 else 'ending' for i in range(count)})
++    # The target language is decided in the same plan as the timing slots.
+     return dict(if_requested_seconds=seconds, total_windows=count,
+-                instruction='如果这是说话或演唱时长且为同一镜头，reply 用下面的对象，'
+-                            '演唱每格只写一句7至9字歌词，普通对白每格含标点17至19字。两格可以是一整句话，在逗号处接下去。'
+-                            '不把每格都写成独立的结尾。不得新增格子，最后一格必须收尾。'
++                instruction='同一镜头指定时长必须写下列 reply 对象，严格每格一句，所有格子合起来才是一个回答。'
++                            '包括标点，中文和方言17至19字，日语和韩语13至16字，英文8至10个单词。'
++                            '唱歌时每格英文4至5个词，其他语言7至9字。用完格子，末格收尾。'
+                             '不同动作的多个镜头分别用字符串，合计符合要求。',
+-                reply={f's{i+1:02d}':'一句对白或歌词' if i<count-1 else '结尾' for i in range(count)})
++                reply={f's{i+1:02d}':'line' if i<count-1 else 'ending' for i in range(count)})
+ 
+ 
+-def estimate(text, *, singing=False):
++def estimate(text, *, singing=False, code='zh'):
+     # Leave room for held vowels within the same native video window.
+     syllable = .44 if singing else .22
+     seconds = 0.
+@@ -66,12 +66,18 @@
+             continue
+         elif token[0].isascii() and token[0].isalpha():
+             seconds += syllable * max(1, len(re.findall('[aeiouy]+', token.lower())))
++        elif code == 'ja' and not singing:
++            # Approximate Japanese morae within the same frame budget. Contracted
++            # kana share the preceding beat, kanji often have longer readings.
++            if token in SMALL_KANA:
++                continue
++            seconds += .15 if 'ぁ' <= token <= 'ヿ' else .25
+         else:
+             seconds += syllable
+     return round(seconds, 3)
+ 
+ 
+-def boundary(text, i):
++def boundary(text, i, code='zh'):
+     if i == len(text):
+         return 0
+     left, right = text[i-1], text[i]
+@@ -83,6 +89,11 @@
+         return .35
+     if left.isascii() and left.isalnum() and right.isascii() and right.isalnum():
+         return 45
++    if code == 'ja':
++        if '一' <= left <= '鿿' and '一' <= right <= '鿿':
++            return 20  # Avoid splitting kanji compounds.
++        if left in 'はをがにでとへも':
++            return 3
+     if text.startswith(('然后', '可是', '因为', '所以', '后来', '于是', '但是', '接着'), i):
+         return 2
+     return 8
+@@ -92,7 +103,7 @@
+     """Minimize awkward cuts and very short tails globally. Never drop text."""
+     if '<' in text or '||' in text:
+         raise ValueError('台词不能包含标签或分窗符')
+-    duration = estimate(text, singing=singing)
++    duration = estimate(text, singing=singing, code=code)
+     limit = char_limit(code)
+     if len(text) <= limit and duration <= LIMIT and (windows<=1 or duration<windows*2.8):
+         return [text]
+@@ -100,12 +111,14 @@
+     # fit the full text. Never pad, omit words or change a shot to force a fit.
+     edges = [[] for _ in range(len(text)+1)]
+     for end in range(1, len(text)+1):
+-        penalty = boundary(text, end)
+-        if code == 'en' and end < len(text) and (penalty == 45 or text[end-1] in "'’-" or text[end] in "'’-"):
++        if code == 'ja' and end < len(text) and (text[end] in SMALL_KANA + 'ーっッ' or text[end-1] in 'っッ'):
++            continue
++        penalty = boundary(text, end, code)
++        if code.startswith('en') and end < len(text) and (penalty == 45 or text[end-1] in "'’-" or text[end] in "'’-"):
+             continue
+         for start in range(end-1, max(-1, end-limit-1), -1):
+             part = text[start:end]
+-            seconds = estimate(part, singing=singing)
++            seconds = estimate(part, singing=singing, code=code)
+             if seconds > LIMIT:
+                 break
+             if not part.strip(PAUSE + STOP + CLOSING + OPENING + ' \n\t'):
+diff --git a/releases/latent-20261214-live/app/language.py b/releases/latent-20261214-live/app/language.py
+--- a/releases/latent-20261214-live/app/language.py
++++ b/releases/latent-20261214-live/app/language.py
+@@ -1,128 +1,80 @@
+-"""Session-local speech choices. Never put a language into the shared visual snapshot."""
++"""The director chooses a session-local voice and UI. Only trusted cues reach H3."""
+ import re
+ import unicodedata
+ 
+-# H3's dialogue marker names the language. Regional pronunciation is a separate cue.
+-TAGS = {'zh': 'Chinese', 'en': 'English', 'sc': 'Chinese'}
+-SPOKEN = {
+-    'zh': 'Mandarin',
+-    'en': 'English',
+-    'sc': 'the Sichuan dialect of Chinese with a distinct native Chengdu accent, '
+-          'local Sichuanese tones, pronunciation and lilting conversational rhythm',
++# Target -> (H3 marker, UI locale, pronunciation cue, director vocabulary).
++PROFILES = {
++    'zh': ('Chinese', 'zh', 'Mandarin', '标准普通话，恢复普通话语音和词汇。'),
++    'sc': ('Chinese', 'zh', 'the Sichuan dialect of Chinese with a distinct native Chengdu accent, '
++           'local Sichuanese tones, pronunciation and lilting conversational rhythm',
++           '成都四川话，直接用地道方言词，如“巴适得板”“摆龙门阵”“安逸”“咋个”“晓得”“要得噻”。不要只加语气词。'),
++    'yue': ('Chinese', 'zh', 'native Cantonese Chinese with a Guangzhou accent, Cantonese tones and rhythm',
++            '粤语/广东话，用口语粤语写对白，如“我哋”“一齐”“唔使”“好靓”“乜嘢”，不用普通话句法。'),
++    'dongbei': ('Chinese', 'zh', 'Northeastern Chinese with a native Harbin accent and lively Dongbei intonation',
++                '东北话，按语境自然用“唠嗑”“咋整”“贼带劲”等东北词。'),
++    'en': ('English', 'en', 'English', 'Natural conversational English, use contractions.'),
++    'en-GB': ('English', 'en', 'British English with a natural standard Southern British accent',
++              'British English, use natural British vocabulary.'),
++    'en-US': ('English', 'en', 'American English with a natural General American accent',
++              'American English, use natural American vocabulary.'),
++    'ja': ('Japanese', 'ja', 'natural Japanese with a native Tokyo accent and Japanese pitch patterns',
++           '日本語。自然な話し言葉で、漢字とひらがな・カタカナを使い、役になりきって答える。ローマ字や翻訳は不要。'),
++    'ko': ('Korean', 'ko', 'natural Korean with a native Seoul accent and Korean intonation',
++           '한국어. 한글로 자연스럽게 대화하세요.'),
+ }
+-RULES = {
+-    'zh': '用自然的中文普通话，恢复标准普通话语音和词汇。',
+-    'en': 'Reply entirely in conversational English. Use natural contractions and first person. '
+-          'Never add a Chinese translation.',
+-    'sc': '以成都本地人的四川话口音、声调和语气说中文。直接把四川方言写进台词，每次自然用一两个'
+-          '地道的词或语气词，例如“我晓得了”“摆龙门阵”“巴适得很”“要得”“咋个”“莫得”“安逸”“噻”“哈”。'
+-          '请用具体方言词，比如把“很舒服”说成“巴适得板”，把“聊天”说成“摆龙门阵”。'
+-          '只在普通话末尾加语气词不够。按语境选词，别堆砌，不解释方言，不附普通话翻译。',
+-}
++TAGS = {code: profile[0] for code, profile in PROFILES.items()}
++LOCALES = {code: profile[1] for code, profile in PROFILES.items()}
++SPOKEN = {code: profile[2] for code, profile in PROFILES.items()}
+ DIRECTOR = """
+-理解用户用中文、英语、四川话或混合语言表达的语义，区分命令与引语、否定、讨论。
+-按用户所用语言回复。系统已结合本轮输入和明确切换指令选定本轮 reply_language，所有镜头、续句和原创歌词都使用该语言，
+-优先于历史对话、旧人设和示例的语言。明确逐字复述或指定歌词时保留原文。
+-以当前出镜主角自己的第一人称说话，结合当前身份、场景与经历，直接和对方交流。不要旁白、代替用户发言或以导演、助手口吻汇报执行过程。
+-仅切换语言时，保持人设、场景和动作，用目标口吻说一句简短、有角色特点的第一人称回应，不报语言名。若另有问题或动作则直接执行。
+-stop moving / 停到起 表示停止动作，keep quiet / 莫出声 表示沉默，resume speaking / 接到说 表示解除沉默，
+-continue / 接着讲 表示接续内容，wave / 招招手 是动作，change character to / 变成 是换身份。
+-语言切换绝不是换身份或重置场景。视觉字段仍只写 ASCII 英文。
+-"""
++先在 language 里决定这一轮的语言，再按决定写所有 shots。current_language 给出上一轮 target、ui_language 和 pinned。
++你负责语义判断，不论指令出现在句子的什么位置、用什么语言表达。优先级如下：
++1. 最新 user 要求换语言、方言或口音（含委婉邀请、纠正、换回、复合要求）优先于旧偏好和输入语种。指定后 pinned=true，后续一直保持，直到再次指定或要求自动跟随。例：英语中听到“你开始说四川话”立即转 sc，界面转 zh；“说日语”或「日本語で話して」当轮转 ja，界面也转 ja。
++2. 否定、引述、翻译、讨论某种语言、逐字复述、仅喊名字不当作切换。保留当前语言和偏好。要求恢复自动跟随则 pinned=false。
++3. 未指定时若已有 pinned=true，维持原 target 和 pinned，即使问句换语言也不改变。否则 pinned=false，跟随用户本轮主要语种，包括「こんにちは」→ja，中文夹英语一般用 zh。语种不明则保持。不要根据 recent 的旧指令切换。
++target 永远填写本轮最终的语言或口音代码。switch_language 表示本轮是否切换，target 不同时必须 true，相同可为 false。
++ui_language 填最终界面语言。切语言时使用下表对应界面，中文方言一律回中文。只要求改界面时保留口语和 pinned，未改动时保持原界面。
++switch_only 仅在本轮只有语言、口音或界面设置时 true。此时保留人设、场景、动作和沉默状态，若能讲话，用目标口吻说一句与自己本领或场景有关的简短台词。别报语言名、别复述命令。另有问题、动作、演唱、换角色或解除沉默时填 false 并一并完成。
++所有对白、续句和原创歌词严格用 target，优先于旧人设和示例。指定原话或歌词保留原文。以当前主角第一人称交流，不旁白、不替用户说话、不汇报执行过程。视觉字段仍只写 ASCII 英文。语言切换本身不换角色。
++跨语言按语义处理动作：stop moving / 停到起 / 動きを止めて / 動作停低 / 동작을 멈춰 表示停止动作。stay silent / 莫出声 / 黙って / 唔好出聲 / 조용히 해 表示沉默。resume speaking / 接到说 / また話して / 繼續講 / 다시 말해 表示解除沉默（stop）。continue / 続けて / 계속해 表示接续。wave / 招招手 / 手を振って / 손을 흔들어 是动作，change character to / 变成 / キャラクターを変えて / 역할을 바꿔 是换角色。区分命令、否定与引述。
++代码 → 界面和用词：
++""" + '\n'.join(f'{code} → {locale}: {rule}' for code, (_, locale, _, rule) in PROFILES.items())
+ 
+-# Match only imperative clauses. Keep quotation marks and negation significant.
+-_TARGET = (r'(?P<target>中文四川话|四川方言|四川话口音|四川话|四川口音|成都话|川话|普通话|国语|中文|汉语|英文|英语|'
+-           r'english|mandarin(?: chinese)?|chinese|sichuanese|sichuan(?: dialect| chinese| accent)?)')
+-_COMMAND = re.compile(
+-    r'(?:(?:请|麻烦)?你?(?:以后|从现在开始|接下来|现在开始|现在)?(?:给我|跟我|帮我)?'
+-    r'(?:切换(?:语言)?(?:回|到|成|为)|换(?:成|回|到)|改(?:成|用|说)|说|讲|用|使用)|'
+-    r'(?:(?:could you|can you|can we|please|now)[, ]+)*(?:switch(?: (?:back|language))? to|change to|'
+-    r'speak(?: to me)?(?: in)?|talk(?: to me)? in|use|reply in|answer in)\s+)\s*'
+-    + _TARGET +
+-    r'(?:跟我|和我)?(?P<verb>说话|聊天|交流|回答|回复|说|讲)?(?:吧|嘛|哈|噻|好吗|可以吗|一下)?'
+-    r'(?:\s*(?:,?\s*please|from now on))?', re.I)
+-_HAN = re.compile(r'[\u3400-\u9fff]')
+-_PUNCT = ' \t\n。，,.!?？！~～'
+-_INTENTS = {
+-    'playback': r'停止(?:朗读|播放)|别读了|stop (?:reading|playback)',
+-    'stop': r'停止|停(?:下|下来|一下|到起)?|别动|stop(?: moving)?|freeze',
+-    'resume': r'继续(?:说话|说|讲)?|接(?:着|到)(?:说|讲)|可以说话|继续摆|go on|keep going|continue|resume(?: speaking)?|keep talking|speak again',
+-    'silence': r'保持沉默|别说话|安静|莫出声|莫说话|be quiet|keep quiet|stay silent|stop talking',
+-    'character': r'(?:换(?:个|一个)?角色|变成).{0,60}|(?:change|switch) (?:the |your )?(?:character|role)(?: to .{1,60})?|(?:become|turn into) .{1,60}',
+-    'action': r'挥(?:一挥|一下)?手|招招手|点(?:一)?下头|跳舞|wave(?: your hand)?(?: once)?|nod(?: once)?|dance|start dancing',
+-}
+-_HINTS = {
+-    'stop': '停止当前动作，action_mode=stop。',
+-    'resume': '若在沉默则解除并开口（stop），否则继续刚才的话题或动作。',
+-    'silence': '保持沉默，action_mode=silence，reply 为空。',
+-    'character': '按指定目标换角色。若未指定目标，先询问想换谁。',
+-    'action': '按动作语义选择 once 或 ongoing。',
++
++def current(session):
++    code = getattr(session, 'language', 'zh')
++    return dict(target=code, ui_language=getattr(session, 'ui_language', LOCALES[code]),
++                pinned=bool(getattr(session, 'preference', None)))
++
++
++def check(decision, previous):
++    """Validate the model's decision, never infer another target from the input."""
++    target = decision['target']
++    if not decision['switch_language'] and target != previous['target']:
++        raise ValueError('target 发生变化时 switch_language 必须是 true。')
++    if target != 'zh' and LOCALES[target] == 'zh' and decision['ui_language'] != 'zh':
++        raise ValueError('中文方言必须使用中文界面 ui_language=zh。')
++
++
++# Only exact, immediate playback/connection controls bypass the director.
++# Keep them available across locales, including while the model is busy.
++_CONTROLS = {
++    'hangup': r'挂断(?:电话|通话)?|结束通话|挂了吧|hang ?up(?: the (?:phone|call))?|end (?:the |this )?call|disconnect|'
++              r'(?:電話|通話)を?切って(?:ください)?|通話(?:を)?終了(?:して(?:ください)?)?|切断して|'
++              r'收線|收线|掛斷|結束通話|끊어(?:줘|주세요)?|전화 ?끊어(?:줘|주세요)?|통화 ?종료',
++    'playback': r'停止(?:朗读|播放)|别读了|stop (?:reading|playback)|'
++                r'(?:再生|読み上げ)(?:を)?(?:停止(?:して)?|止めて)(?:ください)?|停止朗讀|재생 ?중지|재생을 멈춰',
++    'stop': r'停止|停(?:下|下来|一下|到起)?|别动|stop(?: moving)?|freeze|止まって|止めて|ストップ|動かないで|停低|멈춰',
+ }
+ 
+ 
+-def normalize(message):
+-    return ' '.join(unicodedata.normalize('NFKC', message).casefold().split()).strip(_PUNCT)
+-
+-
+-def switch(message):
+-    """Return (preference, standalone) for an explicit command, including ASR punctuation."""
+-    text = normalize(message)
+-    text = re.sub(r'(?<=[一-鿿]) +(?=[一-鿿])','',text)
+-    match = _COMMAND.match(text)
+-    if not match:
+-        return None, False
+-    rest = text[match.end():]
+-    if re.match(r'^[,。.!?;:、 ]*(?:是什么意思|怎么说|的意思|还是|或者|or\b)', rest):
+-        return None, False
+-    # ASR often omits the pause in 用英语讲个故事 or 用四川话说你好.
+-    if rest and match['verb'] not in ('说','讲','回答','回复') and not re.match(
+-            r'^(?:[,。.!?;:、]| +and\b|然后|并且|再|帮我|给我|一下|介绍|告诉我|聊聊|讲个|唱|挥|跳)',rest):
+-        return None, False
+-    target = match['target']
+-    code = ('en' if target in ('english','英文','英语') else
+-            'sc' if '川' in target or '成都' in target or target.startswith('sichuan') else 'zh')
+-    return code, not rest
+-
+-
+ def intent(message):
+-    text = normalize(message)
++    text = ' '.join(unicodedata.normalize('NFKC', message).casefold().split()).strip(' 。,.!?~')
+     text = re.sub(r'^(?:请你?|麻烦你|please[, ]+)', '', text)
+-    # Be conservative with hangup. A past-tense statement is not a command.
+-    if re.fullmatch(r'(?:挂断(?:电话|通话)?|结束通话|挂了吧|hang ?up(?: the (?:phone|call))?|'
+-                    r'end (?:the |this )?call|disconnect)(?:吧|,? please)?', text):
+-        return 'hangup'
+-    text = re.sub(r'(?:吧|嘛|噻|哈|了|,? please)$', '', text)
+-    return next((key for key, pattern in _INTENTS.items() if re.fullmatch(pattern, text)), None)
+-
+-
+-def select(message, preference=None, previous='zh', verbatim=False):
+-    """An explicit preference stays pinned across turns, auto mode follows unquoted input."""
+-    selected, _ = switch(message) if not verbatim else (None, False)
+-    preference = selected or preference
+-    if preference:
+-        return preference, preference
+-    text = re.sub(r'“[^”]*”|"[^"]*"', '', message)
+-    if re.fullmatch('[a-z]+:', normalize(text)) or verbatim:
+-        text = message
+-    if _HAN.search(text):
+-        return 'zh', None
+-    if re.search('[a-zA-Z]', text):
+-        return 'en', None
+-    return previous, None
+-
+-
+-def instructions(code, message, verbatim):
+-    rule = DIRECTOR + '\nreply_language: ' + RULES[code]
+-    if not verbatim:
+-        if switch(message)[1]:
+-            if code == 'sc':
+-                rule += '\n自然地用“巴适”“安逸”“摆龙门阵”之一表达自己的感受或邀请对方。'
+-            return rule + ('\n本轮只有切换指令。若当前沉默则保持沉默，否则只说一句与当前角色的独特本领或眼前场景有关的第一人称短句，'
+-                           '像正在跟朋友聊天一样。不要说切换、语言名或重复用户命令。不超过八个英文词或十五个汉字。')
+-        hint = _HINTS.get(intent(message))
+-        if hint:
+-            rule += '\n本轮指令：' + hint
+-    return rule
++    for key, pattern in _CONTROLS.items():
++        suffix = r'(?:吧|,? please)?' if key == 'hangup' else r'(?:吧|嘛|噻|哈|了|,? please)?'
++        if re.fullmatch('(?:' + pattern + ')' + suffix, text):
++            return key
++    return None
+ 
+ 
+ def needs_space(left, right):
+diff --git a/releases/latent-20261214-live/app/latent.py b/releases/latent-20261214-live/app/latent.py
+--- a/releases/latent-20261214-live/app/latent.py
++++ b/releases/latent-20261214-live/app/latent.py
+@@ -140,9 +140,10 @@
+         raise ValueError('此链路不接受参考音频')
+     if 'first_frame' in payload or 'last_frame' in payload:
+         raise ValueError('潜空间续写禁止像素首尾锚点')
+-    actual = re.findall(r'<d>\[(Chinese|English)\] (.*?)</d>', payload['prompt'], re.S)
++    actual = re.findall(r'<d>\[([A-Za-z]+)\] (.*?)</d>', payload['prompt'], re.S)
+     expected = [] if silent else texts
+-    if (codes is not None and not silent and [language.TAGS[c] for c in codes] != [tag for tag, _ in actual]
++    if (any(tag not in language.TAGS.values() for tag, _ in actual)
++            or codes is not None and not silent and [language.TAGS[c] for c in codes] != [tag for tag, _ in actual]
+             or [line for _, line in actual] != expected
+             or any(payload['prompt'].count(tag) != len(expected) for tag in ('<d>', '</d>'))):
+         raise ValueError('回复文本与 H3 <d> 台词不一致')
+diff --git a/releases/latent-20261214-live/app/native_asr.py b/releases/latent-20261214-live/app/native_asr.py
+--- a/releases/latent-20261214-live/app/native_asr.py
++++ b/releases/latent-20261214-live/app/native_asr.py
+@@ -12,6 +12,9 @@
+     return ''.join(c for c in re.sub(r'<\|.*?\|>', '', text) if c.isalnum()).lower()
+ 
+ def recognize(samples):
++    return recognize_with_language(samples)[0]
++
++def recognize_with_language(samples):
+     with _recognizer_lock:return _recognize(samples)
+ 
+ def _recognize(samples):
+@@ -27,7 +30,8 @@
+     stream=_recognizer.create_stream()
+     stream.accept_waveform(16000,samples)
+     _recognizer.decode_stream(stream)
+-    return stream.result.text
++    result=stream.result
++    return result.text, result.lang.strip('<|>')
+ 
+ def _decode_mono(path):
+     # The same libav AAC decode and resample as the ffmpeg command below.
+@@ -63,11 +67,12 @@
+     samples=prepared['samples'];start=prepared['started'];extracted=prepared['extracted']
+     recognize_start=time.perf_counter()
+     error=None
+-    try:transcript=await asyncio.to_thread(recognize,samples) if not prepared['audio_empty'] else ''
++    detected=None
++    try:transcript,detected=await asyncio.to_thread(recognize_with_language,samples) if not prepared['audio_empty'] else ('',None)
+     except Exception as e:transcript='';error=str(e)
+     recognize_end=time.perf_counter()
+     expected=''.join(texts)
+-    return {'expected':expected,'recognized':transcript,
++    return {'expected':expected,'recognized':transcript,'detected_language':detected,
+             'exact':normalized(expected)==normalized(transcript) if not error else None,
+             'diagnostic_error':error,'blocking':False,'audio_empty':prepared['audio_empty'],
+             'normalization':'Unicode letters/digits only; punctuation/space/case ignored; no homophone substitutions',
+diff --git a/releases/latent-20261214-live/app/server.py b/releases/latent-20261214-live/app/server.py
+--- a/releases/latent-20261214-live/app/server.py
++++ b/releases/latent-20261214-live/app/server.py
+@@ -117,7 +117,8 @@
+         self.debug = {}
+         self.anchor = dict(enabled=False, strength=0.25)
+         self.anchor_refs = {}
+-        self.language, self.preference = 'zh', None
++        self.language, self.ui_language, self.preference = 'zh', 'zh', None
++        self.language_revision = 0
+         self.history = []
+         self.history_version = None
+         self.idle_anchor = None
+@@ -145,7 +146,9 @@
+             for e in self.events:
+                 if e['event']=='language' and e.get('code') in language.TAGS:
+                     self.language=e['code']
++                    self.ui_language=e.get('ui_language',language.LOCALES[self.language])
+                     self.preference=self.language if e.get('pinned') else None
++                    self.language_revision=e.get('revision',0)
+                 if e['event']=='user':self.history.append({'role':'user','content':e['text']});self.last_user=e['text']
+                 if e['event']=='reply_delta':
+                     if self.history and self.history[-1]['role']=='assistant':
+@@ -156,6 +159,18 @@
+             self.history=self.history[-12:]
+             self.emit('session_resumed',id=self.id,interrupted_work_not_requeued=True)
+         else:self.emit('session', id=self.id, character=cid, prompt=prompt)
++
++    def language_state(self):
++        return dict(language=self.language, ui_language=self.ui_language,
++                    language_revision=self.language_revision)
++
++    def apply_language(self, decision):
++        if decision['switch_language']:
++            self.language=decision['target']
++        self.preference=self.language if decision['pinned'] else None
++        self.ui_language=decision['ui_language']
++        self.language_revision=self.revision
++        self.emit('language', code=self.language, **decision)
+ 
+     def track(self, coro):
+         task=asyncio.create_task(coro)
+@@ -256,8 +271,9 @@
+     trace.mark('reply_start',verbatim=verbatim)
+     try:
+         result=await prepare(s,message,LLM,trace,verbatim)
+-        if s.revision!=revision:
++        if s.closed or s.revision!=revision:
+             s.emit('direction_discarded',reason='superseded_revision',discarded_revision=revision);return
++        s.apply_language(result['language'])
+         s.playout.planning=None
+         shot=result['parts'][0]['shot']
+         intent=('camera' if shot['camera'] else 'scene' if shot['changed'] else
+@@ -316,6 +332,8 @@
+         from . import providers
+         provider_url,provider_model=providers.configuration(LLM)
+         result['conversation']={'provider_url':provider_url,'model':provider_model,'mode':'structured_direction_with_identity_check',
++            'language_mode':'director','language_targets':list(language.PROFILES),
++            'ui_languages':sorted(set(language.LOCALES.values())),
+             'first_timeout_s':35,'max_json_repairs':1,'failure_policy':'error_without_false_ack','render_retries':0}
+         hdr={}
+         if os.getenv('H3_LLM_KEY'):hdr['Authorization']='Bearer '+os.environ['H3_LLM_KEY']
+@@ -341,7 +359,7 @@
+     s=Session(director.load()['preset'] or body.character,body.prompt);sessions[s.id]=s
+     s.task=asyncio.create_task(worker(s))
+     s.track(warm_engine(s))
+-    return {'id':s.id,'revision':s.revision,'language':s.language}
++    return {'id':s.id,'revision':s.revision,**s.language_state()}
+ 
+ @app.post('/api/sessions/{sid}/settings')
+ async def settings(sid:str,body:Settings):
+@@ -442,7 +460,7 @@
+         s.idle_hold_until=0
+         s.done=True
+         s.emit('cancelled',reason='playback')
+-        return {'revision':s.revision,'control':'playback','language':s.language}
++        return {'revision':s.revision,'control':'playback',**s.language_state()}
+     carry=s.playout.matches(record['version'])
+     s.new_revision(record['preset'] or s.cid,s.prompt,keep_playout=carry)
+     if carry:s.playout.on_input(s.revision)
+@@ -450,16 +468,12 @@
+     revision=s.revision
+     await idle.set_anchor(s,body.idle_anchor,body.idle_fallback)
+     if s.revision!=revision or s.closed:return {'revision':s.revision,'superseded':True}
+-    code,pref=language.select(body.text,s.preference,s.language,body.verbatim)
+-    if (code,pref)!=(s.language,s.preference):
+-        s.language,s.preference=code,pref
+-        s.emit('language',code=code,pinned=bool(pref))
+     s.idle_hold_until=0
+     s.last_user,s.verbatim,s.request_at=body.text,body.verbatim,stamp()
+     s.seed=body.seed
+     s.emit('user',text=body.text,verbatim=body.verbatim)
+     s.reply_task=asyncio.create_task(reply(s,body.text,body.verbatim))
+-    return {'revision':s.revision,'language':s.language}
++    return {'revision':s.revision,**s.language_state()}
+ 
+ @app.post('/api/sessions/{sid}/played/{seq}')
+ async def played(sid:str,seq:int):
+@@ -532,8 +546,8 @@
+     s=get_session(sid)
+     drained=s.done and not s.texts and not s.prepared and not s.preparing and not s.active_render
+     if lite:
+-        return {'id':sid,'revision':s.revision,'language':s.language,'drained':drained,'active_render':s.active_render,'pending':len(s.pending)}
+-    return {'id':sid,'revision':s.revision,'language':s.language,'events':s.events,'pending':list(s.pending.values()),'text_done':s.done,'text_queue':len(s.texts),'prepared':len(s.prepared),'rendering':s.active_render,'drained':drained}
++        return {'id':sid,'revision':s.revision,**s.language_state(),'drained':drained,'active_render':s.active_render,'pending':len(s.pending)}
++    return {'id':sid,'revision':s.revision,**s.language_state(),'events':s.events,'pending':list(s.pending.values()),'text_done':s.done,'text_queue':len(s.texts),'prepared':len(s.prepared),'rendering':s.active_render,'drained':drained}
+ 
+ @app.post('/api/sessions/{sid}/cancel')
+ async def cancel(sid:str,request:Request):
+diff --git a/releases/latent-20261214-live/app/voice.py b/releases/latent-20261214-live/app/voice.py
+--- a/releases/latent-20261214-live/app/voice.py
++++ b/releases/latent-20261214-live/app/voice.py
+@@ -18,7 +18,7 @@
+  clean=unicodedata.normalize('NFKC',re.sub(r'<\|.*?\|>','',text or '')).casefold()
+  tokens=re.findall(r'[a-z]+|\d+|[^\W\d_]',clean)
+  compact=''.join(tokens)
+- if code=='en' and compact in ('hi','hello','hey'):return True
++ if code.startswith('en') and compact in ('hi','hello','hey'):return True
+  if not compact or _FILLERS.fullmatch(compact):return False
+  if _FRAGMENT.fullmatch(' '.join(tokens)):return False
+  rest=re.sub(r'^(?:[嗯呃额啊哦唔诶哎哼呀]|hello)+','',compact)
+diff --git a/releases/latent-20261214-live/static/app.js b/releases/latent-20261214-live/static/app.js
+--- a/releases/latent-20261214-live/static/app.js
++++ b/releases/latent-20261214-live/static/app.js
+@@ -21,14 +21,14 @@
+ const rejectedRevisions=new Set();
+ function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','audio_session','input_submit','connection_retry','connection_restored','media','clip_start','speech_end','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
+ // Diagnostic delivery cannot change the call's connection state or block media.
+-setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261215-lang1',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
++setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261215-director2',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
+ const noticeBar=document.createElement('aside');noticeBar.id='connectionNotice';noticeBar.append($('error'));document.querySelector('main').prepend(noticeBar);$('error').setAttribute('role','status');
+ function chineseError(e){
+  const m=e?.message||String(e);
+  if(e?.name==='AbortError'||e?.name==='TimeoutError'||/abort|fetch|network|connection|load failed/i.test(m))return '连接暂时中断，正在自动恢复；文字已保留。';
+  return /[\u3400-\u9fff]/.test(m)&&!/[a-z]{3}/i.test(m)?m:'本轮暂时未完成，可以继续输入文字或稍后再试。';
+ }
+-function report(e){if(ended)return;const message=chineseError(e);label($('error'),message,window.callUI.englishError(message));observations.errors.push({at:Date.now(),message,detail:e?.message});mark('notice',{message})}
++function report(e){if(ended)return;const message=chineseError(e);window.callUI.errorLabel($('error'),message);observations.errors.push({at:Date.now(),message,detail:e?.message});mark('notice',{message})}
+ function phase(p){if(p==='capturing')capturing=true;else if(['transcribing','thinking','speaking','error'].includes(p)||!active)capturing=false;if(p==='listening'&&capturing)return;player.setListening(p==='capturing');label($('phase'),phases[p]||'正在连接…');observations.states.push({at:Date.now(),phase:p});$('stop').disabled=!locked&&player.state!=='speech'}
+ function micBlocked(){return !active||!mic||reopening||muted||locked||speechPending||player.state==='speech'||performance.now()<echoUntil||connection.state.voice!=='open'}
+ function syncBlocked(force=false){
+@@ -73,7 +73,7 @@
+   if(d.sequence&&d.revision===revision&&!player.queue.length){clearWait();lock(false);phase('listening')}
+   report(Error(d.message));
+  }
+- if(type==='heartbeat')label($('networkPath'),'本机 H3 · 缓冲 '+d.buffer_s.toFixed(1)+' 秒','Local H3 · buffer '+d.buffer_s.toFixed(1)+' s');
++ if(type==='heartbeat')label($('networkPath'),'本机 H3 · 缓冲 '+d.buffer_s.toFixed(1)+' 秒','Local H3 · buffer '+d.buffer_s.toFixed(1)+' s','ローカル H3 · バッファ '+d.buffer_s.toFixed(1)+' 秒','로컬 H3 · 버퍼 '+d.buffer_s.toFixed(1)+'초');
+ });
+ const connection=new ConnectionState({recover:recoverConnection,mark,changed:(s,notice)=>{
+  const serviceDown=s.service==='down';
+@@ -87,16 +87,24 @@
+  else if(serviceDown)label($('error'),'连接暂时中断，正在自动恢复；文字已保留。');
+  syncBlocked();
+ }});
+-window.h3={get language(){return window.callUI.code},idlePrefetch,build:'20261215-lang1',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
++window.h3={get language(){return window.callUI.code},idlePrefetch,build:'20261215-director2',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
+ mark('app_build',{build:window.h3.build,direct_audio:player.directAudio});
+ audioMark('load',{platform:/Android/.test(navigator.userAgent)?'android':
+  /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':'other'});
+ // All server revisions pass through this one monotonic update. Local text
+ // history is not a session revision; a restored player must adopt the snapshot.
++// HTTP and microphone acknowledgements can arrive after the director's SSE event.
++let languageRevision=-1;
++function syncLanguage(data){
++ const version=data.language_revision??data.revision;
++ if(!Number.isInteger(version)||version<languageRevision||!(data.code||data.language))return;
++ languageRevision=version;
++ setLanguage(data.code||data.language,data.ui_language);
++}
+ function adoptRevision(next,source,{reset=false}={}){
+  if(!Number.isInteger(next)||next<0){mark('event_dropped',{reason:'invalid_revision',source,next});return false}
+  if(!reset&&next<revision){mark('event_dropped',{reason:'stale_acknowledgement',source,event_revision:next,app_revision:revision});return false}
+- if(reset)stoppedRevision=-1;
++ if(reset){stoppedRevision=-1;languageRevision=-1}
+  const changed=revision!==next||player.revision!==next||reset;
+  // A voice acknowledgement can win the race with SSE and clears the
+  // transcribing timer first. It still belongs to the same visible shot.
+@@ -172,7 +180,7 @@
+  if(['settings','segment','generating','reply_delta'].includes(d.event))mark('event_received',{event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});
+  if(d.revision<revision||rejectedRevisions.has(d.revision)){mark('event_dropped',{reason:rejectedRevisions.has(d.revision)?'rejected_revision':'stale_revision',event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});return;}
+  if(Number.isInteger(d.revision))adoptRevision(d.revision,'sse:'+d.event);
+- if(d.event==='language')setLanguage(d.code);
++ if(d.event==='language')syncLanguage(d);
+  if(d.event==='cancelled'&&d.reason==='playback'){finishStop();return}
+  if(d.event==='direction'&&waiting&&locked&&d.revision===revision){
+   const status={camera:'正在调整镜头',scene:'正在准备画面',action:'正在准备动作',reply:'正在准备回答'}[d.intent];
+@@ -214,10 +222,10 @@
+  if(ensurePromise){await ensurePromise;if(!ended&&(!sid||invalid&&sid===invalid))return ensure(invalid);return}
+  ensurePromise=(async()=>{
+   let replace=invalid&&sid===invalid;
+-  if(sid&&!replace){try{const s=await rawApi(`/api/sessions/${sid}?lite=1`,undefined,'GET');if(s.id===sid&&adoptRevision(s.revision,'session_snapshot'))setLanguage(s.language);return}catch(e){if(e.status!==404)throw e;replace=true}}
++  if(sid&&!replace){try{const s=await rawApi(`/api/sessions/${sid}?lite=1`,undefined,'GET');if(s.id===sid&&adoptRevision(s.revision,'session_snapshot'))syncLanguage(s);return}catch(e){if(e.status!==404)throw e;replace=true}}
+   if(replace){const old=sid;connection.update({status:'recovering',voice:active?'connecting':'off'});closeEvents();closeVoice();sid=null;rejectedRevisions.clear();clearWait();lock(false);adoptRevision(0,'expired_session',{reset:true});await player.playIdle();sessionStorage.removeItem('h3-session');sessionStorage.removeItem('h3-cursor');connection.noticePending=true;mark('session_expired',{old_session:old})}
+   if(epoch!==callEpoch)return;
+-  const s=await rawApi('/api/sessions',{character:$('character').value,prompt:$('prompt').value});if(epoch!==callEpoch){notifyClose(s.id);return}sid=s.id;adoptRevision(s.revision,'new_session',{reset:true});setLanguage(s.language);sessionStorage.setItem('h3-session',sid);sessionStorage.setItem('h3-cursor','0');saveText();mark('session_created',{session:sid,replacement:!!replace});
++  const s=await rawApi('/api/sessions',{character:$('character').value,prompt:$('prompt').value});if(epoch!==callEpoch){notifyClose(s.id);return}sid=s.id;adoptRevision(s.revision,'new_session',{reset:true});syncLanguage(s);sessionStorage.setItem('h3-session',sid);sessionStorage.setItem('h3-cursor','0');saveText();mark('session_created',{session:sid,replacement:!!replace});
+  })();try{await ensurePromise}finally{ensurePromise=null}
+ }
+ async function recoverConnection(){
+@@ -230,7 +238,7 @@
+  if(epoch!==callEpoch)return;
+  if(r.control==='hangup')return hangup('server');
+  if(adoptRevision(r.revision,'http_ack')){
+-  setLanguage(r.language);
++  syncLanguage(r);
+   if(r.control==='playback')return finishStop();
+  }
+  if(waiting)waiting.revision=revision;saveText()}catch(e){clearWait();lock(false);if(e.network)failConnection('http');throw e}}
+@@ -254,7 +262,7 @@
+  if(d.phase)phase(d.phase);
+  if(d.text){
+   if(d.revision<revision)return;
+-  setLanguage(d.language);
++  syncLanguage(d);
+   const inProgress=d.revision===revision&&(rendering||player.buffering||
+     player.current?.item.revision===revision&&player.state==='speech'||player.queue.length);
+   showTurn(d.text);
+@@ -439,7 +447,7 @@
+   connection.update({microphone:'ready'});
+   const connected=await connection.connect();if(epoch!==callEpoch||!active)return;if(!connected)report(Error('麦克风连接未完成，正在自动重连；文字对话仍可使用。'));else{label($('error'),'');label($('joinHint'),'麦克风已接入，也可继续使用文字对话。')}
+   phase('listening');camera.enable();
+- }catch(e){if(epoch!==callEpoch)return;await releaseMic();connection.update({microphone:'failed'});label($('joinHint'),chineseError(e)+' 文字对话仍可使用。','Mic unavailable. You can still type.');report(e)}
++ }catch(e){if(epoch!==callEpoch)return;await releaseMic();connection.update({microphone:'failed'});label($('joinHint'),chineseError(e)+' 文字对话仍可使用。','Mic unavailable. You can still type.','マイクなしで文字入力できます。','마이크 없이 채팅할 수 있습니다.');report(e)}
+  finally{joining=false;connection.update({})}
+ }
+ let stoppedRevision=-1;
+@@ -498,7 +506,7 @@
+  try{
+   const snapshot=await api(`/api/sessions/${sid}?lite=1`,undefined,'GET');
+   if(ended||snapshot.id!==sid)return;
+-  if(snapshot.revision>=revision)setLanguage(snapshot.language);
++  if(snapshot.revision>=revision)syncLanguage(snapshot);
+   if(snapshot.revision!==revision){
+    if(snapshot.revision>revision)adoptRevision(snapshot.revision,'poll');
+    return;
+@@ -512,7 +520,7 @@
+  finally{pollBusy=false}
+ },3000);
+ $('language').onchange=async e=>{
+- const command={zh:'说普通话',en:'Switch to English',sc:'用四川话说'}[e.target.value];
++ const command=e.target.selectedOptions[0].dataset.command;
+  try{await submit(command)}catch(error){report(error)}
+  finally{e.target.value=window.callUI.code}
+ };
+@@ -536,8 +544,8 @@
+  await player.setCharacter(character);
+  saveSettings();
+  appliedPrompt=$('prompt').value;
+- label($('before'),old||'默认人设',old||'Default persona');
+- label($('after'),appliedPrompt||'默认人设',appliedPrompt||'Default persona');
++ label($('before'),old||'默认人设',old||'Default persona',old||undefined,old||undefined);
++ label($('after'),appliedPrompt||'默认人设',appliedPrompt||'Default persona',appliedPrompt||undefined,appliedPrompt||undefined);
+  label($('change-state'),'已应用到下一段');
+ }
+ $('prompt').addEventListener('input',saveSettings);$('apply').onclick=()=>settings().catch(report);
+@@ -545,7 +553,7 @@
+  try{localStorage.setItem(characterKey,$('character').value)}catch{/* Switching still works without storage. */}
+  settings().catch(report);
+ };
+-$('record').onclick=async()=>{try{if(!recording){await player.startRecording();recording=true;label($('record'),'停止并保存录制')}else{const r=await player.stopRecording('call-'+Date.now());recording=false;label($('record'),'录制画面');label($('recordStatus'),'已保存 '+r.duration_s.toFixed(1)+' 秒','Saved '+r.duration_s.toFixed(1)+' s')}}catch(e){report(e)}};
++$('record').onclick=async()=>{try{if(!recording){await player.startRecording();recording=true;label($('record'),'停止并保存录制')}else{const r=await player.stopRecording('call-'+Date.now());recording=false;label($('record'),'录制画面');label($('recordStatus'),'已保存 '+r.duration_s.toFixed(1)+' 秒','Saved '+r.duration_s.toFixed(1)+' s',r.duration_s.toFixed(1)+' 秒を保存しました',r.duration_s.toFixed(1)+'초 저장됨')}}catch(e){report(e)}};
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)cancelIdle('hidden',true);
+  else if(active)syncBlocked();
+@@ -556,7 +564,7 @@
+  if(initialized)return;if(initPromise)return initPromise;
+  initPromise=(async()=>{
+   characters=await rawApi('/api/characters',undefined,'GET');const assets=await rawApi('/api/assets',undefined,'GET');
+-  $('character').replaceChildren(...characters.map(c=>{const opt=new Option(c.name,c.id);label(opt,c.name,c.prompt_name+' · AI');return opt}));
++  $('character').replaceChildren(...characters.map(c=>{const opt=new Option(c.name,c.id);label(opt,c.name,...Array(3).fill(c.prompt_name+' · AI'));return opt}));
+   const director=await rawApi('/api/director',undefined,'GET');
+   continuousIdle=idlePrefetch&&director.continuous_idle===true;
+   if(director.preset&&characters.some(c=>c.id===director.preset))$('character').value=director.preset;
+diff --git a/releases/latent-20261214-live/static/i18n.js b/releases/latent-20261214-live/static/i18n.js
+--- a/releases/latent-20261214-live/static/i18n.js
++++ b/releases/latent-20261214-live/static/i18n.js
+@@ -1,123 +1,238 @@
+ // Static labels are bound once, before the call starts. Never scan live dialogue,
+ // camera/device names, prompt text or user-entered content for translations.
+ window.callUI = (() => {
+-  const english = {
+-    '普通话':'Mandarin', '四川话':'Sichuanese', '家':'H3', 'H3 角色通话':'H3 Live Chat', '见个面，慢慢聊。':'Let’s talk.', '未加入':'Offline',
+-    '浏览器建议':'Browser advice', '当前是':'You’re using the ',
+-    '内置浏览器，通话可能卡顿。建议复制链接，用 Chrome 或 Safari 打开。':' in-app browser. For smoother calls, open this link in Chrome or Safari.',
+-    '复制链接':'Copy link', '要复制的通话链接':'Call link', '微信':'WeChat',
+-    '链接已复制，请粘贴到 Chrome 或 Safari。':'Link copied. Paste it into Chrome or Safari.',
+-    '请长按选中的链接，手动复制。':'Press and hold the link to copy it.',
+-    '取消准备':'Cancel', '机器正忙':'Server busy', '这台机器正忙，请 5 分钟后再试。':'Please try again in five minutes.', '知道了':'OK',
+-    '对话角色':'Character', '加入通话':'Join call', '可直接在下方输入文字；麦克风需单独启用。':'Type below or enable your microphone.',
+-    '通话网络质量':'Network quality', '网络正在测':'Checking network', '丢包':'Loss', '详情':'Details',
+-    '下行画面和声音丢包率中较高的一项':'Higher of audio and video packet loss',
+-    '下行丢包（画面 / 声音）':'Downlink loss (video / audio)', '上行声音丢包':'Audio uplink loss',
+-    '下行抖动':'Downlink jitter', '收到的画面':'Received video', '画面可能会糊，建议换 Wi‑Fi 或换个位置。':'For clearer video try Wi-Fi or a different location.',
+-    '实时角色画面':'Live video', '可以开始说话了':'You can speak now', '正在连接…':'Connecting…',
+-    '本地镜像预览':'Local mirror preview', '自己的摄像头画面':'Your camera', '本地预览':'Local preview',
+-    '输入对话':'Message', '说句话，或输入招招手、换个衣服':'Say hello, or try “wave”', '发送':'Send',
+-    '通话文字':'Transcript', '最近两轮 · 最新在上':'Last two turns · newest first',
+-    '说话后，识别和回复会显示在这里。':'Your messages and replies will appear here.', '识别':'You', '回复':'Reply',
+-    '麦克风未接入':'Mic off', '停止朗读':'Stop', '挂断':'Hang up', '对白输出':'Audio output',
+-    '声音偏轻？试用媒体播放':'Too quiet? Try media playback',
+-    '回复时关麦，播完自动恢复，浏览器可能再次请求授权。':'The mic turns off during replies. Your browser may ask for permission again.',
+-    '开启摄像头':'Start camera', '关闭摄像头':'Stop camera', '切换摄像头':'Switch camera', '摄像头未开':'Camera off',
+-    '摄像头只在本地预览，不上传画面。':'Your camera preview stays on this device.', '搜索结果链接':'Search results',
+-    '网络路径：正在检测…':'Checking network…', '即时提示词':'Live prompt', '应用到下一段':'Apply to next clip',
+-    '提示词修改前后':'Prompt changes', '默认人设':'Default persona', '录制画面':'Record',
+-    '调试参数（下一段生效，无需重启）':'Debug settings · apply to next clip', '默认':'Default',
+-    'Anchor 漂移控制':'Anchor drift control', '强度':'Strength', '默认关闭 · 强度 0.25':'Off by default · strength 0.25',
+-    '恢复关闭':'Reset to off', '仅本次通话有效。首段建立参考，续接时渐入。实验功能可能影响人物比例与动作。':'This call only. The first clip sets a reference for subsequent clips. This may affect proportions and movement.',
+-    '应用':'Apply', '引擎启动参数（改动后需重启）':'Engine settings · restart required', 'VAE 解码':'VAE decoder',
+-    '默认 spark':'Default spark', '默认 step-cache':'Default step-cache', '默认 ref-cache':'Default ref-cache',
+-    '默认步数':'Default steps', '默认采样器':'Default sampler', '重启引擎':'Restart engine', '重置为默认':'Restore defaults',
+-    '导演提示词（最近一段）':'Director prompt · latest clip', '段号':'Clip', '· 尺寸':'· Size', '· 步数':'· Steps',
+-    '· 采样器':'· Sampler', '状态快照':'State snapshot', '刷新':'Refresh', '对白语言':'Spoken language',
+-    '正在读取…':'Loading…', '读取失败，请重新展开面板':'Could not load. Reopen the panel.', '先进入通话':'Join a call first.',
+-    '请等待读取会话状态':'Loading call settings…', '强度请填写 0 到 1 之间的数值':'Enter a strength from 0 to 1.',
+-    '正在应用…':'Applying…','已应用':'Applied','Anchor 已恢复默认关闭':'Anchor reset to off','未运行':'Stopped',
+-    '已修改，需要重启才生效':'Restart to apply changes.', '重启中…（约 40 秒）':'Restarting (about 40 seconds)…',
+-    '重启失败，看日志':'Restart failed. Check the log.', '正在重置并重启…':'Resetting and restarting…',
+-    '已重置为默认并重启':'Defaults restored and engine restarted.', '(还没有生成)':'(No clips yet)',
+-    '对方正在听':'Listening', '正在识别…':'Transcribing…', '对方正在想':'Thinking', '正在准备回应…':'Buffering…',
+-    '对方正在说':'Speaking', '本轮未完成，可以继续说话':'Please try speaking again.',
+-    '正在调整镜头':'Moving camera', '正在准备画面':'Preparing scene', '正在准备动作':'Preparing action', '正在准备回答':'Preparing reply',
+-    '网速较慢，正在缓冲…':'Slow connection. Buffering…', '缓冲较慢，正在继续加载。':'Slow connection. Still loading.',
+-    '已挂断':'Call ended', '正在自动重连':'Reconnecting', '正在接入麦克风':'Connecting mic', '已加入':'Connected',
+-    '文字可用 · 麦克风重连中':'Chat available · reconnecting mic', '文字对话':'Text chat', '正在接入…':'Joining…',
+-    '已加入通话':'In call', '麦克风重连中':'Reconnecting mic', '会话已恢复':'Call restored',
+-    '麦克风已关':'Muted', '正在开麦':'Starting mic', '麦克风已开':'Mic on', '麦克风暂停':'Mic paused',
+-    '系统默认':'System default', '已选设备暂不可用':'Device unavailable', '无法切换输出，请检查系统音频设置。':'Check your system audio settings.',
+-    '加入通话后可使用麦克风，也可直接在下方输入文字。':'Join to use your mic, or type below.',
+-    '麦克风已接入，也可继续使用文字对话。':'Mic connected. You can also type.',
+-    '通话已结束':'Call ended', '重新加入通话或发送文字即可继续。':'Rejoin or send a message to continue.',
+-    '已应用到下一段':'Applied to next clip', '停止并保存录制':'Stop and save',
+-    '正在切换摄像头…':'Switching camera…', '切换失败，已恢复原摄像头':'Restored previous camera.',
+-    '摄像头不可用，继续正常通话':'Camera unavailable. Call still connected.',
+-    '摄像头权限未允许，可点按钮重试；通话正常':'Camera permission denied. Try again.',
+-    '摄像头需要受信任的 HTTPS 地址（电脑也可用 localhost）。':'Camera access requires HTTPS or localhost.',
+-    '未找到摄像头，可接入后重试；通话正常':'Connect a camera and try again.',
+-    '未能打开前置摄像头，可点按钮重试；通话正常':'Could not open front camera. Try again.',
+-    '摄像头不可用，可点按钮重试；通话正常':'Camera unavailable. Try again.',
+-    '麦克风权限被拒绝，请在浏览器及系统设置中允许麦克风。':'Allow microphone access in your browser and system settings.',
+-    '未找到麦克风，请连接录音设备。':'Connect a microphone to continue.',
+-    '麦克风被占用或系统无法读取，请检查设备。':'Mic busy or unavailable. Check your device.',
+-    '录音设备不支持请求参数，请更换设备。':'Unsupported mic settings. Try another device.',
+-    '麦克风接入失败，请检查权限和设备；文字对话仍可使用。':'Check mic permissions and hardware. You can still type.',
+-    '麦克风已断开，请重新加入通话。':'Mic disconnected. Rejoin the call.',
+-    '麦克风已断开，文字通话仍可继续；连接设备后点击加入通话。':'Mic disconnected. Reconnect it and join again, or type.',
+-    '麦克风未能恢复，请点“加入通话”重试。文字对话仍可用。':'Click Join call to retry the mic, or type.',
+-    '当前浏览器不支持麦克风音频处理，请使用文字对话。':'This browser cannot process mic audio. Please type.',
+-    '麦克风未启用，请先使用文字对话。':'Mic disabled. Please type.',
+-    '当前连接无法访问麦克风，请使用安全连接；文字对话仍可使用。':'Use a secure connection to access your mic, or type.',
+-    '当前浏览器不支持语音采集模块，请使用文字对话。':'Mic input unavailable in this browser. Please type.',
+-    '麦克风连接未完成，正在自动重连；文字对话仍可使用。':'Reconnecting mic. You can still type.',
+-    '这一段还没准备好，可以直接说下一句。':'Still preparing. You can speak again.',
+-    '这一段等待超时，可以直接说下一句。':'Timed out. You can speak again.',
+-    '本轮回复或导演指令未能生成，请再说一次。':'Could not generate a reply. Please try again.',
+-    '语音识别暂时未完成，请再说一次；也可输入文字。':'Please speak again or type your message.',
+-    '连接暂时中断，正在自动恢复；文字已保留。':'Reconnecting. Your text is saved.',
+-    '请求未能完成，请检查输入。':'Check your message and try again.', '会话需要恢复。':'Restoring call.',
+-    '会话状态已变化，请再试一次。':'The call changed. Please try again.', '输入格式不正确，请检查后再试。':'Check the input format.',
+-    '当前通话较多，正在等待服务恢复。':'Server busy. Waiting to reconnect.',
+-    '服务暂时无法连接，正在自动恢复。':'Service unavailable. Reconnecting.',
+-    '本轮暂时未完成，可以继续输入文字或稍后再试。':'Please try again or send a text message.',
++  // Each entry is [English, Japanese, Korean]. The key is the Chinese label.
++  const labels = {
++    "普通话": ["Mandarin", "標準中国語", "표준 중국어"],
++    "四川话": ["Sichuanese", "四川語", "쓰촨 방언"],
++    "家": ["H3", "H3", "H3"],
++    "H3 角色通话": ["H3 Live Chat", "H3 キャラクター通話", "H3 캐릭터 통화"],
++    "见个面，慢慢聊。": ["Let’s talk.", "ゆっくり話そう。", "편하게 이야기해요."],
++    "未加入": ["Offline", "未接続", "미접속"],
++    "浏览器建议": ["Browser advice", "推奨ブラウザ", "권장 브라우저"],
++    "当前是": ["You’re using the ", "現在のブラウザは", "현재 "],
++    "内置浏览器，通话可能卡顿。建议复制链接，用 Chrome 或 Safari 打开。": [" in-app browser. For smoother calls, open this link in Chrome or Safari.", "のアプリ内ブラウザです。通話が途切れる場合はリンクをコピーして Chrome か Safari で開いてください。", " 앱 내 브라우저입니다. 통화가 끊기면 링크를 복사해 Chrome 또는 Safari에서 열어 주세요."],
++    "复制链接": ["Copy link", "リンクをコピー", "링크 복사"],
++    "要复制的通话链接": ["Call link", "通話リンク", "통화 링크"],
++    "微信": ["WeChat", "WeChat", "위챗"],
++    "链接已复制，请粘贴到 Chrome 或 Safari。": ["Link copied. Paste it into Chrome or Safari.", "リンクをコピーしました。Chrome か Safari に貼り付けてください。", "링크를 복사했습니다. Chrome 또는 Safari에 붙여 넣으세요."],
++    "请长按选中的链接，手动复制。": ["Press and hold the link to copy it.", "選択したリンクを長押ししてコピーしてください。", "선택한 링크를 길게 눌러 복사하세요."],
++    "取消准备": ["Cancel", "キャンセル", "취소"],
++    "机器正忙": ["Server busy", "サーバーが混雑しています", "서버 혼잡"],
++    "这台机器正忙，请 5 分钟后再试。": ["Please try again in five minutes.", "5 分後にもう一度お試しください。", "5분 후 다시 시도하세요."],
++    "知道了": ["OK", "確認", "확인"],
++    "对话角色": ["Character", "キャラクター", "캐릭터"],
++    "加入通话": ["Join call", "通話に参加", "통화 참여"],
++    "可直接在下方输入文字；麦克风需单独启用。": ["Type below or enable your microphone.", "下に入力するか、マイクを有効にしてください。", "아래에 입력하거나 마이크를 켜세요."],
++    "通话网络质量": ["Network quality", "通話の通信品質", "통화 네트워크 품질"],
++    "网络正在测": ["Checking network", "通信を確認中", "네트워크 확인 중"],
++    "丢包": ["Loss", "パケット損失", "패킷 손실"],
++    "详情": ["Details", "詳細", "상세"],
++    "下行画面和声音丢包率中较高的一项": ["Higher of audio and video packet loss", "映像と音声の受信パケット損失率の高い方", "수신 영상과 음성 중 높은 패킷 손실률"],
++    "下行丢包（画面 / 声音）": ["Downlink loss (video / audio)", "受信損失（映像 / 音声）", "수신 손실 (영상 / 음성)"],
++    "上行声音丢包": ["Audio uplink loss", "送信音声の損失", "송신 음성 손실"],
++    "下行抖动": ["Downlink jitter", "受信ジッター", "수신 지터"],
++    "收到的画面": ["Received video", "受信映像", "수신 영상"],
++    "画面可能会糊，建议换 Wi‑Fi 或换个位置。": ["For clearer video try Wi-Fi or a different location.", "映像が乱れる場合は Wi-Fi や場所を変えてみてください。", "화면이 흐리면 Wi-Fi나 위치를 변경해 보세요."],
++    "实时角色画面": ["Live video", "ライブ映像", "실시간 영상"],
++    "可以开始说话了": ["You can speak now", "話しかけてください", "말씀하세요"],
++    "正在连接…": ["Connecting…", "接続中…", "연결 중…"],
++    "本地镜像预览": ["Local mirror preview", "ミラープレビュー", "거울 미리보기"],
++    "自己的摄像头画面": ["Your camera", "自分のカメラ映像", "내 카메라 영상"],
++    "本地预览": ["Local preview", "プレビュー", "미리보기"],
++    "输入对话": ["Message", "メッセージ", "메시지"],
++    "说句话，或输入招招手、换个衣服": ["Say hello, or try “wave”", "挨拶や「手を振って」などを入力", "인사하거나 ‘손 흔들어’라고 입력하세요"],
++    "发送": ["Send", "送信", "보내기"],
++    "通话文字": ["Transcript", "会話履歴", "대화 기록"],
++    "最近两轮 · 最新在上": ["Last two turns · newest first", "直近 2 件・新しい順", "최근 대화 2개 · 최신순"],
++    "说话后，识别和回复会显示在这里。": ["Your messages and replies will appear here.", "発言と返答がここに表示されます。", "내가 한 말과 답변이 여기에 표시됩니다."],
++    "识别": ["You", "あなた", "나"],
++    "回复": ["Reply", "返答", "답변"],
++    "麦克风未接入": ["Mic off", "マイク未接続", "마이크 꺼짐"],
++    "停止朗读": ["Stop", "再生停止", "재생 중지"],
++    "挂断": ["Hang up", "通話終了", "통화 종료"],
++    "对白输出": ["Audio output", "音声出力", "오디오 출력"],
++    "声音偏轻？试用媒体播放": ["Too quiet? Try media playback", "音が小さい場合はメディア再生を試す", "소리가 작으면 미디어 재생 사용"],
++    "回复时关麦，播完自动恢复，浏览器可能再次请求授权。": ["The mic turns off during replies. Your browser may ask for permission again.", "返答中はマイクを切り、再生後に自動で戻します。再度許可を求められることがあります。", "답변 중 마이크가 꺼지고 재생 후 다시 켜집니다. 권한을 다시 요청할 수 있습니다."],
++    "开启摄像头": ["Start camera", "カメラをオン", "카메라 켜기"],
++    "关闭摄像头": ["Stop camera", "カメラをオフ", "카메라 끄기"],
++    "切换摄像头": ["Switch camera", "カメラ切替", "카메라 전환"],
++    "摄像头未开": ["Camera off", "カメラはオフ", "카메라 꺼짐"],
++    "摄像头只在本地预览，不上传画面。": ["Your camera preview stays on this device.", "カメラ映像はこの端末でのみ表示されます。", "카메라 영상은 이 기기에만 표시됩니다."],
++    "搜索结果链接": ["Search results", "検索結果のリンク", "검색 결과 링크"],
++    "网络路径：正在检测…": ["Checking network…", "通信経路を確認中…", "네트워크 경로 확인 중…"],
++    "即时提示词": ["Live prompt", "リアルタイム指示", "실시간 프롬프트"],
++    "应用到下一段": ["Apply to next clip", "次の区間に適用", "다음 구간에 적용"],
++    "提示词修改前后": ["Prompt changes", "指示の変更前後", "프롬프트 변경 전후"],
++    "默认人设": ["Default persona", "初期設定", "기본 캐릭터 설정"],
++    "录制画面": ["Record", "録画", "녹화"],
++    "调试参数（下一段生效，无需重启）": ["Debug settings · apply to next clip", "デバッグ設定（次の区間から有効）", "디버그 설정 (다음 구간부터 적용)"],
++    "默认": ["Default", "既定", "기본값"],
++    "Anchor 漂移控制": ["Anchor drift control", "Anchor のずれ補正", "Anchor 드리프트 보정"],
++    "强度": ["Strength", "強度", "강도"],
++    "默认关闭 · 强度 0.25": ["Off by default · strength 0.25", "既定はオフ・強度 0.25", "기본 꺼짐 · 강도 0.25"],
++    "恢复关闭": ["Reset to off", "オフに戻す", "꺼짐으로 초기화"],
++    "仅本次通话有效。首段建立参考，续接时渐入。实验功能可能影响人物比例与动作。": ["This call only. The first clip sets a reference for subsequent clips. This may affect proportions and movement.", "今回の通話のみ。最初の区間を基準に徐々に反映します。体型や動きに影響する場合があります。", "이 통화에서만 첫 구간을 기준으로 서서히 적용합니다. 체형과 동작에 영향을 줄 수 있습니다."],
++    "应用": ["Apply", "適用", "적용"],
++    "引擎启动参数（改动后需重启）": ["Engine settings · restart required", "エンジン設定（再起動が必要）", "엔진 설정 (재시작 필요)"],
++    "VAE 解码": ["VAE decoder", "VAE デコード", "VAE 디코딩"],
++    "默认 spark": ["Default spark", "既定の spark", "기본 spark"],
++    "默认 step-cache": ["Default step-cache", "既定の step-cache", "기본 step-cache"],
++    "默认 ref-cache": ["Default ref-cache", "既定の ref-cache", "기본 ref-cache"],
++    "默认步数": ["Default steps", "既定のステップ数", "기본 단계 수"],
++    "默认采样器": ["Default sampler", "既定のサンプラー", "기본 샘플러"],
++    "重启引擎": ["Restart engine", "エンジンを再起動", "엔진 재시작"],
++    "重置为默认": ["Restore defaults", "既定値に戻す", "기본값 복원"],
++    "导演提示词（最近一段）": ["Director prompt · latest clip", "演出指示（直近の区間）", "연출 프롬프트 (최근 구간)"],
++    "段号": ["Clip", "区間", "구간"],
++    "· 尺寸": ["· Size", "· サイズ", "· 크기"],
++    "· 步数": ["· Steps", "· ステップ数", "· 단계 수"],
++    "· 采样器": ["· Sampler", "· サンプラー", "· 샘플러"],
++    "状态快照": ["State snapshot", "状態のスナップショット", "상태 스냅샷"],
++    "刷新": ["Refresh", "更新", "새로고침"],
++    "对白语言": ["Spoken language", "会話の言語", "대화 언어"],
++    "正在读取…": ["Loading…", "読み込み中…", "불러오는 중…"],
++    "读取失败，请重新展开面板": ["Could not load. Reopen the panel.", "読み込み失敗。パネルを開き直してください", "패널을 다시 열어 주세요"],
++    "先进入通话": ["Join a call first.", "先に通話に参加してください", "먼저 통화에 참여하세요"],
++    "请等待读取会话状态": ["Loading call settings…", "通話設定の読み込み中です", "통화 설정을 불러오는 중입니다"],
++    "强度请填写 0 到 1 之间的数值": ["Enter a strength from 0 to 1.", "強度は 0 から 1 で指定してください", "강도는 0에서 1 사이로 입력하세요"],
++    "正在应用…": ["Applying…", "適用中…", "적용 중…"],
++    "已应用": ["Applied", "適用済み", "적용됨"],
++    "Anchor 已恢复默认关闭": ["Anchor reset to off", "Anchor をオフに戻しました", "Anchor를 끔으로 초기화했습니다"],
++    "未运行": ["Stopped", "停止中", "중지됨"],
++    "已修改，需要重启才生效": ["Restart to apply changes.", "再起動後に反映されます", "재시작 후 적용됩니다"],
++    "重启中…（约 40 秒）": ["Restarting (about 40 seconds)…", "再起動中（約 40 秒）…", "재시작 중 (약 40초)…"],
++    "重启失败，看日志": ["Restart failed. Check the log.", "再起動に失敗しました。ログを確認してください", "재시작 실패. 로그를 확인하세요"],
++    "正在重置并重启…": ["Resetting and restarting…", "リセットして再起動中…", "초기화 후 재시작 중…"],
++    "已重置为默认并重启": ["Defaults restored and engine restarted.", "設定を戻して再起動しました", "기본값 복원 및 재시작 완료"],
++    "(还没有生成)": ["(No clips yet)", "（未生成）", "(아직 생성되지 않음)"],
++    "对方正在听": ["Listening", "聞いています", "듣는 중"],
++    "正在识别…": ["Transcribing…", "音声認識中…", "음성 인식 중…"],
++    "对方正在想": ["Thinking", "考えています", "생각 중"],
++    "正在准备回应…": ["Buffering…", "返答を準備中…", "답변 준비 중…"],
++    "对方正在说": ["Speaking", "話しています", "말하는 중"],
++    "本轮未完成，可以继续说话": ["Please try speaking again.", "もう一度話しかけてください", "다시 말씀해 주세요"],
++    "正在调整镜头": ["Moving camera", "カメラ調整中", "카메라 조정 중"],
++    "正在准备画面": ["Preparing scene", "映像を準備中", "화면 준비 중"],
++    "正在准备动作": ["Preparing action", "動作を準備中", "동작 준비 중"],
++    "正在准备回答": ["Preparing reply", "返答を準備中", "답변 준비 중"],
++    "网速较慢，正在缓冲…": ["Slow connection. Buffering…", "通信が遅いためバッファリング中…", "네트워크가 느려 버퍼링 중…"],
++    "缓冲较慢，正在继续加载。": ["Slow connection. Still loading.", "バッファリング中です。しばらくお待ちください。", "버퍼링 중입니다. 잠시만 기다리세요."],
++    "已挂断": ["Call ended", "通話終了", "통화 종료"],
++    "正在自动重连": ["Reconnecting", "再接続中", "재연결 중"],
++    "正在接入麦克风": ["Connecting mic", "マイク接続中", "마이크 연결 중"],
++    "已加入": ["Connected", "接続済み", "연결됨"],
++    "文字可用 · 麦克风重连中": ["Chat available · reconnecting mic", "文字入力可・マイク再接続中", "채팅 가능 · 마이크 재연결 중"],
++    "文字对话": ["Text chat", "テキスト通話", "텍스트 채팅"],
++    "正在接入…": ["Joining…", "参加中…", "참여 중…"],
++    "已加入通话": ["In call", "通話中", "통화 중"],
++    "麦克风重连中": ["Reconnecting mic", "マイク再接続中", "마이크 재연결 중"],
++    "会话已恢复": ["Call restored", "通話を復元しました", "통화 복원됨"],
++    "麦克风已关": ["Muted", "ミュート中", "음소거"],
++    "正在开麦": ["Starting mic", "マイク起動中", "마이크 켜는 중"],
++    "麦克风已开": ["Mic on", "マイクオン", "마이크 켜짐"],
++    "麦克风暂停": ["Mic paused", "マイク一時停止", "마이크 일시 정지"],
++    "系统默认": ["System default", "システム既定", "시스템 기본값"],
++    "已选设备暂不可用": ["Device unavailable", "デバイスが利用できません", "선택한 기기 사용 불가"],
++    "无法切换输出，请检查系统音频设置。": ["Check your system audio settings.", "出力を変更できません。音声設定を確認してください。", "출력을 전환할 수 없습니다. 시스템 사운드 설정을 확인하세요."],
++    "加入通话后可使用麦克风，也可直接在下方输入文字。": ["Join to use your mic, or type below.", "通話に参加してマイクを使うか、下に入力してください。", "통화에 참여해 마이크를 사용하거나 아래에 입력하세요."],
++    "麦克风已接入，也可继续使用文字对话。": ["Mic connected. You can also type.", "マイク接続済み。文字でも会話できます。", "마이크 연결됨. 채팅도 가능합니다."],
++    "通话已结束": ["Call ended", "通話が終了しました", "통화가 종료되었습니다"],
++    "重新加入通话或发送文字即可继续。": ["Rejoin or send a message to continue.", "再参加するか、メッセージを送ってください。", "다시 참여하거나 메시지를 보내세요."],
++    "已应用到下一段": ["Applied to next clip", "次の区間に適用しました", "다음 구간에 적용됨"],
++    "停止并保存录制": ["Stop and save", "停止して保存", "중지 및 저장"],
++    "正在切换摄像头…": ["Switching camera…", "カメラ切替中…", "카메라 전환 중…"],
++    "切换失败，已恢复原摄像头": ["Restored previous camera.", "前のカメラに戻しました", "기존 카메라로 복원했습니다"],
++    "摄像头不可用，继续正常通话": ["Camera unavailable. Call still connected.", "カメラなしで通話を続けます", "카메라 없이 통화를 계속합니다"],
++    "摄像头权限未允许，可点按钮重试；通话正常": ["Camera permission denied. Try again.", "カメラを許可して再試行してください", "카메라 권한을 허용하고 다시 시도하세요"],
++    "摄像头需要受信任的 HTTPS 地址（电脑也可用 localhost）。": ["Camera access requires HTTPS or localhost.", "カメラには HTTPS または localhost が必要です。", "카메라에는 HTTPS 또는 localhost가 필요합니다."],
++    "未找到摄像头，可接入后重试；通话正常": ["Connect a camera and try again.", "カメラを接続して再試行してください", "카메라를 연결하고 다시 시도하세요"],
++    "未能打开前置摄像头，可点按钮重试；通话正常": ["Could not open front camera. Try again.", "前面カメラを起動できません。再試行してください", "전면 카메라를 열 수 없습니다. 다시 시도하세요"],
++    "摄像头不可用，可点按钮重试；通话正常": ["Camera unavailable. Try again.", "カメラが使えません。再試行してください", "카메라를 사용할 수 없습니다. 다시 시도하세요"],
++    "麦克风权限被拒绝，请在浏览器及系统设置中允许麦克风。": ["Allow microphone access in your browser and system settings.", "ブラウザと端末の設定でマイクを許可してください。", "브라우저와 시스템 설정에서 마이크를 허용하세요."],
++    "未找到麦克风，请连接录音设备。": ["Connect a microphone to continue.", "マイクを接続してください。", "마이크를 연결하세요."],
++    "麦克风被占用或系统无法读取，请检查设备。": ["Mic busy or unavailable. Check your device.", "マイクを使用できません。端末を確認してください。", "마이크를 사용할 수 없습니다. 기기를 확인하세요."],
++    "录音设备不支持请求参数，请更换设备。": ["Unsupported mic settings. Try another device.", "別の録音デバイスをお試しください。", "다른 녹음 기기를 사용하세요."],
++    "麦克风接入失败，请检查权限和设备；文字对话仍可使用。": ["Check mic permissions and hardware. You can still type.", "マイクの権限と接続を確認してください。文字でも会話できます。", "마이크 권한과 기기를 확인하세요. 채팅도 가능합니다."],
++    "麦克风已断开，请重新加入通话。": ["Mic disconnected. Rejoin the call.", "マイクが切断されました。通話に再参加してください。", "마이크 연결이 끊겼습니다. 통화에 다시 참여하세요."],
++    "麦克风已断开，文字通话仍可继续；连接设备后点击加入通话。": ["Mic disconnected. Reconnect it and join again, or type.", "マイクを接続して再参加するか、文字で会話してください。", "마이크를 연결해 다시 참여하거나 채팅하세요."],
++    "麦克风未能恢复，请点“加入通话”重试。文字对话仍可用。": ["Click Join call to retry the mic, or type.", "マイクを再開できません。「通話に参加」を押すか文字で会話してください。", "마이크 복구 실패. 통화 참여를 누르거나 채팅하세요."],
++    "当前浏览器不支持麦克风音频处理，请使用文字对话。": ["This browser cannot process mic audio. Please type.", "音声処理に対応していません。文字で会話してください。", "음성 처리를 지원하지 않습니다. 채팅을 이용하세요."],
++    "麦克风未启用，请先使用文字对话。": ["Mic disabled. Please type.", "マイクが無効です。文字で会話してください。", "마이크가 꺼져 있습니다. 채팅을 이용하세요."],
++    "当前连接无法访问麦克风，请使用安全连接；文字对话仍可使用。": ["Use a secure connection to access your mic, or type.", "安全な接続に切り替えるか、文字で会話してください。", "보안 연결로 전환하거나 채팅을 이용하세요."],
++    "当前浏览器不支持语音采集模块，请使用文字对话。": ["Mic input unavailable in this browser. Please type.", "音声入力に対応していません。文字で会話してください。", "음성 입력을 지원하지 않습니다. 채팅을 이용하세요."],
++    "麦克风连接未完成，正在自动重连；文字对话仍可使用。": ["Reconnecting mic. You can still type.", "マイク再接続中です。文字でも会話できます。", "마이크 재연결 중입니다. 채팅도 가능합니다."],
++    "这一段还没准备好，可以直接说下一句。": ["Still preparing. You can speak again.", "準備中です。そのまま次の発言ができます。", "준비 중입니다. 다음 말씀을 하셔도 됩니다."],
++    "这一段等待超时，可以直接说下一句。": ["Timed out. You can speak again.", "時間切れです。次の発言ができます。", "시간이 초과되었습니다. 다음 말씀을 하셔도 됩니다."],
++    "本轮回复或导演指令未能生成，请再说一次。": ["Could not generate a reply. Please try again.", "返答を生成できません。もう一度話してください。", "답변을 생성할 수 없습니다. 다시 말씀해 주세요."],
++    "语音识别暂时未完成，请再说一次；也可输入文字。": ["Please speak again or type your message.", "認識できませんでした。もう一度話すか入力してください。", "인식하지 못했습니다. 다시 말씀하거나 입력하세요."],
++    "连接暂时中断，正在自动恢复；文字已保留。": ["Reconnecting. Your text is saved.", "再接続しています。会話は保持されます。", "재연결 중입니다. 대화 내용은 유지됩니다."],
++    "请求未能完成，请检查输入。": ["Check your message and try again.", "入力を確認してください。", "입력을 확인하세요."],
++    "会话需要恢复。": ["Restoring call.", "通話を復元しています。", "통화를 복원 중입니다."],
++    "会话状态已变化，请再试一次。": ["The call changed. Please try again.", "通話状態が変わりました。再試行してください。", "통화 상태가 바뀌었습니다. 다시 시도하세요."],
++    "输入格式不正确，请检查后再试。": ["Check the input format.", "入力形式を確認してください。", "입력 형식을 확인하세요."],
++    "当前通话较多，正在等待服务恢复。": ["Server busy. Waiting to reconnect.", "混雑しています。再接続を待っています。", "서버가 혼잡합니다. 재연결을 기다리고 있습니다."],
++    "服务暂时无法连接，正在自动恢复。": ["Service unavailable. Reconnecting.", "サーバーに再接続しています。", "서버에 재연결 중입니다."],
++    "本轮暂时未完成，可以继续输入文字或稍后再试。": ["Please try again or send a text message.", "もう一度お試しいただくか、文字で会話してください。", "다시 시도하거나 텍스트로 입력하세요."],
++    "粤语": ["Cantonese", "広東語", "광둥어"],
++    "东北话": ["Dongbei", "中国東北方言", "둥베이 방언"],
++    "英式英语": ["British English", "イギリス英語", "영국 영어"],
++    "美式英语": ["US English", "アメリカ英語", "미국 영어"],
++    "English": ["English", "英語", "영어"],
++    "日本語": ["Japanese", "日本語", "일본어"],
++    "한국어": ["Korean", "韓国語", "한국어"],
+   };
+   const bindings = new Map();
+-  let code = 'zh';
+-  const translate = (zh, en=english[zh]) => code === 'en' ? en ?? zh : zh;
+-  function label(node, zh, en=english[zh]){
+-    bindings.set(node, [zh,en]);
+-    node.textContent = translate(zh,en);
++  const localeIndex = {zh:0,en:1,ja:2,ko:3};
++  let code = 'zh', locale = 'zh';
++  function variants(zh, en, ja, ko){
++    const row = labels[zh] || [];
++    return [zh, en ?? row[0] ?? zh, ja ?? row[1] ?? zh, ko ?? row[2] ?? zh];
++  }
++  function translate(...args){
++    return variants(...args)[localeIndex[locale]];
++  }
++  function bind(node, values){
++    bindings.set(node, values);
++    node.textContent = values[localeIndex[locale]];
++  }
++  function label(node, ...args){
++    bind(node, variants(...args));
+   }
+   function init(){
+     const walker = document.createTreeWalker(document.documentElement,NodeFilter.SHOW_TEXT);
+     while(walker.nextNode()){
+       const node = walker.currentNode, zh = node.data.trim();
+-      if(Object.hasOwn(english,zh)) bindings.set(node,[node.data,node.data.replace(zh,english[zh])]);
++      if(Object.hasOwn(labels,zh)) bindings.set(node,variants(zh).map(value=>node.data.replace(zh,value)));
+     }
+     for(const attr of ['aria-label','placeholder','title']){
+       for(const element of document.querySelectorAll('['+attr+']')){
+         const node = element.getAttributeNode(attr);
+-        if(Object.hasOwn(english,node.value))bindings.set(node,[node.value,english[node.value]]);
++        if(Object.hasOwn(labels,node.value))bindings.set(node,variants(node.value));
+       }
+     }
+   }
+-  function setLanguage(next){
+-    if(!['zh','sc','en'].includes(next))return;
+-    document.getElementById('language').value=next;
+-    if(next===code)return;
++  function setLanguage(next, ui){
++    const menu = document.getElementById('language');
++    const option = Array.from(menu.options).find(o=>o.value===next);
++    if(!option)return;
++    // Old snapshots only stored the speech code.
++    ui ??= option.dataset.locale;
++    if(!Object.hasOwn(localeIndex,ui))return;
++    menu.value=next;
+     code=next;
+-    document.documentElement.lang=code==='en'?'en':'zh-CN';
+     document.documentElement.dataset.speech=code;
+-    for(const [node,args] of bindings){
++    if(ui===locale)return;
++    locale=ui;
++    document.documentElement.lang=locale==='zh'?'zh-CN':locale;
++    for(const [node,values] of bindings){
+       if(!(node.ownerElement || node).isConnected) bindings.delete(node);
+-      else node.textContent=translate(...args);
++      else node.textContent=values[localeIndex[locale]];
+     }
+   }
+-  function englishError(message){
+-    return english[message] || 'Could not finish. Please try again or send a text message.';
+-  }
+-  return {init,label,translate,setLanguage,englishError,get code(){return code}};
++  function errorLabel(node,message){
++    const fallback = labels['本轮暂时未完成，可以继续输入文字或稍后再试。'];
++    label(node,message,...(labels[message] || fallback));
++  }
++  return {init,label,translate,setLanguage,errorLabel,get code(){return code}};
+ })();
+diff --git a/releases/latent-20261214-live/static/index.html b/releases/latent-20261214-live/static/index.html
+--- a/releases/latent-20261214-live/static/index.html
++++ b/releases/latent-20261214-live/static/index.html
+@@ -1,10 +1,18 @@
+ <!doctype html>
+ <html lang="zh-CN" data-speech="zh">
+-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261215-lang1"><script src="/static/face-camera.js?v=20261215-system-volume" defer></script><script type="module" src="/static/app.js?v=20261215-lang1"></script><script src="/static/embedded-browser.js?v=20261215-lang1" defer></script></head>
++<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261215-director2"><script src="/static/face-camera.js?v=20261215-system-volume" defer></script><script type="module" src="/static/app.js?v=20261215-director2"></script><script src="/static/embedded-browser.js?v=20261215-director2" defer></script></head>
+ <body>
+ <main>
+   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">
+-    <option value="zh">普通话</option><option value="en">English</option><option value="sc">四川话</option>
++    <option value="zh" data-locale="zh" data-command="说普通话">普通话</option>
++    <option value="en" data-locale="en" data-command="Switch to English">English</option>
++    <option value="ja" data-locale="ja" data-command="日本語で話して">日本語</option>
++    <option value="sc" data-locale="zh" data-command="用四川话说">四川话</option>
++    <option value="yue" data-locale="zh" data-command="请讲粤语">粤语</option>
++    <option value="dongbei" data-locale="zh" data-command="说东北话">东北话</option>
++    <option value="en-GB" data-locale="en" data-command="Speak English with a British accent">英式英语</option>
++    <option value="en-US" data-locale="en" data-command="Speak English with an American accent">美式英语</option>
++    <option value="ko" data-locale="ko" data-command="한국어로 말해 주세요">한국어</option>
+   </select><span id="connection" role="status">未加入</span></header>
+   <aside id="embeddedBrowserHint" hidden aria-label="浏览器建议" style="margin:8px 0;padding:10px 12px;border:1px solid #dcb66a;border-radius:10px;background:#fff7df;color:#553b16">
+     当前是<span id="embeddedBrowserName"></span>内置浏览器，通话可能卡顿。建议复制链接，用 Chrome 或 Safari 打开。
+@@ -119,7 +127,7 @@
+ <button id="lpRefresh" type="button">刷新</button> <span id="lpStatus"></span>
+ </div>
+ </details>
+-<script src="/static/i18n.js?v=20261215-lang1"></script>
++<script src="/static/i18n.js?v=20261215-director2"></script>
+ <script>
+ (function(){
+   const {label,translate}=window.callUI;
+@@ -142,7 +150,9 @@
+     if(applied){
+       const value=applied.strength.toFixed(2);
+       label(state,'当前'+(applied.enabled?'开启':'关闭')+' · 强度 '+value+(dirty?'（待应用）':''),
+-        (applied.enabled?'On':'Off')+' · strength '+value+(dirty?' (pending)':''));
++        (applied.enabled?'On':'Off')+' · strength '+value+(dirty?' (pending)':''),
++        (applied.enabled?'オン':'オフ')+' · 強度 '+value+(dirty?'（未適用）':''),
++        (applied.enabled?'켜짐':'꺼짐')+' · 강도 '+value+(dirty?' (대기 중)':''));
+     }else label(state,session?'正在读取…':'默认关闭 · 强度 0.25');
+     state.classList.toggle('on',!!applied?.enabled);
+     toggle.disabled=strength.disabled=resetAnchor.disabled=!applied||busy;
+@@ -166,7 +176,7 @@
+       if(!r.ok||!d.anchor)throw Error(d.detail||'没有 Anchor 状态');
+       showAnchor(d.anchor);
+     }catch(e){
+-      if(sid===session){label(state,'读取失败，请重新展开面板');label(status,e.message,'Could not load settings.');}
++      if(sid===session){label(state,'读取失败，请重新展开面板');label(status,e.message,'Could not load settings.','設定を取得できません。','설정을 불러올 수 없습니다.');}
+     }
+   }
+   panel.addEventListener('toggle',()=>{
+@@ -203,32 +213,32 @@
+       }
+       const details=Object.keys(d.applied).length?' '+JSON.stringify(d.applied):'';
+       if(resetOnly)label(status,'Anchor 已恢复默认关闭');
+-      else label(status,'已应用'+details,'Applied'+details);
+-    }catch(e){if(user&&sid===session)label(status,'应用失败 '+e.message,'Operation failed.');}
++      else label(status,'已应用'+details,'Applied'+details,'適用済み'+details,'적용됨'+details);
++    }catch(e){if(user&&sid===session)label(status,'应用失败 '+e.message,'Operation failed.','操作に失敗しました。','작업에 실패했습니다.');}
+     finally{if(user&&sid===session){busy=false;renderAnchor();}}
+   }
+   resetAnchor.addEventListener('click',()=>apply(true,true));
+   async function loadEngine(){const el=document.getElementById('engStatus');
+     try{const d=await (await fetch('/api/engine')).json();const c=d.config||{};
+       for(const [k,id] of Object.entries(eids)){const e=document.getElementById(id);if(e&&c[k]!==undefined)e.value=String(c[k]);}
+-      if(d.ready)label(el,'运行中 PID '+d.pid,'Running · PID '+d.pid);
++      if(d.ready)label(el,'运行中 PID '+d.pid,'Running · PID '+d.pid,'実行中 · PID '+d.pid,'실행 중 · PID '+d.pid);
+       else label(el,'未运行');
+-    }catch(e){label(el,'读取失败 '+e.message,'Operation failed.');}}
++    }catch(e){label(el,'读取失败 '+e.message,'Operation failed.','操作に失敗しました。','작업에 실패했습니다.');}}
+   async function engineChange(){const el=document.getElementById('engStatus');label(el,'已修改，需要重启才生效');}
+   async function restart(){const el=document.getElementById('engStatus');label(el,'重启中…（约 40 秒）');
+     const o=collect(eids);
+     try{const r=await fetch('/api/engine/restart',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});const d=await r.json();
+-      if(d.ready)label(el,'已重启，'+(d.health?.gpu||''),'Restarted · '+(d.health?.gpu||''));
++      if(d.ready)label(el,'已重启，'+(d.health?.gpu||''),'Restarted · '+(d.health?.gpu||''),'再起動済み · '+(d.health?.gpu||''),'재시작됨 · '+(d.health?.gpu||''));
+       else label(el,'重启失败，看日志');
+       localStorage.setItem(KE,JSON.stringify(o));}
+-    catch(e){label(el,'重启失败 '+e.message,'Operation failed.');}}
++    catch(e){label(el,'重启失败 '+e.message,'Operation failed.','操作に失敗しました。','작업에 실패했습니다.');}}
+   async function reset(){const el=document.getElementById('engStatus');label(el,'正在重置并重启…');
+     try{const r=await fetch('/api/engine/reset',{method:'POST'});const d=await r.json();
+       for(const [k,id] of Object.entries(eids)){const e=document.getElementById(id);if(e&&d.config[k]!==undefined)e.value=String(d.config[k]);}
+       localStorage.removeItem(K);for(const id of Object.values(ids)){document.getElementById(id).value='';}
+       await fetch('/api/engine/restart',{method:'POST'});
+       label(el,'已重置为默认并重启');}
+-    catch(e){label(el,'重置失败 '+e.message,'Operation failed.');}}
++    catch(e){label(el,'重置失败 '+e.message,'Operation failed.','操作に失敗しました。','작업에 실패했습니다.');}}
+   const promptPanel=document.getElementById('promptPanel');
+   let promptItem, promptSession;
+   function currentShot(){
+@@ -257,7 +267,10 @@
+         : 'active_action 来源未记录';
+       const info=source?[d.role,d.action_mode,d.conflicts_active?'Previous action cleared':'',
+         'active_action from '+d.action_source,d.state?.active_action].filter(Boolean).join(' · '):'No action source recorded';
+-      label(document.getElementById('lpAction'),action,info);
++      const status=(cleared,from,missing)=>source?[d.role,d.action_mode,d.conflicts_active?cleared:'',
++        from+d.action_source,d.state?.active_action].filter(Boolean).join(' · '):missing;
++      label(document.getElementById('lpAction'),action,info,
++        status('前の動作を解除','動作の参照元 ', '参照元なし'),status('이전 동작 해제','동작 출처 ','출처 없음'));
+       document.getElementById('lpSeq').textContent=d.sequence||'—';
+       document.getElementById('lpSize').textContent=d.size||'—';
+       document.getElementById('lpSteps').textContent=d.steps||'—';
+@@ -265,7 +278,7 @@
+       document.getElementById('lastPrompt').value=d.prompt||translate('(还没有生成)');
+       document.getElementById('lastState').value=d.state?JSON.stringify(d.state,null,1):'';
+       label(document.getElementById('lpStatus'),new Date().toLocaleTimeString());
+-    }catch(e){if(window.h3.session===sid && currentShot()===item)label(document.getElementById('lpStatus'),'读取失败 '+e.message,'Operation failed.');}}
++    }catch(e){if(window.h3.session===sid && currentShot()===item)label(document.getElementById('lpStatus'),'读取失败 '+e.message,'Operation failed.','操作に失敗しました。','작업에 실패했습니다.');}}
+   document.getElementById('lpRefresh').addEventListener('click',loadLastPrompt);
+   promptPanel.addEventListener('toggle',()=>{if(promptPanel.open)loadLastPrompt()});
+   setInterval(()=>{

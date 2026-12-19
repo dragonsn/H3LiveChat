@@ -1,0 +1,20 @@
+[
+  {"id":"hello","group":"base","say":"Say hello to me in English.","asr":"hello","expect":"Show live dictation, then play the greeting with English captions."},
+  {"id":"ask","group":"base","say":"What's your favorite color?","asr":"colou?r","expect":"Toggle captions during the answer and verify the last two exchanges in order."},
+  {"id":"stop","group":"base","say":"Tell me a twenty second story about outer space.","asr":"story","expect":"Press Stop during playback. Verify cancellation, an empty queue and no further frames from the old reply."},
+  {"id":"stopvoice","group":"base","say":"Please stop reading.","asr":"stop reading","expect":"Recognize the English playback control while listening. Verify cancellation without creating a new reply."},
+  {"id":"cast","group":"portrait","say":"Switch to a fictional wizard named Rowan.","asr":"rowan","expect":"Switch to Rowan and verify the same guest in the director, session and player.","cast":"guest","guest_name":"Rowan"},
+  {"id":"return","group":"portrait","say":"Switch back to Albert Einstein.","asr":"einstein","expect":"Switch back to Einstein and play the new character.","cast":"einstein"},
+  {"id":"scene","group":"portrait","say":"Change the background to a beach at sunset.","asr":"beach|sunset","expect":"Change the background to a beach at sunset without entering a game world.","field":"scene","match":"beach|sea|ocean|sunset|coast|shore"},
+  {"id":"outfit","group":"portrait","say":"Put on a bright red jacket.","asr":"red","expect":"Show a new red outfit.","field":"outfit","match":"red|scarlet|crimson"},
+  {"id":"anime","group":"portrait","say":"Make it look like an anime.","asr":"anime|animation","expect":"Apply an anime or cartoon style.","field":"style","match":"anime|manga|cartoon|animat|cel.shad"},
+  {"id":"sing","group":"portrait","say":"Please sing the words, stars dance above the sea.","asr":"sing","expect":"Check the singing prompt, audio onset, captions and playback through the last frame."},
+  {"id":"long","group":"portrait","say":"Tell me a fifteen second story about a star in the ocean.","asr":"story","expect":"Play at least two story segments in order without a stall.","min":2},
+  {"id":"city","group":"landscape","say":"Enter a neon city in an open world game like G T A five.","asr":"city|street|neon","expect":"Enter an original city game with rules and a camera. Start the cutscene before the last segment arrives.","world":"city|urban|street|neon|theft|gta|metropolis","min":2},
+  {"id":"sit","group":"landscape","say":"Sit down on that bench and stay seated.","asr":"sit|bench|seated","expect":"Stay in the city and sit on the bench. Check motion across the transition.","motion":"sit|seat|bench"},
+  {"id":"stand","group":"landscape","say":"Now stand up, please.","asr":"stand","expect":"Stand up in the same world and check playback continuity.","motion":"stand|upright|rise|rising"},
+  {"id":"prop","group":"landscape","say":"Take out a water pistol and hold it up.","asr":"water|pistol","expect":"Raise a water pistol in the same world and check continuity.","motion":"gun|pistol|blaster|squirt"},
+  {"id":"arena","group":"landscape","say":"Switch to a side view arcade fighting game on a rooftop.","asr":"arcade|fighting|rooftop","expect":"Switch worlds and verify fighting rules, a side view and the landscape canvas.","world":"fight|arcade|arena|rooftop|combat|brawl"},
+  {"id":"power","group":"landscape","say":"Keep firing blue energy blasts.","asr":"blue|energy|blast","expect":"Keep the fighting world, persist the action and play a generated follow-up clip.","motion":"wave|energy|attack|blast|blue|power"},
+  {"id":"wave","group":"back","say":"Look at the camera and wave goodbye.","asr":"wave|goodbye|camera","expect":"Return to portrait and wave goodbye on the new canvas.","motion":"wav|hand"}
+]

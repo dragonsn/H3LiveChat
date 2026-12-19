@@ -1,0 +1,43 @@
+{
+  "user": "开始跑步",
+  "model": "qwen3.8-flash-next-iq3_s",
+  "responses": [
+    "{\"shots\":[{\"reply\":\"好，那咱们换个方式动起来。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Running\",\"action\":\"Full-body view. The character runs in place with high knees, arms pumping rhythmically at sides, feet striking the ground firmly.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+  ],
+  "before": {
+    "version": 2,
+    "preset": "studio",
+    "fields": {
+      "active_action": "Dancing. Full-body view. The dancer moves rhythmically, arms sweeping in wide arcs while feet step and pivot in sync with the beat, body swaying gently."
+    },
+    "tail": "e189e0b207cd/0002.tail.png"
+  },
+  "snapshot": {
+    "version": 3,
+    "preset": "studio",
+    "fields": {
+      "active_action": "Running. Full-body view. The character runs in place with high knees, arms pumping rhythmically at sides, feet striking the ground firmly."
+    },
+    "tail": "e189e0b207cd/0003.tail.png"
+  },
+  "panel": {
+    "prompt": "Running. Full-body view. The character runs in place with high knees, arms pumping rhythmically at sides, feet striking the ground firmly. The person in <Picture 1>. Lan, a fictional adult female performer in blue sportswear and white sneakers in a bright studio. Clean live-action footage, natural realistic movement, unobstructed picture. The person speaks in Chinese: <d>[Chinese] 好，那咱们换个方式动起来。</d>",
+    "size": "320x512",
+    "steps": 4,
+    "sampler": "euler_ancestral",
+    "frames": 124,
+    "sequence": 3,
+    "role": "head",
+    "state": {
+      "active_action": "Running. Full-body view. The character runs in place with high knees, arms pumping rhythmically at sides, feet striking the ground firmly."
+    },
+    "action_mode": "ongoing",
+    "conflicts_active": true,
+    "action_source": "new"
+  },
+  "successor_prompt": "The person in <Picture 1>. Lan, a fictional adult female performer in blue sportswear and white sneakers in a bright studio. Same framing. Running. Full-body view. The character runs in place with high knees, arms pumping rhythmically at sides, feet striking the ground firmly. Natural continuous motion, soft blinks.",
+  "job_id": "vid_00008498_6e2b84ac",
+  "submitted_at": 1797178484.8929613,
+  "source": "runtime/e189e0b207cd/0003.attempt0.h3.mp4",
+  "sha256": "94a5ff5e29b05fd2d8340b8ae5f83c6f5433bf8766c65f615ddf368218fbc3d1"
+}

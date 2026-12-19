@@ -1,0 +1,70 @@
+{
+  "resolution": "320x512",
+  "frames": 100,
+  "duration": 4.166666666666667,
+  "audio": "generate",
+  "tts_enabled": false,
+  "continuity": "chain124",
+  "cross_chunk_continuity": "latent",
+  "microphone_enabled": true,
+  "asr_error": null,
+  "gpu_guard": {
+    "mode": "unknown",
+    "threshold_mb": 2048,
+    "automatic_restore": false
+  },
+  "silent_idle": {
+    "render_frames": 107,
+    "publish_frames": 79,
+    "fps": 16,
+    "duration": 4.9375
+  },
+  "continuous_idle": {
+    "render_frames": 107,
+    "publish_frames": 85,
+    "fps": 16,
+    "duration": 5.3125
+  },
+  "after_speech_idle": {
+    "render_frames": 90,
+    "publish_frames": 68,
+    "fps": 16,
+    "duration": 4.25
+  },
+  "latent_handoff": {
+    "prefix_steps": 7,
+    "skip_frames": 22,
+    "render_frames": 141,
+    "publish_frames": 119,
+    "head_render_frames": 124,
+    "head_publish_frames": 100
+  },
+  "long_dialogue": {
+    "auto_split": true,
+    "window_frames": 124
+  },
+  "session_timeout_s": 300,
+  "active_sessions": 0,
+  "release": "latent-20261214-live",
+  "handoff": "latent",
+  "selftest": false,
+  "conversation": {
+    "provider_url": "https://api.deepseek.com/v1",
+    "model": "deepseek-chat",
+    "mode": "structured_direction_with_identity_check",
+    "first_timeout_s": 35,
+    "max_json_repairs": 1,
+    "failure_policy": "error_without_false_ack",
+    "render_retries": 0
+  },
+  "tela": {
+    "ok": false,
+    "sleeping": true,
+    "base": "http://127.0.0.1:8766"
+  },
+  "llm": {
+    "ok": true,
+    "model": "deepseek-chat",
+    "base": "https://api.deepseek.com/v1"
+  }
+}

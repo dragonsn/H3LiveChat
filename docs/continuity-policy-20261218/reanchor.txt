@@ -1,0 +1,17 @@
+test_auto_cadence_and_fork (scripts.test_reanchor.Redraw.test_auto_cadence_and_fork) ... ok
+test_bootstrap_then_early_child (scripts.test_reanchor.Redraw.test_bootstrap_then_early_child) ... ok
+test_cancelled_prefetch_and_speculative_child (scripts.test_reanchor.Redraw.test_cancelled_prefetch_and_speculative_child) ... ok
+test_cold_restore_no_pending_replay (scripts.test_reanchor.Redraw.test_cold_restore_no_pending_replay) ... ok
+test_idle_prefetch_cancel_retry_and_age (scripts.test_reanchor.Redraw.test_idle_prefetch_cancel_retry_and_age) ... ok
+test_manual_split_and_log (scripts.test_reanchor.Redraw.test_manual_split_and_log) ... ok
+test_missing_and_corrupt (scripts.test_reanchor.Redraw.test_missing_and_corrupt) ... ok
+test_policy (scripts.test_reanchor.Redraw.test_policy) ... ok
+test_scope (scripts.test_reanchor.Redraw.test_scope) ... ok
+test_thresholds (scripts.test_reanchor.Redraw.test_thresholds) ... ok
+test_worker_overlap_auto (scripts.test_reanchor.Redraw.test_worker_overlap_auto) ... ok
+test_wrong_attachment_and_configuration (scripts.test_reanchor.Redraw.test_wrong_attachment_and_configuration) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.725s
+
+OK

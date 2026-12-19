@@ -1,0 +1,75 @@
+{
+  "chrome": "156.0.8078.35",
+  "trials": [
+    {
+      "build": "20261215-net2",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          1240,
+          0
+        ]
+      ],
+      "ends": [],
+      "stalled": [],
+      "repairs": [],
+      "recovered": [],
+      "interruptions": [],
+      "error": [],
+      "queued": [
+        2,
+        3,
+        4
+      ],
+      "last": 1,
+      "mode": "boundary",
+      "cursors": [
+        0
+      ],
+      "acks": [
+        1
+      ],
+      "position": [
+        6230.300000190735,
+        4.918
+      ],
+      "removed": {
+        "offset": 4.958333333333333,
+        "ranges": [
+          [
+            0,
+            4.990333
+          ],
+          [
+            5.982333,
+            19.833343
+          ]
+        ]
+      },
+      "cut_at": null,
+      "requests": [
+        [
+          1,
+          "fmp4"
+        ],
+        [
+          2,
+          "fmp4"
+        ],
+        [
+          3,
+          "fmp4"
+        ],
+        [
+          4,
+          "fmp4"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": []
+    }
+  ],
+  "source": "closed-excerpt",
+  "after_append_throttle": true
+}

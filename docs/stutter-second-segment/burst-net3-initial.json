@@ -1,0 +1,251 @@
+{
+  "engine": "chromium",
+  "version": "156.0.8078.35",
+  "source": "closed-excerpt",
+  "continuous_schedule": false,
+  "publish_ms": [
+    5952,
+    10665,
+    15385,
+    20116,
+    24398,
+    29144,
+    33877,
+    38614,
+    43358
+  ],
+  "burst-180-1200": {
+    "rows": [
+      {
+        "seq": 10,
+        "bytes": 325648,
+        "ready": 5984,
+        "prepare": 5984,
+        "stream": false,
+        "play": 27526,
+        "frame": 27530,
+        "voice": 27764,
+        "last": 32114,
+        "end": 32497,
+        "switched": null,
+        "gap": null,
+        "excess": 13,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 11,
+        "bytes": 326916,
+        "ready": 10671,
+        "prepare": null,
+        "stream": true,
+        "play": 32498,
+        "frame": 32514,
+        "voice": 32647,
+        "last": 37213,
+        "end": 37447,
+        "switched": 1,
+        "gap": 533,
+        "excess": -9,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 12,
+        "bytes": 329912,
+        "ready": 15395,
+        "prepare": null,
+        "stream": true,
+        "play": 37447,
+        "frame": 37463,
+        "voice": 37730,
+        "last": 42096,
+        "end": 42414,
+        "switched": 0,
+        "gap": 517,
+        "excess": 9,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 13,
+        "bytes": 331877,
+        "ready": 20127,
+        "prepare": null,
+        "stream": true,
+        "play": 42414,
+        "frame": 42430,
+        "voice": 42580,
+        "last": 46913,
+        "end": 47381,
+        "switched": 0,
+        "gap": 484,
+        "excess": 9,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 14,
+        "bytes": 298970,
+        "ready": 24429,
+        "prepare": null,
+        "stream": true,
+        "play": 47381,
+        "frame": 47396,
+        "voice": 47630,
+        "last": 51430,
+        "end": 51630,
+        "switched": 0,
+        "gap": 717,
+        "excess": -1,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 15,
+        "bytes": 331232,
+        "ready": 29150,
+        "prepare": null,
+        "stream": true,
+        "play": 51630,
+        "frame": 51646,
+        "voice": 51796,
+        "last": 56529,
+        "end": 56580,
+        "switched": 0,
+        "gap": 366,
+        "excess": -8,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 16,
+        "bytes": 329663,
+        "ready": 33901,
+        "prepare": null,
+        "stream": true,
+        "play": 56580,
+        "frame": 56596,
+        "voice": 57096,
+        "last": 61462,
+        "end": 61530,
+        "switched": 0,
+        "gap": 567,
+        "excess": -8,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 17,
+        "bytes": 325739,
+        "ready": 38642,
+        "prepare": null,
+        "stream": true,
+        "play": 61530,
+        "frame": 61546,
+        "voice": 61646,
+        "last": 66479,
+        "end": 66496,
+        "switched": 0,
+        "gap": 184,
+        "excess": 8,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 18,
+        "bytes": 327365,
+        "ready": 43371,
+        "prepare": null,
+        "stream": true,
+        "play": 66496,
+        "frame": 66512,
+        "voice": 66496,
+        "last": 71112,
+        "end": 71480,
+        "switched": 0,
+        "gap": 17,
+        "excess": 26,
+        "waits": [],
+        "dropped": 0
+      }
+    ],
+    "reserve": [
+      {
+        "sequence": 10,
+        "transfer_ms": 12080,
+        "extra_ms": 20000,
+        "name": "speech_reserve",
+        "at": 8562.599999427795,
+        "media": null
+      }
+    ],
+    "network": [
+      [
+        "/segments/burst-180-1200/10.mp4",
+        1225,
+        6032,
+        9420,
+        324596
+      ],
+      [
+        "/segments/burst-180-1200/11.mp4",
+        9422,
+        10674,
+        12894,
+        325944
+      ],
+      [
+        "/segments/burst-180-1200/12.mp4",
+        12896,
+        15399,
+        17601,
+        328892
+      ],
+      [
+        "/segments/burst-180-1200/13.mp4",
+        17603,
+        20132,
+        22354,
+        330865
+      ],
+      [
+        "/segments/burst-180-1200/14.mp4",
+        22356,
+        24419,
+        26442,
+        298214
+      ],
+      [
+        "/segments/burst-180-1200/15.mp4",
+        26444,
+        29155,
+        31379,
+        330228
+      ],
+      [
+        "/segments/burst-180-1200/16.mp4",
+        31380,
+        33901,
+        36111,
+        328635
+      ],
+      [
+        "/segments/burst-180-1200/17.mp4",
+        36112,
+        38647,
+        40836,
+        324775
+      ],
+      [
+        "/segments/burst-180-1200/18.mp4",
+        40837,
+        43375,
+        45563,
+        326345
+      ]
+    ],
+    "fallback_samples": 0,
+    "errors": []
+  }
+}

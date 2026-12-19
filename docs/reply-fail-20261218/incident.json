@@ -1,0 +1,277 @@
+{
+  "session": "cde8f55959ca",
+  "events": [
+    {
+      "event": "user",
+      "at": 1797518293.312915,
+      "revision": 338,
+      "text": "你和机器人持续战斗",
+      "verbatim": false
+    },
+    {
+      "event": "direction_or_reply_failed",
+      "at": 1797518295.743363,
+      "revision": 338,
+      "reason": "ValueError('Visual instruction must be plain English')",
+      "instructions_not_rendered": true,
+      "automatic_retry": false
+    },
+    {
+      "event": "error",
+      "at": 1797518295.743363,
+      "revision": 338,
+      "stage": "reply",
+      "message": "本轮回复或导演指令未能生成，请再说一次。"
+    },
+    {
+      "event": "generation_done",
+      "at": 1797518295.743363,
+      "revision": 338
+    },
+    {
+      "event": "user",
+      "at": 1797531839.256925,
+      "revision": 367,
+      "text": "你持续放大招",
+      "verbatim": false
+    },
+    {
+      "event": "direction_or_reply_failed",
+      "at": 1797531842.7243319,
+      "revision": 367,
+      "reason": "ValueError('Visual instruction must be plain English')",
+      "instructions_not_rendered": true,
+      "automatic_retry": false
+    },
+    {
+      "event": "error",
+      "at": 1797531842.7243319,
+      "revision": 367,
+      "stage": "reply",
+      "message": "本轮回复或导演指令未能生成，请再说一次。"
+    },
+    {
+      "event": "generation_done",
+      "at": 1797531842.7243319,
+      "revision": 367
+    },
+    {
+      "event": "user",
+      "at": 1797531879.2736933,
+      "revision": 368,
+      "text": "你持续放大招",
+      "verbatim": false
+    },
+    {
+      "event": "direction_or_reply_failed",
+      "at": 1797531881.7624266,
+      "revision": 368,
+      "reason": "ValueError('Visual instruction must be plain English')",
+      "instructions_not_rendered": true,
+      "automatic_retry": false
+    },
+    {
+      "event": "error",
+      "at": 1797531881.7624266,
+      "revision": 368,
+      "stage": "reply",
+      "message": "本轮回复或导演指令未能生成，请再说一次。"
+    },
+    {
+      "event": "generation_done",
+      "at": 1797531881.7639506,
+      "revision": 368
+    }
+  ],
+  "spans": [
+    {
+      "stage": "unified_model",
+      "start": 1797518293.3143566,
+      "end": 1797518294.7022533,
+      "duration_s": 1.3878967761993408,
+      "device": "net",
+      "session": "cde8f55959ca",
+      "revision": 338,
+      "provider_url": "https://api.deepseek.com/v1",
+      "provider_model": "deepseek-chat",
+      "first_token_s": 0.5332717997953296,
+      "first_response_byte_s": 0.09353969991207123,
+      "usage": {
+        "prompt_tokens": 6059,
+        "completion_tokens": 185,
+        "total_tokens": 6244,
+        "prompt_tokens_details": {
+          "cached_tokens": 5120
+        },
+        "prompt_cache_hit_tokens": 5120,
+        "prompt_cache_miss_tokens": 939
+      },
+      "engine_timings": null,
+      "response_mode": "sse",
+      "attempt": 0
+    },
+    {
+      "stage": "director_retry",
+      "start": 1797518294.7027383,
+      "end": 1797518294.7027383,
+      "duration_s": 0.0,
+      "device": "cpu",
+      "session": "cde8f55959ca",
+      "revision": 338,
+      "reason": "ValueError",
+      "attempt": 1
+    },
+    {
+      "stage": "unified_model",
+      "start": 1797518294.7029262,
+      "end": 1797518295.742886,
+      "duration_s": 1.0399599075317383,
+      "device": "net",
+      "session": "cde8f55959ca",
+      "revision": 338,
+      "provider_url": "https://api.deepseek.com/v1",
+      "provider_model": "deepseek-chat",
+      "first_token_s": 0.5308578992262483,
+      "first_response_byte_s": 0.09444510005414486,
+      "usage": {
+        "prompt_tokens": 6263,
+        "completion_tokens": 185,
+        "total_tokens": 6448,
+        "prompt_tokens_details": {
+          "cached_tokens": 6016
+        },
+        "prompt_cache_hit_tokens": 6016,
+        "prompt_cache_miss_tokens": 247
+      },
+      "engine_timings": null,
+      "response_mode": "sse",
+      "attempt": 0
+    },
+    {
+      "stage": "unified_model",
+      "start": 1797531839.256538,
+      "end": 1797531840.400215,
+      "duration_s": 1.143676996231079,
+      "device": "net",
+      "session": "cde8f55959ca",
+      "revision": 367,
+      "provider_url": "https://api.deepseek.com/v1",
+      "provider_model": "deepseek-chat",
+      "first_token_s": 0.503345500677824,
+      "first_response_byte_s": 0.1593612004071474,
+      "usage": {
+        "prompt_tokens": 6040,
+        "completion_tokens": 159,
+        "total_tokens": 6199,
+        "prompt_tokens_details": {
+          "cached_tokens": 5120
+        },
+        "prompt_cache_hit_tokens": 5120,
+        "prompt_cache_miss_tokens": 920
+      },
+      "engine_timings": null,
+      "response_mode": "sse",
+      "attempt": 0
+    },
+    {
+      "stage": "director_retry",
+      "start": 1797531840.400622,
+      "end": 1797531840.400622,
+      "duration_s": 0.0,
+      "device": "cpu",
+      "session": "cde8f55959ca",
+      "revision": 367,
+      "reason": "ValueError",
+      "attempt": 1
+    },
+    {
+      "stage": "unified_model",
+      "start": 1797531840.400874,
+      "end": 1797531842.7229805,
+      "duration_s": 2.3221065998077393,
+      "device": "net",
+      "session": "cde8f55959ca",
+      "revision": 367,
+      "provider_url": "https://api.deepseek.com/v1",
+      "provider_model": "deepseek-chat",
+      "first_token_s": 1.8972444999963045,
+      "first_response_byte_s": 0.13412290066480637,
+      "usage": {
+        "prompt_tokens": 6218,
+        "completion_tokens": 159,
+        "total_tokens": 6377,
+        "prompt_tokens_details": {
+          "cached_tokens": 6016
+        },
+        "prompt_cache_hit_tokens": 6016,
+        "prompt_cache_miss_tokens": 202
+      },
+      "engine_timings": null,
+      "response_mode": "sse",
+      "attempt": 0
+    },
+    {
+      "stage": "unified_model",
+      "start": 1797531879.2755206,
+      "end": 1797531880.3620272,
+      "duration_s": 1.0865066051483154,
+      "device": "net",
+      "session": "cde8f55959ca",
+      "revision": 368,
+      "provider_url": "https://api.deepseek.com/v1",
+      "provider_model": "deepseek-chat",
+      "first_token_s": 0.44826919957995415,
+      "first_response_byte_s": 0.1564734997227788,
+      "usage": {
+        "prompt_tokens": 6040,
+        "completion_tokens": 155,
+        "total_tokens": 6195,
+        "prompt_tokens_details": {
+          "cached_tokens": 5888
+        },
+        "prompt_cache_hit_tokens": 5888,
+        "prompt_cache_miss_tokens": 152
+      },
+      "engine_timings": null,
+      "response_mode": "sse",
+      "attempt": 0
+    },
+    {
+      "stage": "director_retry",
+      "start": 1797531880.362492,
+      "end": 1797531880.362492,
+      "duration_s": 0.0,
+      "device": "cpu",
+      "session": "cde8f55959ca",
+      "revision": 368,
+      "reason": "ValueError",
+      "attempt": 1
+    },
+    {
+      "stage": "unified_model",
+      "start": 1797531880.362664,
+      "end": 1797531881.7631416,
+      "duration_s": 1.400477647781372,
+      "device": "net",
+      "session": "cde8f55959ca",
+      "revision": 368,
+      "provider_url": "https://api.deepseek.com/v1",
+      "provider_model": "deepseek-chat",
+      "first_token_s": 0.9322504000738263,
+      "first_response_byte_s": 0.2780622001737356,
+      "usage": {
+        "prompt_tokens": 6214,
+        "completion_tokens": 155,
+        "total_tokens": 6369,
+        "prompt_tokens_details": {
+          "cached_tokens": 6016
+        },
+        "prompt_cache_hit_tokens": 6016,
+        "prompt_cache_miss_tokens": 198
+      },
+      "engine_timings": null,
+      "response_mode": "sse",
+      "attempt": 0
+    }
+  ]
+}

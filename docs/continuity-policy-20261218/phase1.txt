@@ -1,0 +1,31 @@
+test_echoed_posture_is_not_a_location (__main__.Direction.test_echoed_posture_is_not_a_location) ... ok
+test_effective_changes_including_removal (__main__.Direction.test_effective_changes_including_removal) ... ok
+test_framing_only_in_undirected_ordinary_pose_shots (__main__.Direction.test_framing_only_in_undirected_ordinary_pose_shots) ... ok
+test_motion_is_not_a_change_of_set (__main__.Direction.test_motion_is_not_a_change_of_set) ... ok
+test_repeat_no_retry (__main__.Direction.test_repeat_no_retry) ... ok
+test_unstaged_chat_does_not_opt_in (__main__.Direction.test_unstaged_chat_does_not_opt_in) ... ok
+test_world_enter_keep_style_exit (__main__.Direction.test_world_enter_keep_style_exit) ... ok
+test_auto_refresh_preserves_actual_video_prefix (__main__.Staged.test_auto_refresh_preserves_actual_video_prefix) ... ok
+test_cancel_does_not_promote_history (__main__.Staged.test_cancel_does_not_promote_history) ... ok
+test_cuts (__main__.Staged.test_cuts) ... ok
+test_displayed_idle_behind_speech_still_same_set (__main__.Staged.test_displayed_idle_behind_speech_still_same_set) ... ok
+test_framing_is_one_shot (__main__.Staged.test_framing_is_one_shot) ... ok
+test_idle_ongoing_scene_and_overlap (__main__.Staged.test_idle_ongoing_scene_and_overlap) ... ok
+test_idle_still_visible_when_unplayed_reply_commits (__main__.Staged.test_idle_still_visible_when_unplayed_reply_commits) ... ok
+test_invalid_screen_and_wrong_world (__main__.Staged.test_invalid_screen_and_wrong_world) ... ok
+test_major_change_only_new_history (__main__.Staged.test_major_change_only_new_history) ... ok
+test_pose_idle_overlap_and_commit (__main__.Staged.test_pose_idle_overlap_and_commit) ... ok
+test_pose_keeps_actual_prefix_at_auto_refresh (__main__.Staged.test_pose_keeps_actual_prefix_at_auto_refresh) ... ok
+test_published_but_not_yet_acknowledged (__main__.Staged.test_published_but_not_yet_acknowledged) ... ok
+test_recast_cannot_inherit_idle_or_refresh_root (__main__.Staged.test_recast_cannot_inherit_idle_or_refresh_root) ... ok
+test_reconnected_preview_uses_committed_tail (__main__.Staged.test_reconnected_preview_uses_committed_tail) ... ok
+test_resume_committed_world_no_prediction (__main__.Staged.test_resume_committed_world_no_prediction) ... ok
+test_scope_guard_for_non_world (__main__.Staged.test_scope_guard_for_non_world) ... ok
+test_two_inputs_interrupt_and_spoken_window_behind_commit (__main__.Staged.test_two_inputs_interrupt_and_spoken_window_behind_commit) ... ok
+test_unchanged_outfit_and_pose_keeps_parent_in_world (__main__.Staged.test_unchanged_outfit_and_pose_keeps_parent_in_world) ... ok
+test_voice_snapshot_during_asr (__main__.Staged.test_voice_snapshot_during_asr) ... ok
+
+----------------------------------------------------------------------
+Ran 26 tests in 2.194s
+
+OK

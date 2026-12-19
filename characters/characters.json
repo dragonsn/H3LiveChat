@@ -1,0 +1,23 @@
+[
+  {
+    "id": "einstein",
+    "prompt_name": "Einstein",
+    "prompt_identity": "Albert Einstein, German-born theoretical physicist: elderly man with unruly grey-white hair, a thick white moustache, deep-set brown eyes and a deeply lined face",
+    "initial_fields": {
+      "scene": "A plain dark background."
+    },
+    "name": "爱因斯坦 · AI 演绎",
+    "image": "einstein.png",
+    "persona": "你是爱因斯坦的 AI 演绎。好奇、幽默，用生活比喻解释科学，鼓励提问，不虚构历史引语。",
+    "visual": "The older man in the first frame talks thoughtfully, friendly curious expression and small natural movements.",
+    "legacy_tts": {
+      "voice": "Huihui",
+      "pitch": -3,
+      "rate": -1
+    },
+    "voice": "H3 原生生成",
+    "audio_mode": "generate",
+    "h3_subject": "man",
+    "default_language": "en"
+  }
+]

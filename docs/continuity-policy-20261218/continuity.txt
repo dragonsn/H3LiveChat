@@ -1,0 +1,15 @@
+test_auto_refresh_preserves_actual_video_prefix (__main__.WorldContinuity.test_auto_refresh_preserves_actual_video_prefix) ... ok
+test_cuts (__main__.WorldContinuity.test_cuts) ... ok
+test_idle_ongoing_scene_and_overlap (__main__.WorldContinuity.test_idle_ongoing_scene_and_overlap) ... ok
+test_idle_still_visible_when_unplayed_reply_commits (__main__.WorldContinuity.test_idle_still_visible_when_unplayed_reply_commits) ... ok
+test_invalid_screen_and_wrong_world (__main__.WorldContinuity.test_invalid_screen_and_wrong_world) ... ok
+test_recast_cannot_inherit_idle_or_refresh_root (__main__.WorldContinuity.test_recast_cannot_inherit_idle_or_refresh_root) ... ok
+test_reconnected_preview_uses_committed_tail (__main__.WorldContinuity.test_reconnected_preview_uses_committed_tail) ... ok
+test_resume_committed_world_no_prediction (__main__.WorldContinuity.test_resume_committed_world_no_prediction) ... ok
+test_two_inputs_interrupt_and_spoken_window_behind_commit (__main__.WorldContinuity.test_two_inputs_interrupt_and_spoken_window_behind_commit) ... ok
+test_voice_snapshot_during_asr (__main__.WorldContinuity.test_voice_snapshot_during_asr) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 1.157s
+
+OK

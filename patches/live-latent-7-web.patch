@@ -1,0 +1,285 @@
+diff --git a/app/engine.py b/app/engine.py
+--- a/app/engine.py
++++ b/app/engine.py
+@@ -22,7 +22,7 @@
+ PORT = 8766
+ TELA = Path('C:/AI/ComfyUI_41/ComfyUI-Easy-Install/ComfyUI/custom_nodes/ComfyUI-Mie-Tela/.runtime/tela-v0.5.19/bin/tela.exe')
+ if handoff.mode() == 'latent':
+-    TELA = Path(os.getenv('H3_HANDOFF_TELA') or ROOT / 'bin' / 'tela.exe')
++    TELA = Path(os.getenv('H3_HANDOFF_TELA') or ROOT / 'bin' / 'tela-live7.exe')
+ CHECKPOINT = 'D:/AI/models/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors'
+ TEXT_ENCODER = 'D:/GITHUB/H3LiveChat/runtime/models/qwen32-int4.safetensors'
+ LORA = 'D:/AI/models/loras/h3/minimax_h3_fl2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors:1:fold'
+diff --git a/app/handoff.py b/app/handoff.py
+--- a/app/handoff.py
++++ b/app/handoff.py
+@@ -9,6 +9,18 @@
+ 
+ import numpy as np
+ from . import storage
++
++PREFIX_STEPS = 7
++OVERLAP = 22
++# Original request -> (native frames, delivered frames). Short dialogue
++# keeps its 100-frame player contract. A long shot gets 119 new pictures.
++WINDOWS = {100: (124, 100), 124: (141, 119)}
++
++
++def publication(payload):
++    if payload.get('_handoff') == 'latent' and payload.get('_context'):
++        return payload['_publish_frames'], OVERLAP
++    return payload['frames'], 0
+ 
+ 
+ def mode():
+@@ -35,13 +47,16 @@
+     return tail
+ 
+ 
+-def canvas(data, size, frames, keep=2):
+-    if frames not in (100, 124) or keep not in (2, 7):
++def canvas(data, size, frames, *, speech=False):
++    if frames not in (124, 141):
+         raise ValueError('unsupported handoff window')
+     tail = read_tail(data, size)
+-    grid = np.zeros((24, 32 if frames == 100 else 37, *tail.shape[2:]), '<f4')
+-    grid[:, :keep] = tail[:, -keep:]
+-    header = json.dumps(dict(__metadata__={'h3_live_prefix_v1': str(keep)},
++    grid = np.zeros((24, 37 if frames == 124 else 42, *tail.shape[2:]), '<f4')
++    grid[:, :PREFIX_STEPS] = tail
++    metadata = {'h3_live_prefix_v1': str(PREFIX_STEPS)}
++    if speech:
++        metadata['h3_live_quiet_v1'] = str(OVERLAP)
++    header = json.dumps(dict(__metadata__=metadata,
+                              video=dict(dtype='F32', shape=grid.shape,
+                                         data_offsets=[0, grid.nbytes]))).encode()
+     header += b' ' * (-len(header) % 8)
+@@ -91,6 +106,7 @@
+         payload['refs'] = [str(path)]
+         payload['prompt'] = payload['prompt'].replace('<Picture 1>', '<Video 1>')
+     else:
++        payload['frames'], payload['_publish_frames'] = WINDOWS[payload['frames']]
+         payload.pop('refs', None)
+         payload['prompt'] = payload['prompt'].replace('The person in <Picture 1>.', 'The same person.')
+     return kind
+@@ -105,7 +121,9 @@
+     if hashlib.sha256(data).hexdigest() != wire.pop('_digest'):
+         raise ValueError('parent changed')
+     if kind == 'latent':
+-        raw = canvas(data, wire['size'], wire['frames'])
++        if (wire['frames'], wire.pop('_publish_frames')) not in WINDOWS.values():
++            raise ValueError('invalid live publication window')
++        raw = canvas(data, wire['size'], wire['frames'], speech=wire['audio'] == 'generate')
+         wire['canvas'] = 'data:application/x-safetensors;base64,' + base64.b64encode(raw).decode()
+     else:
+         wire['refs'] = ['data:video/mp4;base64,' + base64.b64encode(data).decode()]
+diff --git a/app/idle.py b/app/idle.py
+--- a/app/idle.py
++++ b/app/idle.py
+@@ -196,13 +196,16 @@
+     log('idle_render_start',id=key,character=cid,beat=beat,parent=source or 'fallback',audio=payload['audio'],vram_free_mb=health.get('vram_free_mb'))
+     result=await media.render(tela,payload,directory/(key+'.raw.mp4'),cancelled=cancelled,priority='idle')
+    if cancelled():raise media.Superseded()
+-   await asyncio.to_thread(media.publish_video,directory/(key+'.raw.mp4'),directory/(key+'.mp4'),plate=plate)
++   frames,skip=handoff.publication(payload)
++   await asyncio.to_thread(media.publish_video,directory/(key+'.raw.mp4'),directory/(key+'.mp4'),
++                           target=frames if skip else None,skip=skip,plate=plate)
+    await asyncio.to_thread(tail,directory/(key+'.mp4'),directory/(key+'.tail.png'))
+    if use_context:
+     await asyncio.to_thread(handoff.save,directory/(key+'.tail.png'),kind,directory/(key+'.raw.mp4'),result,payload['size'])
+    if cancelled():raise media.Superseded()
+    item=dict(id=key,kind='h3idle',beat=beat,character=cid,version=latest_seq,session=s.id if latest_seq else None,parent=source,segment_index=(parent.get('segment_index',0)+1 if parent else 1),
+-     url=f'/media/h3idle/{cid}/{key}.mp4',duration=124/24,frames=124,audible=audible,volume=.12 if audible else 0,render_s=time.perf_counter()-start)
++     url=f'/media/h3idle/{cid}/{key}.mp4',duration=frames/24,frames=frames,audible=audible,volume=.12 if audible else 0,render_s=time.perf_counter()-start)
++   if skip:item.update(native_frames=payload['frames'],skip_frames=skip,prefix_steps=handoff.PREFIX_STEPS)
+    if use_context:item.update(handoff=kind,continuity=continuity)
+    if soften and soften['applied']:item['idle_soften']=soften
+    (directory/(key+'.json')).write_text(json.dumps(item,ensure_ascii=False),'utf-8')
+diff --git a/app/media.py b/app/media.py
+--- a/app/media.py
++++ b/app/media.py
+@@ -238,7 +238,11 @@
+         timing['post_s']=time.perf_counter()-ready_at
+         if not r.is_success:raise RuntimeError(f'Tela {r.status_code}: '+r.text[:1200])
+         job=r.json()
++        from . import handoff
++        published,skip=handoff.publication(payload)
+         info=dict(job_id=job['id'], endpoint=tela+'/v1/videos',prompt=wire['prompt'],at=time.time(),
++                  frames=wire['frames'],publish_frames=published,skip_frames=skip,
++                  prefix_steps=handoff.PREFIX_STEPS if skip else 0,
+                   handoff=payload.get('_handoff','off'),tail_header=r.request.headers.get('X-H3-Tail'),
+                   canvas='canvas' in wire,refs=bool(wire.get('refs')),first_frame='first_frame' in wire,
+                   parent_sha256=payload.get('_digest'))
+@@ -258,7 +262,9 @@
+         try:
+             while job['status'] not in ('completed','failed','cancelled'):
+                 if cancelled and cancelled():raise Superseded('newer revision or foreground ready')
+-                await asyncio.sleep(.02 if priority=='idle' else (.005 if job['status']=='queued' else (.1 if time.perf_counter()-ready_at<3.5 else .02)))
++                # Poll more closely near the end of a warm short dialogue render.
++                fast_after=3.0 if skip and published==100 else 3.5
++                await asyncio.sleep(.02 if priority=='idle' else (.005 if job['status']=='queued' else (.1 if time.perf_counter()-ready_at<fast_after else .02)))
+                 r=await client.get(tela+'/v1/videos/'+job['id']);r.raise_for_status();job=r.json()
+                 observe(job)
+         except BaseException:
+@@ -285,9 +291,9 @@
+             tail.raise_for_status()
+             extra['tail_bytes']=tail.content
+             logging.getLogger('uvicorn.error').info(
+-                "job=%s handoff=latent X-H3-Tail=%s canvas=%s refs=%s first_frame=%s parent=%s h3-tail=%d",
++                "job=%s handoff=latent X-H3-Tail=%s canvas=%s refs=%s first_frame=%s parent=%s h3-tail=%d prefix_steps=%d frames=%d skip=%d publish=%d",
+                 job['id'],info['tail_header'],info['canvas'],info['refs'],info['first_frame'],
+-                info['parent_sha256'],len(tail.content))
++                info['parent_sha256'],len(tail.content),info['prefix_steps'],wire['frames'],skip,published)
+             timing['tail_s']=time.perf_counter()-tail_at
+             stage('download_tail',tail_at,time.perf_counter())
+         after_at=time.perf_counter()
+@@ -306,21 +312,23 @@
+     args+=['-t',str(duration),'-movflags','+faststart',dest]
+     await command(args)
+ 
+-def publish_video(src, dst, target=None, *, plate=None):
++def publish_video(src, dst, target=None, *, plate=None, skip=0):
+     """Keep the 512x320 face floor; cap bitrate and put MP4 metadata first."""
+     import os
+     temp=storage.temporary(dst)
+     try:
+         options={}
+         if target is not None:options['target']=target
++        if skip:options['skip']=skip
+         if plate is not None:options['plate']=plate
+         result=_publish_video(src,temp,**options)
+         os.replace(temp,dst)
+         return result
+     finally:temp.unlink(missing_ok=True)
+ 
+-def _publish_video(src,dst,target=None,plate=None):
++def _publish_video(src,dst,target=None,plate=None,skip=0):
+     import os, shutil, subprocess
++    if skip and not target:raise ValueError('missing publication window')
+     if not target and os.getenv('H3_TRANSCODE', '1') != '1':
+         shutil.copyfile(src, dst)
+         return {'transcoded': False}
+@@ -332,14 +340,27 @@
+     if target:
+         cap=cv2.VideoCapture(str(src))
+         n=int(cap.get(cv2.CAP_PROP_FRAME_COUNT));cap.release()
+-        if target!=100 or n not in (100,107):raise ValueError(f'unexpected head geometry {n} -> {target}')
++        if skip:
++            from .handoff import OVERLAP, WINDOWS
++            if skip!=OVERLAP or (n,target) not in WINDOWS.values():
++                raise ValueError(f'unexpected continuation geometry {n} - {skip} -> {target}')
++        elif target!=100 or n not in (100,107):raise ValueError(f'unexpected head geometry {n} -> {target}')
+         info['native_frames']=n
+         if n!=target:
+-            # Drop seven evenly spaced interior pictures. Preserve both anchors
+-            # and the entire native utterance, including its final syllable.
+-            drop=[round((i+.5)*n/(n-target)) for i in range(n-target)]
+-            vf="select='not("+'+'.join(f'eq(n,{i})' for i in drop)+")',setpts=N/(24*TB),"
+-            audio=['-af',f'atempo={n/target},apad,atrim=duration={target/24}']
++            # Remove the frozen prefix once, then retime only the new region.
++            # A short head drops two interior frames (102 -> 100).
++            fresh=n-skip
++            interior=[round((i+.5)*fresh/(fresh-target)) for i in range(fresh-target)]
++            drop=list(range(skip))+[skip+i for i in interior]
++            filters=[]
++            if skip:
++                vf=f'trim=start_frame={skip},'
++                filters.extend([f'atrim=start={skip/FPS}', 'asetpts=PTS-STARTPTS'])
++            if interior:
++                vf+="select='not("+'+'.join(f'eq(n,{i})' for i in interior)+")',"
++                filters.append(f'atempo={fresh/target}')
++            vf+='setpts=N/(24*TB),'
++            audio=['-af',','.join([*filters,'apad',f'atrim=duration={target/FPS}'])]
+     maxrate = os.getenv('H3_PUBLISH_MAXRATE', '480k')
+     info.update(transcoded=True, width=int(w), height=int(h), crf=int(crf))
+     if os.getenv('H3_SUBTITLE_REPAIR', '1') == '1':
+diff --git a/app/native_worker.py b/app/native_worker.py
+--- a/app/native_worker.py
++++ b/app/native_worker.py
+@@ -146,8 +146,12 @@
+                 s.emit('render_attempt',sequence=seq,attempt=0,audio=audio,tts_calls=0,window_count=len(texts),health_before=result['health_before'],health_after=result['health_after'],tela=result['job'].get('tela',{}))
+                 if s.closed or s.revision!=revision:break
+                 tail_path=stem.with_suffix('.tail.png')
+-                await pipeline.cpu(trace,'anchor_decode',idle.tail,out,tail_path,sequence=seq)
+-                prepared=await pipeline.publish(s,trace,seq,revision,out,final,None,target=payload['frames'],plate=None,silent=silent)
++                frames,skip=handoff.publication(payload)
++                # Both operations only read the immutable render. Commit the
++                # new anchor after publication and the audio check succeed.
++                _,prepared=await asyncio.gather(
++                    pipeline.cpu(trace,'anchor_decode',idle.tail,out,tail_path,sequence=seq),
++                    pipeline.publish(s,trace,seq,revision,out,final,target=frames,skip=skip,silent=silent))
+                 if prepared is None:break
+                 if use_context:
+                     await storage.run(handoff.save,tail_path,kind,out,result,payload['size'])
+@@ -161,7 +165,7 @@
+                 if shot['changed']:
+                     s.history.clear()
+                 event=dict(sequence=seq,character=cid,text=''.join(texts),texts=texts,revision=revision,
+-                    url=f'/media/{s.id}/{final.name}',duration=payload['frames']/24,frames=payload['frames'],native_frames=prepared.get('native_frames',payload['frames']),transcript_sha256=transcript_hash,
++                    url=f'/media/{s.id}/{final.name}',duration=frames/24,frames=frames,native_frames=prepared.get('native_frames',frames),transcript_sha256=transcript_hash,
+                     audio=audio,tts_calls=0,attempts=1,quality_policy='observe_only',diagnostics_pending=True,
+                     director_prompt=director.prompt_info(payload,shot['fields'],seq,'head' if index==0 else 'continuation',shot),
+                     role='head' if index==0 else 'continuation',window_count=len(texts),continuity='raw_tail_anchor' if payload.get('first_frame') else 'reference' if reference else 'text_to_video',
+@@ -178,6 +182,8 @@
+                 if use_context:
+                     event['handoff']=kind
+                     event['handoff_input']=continuity
++                    if skip:
++                        event.update(render_frames=payload['frames'],skip_frames=skip,prefix_steps=handoff.PREFIX_STEPS)
+                     if continuity!='bootstrap':
+                         event.update(continuity=continuity,cross_chunk_continuity=continuity,
+                                      decoded_frame_feedback_encodes=int(kind=='video'))
+@@ -186,7 +192,7 @@
+                     event['pixel_composite']=bool(prepared['subtitle_repair'].get('frames'))
+                 trace.mark('segment_ready',sequence=seq);event['profile']=trace.export();s.pending[seq]=event;s.emit('segment',**event)
+                 await storage.run(storage.atomic_json,stem.with_suffix('.profile.json'),event['profile'])
+-                task=asyncio.create_task(record_diagnostics(s,trace,stem,out,texts,prepared,result,seq,revision));s.diagnostic_tasks.add(task);task.add_done_callback(s.diagnostic_tasks.discard)
++                task=asyncio.create_task(record_diagnostics(s,trace,stem,final if skip else out,texts,prepared,result,seq,revision));s.diagnostic_tasks.add(task);task.add_done_callback(s.diagnostic_tasks.discard)
+                 anchor=tail_path
+             if published and s.revision==revision:
+                 s.history=(s.history+[{'role':'user','content':s.last_user},
+diff --git a/app/pipeline.py b/app/pipeline.py
+--- a/app/pipeline.py
++++ b/app/pipeline.py
+@@ -19,15 +19,21 @@
+         finally:trace.add(stage,begin,time.perf_counter(),device='cpu',**meta)
+     return await asyncio.to_thread(run)
+ 
+-async def publish(s,trace,seq,revision,out,final,predecessor=None,*,target=None,plate=None,silent=False):
++async def publish(s,trace,seq,revision,out,final,predecessor=None,*,target=None,plate=None,silent=False,skip=0):
+     from . import media,native_asr
+     async def audio():
+         if silent:return {'audio_onset_s':None}
+-        with trace.span('audio_presence_check',device='cpu',sequence=seq):return await native_asr.read_audio(out)
+-    options=(target,) if target==100 else ()
+-    kwargs={'plate':plate} if plate else {}
+-    prepared,publication=await asyncio.gather(audio(),cpu(trace,'publish_transcode',media.publish_video,out,final,*options,sequence=seq,**kwargs))
+-    if target==100:prepared['native_frames']=publication['native_frames']
++        with trace.span('audio_presence_check',device='cpu',sequence=seq):return await native_asr.read_audio(final if skip else out)
++    from functools import partial
++    encode=partial(media.publish_video,out,final,target if skip or target==100 else None,plate=plate,skip=skip)
++    publication_task=cpu(trace,'publish_transcode',encode,sequence=seq)
++    if skip:
++        # ASR, energy onset and the player must all see the same timeline.
++        publication=await publication_task
++        prepared=await audio()
++    else:
++        prepared,publication=await asyncio.gather(audio(),publication_task)
++        if target==100:prepared['native_frames']=publication['native_frames']
+     if 'subtitle_repair' in publication:
+         prepared['subtitle_repair']=publication['subtitle_repair']
+     if predecessor:await predecessor
+diff --git a/app/server.py b/app/server.py
+--- a/app/server.py
++++ b/app/server.py
+@@ -252,6 +252,10 @@
+     async with httpx.AsyncClient(timeout=3,trust_env=False) as c:
+         result={'resolution':f'{WIDTH}x{HEIGHT}','frames':FRAMES,'duration':DURATION,'audio':'generate','tts_enabled':False,'continuity':os.getenv('H3_WINDOW_MODE','chain124'),'cross_chunk_continuity':'raw_tail_anchor','microphone_enabled':os.getenv('H3_MIC_ENABLED','0')=='1','asr_error':getattr(app.state,'asr_error',None),'gpu_guard':dict(guard.state)}
+         mode=handoff.mode()
++        if mode=='latent':
++            result['latent_handoff'] = dict(prefix_steps=handoff.PREFIX_STEPS, skip_frames=handoff.OVERLAP,
++                render_frames=handoff.WINDOWS[124][0], publish_frames=handoff.WINDOWS[124][1],
++                head_render_frames=handoff.WINDOWS[FRAMES][0], head_publish_frames=handoff.WINDOWS[FRAMES][1])
+         result.update(release='latent-20261214-live',handoff=mode,selftest=director.SELFTEST,
+                       cross_chunk_continuity='raw_tail_anchor' if mode=='off' else mode)
+         from . import providers

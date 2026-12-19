@@ -1,0 +1,13 @@
+{
+  "pixels": [
+    720,
+    1280
+  ],
+  "seconds": 171.6,
+  "bps": 5473338,
+  "video": "h264",
+  "audio": "aac",
+  "subtitles": 28,
+  "chapters": 13,
+  "sound": "Original microphone requests and captured clip audio only"
+}

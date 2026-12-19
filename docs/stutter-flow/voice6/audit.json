@@ -1,0 +1,259 @@
+{
+  "engine_sha256": "7b1dd8f901adec2d2a809ad9df93b52ddc58ffbc4f5b07ead2a7b349f8008f7f",
+  "unique_seeds": 15,
+  "files": [
+    {
+      "id": "ed6417378623700427837084",
+      "sha256": "d5d27f2d6e9ea3f98f7db95a8e42d44086790f31aa6c4f11b04ac380969b38d9",
+      "codec": "h264",
+      "format": "yuv420p",
+      "dimensions": "320x512",
+      "frames": 85,
+      "fps": 16.0,
+      "steps": 4,
+      "seed": 1281467115,
+      "bytes": 251591
+    },
+    {
+      "id": "b22ea3b8e749ed6d7f1378f4",
+      "sha256": "395c0ca609a18500aed62a8b60abbf511444d02d460c68d949e2d5bfb4b1e0cd",
+      "codec": "h264",
+      "format": "yuv420p",
+      "dimensions": "320x512",
+      "frames": 85,
+      "fps": 16.0,
+      "steps": 4,
+      "seed": 1851731712,
+      "bytes": 281833
+    },
+    {
+      "id": "fce125675dd88ba7592a45ea",
+      "sha256": "2d24d73fc7a42e3e0dd4a5b18d6f11e7e9c118ccde3f585c09614ea2cc150010",
+      "codec": "h264",
+      "format": "yuv420p",
+      "dimensions": "320x512",
+      "frames": 85,
+      "fps": 16.0,
+      "steps": 4,
+      "seed": 129394130,
+      "bytes": 266706
+    },
+    {
+      "id": "1",
+      "sha256": "cabbcd425cf2ec224828e05d505649493100bce2dc014fdd05b6df850e85973a",
+      "codec": "h264",
+      "format": "yuv420p",
+      "dimensions": "320x512",
+      "frames": 100,
+      "fps": 24.0,
+      "steps": 3,
+      "seed": 1309595927,
+      "bytes": 296096
+    },
+    {
+      "id": "c865c79433bab1b4d86ebf2c",
+      "sha256": "abac023f6d4b4d34ec594298f2d4c9d91f0c958f03b6b6292584d6ba1af9d568",
+      "codec": "h264",
+      "format": "yuv420p",
+      "dimensions": "320x512",
+      "frames": 68,
+      "fps": 16.0,
+      "steps": 4,
+      "seed": 2140630271,
+      "bytes": 218918
+    },
+    {
+      "id": "3c3737aa10cc1c1cf2dc5898",
+      "sha256": "d65d07d59d8676b507bcbefc1e29d51a5b4f46bad76b0db7c3f6437d6360c2b9",
+      "codec": "h264",
+      "format": "yuv420p",
+      "dimensions": "320x512",
+      "frames": 85,
+      "fps": 16.0,
+      "steps": 4,
+      "seed": 343903871,
+      "bytes": 292158
+    },
+    {
+      "id": "493b2c8b640a341223f39eb4",
+      "sha256": "14907031359f4f6ff829b43f1e4cb704d994bc0e8377528e762787967bb6d38a",
+      "codec": "h264",
+      "format": "yuv420p",
+      "dimensions": "320x512",
+      "frames": 85,
+      "fps": 16.0,
+      "steps": 4,
+      "seed": 446186793,
+      "bytes": 305373
+    },
+    {
+      "id": "2",
+      "sha256": "faa43a7ec89287252cbbefa2d63403c2a2b9e85988dc648fcae403c0159daefd",
+      "codec": "h264",
+      "format": "yuv420p",
+      "dimensions": "320x512",
+      "frames": 124,
+      "fps": 24.0,
+      "steps": 4,
+      "seed": 1623398418,
+      "bytes": 360731
+    },
+    {
+      "id": "b7e57a0e6c71bcd829e200f5",
+      "sha256": "eeed95b6aa08a41c39cdd10c1e7f9d5fd6171343d997a8895202aaf5c6813b42",
+      "codec": "h264",
+      "format": "yuv420p",
+      "dimensions": "320x512",
+      "frames": 68,
+      "fps": 16.0,
+      "steps": 4,
+      "seed": 678081421,
+      "bytes": 207739
+    },
+    {
+      "id": "db4e32fd0917b3ac9686da94",
+      "sha256": "ec3acf90703820df1f32ca7f3d7990425777981c6e65ed3e7d600d232719d879",
+      "codec": "h264",
+      "format": "yuv420p",
+      "dimensions": "320x512",
+      "frames": 85,
+      "fps": 16.0,
+      "steps": 4,
+      "seed": 70510643,
+      "bytes": 305683
+    },
+    {
+      "id": "eff3b6620d32ccce5e37abcb",
+      "sha256": "e694404e870eed2327889aa75347ca033a22f255b68eca6cbacbc2751c547408",
+      "codec": "h264",
+      "format": "yuv420p",
+      "dimensions": "320x512",
+      "frames": 85,
+      "fps": 16.0,
+      "steps": 4,
+      "seed": 1770034366,
+      "bytes": 312824
+    },
+    {
+      "id": "3",
+      "sha256": "49b9047a67ee59583cf93ba6a0b82be879160e619aceafbb44e99f12fe224bdb",
+      "codec": "h264",
+      "format": "yuv420p",
+      "dimensions": "320x512",
+      "frames": 100,
+      "fps": 24.0,
+      "steps": 3,
+      "seed": 1949407848,
+      "bytes": 295741
+    },
+    {
+      "id": "a16da8f65c8ff02b3e431067",
+      "sha256": "f8e78f999d44ff39b628e7ef70fa6633fbfaac803125ccb4ff8e8dedb5572935",
+      "codec": "h264",
+      "format": "yuv420p",
+      "dimensions": "320x512",
+      "frames": 68,
+      "fps": 16.0,
+      "steps": 4,
+      "seed": 1641385633,
+      "bytes": 251441
+    },
+    {
+      "id": "f907e469c4659ab6767fd7ae",
+      "sha256": "4815129140c675dcea97bf89e3a7af9fd872c3fcbc2c22b54d324f50064ab543",
+      "codec": "h264",
+      "format": "yuv420p",
+      "dimensions": "320x512",
+      "frames": 85,
+      "fps": 16.0,
+      "steps": 4,
+      "seed": 2048608103,
+      "bytes": 317355
+    },
+    {
+      "id": "fb1a0132d4ae6929e84bbbbc",
+      "sha256": "2fce5836ea0265cf0c0500cb66edf98db2614685352e6456b7ed99ec9c22dd0d",
+      "codec": "h264",
+      "format": "yuv420p",
+      "dimensions": "320x512",
+      "frames": 85,
+      "fps": 16.0,
+      "steps": 4,
+      "seed": 1700478850,
+      "bytes": 321787
+    }
+  ],
+  "capture_pts_delta_s": {
+    "median": 0.033,
+    "p95": 0.049,
+    "max": 0.052
+  },
+  "luma_mad": {
+    "median": 2.97,
+    "p95": 15.821,
+    "max": 25.331
+  },
+  "cut_window_peak_luma_mad": {
+    "median": 10.31,
+    "p95": 17.161,
+    "max": 22.125
+  },
+  "cuts": [
+    {
+      "s": 5.2799,
+      "peak": 5.225
+    },
+    {
+      "s": 10.6143,
+      "peak": 4.234
+    },
+    {
+      "s": 13.1974,
+      "peak": 6.559
+    },
+    {
+      "s": 17.3801,
+      "peak": 8.534
+    },
+    {
+      "s": 21.646900000000002,
+      "peak": 2.406
+    },
+    {
+      "s": 26.9627,
+      "peak": 3.859
+    },
+    {
+      "s": 32.0861,
+      "peak": 11.913
+    },
+    {
+      "s": 37.279,
+      "peak": 13.756
+    },
+    {
+      "s": 41.5458,
+      "peak": 10.152
+    },
+    {
+      "s": 46.8613,
+      "peak": 10.469
+    },
+    {
+      "s": 49.596199999999996,
+      "peak": 13.561
+    },
+    {
+      "s": 53.7794,
+      "peak": 22.125
+    },
+    {
+      "s": 58.0449,
+      "peak": 10.86
+    },
+    {
+      "s": 63.360800000000005,
+      "peak": 14.488
+    }
+  ]
+}

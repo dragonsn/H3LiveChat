@@ -1,0 +1,387 @@
+{
+  "chrome": "156.0.8078.35",
+  "trials": [
+    {
+      "build": "20261215-net3",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          1320,
+          0
+        ],
+        [
+          1,
+          6495,
+          4930
+        ],
+        [
+          2,
+          6621,
+          0
+        ],
+        [
+          3,
+          11671,
+          0
+        ],
+        [
+          4,
+          16723,
+          570
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          6609,
+          4990
+        ],
+        [
+          2,
+          11659,
+          4990
+        ],
+        [
+          3,
+          16709,
+          4990
+        ],
+        [
+          4,
+          21209,
+          4990
+        ]
+      ],
+      "stalled": [
+        [
+          1,
+          "playback stalled after append",
+          6476
+        ]
+      ],
+      "repairs": [],
+      "recovered": [
+        [
+          6621,
+          0
+        ]
+      ],
+      "interruptions": [],
+      "error": [],
+      "queued": [],
+      "last": 4,
+      "mode": "boundary",
+      "cursors": [
+        0
+      ],
+      "acks": [
+        1,
+        1,
+        2,
+        3,
+        4
+      ],
+      "position": [
+        6313.800000190735,
+        4.914
+      ],
+      "removed": {
+        "offset": 4.958333333333333,
+        "ranges": [
+          [
+            0,
+            4.990333
+          ],
+          [
+            5.982333,
+            19.833343
+          ]
+        ]
+      },
+      "cut_at": null,
+      "requests": [
+        [
+          1,
+          "gop"
+        ],
+        [
+          2,
+          "gop"
+        ],
+        [
+          3,
+          "gop"
+        ],
+        [
+          4,
+          "gop"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [
+        "input_submit",
+        "speech_route"
+      ],
+      "resume_ms": 181
+    },
+    {
+      "build": "20261215-net3",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          994,
+          0
+        ],
+        [
+          2,
+          6047,
+          11
+        ],
+        [
+          3,
+          11148,
+          8
+        ],
+        [
+          4,
+          16114,
+          15
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          6047,
+          4970
+        ],
+        [
+          2,
+          11148,
+          4966
+        ],
+        [
+          3,
+          16114,
+          4973
+        ],
+        [
+          4,
+          21079,
+          4958
+        ]
+      ],
+      "stalled": [],
+      "repairs": [
+        [
+          2,
+          "append",
+          6363,
+          5.132011
+        ],
+        [
+          2,
+          "progress",
+          6380,
+          5.223706
+        ]
+      ],
+      "recovered": [
+        [
+          6368,
+          5.214
+        ]
+      ],
+      "interruptions": [],
+      "error": [],
+      "queued": [],
+      "last": 4,
+      "mode": "repair",
+      "cursors": [
+        0
+      ],
+      "acks": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "position": [
+        6211.199999809265,
+        0.17366666666666664
+      ],
+      "removed": {
+        "offset": 4.958333333333333,
+        "ranges": [
+          [
+            0,
+            5.208332
+          ],
+          [
+            5.982333,
+            9.916665
+          ]
+        ]
+      },
+      "cut_at": null,
+      "requests": [
+        [
+          1,
+          "gop"
+        ],
+        [
+          2,
+          "gop"
+        ],
+        [
+          3,
+          "gop"
+        ],
+        [
+          4,
+          "gop"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [
+        "input_submit",
+        "speech_route"
+      ],
+      "resume_ms": 169
+    },
+    {
+      "build": "20261215-net3",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          969,
+          0
+        ],
+        [
+          2,
+          6005,
+          5
+        ],
+        [
+          2,
+          6395,
+          175
+        ],
+        [
+          3,
+          11806,
+          17
+        ],
+        [
+          4,
+          16838,
+          570
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          6005,
+          4963
+        ],
+        [
+          2,
+          11255,
+          4990
+        ],
+        [
+          3,
+          16822,
+          4959
+        ],
+        [
+          4,
+          21322,
+          4959
+        ]
+      ],
+      "stalled": [
+        [
+          2,
+          "playback stalled after append",
+          6355
+        ]
+      ],
+      "repairs": [
+        [
+          2,
+          "append",
+          6338,
+          5.132887
+        ]
+      ],
+      "recovered": [
+        [
+          6395,
+          0.175
+        ]
+      ],
+      "interruptions": [],
+      "error": [],
+      "queued": [],
+      "last": 4,
+      "mode": "repair_fail",
+      "cursors": [
+        0
+      ],
+      "acks": [
+        1,
+        2,
+        2,
+        3,
+        4
+      ],
+      "position": [
+        6175.200000762939,
+        0.17466666666666697
+      ],
+      "removed": {
+        "offset": 4.958333333333333,
+        "ranges": [
+          [
+            0,
+            5.208332
+          ],
+          [
+            5.982333,
+            9.916665
+          ]
+        ]
+      },
+      "cut_at": null,
+      "requests": [
+        [
+          1,
+          "gop"
+        ],
+        [
+          2,
+          "gop"
+        ],
+        [
+          3,
+          "native"
+        ],
+        [
+          4,
+          "native"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [
+        "input_submit",
+        "speech_route"
+      ],
+      "resume_ms": 220
+    }
+  ],
+  "source": "closed-excerpt",
+  "after_append_throttle": true
+}

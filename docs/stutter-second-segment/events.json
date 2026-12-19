@@ -1,0 +1,1118 @@
+[
+  {
+    "session": "45ade138de1d",
+    "revision": 1,
+    "sequence": 2,
+    "build": "20261215-net1",
+    "server_local": {
+      "user": "2026-12-15T09:54:28.803",
+      "direction": "2026-12-15T09:54:30.108",
+      "generation_done": "2026-12-15T09:54:30.113",
+      "segment1": "2026-12-15T09:54:35.002",
+      "generating2": "2026-12-15T09:54:35.005",
+      "segment2": "2026-12-15T09:54:39.297",
+      "segment3": "2026-12-15T09:54:44.022"
+    },
+    "director_s": 1.2236665999516845,
+    "dispatch_ms": 3.03,
+    "publish_delta_ms": 4295.3,
+    "first_duration_s": 4.958333333333333,
+    "second_duration_s": 4.25,
+    "render_s": 4.1213736003264785,
+    "total_s": 4.2922563552856445,
+    "attempts": 1,
+    "tela_wall_ms": 4032.7678,
+    "stages_ms": {
+      "h3_prompt_assembly": 14.424,
+      "app_gpu_queue": 0.004,
+      "gpu_guard_preflight": 0.014,
+      "tela_http_total": 4131.437,
+      "tela_job_active": 4035.907,
+      "anchor_decode": 59.428,
+      "publish_transcode": 118.706,
+      "audio_presence_check": 11.742,
+      "asr_total": 91.294,
+      "visual_qc": 98.074
+    },
+    "wait_after_start_ms": 480,
+    "wait_at_ms": 60881,
+    "observed_to_ms": 72453,
+    "browser": [
+      {
+        "at_ms": 48829,
+        "name": "event_received",
+        "event": "generating",
+        "sequence": 1
+      },
+      {
+        "at_ms": 53630,
+        "name": "event_received",
+        "event": "segment",
+        "sequence": 1
+      },
+      {
+        "at_ms": 53631,
+        "name": "enqueue_received",
+        "sequence": 1
+      },
+      {
+        "at_ms": 53652,
+        "name": "event_received",
+        "event": "generating",
+        "sequence": 2
+      },
+      {
+        "at_ms": 55304,
+        "name": "media",
+        "sequence": 1,
+        "media_event": "playing",
+        "t": 0,
+        "rs": 4,
+        "paused": false,
+        "error_code": null,
+        "route": "direct"
+      },
+      {
+        "at_ms": 55304,
+        "name": "clip_start",
+        "sequence": 1,
+        "media_time": 0
+      },
+      {
+        "at_ms": 55333,
+        "name": "first_frame",
+        "sequence": 1,
+        "media_time": 0,
+        "method": "requestAnimationFrame canvas draw"
+      },
+      {
+        "at_ms": 55904,
+        "name": "speech_download",
+        "sequence": 1,
+        "stream": true,
+        "bytes": 281271,
+        "headers_ms": 4818,
+        "body_ms": 2252
+      },
+      {
+        "at_ms": 57945,
+        "name": "event_received",
+        "event": "segment",
+        "sequence": 2
+      },
+      {
+        "at_ms": 57945,
+        "name": "enqueue_received",
+        "sequence": 2
+      },
+      {
+        "at_ms": 59914,
+        "name": "speech_download",
+        "sequence": 2,
+        "stream": true,
+        "bytes": 283277,
+        "headers_ms": 4306,
+        "body_ms": 1956
+      },
+      {
+        "at_ms": 60401,
+        "name": "speech_end",
+        "sequence": 1,
+        "media_time": 4.970212459
+      },
+      {
+        "at_ms": 60401,
+        "name": "clip_start",
+        "sequence": 2,
+        "media_time": 0.01192312366666659,
+        "stream": true
+      },
+      {
+        "at_ms": 60418,
+        "name": "first_frame",
+        "sequence": 2,
+        "media_time": 0.03131685466666667,
+        "method": "requestAnimationFrame canvas draw"
+      },
+      {
+        "at_ms": 60881,
+        "name": "media",
+        "sequence": 2,
+        "media_event": "waiting",
+        "t": 5.333,
+        "rs": 2,
+        "paused": false,
+        "error_code": null,
+        "route": "direct"
+      },
+      {
+        "at_ms": 62655,
+        "name": "enqueue_received",
+        "sequence": 3
+      },
+      {
+        "at_ms": 66401,
+        "name": "speech_download",
+        "sequence": 3,
+        "stream": true,
+        "bytes": 342634,
+        "headers_ms": 4719,
+        "body_ms": 3725
+      },
+      {
+        "at_ms": 67389,
+        "name": "enqueue_received",
+        "sequence": 4
+      },
+      {
+        "at_ms": 69527,
+        "name": "speech_download",
+        "sequence": 4,
+        "stream": true,
+        "bytes": 325223,
+        "headers_ms": 4737,
+        "body_ms": 2130
+      },
+      {
+        "at_ms": 71663,
+        "name": "enqueue_received",
+        "sequence": 5
+      },
+      {
+        "at_ms": 72453,
+        "name": "speech_end",
+        "sequence": 2,
+        "media_time": 0.375
+      }
+    ]
+  },
+  {
+    "session": "45ade138de1d",
+    "revision": 2,
+    "sequence": 13,
+    "build": "20261215-net1",
+    "server_local": {
+      "user": "2026-12-15T09:56:18.145",
+      "direction": "2026-12-15T09:56:21.741",
+      "generation_done": "2026-12-15T09:56:23.478",
+      "segment1": "2026-12-15T09:56:28.258",
+      "generating2": "2026-12-15T09:56:28.261",
+      "segment2": "2026-12-15T09:56:33.004",
+      "segment3": "2026-12-15T09:56:37.734"
+    },
+    "director_s": 3.5925724003463984,
+    "dispatch_ms": 3.04,
+    "publish_delta_ms": 4746.0,
+    "first_duration_s": 4.958333333333333,
+    "second_duration_s": 4.958333333333333,
+    "render_s": 4.564814900048077,
+    "total_s": 4.742990732192993,
+    "attempts": 1,
+    "tela_wall_ms": 4486.8848,
+    "stages_ms": {
+      "h3_prompt_assembly": 12.791,
+      "app_gpu_queue": 0.002,
+      "gpu_guard_preflight": 0.01,
+      "tela_http_total": 4576.096,
+      "tela_job_active": 4479.389,
+      "anchor_decode": 62.38,
+      "publish_transcode": 126.934,
+      "audio_presence_check": 9.817,
+      "asr_total": 99.216,
+      "visual_qc": 107.985
+    },
+    "wait_after_start_ms": 406,
+    "wait_at_ms": 173711,
+    "observed_to_ms": 203638,
+    "browser": [
+      {
+        "at_ms": 162119,
+        "name": "event_received",
+        "event": "generating",
+        "sequence": 12
+      },
+      {
+        "at_ms": 166890,
+        "name": "event_received",
+        "event": "segment",
+        "sequence": 12
+      },
+      {
+        "at_ms": 166890,
+        "name": "enqueue_received",
+        "sequence": 12
+      },
+      {
+        "at_ms": 166890,
+        "name": "event_received",
+        "event": "generating",
+        "sequence": 13
+      },
+      {
+        "at_ms": 168022,
+        "name": "media",
+        "sequence": 12,
+        "media_event": "playing",
+        "t": 0,
+        "rs": 3,
+        "paused": false,
+        "error_code": null,
+        "route": "direct"
+      },
+      {
+        "at_ms": 168022,
+        "name": "clip_start",
+        "sequence": 12,
+        "media_time": 0
+      },
+      {
+        "at_ms": 168156,
+        "name": "first_frame",
+        "sequence": 12,
+        "media_time": 0,
+        "method": "requestAnimationFrame canvas draw"
+      },
+      {
+        "at_ms": 169271,
+        "name": "speech_download",
+        "sequence": 12,
+        "stream": true,
+        "bytes": 343719,
+        "headers_ms": 4777,
+        "body_ms": 2375
+      },
+      {
+        "at_ms": 171643,
+        "name": "event_received",
+        "event": "segment",
+        "sequence": 13
+      },
+      {
+        "at_ms": 171643,
+        "name": "enqueue_received",
+        "sequence": 13
+      },
+      {
+        "at_ms": 173305,
+        "name": "speech_end",
+        "sequence": 12,
+        "media_time": 4.962683854
+      },
+      {
+        "at_ms": 173305,
+        "name": "clip_start",
+        "sequence": 13,
+        "media_time": 0.004473058666667029,
+        "stream": true
+      },
+      {
+        "at_ms": 173322,
+        "name": "first_frame",
+        "sequence": 13,
+        "media_time": 0.021188579666667096,
+        "method": "requestAnimationFrame canvas draw"
+      },
+      {
+        "at_ms": 173711,
+        "name": "media",
+        "sequence": 13,
+        "media_event": "waiting",
+        "t": 5.295,
+        "rs": 2,
+        "paused": false,
+        "error_code": null,
+        "route": "direct"
+      },
+      {
+        "at_ms": 174563,
+        "name": "speech_download",
+        "sequence": 13,
+        "stream": true,
+        "bytes": 348411,
+        "headers_ms": 4753,
+        "body_ms": 2920
+      },
+      {
+        "at_ms": 176361,
+        "name": "enqueue_received",
+        "sequence": 14
+      },
+      {
+        "at_ms": 178934,
+        "name": "speech_download",
+        "sequence": 14,
+        "stream": true,
+        "bytes": 347525,
+        "headers_ms": 4727,
+        "body_ms": 2564
+      },
+      {
+        "at_ms": 181255,
+        "name": "enqueue_received",
+        "sequence": 15
+      },
+      {
+        "at_ms": 183458,
+        "name": "speech_download",
+        "sequence": 15,
+        "stream": true,
+        "bytes": 331953,
+        "headers_ms": 4894,
+        "body_ms": 2203
+      },
+      {
+        "at_ms": 185914,
+        "name": "enqueue_received",
+        "sequence": 16
+      },
+      {
+        "at_ms": 188392,
+        "name": "speech_download",
+        "sequence": 16,
+        "stream": true,
+        "bytes": 344613,
+        "headers_ms": 4670,
+        "body_ms": 2467
+      },
+      {
+        "at_ms": 190676,
+        "name": "enqueue_received",
+        "sequence": 17
+      },
+      {
+        "at_ms": 193384,
+        "name": "speech_download",
+        "sequence": 17,
+        "stream": true,
+        "bytes": 343883,
+        "headers_ms": 4774,
+        "body_ms": 2696
+      },
+      {
+        "at_ms": 195446,
+        "name": "enqueue_received",
+        "sequence": 18
+      },
+      {
+        "at_ms": 198114,
+        "name": "speech_download",
+        "sequence": 18,
+        "stream": true,
+        "bytes": 341623,
+        "headers_ms": 4774,
+        "body_ms": 2658
+      },
+      {
+        "at_ms": 200209,
+        "name": "enqueue_received",
+        "sequence": 19
+      },
+      {
+        "at_ms": 202591,
+        "name": "speech_download",
+        "sequence": 19,
+        "stream": true,
+        "bytes": 343749,
+        "headers_ms": 4779,
+        "body_ms": 2366
+      },
+      {
+        "at_ms": 203638,
+        "name": "speech_end",
+        "sequence": 13,
+        "media_time": 0.33698600766666686
+      }
+    ]
+  },
+  {
+    "session": "45ade138de1d",
+    "revision": 3,
+    "sequence": 23,
+    "build": "20261215-net1",
+    "server_local": {
+      "user": "2026-12-15T09:57:34.265",
+      "direction": "2026-12-15T09:57:35.586",
+      "generation_done": "2026-12-15T09:57:35.591",
+      "segment1": "2026-12-15T09:57:40.339",
+      "generating2": "2026-12-15T09:57:40.341",
+      "segment2": "2026-12-15T09:57:45.083",
+      "segment3": "2026-12-15T09:57:50.180"
+    },
+    "director_s": 1.2736935997381806,
+    "dispatch_ms": 2.13,
+    "publish_delta_ms": 4744.7,
+    "first_duration_s": 4.958333333333333,
+    "second_duration_s": 4.958333333333333,
+    "render_s": 4.567843199707568,
+    "total_s": 4.742573499679565,
+    "attempts": 1,
+    "tela_wall_ms": 4480.4703,
+    "stages_ms": {
+      "h3_prompt_assembly": 9.857,
+      "app_gpu_queue": 0.003,
+      "gpu_guard_preflight": 0.016,
+      "tela_http_total": 4578.645,
+      "tela_job_active": 4459.439,
+      "anchor_decode": 65.138,
+      "publish_transcode": 126.699,
+      "audio_presence_check": 9.686,
+      "asr_total": 101.109,
+      "visual_qc": 113.913
+    },
+    "wait_after_start_ms": 478,
+    "wait_at_ms": 246320,
+    "observed_to_ms": 276560,
+    "browser": [
+      {
+        "at_ms": 234227,
+        "name": "event_received",
+        "event": "generating",
+        "sequence": 22
+      },
+      {
+        "at_ms": 239005,
+        "name": "event_received",
+        "event": "segment",
+        "sequence": 22
+      },
+      {
+        "at_ms": 239006,
+        "name": "enqueue_received",
+        "sequence": 22
+      },
+      {
+        "at_ms": 239006,
+        "name": "event_received",
+        "event": "generating",
+        "sequence": 23
+      },
+      {
+        "at_ms": 240682,
+        "name": "media",
+        "sequence": 22,
+        "media_event": "playing",
+        "t": 0,
+        "rs": 4,
+        "paused": false,
+        "error_code": null,
+        "route": "direct"
+      },
+      {
+        "at_ms": 240683,
+        "name": "clip_start",
+        "sequence": 22,
+        "media_time": 0
+      },
+      {
+        "at_ms": 240772,
+        "name": "first_frame",
+        "sequence": 22,
+        "media_time": 0,
+        "method": "requestAnimationFrame canvas draw"
+      },
+      {
+        "at_ms": 241615,
+        "name": "speech_download",
+        "sequence": 22,
+        "stream": true,
+        "bytes": 328093,
+        "headers_ms": 4780,
+        "body_ms": 2608
+      },
+      {
+        "at_ms": 243825,
+        "name": "event_received",
+        "event": "segment",
+        "sequence": 23
+      },
+      {
+        "at_ms": 243825,
+        "name": "enqueue_received",
+        "sequence": 23
+      },
+      {
+        "at_ms": 245842,
+        "name": "speech_end",
+        "sequence": 22,
+        "media_time": 4.971577428
+      },
+      {
+        "at_ms": 245842,
+        "name": "clip_start",
+        "sequence": 23,
+        "media_time": 0.01334005066666677,
+        "stream": true
+      },
+      {
+        "at_ms": 245858,
+        "name": "first_frame",
+        "sequence": 23,
+        "media_time": 0.03335772266666659,
+        "method": "requestAnimationFrame canvas draw"
+      },
+      {
+        "at_ms": 246320,
+        "name": "media",
+        "sequence": 23,
+        "media_event": "waiting",
+        "t": 5.333,
+        "rs": 2,
+        "paused": false,
+        "error_code": null,
+        "route": "direct"
+      },
+      {
+        "at_ms": 248856,
+        "name": "enqueue_received",
+        "sequence": 24
+      },
+      {
+        "at_ms": 249634,
+        "name": "speech_download",
+        "sequence": 23,
+        "stream": true,
+        "bytes": 344959,
+        "headers_ms": 4819,
+        "body_ms": 5808
+      },
+      {
+        "at_ms": 252645,
+        "name": "speech_download",
+        "sequence": 24,
+        "stream": true,
+        "bytes": 338910,
+        "headers_ms": 5029,
+        "body_ms": 3790
+      },
+      {
+        "at_ms": 253627,
+        "name": "enqueue_received",
+        "sequence": 25
+      },
+      {
+        "at_ms": 257975,
+        "name": "enqueue_received",
+        "sequence": 26
+      },
+      {
+        "at_ms": 262334,
+        "name": "speech_download",
+        "sequence": 25,
+        "stream": true,
+        "bytes": 340291,
+        "headers_ms": 4780,
+        "body_ms": 8698
+      },
+      {
+        "at_ms": 262425,
+        "name": "speech_download",
+        "sequence": 26,
+        "stream": true,
+        "bytes": 299855,
+        "headers_ms": 4351,
+        "body_ms": 4444
+      },
+      {
+        "at_ms": 262705,
+        "name": "enqueue_received",
+        "sequence": 27
+      },
+      {
+        "at_ms": 265891,
+        "name": "speech_download",
+        "sequence": 27,
+        "stream": true,
+        "bytes": 330999,
+        "headers_ms": 4748,
+        "body_ms": 3168
+      },
+      {
+        "at_ms": 267576,
+        "name": "enqueue_received",
+        "sequence": 28
+      },
+      {
+        "at_ms": 270149,
+        "name": "speech_download",
+        "sequence": 28,
+        "stream": true,
+        "bytes": 342324,
+        "headers_ms": 4522,
+        "body_ms": 2567
+      },
+      {
+        "at_ms": 271793,
+        "name": "enqueue_received",
+        "sequence": 29
+      },
+      {
+        "at_ms": 274476,
+        "name": "speech_download",
+        "sequence": 29,
+        "stream": true,
+        "bytes": 303198,
+        "headers_ms": 4215,
+        "body_ms": 2680
+      },
+      {
+        "at_ms": 276555,
+        "name": "enqueue_received",
+        "sequence": 30
+      }
+    ]
+  },
+  {
+    "session": "ec58b11835dc",
+    "revision": 1,
+    "sequence": 2,
+    "build": "20261215-net1",
+    "server_local": {
+      "user": "2026-12-15T09:58:41.871",
+      "direction": "2026-12-15T09:58:49.188",
+      "generation_done": "2026-12-15T09:58:49.188",
+      "segment1": "2026-12-15T09:58:55.581",
+      "generating2": "2026-12-15T09:58:55.583",
+      "segment2": "2026-12-15T09:59:00.286",
+      "segment3": "2026-12-15T09:59:04.596"
+    },
+    "director_s": 2.3515302995219827,
+    "dispatch_ms": 1.56,
+    "publish_delta_ms": 4704.6,
+    "first_duration_s": 4.958333333333333,
+    "second_duration_s": 4.958333333333333,
+    "render_s": 4.518698399886489,
+    "total_s": 4.703007698059082,
+    "attempts": 1,
+    "tela_wall_ms": 4446.9327,
+    "stages_ms": {
+      "h3_prompt_assembly": 13.195,
+      "app_gpu_queue": 0.004,
+      "gpu_guard_preflight": 0.012,
+      "tela_http_total": 4528.418,
+      "tela_job_active": 4433.698,
+      "anchor_decode": 65.773,
+      "publish_transcode": 133.295,
+      "audio_presence_check": 10.016,
+      "visual_qc": 91.23,
+      "asr_total": 107.962
+    },
+    "wait_after_start_ms": 309,
+    "wait_at_ms": 34586,
+    "observed_to_ms": 126205,
+    "browser": [
+      {
+        "at_ms": 22098,
+        "name": "event_received",
+        "event": "generating",
+        "sequence": 1
+      },
+      {
+        "at_ms": 28456,
+        "name": "event_received",
+        "event": "segment",
+        "sequence": 1
+      },
+      {
+        "at_ms": 28457,
+        "name": "enqueue_received",
+        "sequence": 1
+      },
+      {
+        "at_ms": 28466,
+        "name": "event_received",
+        "event": "generating",
+        "sequence": 2
+      },
+      {
+        "at_ms": 29116,
+        "name": "media",
+        "sequence": 1,
+        "media_event": "playing",
+        "t": 0,
+        "rs": 3,
+        "paused": false,
+        "error_code": null,
+        "route": "direct"
+      },
+      {
+        "at_ms": 29116,
+        "name": "clip_start",
+        "sequence": 1,
+        "media_time": 0
+      },
+      {
+        "at_ms": 29126,
+        "name": "first_frame",
+        "sequence": 1,
+        "media_time": 0,
+        "method": "requestAnimationFrame canvas draw"
+      },
+      {
+        "at_ms": 31293,
+        "name": "speech_download",
+        "sequence": 1,
+        "stream": true,
+        "bytes": 337967,
+        "headers_ms": 6359,
+        "body_ms": 2836
+      },
+      {
+        "at_ms": 33170,
+        "name": "event_received",
+        "event": "segment",
+        "sequence": 2
+      },
+      {
+        "at_ms": 33170,
+        "name": "enqueue_received",
+        "sequence": 2
+      },
+      {
+        "at_ms": 34276,
+        "name": "speech_end",
+        "sequence": 1,
+        "media_time": 4.973122818
+      },
+      {
+        "at_ms": 34277,
+        "name": "clip_start",
+        "sequence": 2,
+        "media_time": 0.01492302266666723,
+        "stream": true
+      },
+      {
+        "at_ms": 34293,
+        "name": "first_frame",
+        "sequence": 2,
+        "media_time": 0.0356313186666668,
+        "method": "requestAnimationFrame canvas draw"
+      },
+      {
+        "at_ms": 34586,
+        "name": "media",
+        "sequence": 2,
+        "media_event": "waiting",
+        "t": 5.2,
+        "rs": 2,
+        "paused": false,
+        "error_code": null,
+        "route": "direct"
+      },
+      {
+        "at_ms": 35834,
+        "name": "speech_download",
+        "sequence": 2,
+        "stream": true,
+        "bytes": 341927,
+        "headers_ms": 4694,
+        "body_ms": 2674
+      },
+      {
+        "at_ms": 38396,
+        "name": "enqueue_received",
+        "sequence": 3
+      },
+      {
+        "at_ms": 41553,
+        "name": "speech_download",
+        "sequence": 3,
+        "stream": true,
+        "bytes": 300012,
+        "headers_ms": 5342,
+        "body_ms": 3041
+      },
+      {
+        "at_ms": 42205,
+        "name": "enqueue_received",
+        "sequence": 4
+      },
+      {
+        "at_ms": 44928,
+        "name": "speech_download",
+        "sequence": 4,
+        "stream": true,
+        "bytes": 328832,
+        "headers_ms": 3812,
+        "body_ms": 2720
+      },
+      {
+        "at_ms": 46951,
+        "name": "enqueue_received",
+        "sequence": 5
+      },
+      {
+        "at_ms": 49501,
+        "name": "speech_download",
+        "sequence": 5,
+        "stream": true,
+        "bytes": 341038,
+        "headers_ms": 4692,
+        "body_ms": 2549
+      },
+      {
+        "at_ms": 51689,
+        "name": "enqueue_received",
+        "sequence": 6
+      },
+      {
+        "at_ms": 54207,
+        "name": "speech_download",
+        "sequence": 6,
+        "stream": true,
+        "bytes": 338748,
+        "headers_ms": 4738,
+        "body_ms": 2517
+      },
+      {
+        "at_ms": 54208,
+        "name": "media",
+        "sequence": 2,
+        "media_event": "suspend",
+        "t": 5.2,
+        "rs": 2,
+        "paused": false,
+        "error_code": null,
+        "route": "direct"
+      },
+      {
+        "at_ms": 126205,
+        "name": "revision_sync",
+        "next": 2,
+        "source": "http_ack"
+      },
+      {
+        "at_ms": 126223,
+        "name": "speech_end",
+        "sequence": 2,
+        "media_time": 0.24199231866666704
+      },
+      {
+        "at_ms": 126223,
+        "name": "clip_start"
+      }
+    ]
+  },
+  {
+    "session": "ec58b11835dc",
+    "revision": 4,
+    "sequence": 9,
+    "build": "20261215-net1",
+    "server_local": {
+      "user": "2026-12-15T10:01:16.716",
+      "direction": "2026-12-15T10:01:19.621",
+      "generation_done": "2026-12-15T10:01:21.081",
+      "segment1": "2026-12-15T10:01:25.862",
+      "generating2": "2026-12-15T10:01:25.864",
+      "segment2": "2026-12-15T10:01:30.636",
+      "segment3": "2026-12-15T10:01:35.710"
+    },
+    "director_s": 2.9027044996619225,
+    "dispatch_ms": 2.02,
+    "publish_delta_ms": 4773.8,
+    "first_duration_s": 4.958333333333333,
+    "second_duration_s": 4.958333333333333,
+    "render_s": 4.571344000287354,
+    "total_s": 4.771820783615112,
+    "attempts": 1,
+    "tela_wall_ms": 4486.1573,
+    "stages_ms": {
+      "h3_prompt_assembly": 9.476,
+      "app_gpu_queue": 0.002,
+      "gpu_guard_preflight": 21.699,
+      "tela_http_total": 4582.831,
+      "tela_job_active": 4480.454,
+      "anchor_decode": 65.482,
+      "publish_transcode": 130.473,
+      "audio_presence_check": 10.788,
+      "asr_total": 88.25,
+      "visual_qc": 106.624
+    },
+    "wait_after_start_ms": 374,
+    "wait_at_ms": 185867,
+    "observed_to_ms": 212056,
+    "browser": [
+      {
+        "at_ms": 173982,
+        "name": "event_received",
+        "event": "generating",
+        "sequence": 8
+      },
+      {
+        "at_ms": 178746,
+        "name": "event_received",
+        "event": "segment",
+        "sequence": 8
+      },
+      {
+        "at_ms": 178746,
+        "name": "enqueue_received",
+        "sequence": 8
+      },
+      {
+        "at_ms": 178746,
+        "name": "event_received",
+        "event": "generating",
+        "sequence": 9
+      },
+      {
+        "at_ms": 180343,
+        "name": "media",
+        "sequence": 8,
+        "media_event": "playing",
+        "t": 0,
+        "rs": 4,
+        "paused": false,
+        "error_code": null,
+        "route": "direct"
+      },
+      {
+        "at_ms": 180344,
+        "name": "clip_start",
+        "sequence": 8,
+        "media_time": 0
+      },
+      {
+        "at_ms": 180426,
+        "name": "first_frame",
+        "sequence": 8,
+        "media_time": 0,
+        "method": "requestAnimationFrame canvas draw"
+      },
+      {
+        "at_ms": 181137,
+        "name": "speech_download",
+        "sequence": 8,
+        "stream": true,
+        "bytes": 331398,
+        "headers_ms": 4765,
+        "body_ms": 2390
+      },
+      {
+        "at_ms": 183510,
+        "name": "event_received",
+        "event": "segment",
+        "sequence": 9
+      },
+      {
+        "at_ms": 183511,
+        "name": "enqueue_received",
+        "sequence": 9
+      },
+      {
+        "at_ms": 185492,
+        "name": "speech_end",
+        "sequence": 8,
+        "media_time": 4.962404047
+      },
+      {
+        "at_ms": 185493,
+        "name": "clip_start",
+        "sequence": 9,
+        "media_time": 0.004217625666666613,
+        "stream": true
+      },
+      {
+        "at_ms": 185509,
+        "name": "first_frame",
+        "sequence": 9,
+        "media_time": 0.020820779666666844,
+        "method": "requestAnimationFrame canvas draw"
+      },
+      {
+        "at_ms": 185867,
+        "name": "media",
+        "sequence": 9,
+        "media_event": "waiting",
+        "t": 5.333,
+        "rs": 2,
+        "paused": false,
+        "error_code": null,
+        "route": "direct"
+      },
+      {
+        "at_ms": 186260,
+        "name": "speech_download",
+        "sequence": 9,
+        "stream": true,
+        "bytes": 345377,
+        "headers_ms": 4771,
+        "body_ms": 2743
+      },
+      {
+        "at_ms": 191096,
+        "name": "enqueue_received",
+        "sequence": 10
+      },
+      {
+        "at_ms": 192887,
+        "name": "enqueue_received",
+        "sequence": 11
+      },
+      {
+        "at_ms": 193885,
+        "name": "speech_download",
+        "sequence": 10,
+        "stream": true,
+        "bytes": 337594,
+        "headers_ms": 7122,
+        "body_ms": 3252
+      },
+      {
+        "at_ms": 197700,
+        "name": "enqueue_received",
+        "sequence": 12
+      },
+      {
+        "at_ms": 201955,
+        "name": "speech_download",
+        "sequence": 11,
+        "stream": true,
+        "bytes": 300208,
+        "headers_ms": 1791,
+        "body_ms": 9067
+      },
+      {
+        "at_ms": 202475,
+        "name": "enqueue_received",
+        "sequence": 13
+      },
+      {
+        "at_ms": 203581,
+        "name": "speech_download",
+        "sequence": 12,
+        "stream": true,
+        "bytes": 338509,
+        "headers_ms": 5257,
+        "body_ms": 5379
+      },
+      {
+        "at_ms": 207247,
+        "name": "enqueue_received",
+        "sequence": 14
+      },
+      {
+        "at_ms": 207334,
+        "name": "speech_download",
+        "sequence": 13,
+        "stream": true,
+        "bytes": 343963,
+        "headers_ms": 4788,
+        "body_ms": 4846
+      },
+      {
+        "at_ms": 211148,
+        "name": "speech_download",
+        "sequence": 14,
+        "stream": true,
+        "bytes": 342435,
+        "headers_ms": 4770,
+        "body_ms": 3898
+      },
+      {
+        "at_ms": 212056,
+        "name": "enqueue_received",
+        "sequence": 15
+      }
+    ]
+  }
+]

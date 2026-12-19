@@ -1,0 +1,113 @@
+{
+  "chrome": "156.0.8078.35",
+  "runs": [
+    {
+      "mode": "before",
+      "version": 54,
+      "gaps_ms": [
+        1774.0,
+        2958.7,
+        1789.3,
+        2573.0,
+        1403.5,
+        1418.0,
+        1391.0,
+        1324.8
+      ],
+      "buffers": 0,
+      "first_frame_ms": 60.7,
+      "interrupt_to_reply_frame_ms": 44.1,
+      "paused_on_input": false,
+      "simulated_yields": 1,
+      "simulated_late": 0
+    },
+    {
+      "mode": "off",
+      "version": 54,
+      "gaps_ms": [
+        1769.5,
+        2957.0,
+        1789.2,
+        2568.7,
+        1403.5,
+        1417.9,
+        1389.1,
+        1323.2
+      ],
+      "buffers": 0,
+      "first_frame_ms": 49.8,
+      "interrupt_to_reply_frame_ms": 43.9,
+      "paused_on_input": true,
+      "simulated_yields": 1,
+      "simulated_late": 0
+    },
+    {
+      "mode": "on",
+      "version": 54,
+      "gaps_ms": [
+        253.2,
+        1536.5,
+        118.5,
+        1068.1,
+        3.9,
+        17.1,
+        18.2,
+        16.7
+      ],
+      "buffers": 0,
+      "first_frame_ms": 48.8,
+      "interrupt_to_reply_frame_ms": 51.6,
+      "paused_on_input": true,
+      "simulated_yields": 1,
+      "simulated_late": 0
+    },
+    {
+      "mode": "before",
+      "version": 55,
+      "gaps_ms": [
+        1454.7,
+        1873.3,
+        1291.3,
+        1472.5
+      ],
+      "buffers": 0,
+      "first_frame_ms": 56.4,
+      "interrupt_to_reply_frame_ms": 37.6,
+      "paused_on_input": false,
+      "simulated_yields": 1,
+      "simulated_late": 0
+    },
+    {
+      "mode": "off",
+      "version": 55,
+      "gaps_ms": [
+        1454.1,
+        1874.6,
+        1291.4,
+        1473.5
+      ],
+      "buffers": 0,
+      "first_frame_ms": 43.9,
+      "interrupt_to_reply_frame_ms": 37.3,
+      "paused_on_input": true,
+      "simulated_yields": 1,
+      "simulated_late": 0
+    },
+    {
+      "mode": "on",
+      "version": 55,
+      "gaps_ms": [
+        6.5,
+        524.5,
+        8.1,
+        5.6
+      ],
+      "buffers": 0,
+      "first_frame_ms": 47.3,
+      "interrupt_to_reply_frame_ms": 37.0,
+      "paused_on_input": true,
+      "simulated_yields": 1,
+      "simulated_late": 0
+    }
+  ]
+}

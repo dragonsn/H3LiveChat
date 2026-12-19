@@ -1,0 +1,45 @@
+test_duration (__main__.Plan.test_duration) ... ok
+test_full_answer_and_cancel (__main__.Plan.test_full_answer_and_cancel) ... ok
+test_no_truncation (__main__.Plan.test_no_truncation) ... ok
+test_one_valid_plan_even_if_over_budget (__main__.Plan.test_one_valid_plan_even_if_over_budget) ... ok
+test_only_spaced_short_continuations (__main__.Plan.test_only_spaced_short_continuations) ... ok
+test_order_and_single_action (__main__.Plan.test_order_and_single_action) ... ok
+test_overlong_slot_is_repartitioned_without_rewrite (__main__.Plan.test_overlong_slot_is_repartitioned_without_rewrite) ... ok
+test_preserve_timed_closing_clause (__main__.Plan.test_preserve_timed_closing_clause) ... ok
+Checked H.264/AAC packets and PTS/DTS on 6 clips
+test_same_encoded_packets_and_presentation_timestamps (__main__.Plan.test_same_encoded_packets_and_presentation_timestamps) ... ok
+test_schema_does_not_leak_across_calls (__main__.Plan.test_schema_does_not_leak_across_calls) ... ok
+test_silence_and_multi_shot (__main__.Plan.test_silence_and_multi_shot) ... ok
+test_single_final_pause (__main__.Plan.test_single_final_pause) ... ok
+test_subframe_rounding_does_not_add_five_seconds (__main__.Plan.test_subframe_rounding_does_not_add_five_seconds) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.197s
+
+OK
+test_busy_restart_has_no_side_effects (scripts.test_network_guard.NetworkGuard.test_busy_restart_has_no_side_effects) ... ok
+test_idle_restart_still_allowed (scripts.test_network_guard.NetworkGuard.test_idle_restart_still_allowed) ... ok
+test_transport_failure_reports_type_once (scripts.test_network_guard.NetworkGuard.test_transport_failure_reports_type_once) ... C:\Users\<user>\AppData\Local\hermes\hermes-agent\.hermes-runtime\python\cpython-3.11-windows-x86_64-none\Lib\tempfile.py:934: ResourceWarning: Implicitly cleaning up <TemporaryDirectory 'C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\tmpemtj8onu'>
+  _warnings.warn(warn_message, ResourceWarning)
+ok
+test_publication_fence_and_revision (scripts.test_network_ranges.Fragments.test_publication_fence_and_revision) ... ok
+test_relay_is_scoped_and_preserves_ranges (scripts.test_network_ranges.Fragments.test_relay_is_scoped_and_preserves_ranges) ... ok
+test_remux_resume_originals (scripts.test_network_ranges.Fragments.test_remux_resume_originals) ... ok
+test_resume (scripts.test_network_ranges.Fragments.test_resume) ... ok
+test_cancelled_preview_cannot_steal_final (scripts.test_mic_asr.MicrophoneTests.test_cancelled_preview_cannot_steal_final) ... ok
+test_fallback (scripts.test_mic_asr.MicrophoneTests.test_fallback) ... Microphone ASR startup failed (FileNotFoundError(WindowsPath('no-such-model'))), using SenseVoice
+Microphone ASR startup failed (TimeoutError()), using SenseVoice
+Microphone ASR decode failed (TimeoutError()), retrying with SenseVoice
+Microphone ASR decode failed (RuntimeError('Qwen3 worker exited')), retrying with SenseVoice
+ok
+test_vad_preserves_raw_onset_and_tail (scripts.test_mic_asr.MicrophoneTests.test_vad_preserves_raw_onset_and_tail) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.612s
+
+OK
+PASS receipt timeout, superseded revision, hangup, replaced session, reattach and other HTTP errors
+PASS two active blob downloads, closest pending first, dedup and cancel including queued tickets
+PASS bounded prefetch before any enqueue, directed and normal, cancel pending slots
+PASS public pace selection, bypass, strong ETag, byte offsets, stripped Range, 416 and cancellation
+PASS offline retry waits for online or cancellation

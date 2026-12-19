@@ -1,0 +1,36 @@
+{
+  "japan": {
+    "start": 125.616,
+    "length": 4.96,
+    "line": "Good morning.",
+    "sound": "cache/studio-japan.wav",
+    "group": "studio",
+    "request": "As Tifa on the station look at the camera and say good morning in Japanese.",
+    "sid": "7f88a91cc0e7",
+    "audio": [
+      {
+        "expected": "おはよう。",
+        "recognized": "おはよう",
+        "detected_language": "ja",
+        "exact": true
+      }
+    ]
+  },
+  "thanks": {
+    "start": 145.508,
+    "length": 4.96,
+    "line": "Thank you.",
+    "sound": "cache/studio-thanks.wav",
+    "group": "studio",
+    "request": "On the space station bow to the camera and say thank you in Japanese.",
+    "sid": "7f88a91cc0e7",
+    "audio": [
+      {
+        "expected": "ありがとう。",
+        "recognized": "ありがとう",
+        "detected_language": "ja",
+        "exact": true
+      }
+    ]
+  }
+}

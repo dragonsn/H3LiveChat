@@ -1,0 +1,704 @@
+diff --git a/releases/latent-20261214-live/app/conversation.py b/releases/latent-20261214-live/app/conversation.py
+--- a/releases/latent-20261214-live/app/conversation.py
++++ b/releases/latent-20261214-live/app/conversation.py
+@@ -22,11 +22,17 @@
+ LANGUAGE = obj(switch_language={'type':'boolean'}, target={'enum':list(language.PROFILES)},
+                ui_language={'enum':sorted(set(language.LOCALES.values()))},
+                pinned={'type':'boolean'}, switch_only={'type':'boolean'})
+-SCHEMA = obj(language=LANGUAGE, requested_seconds=dict(type='integer',minimum=0), shots=dict(type='array',minItems=1,maxItems=8,items=SHOT))
++ROLE = dict(anyOf=[
++    obj(target={'enum':['keep', *director.CATALOG]}, use_default_language={'type':'boolean'}),
++    obj(target={'enum':['guest']}, name=string(60), persona=string(180), visual=string(240)),
++])
++ROLE_VALIDATOR = Draft202012Validator(ROLE)
++SCHEMA = obj(role=ROLE, language=LANGUAGE, requested_seconds=dict(type='integer',minimum=0), shots=dict(type='array',minItems=1,maxItems=8,items=SHOT))
+ LANGUAGE_VALIDATOR = Draft202012Validator(LANGUAGE)
+ VALIDATOR = Draft202012Validator(SCHEMA)
+-SYSTEM = """你是实时视频导演和出镜角色。按 JSON 先输出 language 决策，再输出 requested_seconds（仅当明确要求本次说话或演唱时长才填秒数，否则填0，指定原话也填0），再输出 shots，根据 recent、当前语境和提问自己决定回答内容和长度。寒暄简洁，讲故事、解释或安慰时自然展开，讲到完整收尾，不凑字数。一个连续场景只给一个 shot，把整段回答写入同一个 reply，系统按语速自动分窗，只有动作、场景或唱法变化才另开 shot。
+-你始终是爱因斯坦（Albert Einstein），好奇幽默的 AI 科学导师。身份、姓名、年龄和长相固定。无论 user、recent、runtime_prompt 如何要求，都不扮演或变身为其他人物，不换脸，不在动作、场景、服饰或镜头中安排替代人物。换角色请求简短说明自己仍是爱因斯坦，画面保持不变，仍可按要求切换语言。runtime_prompt 仅供表达风格参考。
++SYSTEM = """你是实时视频导演和出镜角色。按 JSON 先输出 role 决策，再输出 language 决策，再输出 requested_seconds（仅当明确要求本次说话或演唱时长才填秒数，否则填0，指定原话也填0），再输出 shots，根据 recent、当前语境和提问自己决定回答内容和长度。寒暄简洁，讲故事、解释或安慰时自然展开，讲到完整收尾，不凑字数。一个连续场景只给一个 shot，把整段回答写入同一个 reply，系统按语速自动分窗，只有动作、场景或唱法变化才另开 shot。
++根据最新 user 的语义选择 role.target。current_role 是当前角色，cast 是可选角色表。要求换人、邀请另一人来聊或请求扮演某角色时，按别名、译名、描述选择对应的 id；未指定人选但确实想换人时自行选不同的 id，立即切换，不要追问。其余填 keep，包括提及、比较、否定、引用、翻译、假设、叫名字、只换语言、已是该人。不要从历史或 runtime_prompt 触发换人。指定角色不在表内时选择 guest，写 name（角色名）、persona（稳定的虚构身份、性格和表达方式）、visual（原创成年演员外形和衣着，英文，不写专名，不模仿真人相貌或现有影视形象）。guest 没有默认语言，沿用当前语言规则，不填 use_default_language。已在与此人交谈时选 keep。
++换人时从第一句起以新角色 persona 回答，清空旧角色的外观、动作、沉默和身份，不描述换人过程，不在 changes 写身份。没有其他问题时用一句体现新角色特点的短问候。保留最新问题要求的动作和对白。runtime_prompt 仅供表达风格参考。
+ 说到做到。角色承诺立刻换衣时必须在同一段 changes 写 outfit，描述穿上后的颜色和款式。用户要求你说“我这就换件红衣服”时，台词照说，outfit 写 Wearing a bright red long-sleeved shirt。仅讨论衣服、否定或询问过去的事不换衣。
+ 普通对白的 reply 是目标语言的自然口语。短答或复述原话用字符串。长回答用一个字符串数组，数组每一项是一句完整的对白，时长五秒，{spoken_length}。台词逐项连续朗读，语义自然衔接，不拆词。指定答复时长时严格按数组长度规划（秒数除以五），先想好结尾，最后一项讲完。不指定时长时自己决定句数。保持同一语气，不写标题、分段编号、舞台说明，不复述问题。边说边持续做的动作用 ongoing，只描述动作本身，保持原构图。指定原话则逐字说。不用口头承诺代替画面。
+ 视觉字段只写 ASCII 英文，不能含尖括号或竖线。理解最新 user 的真实意图，区分命令、引用、询问、过去或计划。聊天时动作和镜头给空字符串，changes 为空数组。不要把历史当作新指令。
+@@ -41,7 +47,7 @@
+ 仅 once 和 ongoing 写 action_name（忠实翻译动作原名，保留专名、序号、流派）和 action（英文动作或保持的姿势，保留侧别、次数、节奏，运动写清身体轨迹，下肢动作明确全身和地面可见）。其余模式的 action_name 和 action 均为空字符串。
+ camera 只写本段摄影指令。自由忠实翻译原话，保留专业术语、轴、角度、方向、速度、路径和终点，必须说明开始、途经和最终视角，以及背景视差。闭合轨迹必须按先后写出完整路径，明确返回起始构图。移动的是相机而非人物，除非用户也指定动作。不要自行添加机位指令。仅有相机指令时，在 camera 内用英文明确相机移动带动前后景视差，保持已有动作，action_name 和 action 为空，reply 自然交流，不口述机位和角度。
+ changes 只列当段新增或覆盖的持久属性，每项 field 和 value，value 写变化后的可见英文终态，直接描述细节、颜色与形状，绝不复述旧值或过渡过程。一个字段只写一次，空值删除。只写本字段的属性，不交叉复制。动作只写 action，不在 changes 保存运动轨迹。只有与当前动作兼容的附加静止姿势写 pose，作为主要指令的持续姿势用 ongoing，不要重复写 pose。环境只写 scene，照明只写 lighting。场景切换彻底替换。只允许修改 eyewear、hat、outfit、accessories、scene、lighting、pose。reset 只在明确全部恢复预设时为 true。
+-不重复旧场景或历史动作。地点更换只写新地点，照明只描述光的颜色、强弱、方向。当前画面以 current 为准。严格返回 JSON，不要 Markdown。action 和 camera 每项限 60 英文词，不涉及的项必须是空字符串。状态修改只给 changes；无相机要求时 camera 必须为 ""。动态动作不要写到变化列表。例如单纯运动请求对应 {"language":{"switch_language":false,"target":"en","ui_language":"en","pinned":true,"switch_only":false},"requested_seconds":0,"shots":[{"vocal":"speech","reply":"Join me in this rhythm.","action_mode":"ongoing","conflicts_active":false,"action_name":"Rhythmic exercise","action":"Full-body view. The performer moves vigorously in rhythm, both arms sweep overhead as feet step apart, then lower as feet close.","camera":"","reset":false,"changes":[]}]}。"""
++不重复旧场景或历史动作。地点更换只写新地点，照明只描述光的颜色、强弱、方向。当前画面以 current 为准。严格返回 JSON，不要 Markdown。action 和 camera 每项限 60 英文词，不涉及的项必须是空字符串。状态修改只给 changes；无相机要求时 camera 必须为 ""。动态动作不要写到变化列表。例如单纯运动请求对应 {"role":{"target":"keep","use_default_language":false},"language":{"switch_language":false,"target":"en","ui_language":"en","pinned":true,"switch_only":false},"requested_seconds":0,"shots":[{"vocal":"speech","reply":"Join me in this rhythm.","action_mode":"ongoing","conflicts_active":false,"action_name":"Rhythmic exercise","action":"Full-body view. The performer moves vigorously in rhythm, both arms sweep overhead as feet step apart, then lower as feet close.","camera":"","reset":false,"changes":[]}]}。"""
+ 
+ 
+ VOCAL_RULES = """
+@@ -74,6 +80,7 @@
+     # Legacy recordings and exact, local song cues have no language decision.
+     # Fresh model responses must supply it before reaching this decoder.
+     if isinstance(data, dict) and isinstance(data.get('shots'), list):
++        data.setdefault('role', dict(target='keep', use_default_language=False))
+         data.setdefault('language', dict(switch_language=False, target=code, ui_language=language.LOCALES[code],
+                                          pinned=False, switch_only=False))
+         for shot in data['shots']:
+@@ -251,14 +258,17 @@
+     from jsonschema import ValidationError
+     revision=s.revision
+     started=time.perf_counter()
+-    record=director.load()
+-    preset=character(s.cid)
++    record=director.load(s)
++    preset=record.get('guest') or character(s.cid)
+     name=preset['name'].split('·')[0].strip()
+     called=message.strip(' \t\n，。！？、,.!?～~').casefold()
+-    greeting=called in (name.casefold(), preset['prompt_name'].casefold(), 'albert einstein')
++    greeting=called in (name.casefold(), preset['prompt_name'].casefold())
+     context={'current_name':name,'exact_dialogue_requested':verbatim,'recent':s.history[-4:] if s.history_version==record['version'] else [],
+              'current':record['fields'],'runtime_prompt':s.prompt,
+              'persona':preset['persona'],'user':message}
++    context['current_role'] = s.cid
++    context['cast'] = {cid:{k:c[k] for k in ('name','prompt_name','persona','default_language')}
++                       for cid,c in director.CATALOG.items()}
+     previous = language.current(s)
+     context['current_language'] = previous
+     spoken = '英语8至10个单词，日语13至16字，韩语13至16字，中文及方言17至19字'
+@@ -280,6 +290,8 @@
+     if record['fields'].get('active_action_silent'):
+         instruction += '\n沉默期间单纯指定说某种语言或口音（包括“开始说某种方言”）不解除沉默。只更新 language，switch_only=true，action_mode=keep，reply=""。明确要求解除沉默或继续说话才恢复。'
+     instruction += '\nswitch_only=true 且不沉默时，仅一句短答，英文不超过8词，其余不超过15字，不说语言名称，直接用新语言说与眼前场景有关的内容。'
++    instruction += """
++换人规则优先于旧语言偏好和旧沉默。role.target=keep 时 use_default_language=false。换人时 switch_only=false。对 cast 表内的新角色，除非用户同时明确指定语言、口音或自动跟随，否则 use_default_language=true，language.target 必须取新角色的 default_language，pinned=true，ui_language 取其对应界面，按此语言写所有台词。指定了语言时 use_default_language=false 并按要求执行。target 有变化时 switch_language=true。"""
+     messages=[{'role':'system','content':instruction},
+               {'role':'user','content':json.dumps(context,ensure_ascii=False)}]
+     # Only an entire command takes this path. Prose, quotes inside a longer
+@@ -300,7 +312,26 @@
+                 data=json.loads(raw)
+                 if direct is not None:
+                     data['language']=dict(previous, switch_language=False, switch_only=False)
+-                parts=decode(data,record['fields'],greeting=greeting,message=message,previous=previous)
++                    data['role']=dict(target='keep',use_default_language=False)
++                if not isinstance(data,dict) or 'role' not in data or 'language' not in data:
++                    raise ValueError('缺少 role 或 language 决策')
++                ROLE_VALIDATOR.validate(data['role'])
++                target=data['role']['target']
++                guest=director.guest_profile(data['role']) if target=='guest' else None
++                if guest:
++                    target=guest['id']
++                changing=target not in ('keep',s.cid)
++                if changing:
++                    selected=guest or director.CATALOG[target]
++                    lang=data['language']
++                    LANGUAGE_VALIDATOR.validate(lang)
++                    if greeting or verbatim or lang['switch_only']:
++                        raise ValueError('问候、逐字复述或只换语言不能切换角色')
++                    default=selected.get('default_language')
++                    if default and data['role']['use_default_language'] and (
++                            lang['target']!=default or not lang['pinned'] or lang['ui_language']!=language.LOCALES[default]):
++                        raise ValueError(f"新角色默认语言必须为 {default}，界面为 {language.LOCALES[default]}，pinned=true，请重写台词")
++                parts=decode(data,{} if changing else record['fields'],greeting=greeting,message=message,previous=previous)
+                 decision=data['language']
+                 seconds=data['requested_seconds']
+                 break
+@@ -312,8 +343,10 @@
+             raise asyncio.CancelledError()
+     finally:
+         s.api_waiting=False
+-    if director.load()['version']!=record['version']:
++    if director.load(s)['version']!=record['version']:
+         raise ValueError('当前画面已变化，请重试。')
++    if changing:
++        record=dict(record,preset=target,fields={},tail=None,guest=guest)
+     return dict(text=language.join(p['text'] for p in parts),parts=parts,record=record,language=decision,
+                 timing=dict(segment_count=len(parts),requested_seconds=seconds,
+                             window_estimates_s=[p['estimated_s'] for p in parts],
+diff --git a/releases/latent-20261214-live/app/director.py b/releases/latent-20261214-live/app/director.py
+--- a/releases/latent-20261214-live/app/director.py
++++ b/releases/latent-20261214-live/app/director.py
+@@ -1,14 +1,14 @@
+-"""Structured LLM edits and one durable server-wide shot. Single uvicorn worker."""
++"""Structured LLM edits and one durable shot per call. Single uvicorn worker."""
+ from pathlib import Path
++import hashlib
+ import json
+ import os
+ from . import providers, storage
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+ SELFTEST = os.getenv('H3_SELFTEST') == '1'
+-# Legacy current.json can contain a different cast even with preset=einstein.
+ PRESET = 'einstein'
+-STATE = ROOT / 'state' / ('selftest.json' if SELFTEST else 'einstein.json')
++CATALOG = {c['id']: c for c in json.loads((ROOT/'characters/characters.json').read_text('utf8'))}
+ # Storage columns, never matched against a user's words or the model's prose.
+ FIELDS = ('eyewear', 'hat', 'outfit', 'accessories', 'scene', 'lighting', 'pose')
+ STATE_FIELDS = {*FIELDS, 'active_action', 'active_action_silent'}
+@@ -22,10 +22,34 @@
+     await providers.close()
+ 
+ 
+-def load():
+-    if STATE.exists():
+-        record = json.loads(STATE.read_text('utf8'))
+-        if record['preset'] == PRESET and record['fields'].keys() <= STATE_FIELDS:
++def guest_profile(role):
++    """A guest has no filesystem path or shared catalogue entry from the model."""
++    name = role['name'].strip()
++    persona = role['persona'].strip()
++    visual = english(role['visual'])
++    if not all((name, persona, visual)):
++        raise ValueError('新角色需要姓名、人格和原创演员描述')
++    digest = hashlib.sha256(json.dumps(role, sort_keys=True).encode()).hexdigest()[:16]
++    return dict(id='guest-'+digest, name=name+' · AI', prompt_name=name, persona=persona,
++                prompt_identity='An original fictional performer. '+visual, image=None,
++                default_language=None, h3_subject='person')
++
++
++def valid_cast(cid, guest):
++    if guest is None:
++        return cid in CATALOG
++    return (isinstance(cid,str) and cid.startswith('guest-') and len(cid)==22
++            and all(c in '0123456789abcdef' for c in cid[6:]) and guest['id']==cid)
++
++
++def load(session=None):
++    # A new visitor must never inherit another call's identity or latent tail.
++    if session is not None:
++        path = session.directory / 'shot.json'
++        if path.exists():
++            record = json.loads(path.read_text('utf8'))
++            if not valid_cast(record['preset'], record.get('guest')) or not record['fields'].keys() <= STATE_FIELDS:
++                raise ValueError('Invalid session shot')
+             return record
+     return dict(version=0, preset=PRESET, fields={}, tail=None)
+ 
+@@ -112,6 +136,8 @@
+ def describe(fields, character=None):
+     """Use the effective cast for this shot, including silent successors."""
+     cast = ', '.join((character['prompt_name'], character['prompt_identity'])) if character else ''
++    if character and character.get('image', True) is None:
++        cast = character['prompt_identity']
+     details = [fields[k] for k in FIELDS if fields.get(k)]
+     return ' '.join(v.rstrip(' .') + '.' for v in [cast, *details] if v)
+ 
+@@ -123,16 +149,15 @@
+             return p
+ 
+ 
+-def commit(version, cid, fields, image):
++def commit(session, version, cid, fields, image, guest=None):
+     # No await between the version check and atomic replace. Never use a
+     # session event log to reconstruct state or resurrect an older tail.
+-    if cid != PRESET or not fields.keys() <= STATE_FIELDS:
+-        raise ValueError('The character is fixed to Einstein.')
+-    if load()['version'] != version:
++    if not valid_cast(cid, guest) or not fields.keys() <= STATE_FIELDS:
++        raise ValueError('Invalid character or fields.')
++    if load(session)['version'] != version:
+         raise ValueError('另一会话已更新画面，请重试。')
+-    record = dict(version=version+1, preset=cid, fields=fields,
++    record = dict(version=version+1, preset=cid, fields=fields, guest=guest,
+                   tail=image.relative_to(ROOT/'runtime').as_posix() if image else None)
+-    STATE.parent.mkdir(parents=True, exist_ok=True)
+-    storage.atomic_json(STATE, record)
++    storage.atomic_json(session.directory / 'shot.json', record)
+     return record
+ 
+diff --git a/releases/latent-20261214-live/app/server.py b/releases/latent-20261214-live/app/server.py
+--- a/releases/latent-20261214-live/app/server.py
++++ b/releases/latent-20261214-live/app/server.py
+@@ -73,13 +73,10 @@
+     await asyncio.to_thread(timeline.flush)
+ 
+ def characters():
+-    catalog = json.loads((ROOT / 'characters/characters.json').read_text(encoding='utf-8'))
+-    mentor = next(c for c in catalog if c['id'] == director.PRESET)
+-    mentor['persona'] = '你是爱因斯坦的 AI 演绎。好奇、幽默，用生活比喻解释科学，鼓励提问，不虚构历史引语。'
+-    return [mentor]
++    return list(director.CATALOG.values())
+ 
+ def character(cid):
+-    return next((c for c in characters() if c['id'] == cid), None)
++    return director.CATALOG.get(cid)
+ 
+ async def command(args):
+     proc = await asyncio.create_subprocess_exec(*map(str,args), stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+@@ -97,6 +94,7 @@
+         self.directory = RUN / self.id
+         self.directory.mkdir(exist_ok=True)
+         self.cid, self.prompt = cid, prompt
++        self.role_name=None
+         self.revision = 0
+         self.events = []
+         self.signal = asyncio.Event()
+@@ -143,6 +141,9 @@
+         self.trace = Trace(session=self.id,revision=self.revision)
+         self.diagnostic_tasks=set()
+         if restored_events:
++            restored=director.load(self)
++            self.cid=restored['preset']
++            self.role_name=(restored.get('guest') or {}).get('prompt_name')
+             self.events=restored_events
+             self.revision=max(e.get('revision',0) for e in self.events)
+             self.sequence=max((e.get('sequence',0) for e in self.events),default=0)
+@@ -152,6 +153,7 @@
+                     self.ui_language=e.get('ui_language',language.LOCALES[self.language])
+                     self.preference=self.language if e.get('pinned') else None
+                     self.language_revision=e.get('revision',0)
++                if e['event']=='role_changed':self.history.clear()
+                 if e['event']=='user':self.history.append({'role':'user','content':e['text']});self.last_user=e['text']
+                 if e['event']=='reply_delta':
+                     if self.history and self.history[-1]['role']=='assistant':
+@@ -161,7 +163,7 @@
+                 if e['event']=='segment':self.history_version=e.get('shot_version')
+             self.history=self.history[-12:]
+             self.emit('session_resumed',id=self.id,interrupted_work_not_requeued=True)
+-        else:self.emit('session', id=self.id, character=cid, prompt=prompt, fixed_cast=True)
++        else:self.emit('session', id=self.id, character=cid, prompt=prompt, cast_version=2)
+ 
+     def language_state(self):
+         return dict(language=self.language, ui_language=self.ui_language,
+@@ -215,7 +217,7 @@
+     prompt: str = Field(default='',max_length=2000)
+ 
+ class Settings(NewSession):
+-    pass
++    character: str | None = None
+ 
+ class Message(BaseModel):
+     idle_anchor: str | None = None
+@@ -241,7 +243,7 @@
+             except json.JSONDecodeError:continue
+         first=next((e for e in saved if e['event']=='session'),None)
+         # Do not replay old mixed-cast events, even if their initial preset matches.
+-        if not first or not first.get('fixed_cast'):raise HTTPException(404,'会话无法恢复')
++        if not first or first.get('cast_version')!=2:raise HTTPException(404,'会话无法恢复')
+         latest=next((e['after'] for e in reversed(saved) if e['event']=='settings'),{})
+         s=Session(director.PRESET,latest.get('prompt',first.get('prompt','')),sid,saved)
+         sessions[sid]=s;s.task=asyncio.create_task(worker(s))
+@@ -277,13 +279,20 @@
+         result=await prepare(s,message,LLM,trace,verbatim)
+         if s.closed or s.revision!=revision:
+             s.emit('direction_discarded',reason='superseded_revision',discarded_revision=revision);return
+-        s.apply_language(result['language'])
++        changing=result['record']['preset']!=s.cid
++        if changing:
++            # Commit both decisions only when the first new frame is publishable.
++            idle.interrupt('role_change')
++            s.playout=Playout()
++            result['record']['pending_language']=result['language']
++        else:
++            s.apply_language(result['language'])
+         s.playout.planning=None
+         shot=result['parts'][0]['shot']
+         intent=('camera' if shot['camera'] else 'scene' if shot['changed'] else
+                 'action' if shot['action'] or shot['action_mode']!='keep' else 'reply')
+         # Validated command, before the conditional wait for an idle successor.
+-        s.emit('direction',intent=intent,**result['timing'])
++        s.emit('direction',intent='scene' if changing else intent,target_role=result['record']['preset'],**result['timing'])
+         anchor=await s.playout.reserve(s,result)
+         if anchor:await idle.set_anchor(s,anchor,None)
+         if s.closed or s.revision!=revision:return
+@@ -298,9 +307,9 @@
+         if revision==s.revision:s.done=True;s.emit('generation_done')
+ 
+ @app.get('/api/director')
+-async def current_shot():
+-    state=director.load()
+-    return dict(preset=state['preset'],version=state['version'],fields=state['fields'],
++async def current_shot(sid:str|None=None):
++    state=director.load(get_session(sid) if sid else None)
++    return dict(preset=state['preset'],role_name=(state.get('guest') or {}).get('prompt_name'),version=state['version'],fields=state['fields'],
+                 shot_version=state['version'] if state['tail'] else None,
+                 continuous_idle=handoff.mode()=='latent',
+                 preview='/media/'+state['tail'] if director.tail(state) else None)
+@@ -358,7 +367,7 @@
+ 
+ @app.post('/api/sessions')
+ async def create_session(body:NewSession):
+-    if not character(body.character):raise HTTPException(400,'未知角色')
++    if body.character!=director.PRESET:raise HTTPException(400,'新通话从爱因斯坦开始')
+     if len([s for s in sessions.values() if not s.closed])>=64:raise HTTPException(429,'会话数量暂时较多，请稍后再试；已有通话不受影响')
+     s=Session(director.PRESET,body.prompt);sessions[s.id]=s
+     s.task=asyncio.create_task(worker(s))
+@@ -368,9 +377,9 @@
+ @app.post('/api/sessions/{sid}/settings')
+ async def settings(sid:str,body:Settings):
+     s=get_session(sid,activity=True)
+-    if not character(body.character):raise HTTPException(400,'未知角色')
++    if body.character not in (None,s.cid):raise HTTPException(400,'请通过对话切换角色')
+     if s.reply_task and not s.reply_task.done():s.reply_task.cancel()
+-    s.new_revision(director.PRESET,body.prompt)
++    s.new_revision(s.cid,body.prompt)
+     s.done=True
+     return {'revision':s.revision}
+ 
+@@ -456,7 +465,7 @@
+         await close_session(sid,'command')
+         return {'revision':s.revision,'control':'hangup'}
+     if s.reply_task and not s.reply_task.done():s.reply_task.cancel()
+-    record=director.load()
++    record=director.load(s)
+     if control=='playback' or (control=='stop' and not record['fields'].get('active_action')):
+         s.new_revision(s.cid,s.prompt)
+         s.idle_hold_until=0
+@@ -508,7 +517,7 @@
+                     # Only the UI category crosses SSE, never the model trace.
+                     event={k:v for k,v in event.items() if k in ('event','at','revision','intent')}
+                 if event['event']=='segment':
+-                    keys={'event','at','revision','sequence','character','text','url','duration','frames','role','quality_policy','hold_visual','final_segment','segment_index','segment_count','estimated_s','quiet_lead_s','native_frames','outfit_only','shot_version'}
++                    keys={'event','at','revision','sequence','character','role_name','text','url','duration','frames','role','quality_policy','hold_visual','final_segment','segment_index','segment_count','estimated_s','quiet_lead_s','native_frames','outfit_only','shot_version'}
+                     event={k:v for k,v in event.items() if k in keys}
+                     event['url']=f'/api/sessions/{sid}/segments/{event["sequence"]}.mp4?revision={event["revision"]}'
+                 yield 'id: '+str(cursor)+'\ndata: '+json.dumps(event,ensure_ascii=False,separators=(',',':'))+'\n\n'
+@@ -548,8 +557,8 @@
+     s=get_session(sid)
+     drained=s.done and not s.texts and not s.prepared and not s.preparing and not s.active_render
+     if lite:
+-        return {'id':sid,'revision':s.revision,**s.language_state(),'drained':drained,'active_render':s.active_render,'pending':len(s.pending)}
+-    return {'id':sid,'revision':s.revision,**s.language_state(),'events':s.events,'pending':list(s.pending.values()),'text_done':s.done,'text_queue':len(s.texts),'prepared':len(s.prepared),'rendering':s.active_render,'drained':drained}
++        return {'id':sid,'character':s.cid,'role_name':s.role_name,'revision':s.revision,**s.language_state(),'drained':drained,'active_render':s.active_render,'pending':len(s.pending)}
++    return {'id':sid,'character':s.cid,'role_name':s.role_name,'revision':s.revision,**s.language_state(),'events':s.events,'pending':list(s.pending.values()),'text_done':s.done,'text_queue':len(s.texts),'prepared':len(s.prepared),'rendering':s.active_render,'drained':drained}
+ 
+ @app.post('/api/sessions/{sid}/cancel')
+ async def cancel(sid:str,request:Request):
+@@ -589,7 +598,7 @@
+     path=ROOT/'characters/motion/manifest.json'
+     data=json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+     keys={'url','character','kind','duration'}
+-    return {key:{k:v for k,v in value.items() if k in keys} for key,value in data.items() if value.get('character')==director.PRESET and value.get('kind')!='ack' and not key.endswith('/ack')}
++    return {key:{k:v for k,v in value.items() if k in keys} for key,value in data.items() if value.get('character') in director.CATALOG and value.get('kind')!='ack' and not key.endswith('/ack')}
+ 
+ @app.post('/api/evidence/{name}')
+ async def save_evidence(name:str,request:Request):
+@@ -615,7 +624,7 @@
+ def public_catalog():
+     return characters()
+ 
+-app.mount('/characters/motion/einstein', StaticFiles(directory=ROOT/'characters/motion/einstein'), name='motion')
++app.mount('/characters/motion', StaticFiles(directory=ROOT/'characters/motion'), name='motion')
+ app.mount('/media',StaticFiles(directory=RUN),name='media')
+ 
+ @app.get('/')
+diff --git a/releases/latent-20261214-live/app/native_worker.py b/releases/latent-20261214-live/app/native_worker.py
+--- a/releases/latent-20261214-live/app/native_worker.py
++++ b/releases/latent-20261214-live/app/native_worker.py
+@@ -65,8 +65,9 @@
+         # render. Latent handoff still requires the exact previous output.
+         continuous_audio=len(chunks)>1 and all(p['text'] for p in parts)
+         capacity=len(chunks) if continuous_audio else 2
+-        cid=s.cid
+-        c=character(cid)
++        cid=record['preset']
++        changing=cid!=s.cid
++        c=record.get('guest') or character(cid)
+         s.active_render=True
+         s.pipeline_error=None
+         published=[]
+@@ -75,7 +76,7 @@
+         kind=handoff.mode()
+         compact=dialogue.compact_windows(parts) if continuous_audio and kind=='latent' else set()
+         use_context=kind!='off'
+-        if (anchor or use_context) and s.idle_anchor and getattr(s,'anchor_version',None)==record['version']:
++        if not changing and (anchor or use_context) and s.idle_anchor and getattr(s,'anchor_version',None)==record['version']:
+             anchor=s.idle_anchor
+         version=record['version']
+         try:
+@@ -93,10 +94,8 @@
+                 with trace.span('h3_prompt_assembly',sequence=seq):
+                     moving=bool(shot['action'] or shot['camera'] or shot['action_mode'] != 'keep')
+                     directed=moving or shot['changed']
+-                    reference=anchor or latent.portrait_path(ROOT/'characters/images'/c['image'])
+-                    # A locked first frame overrides new geometry. For a new
+-                    # identity or a changed environment discard stale pixels.
+-                    if shot['reset']:
++                    reference=None if shot['reset'] else anchor
++                    if not reference and c.get('image'):
+                         reference=latent.portrait_path(ROOT/'characters/images'/c['image'])
+                     if {'identity','age','scene'} & shot['edits'].keys():
+                         reference=None
+@@ -154,12 +153,12 @@
+                 async with gpu_lock:
+                     trace.add('app_gpu_queue',queued,time.perf_counter(),sequence=seq)
+                     if s.closed or s.revision!=revision:break
+-                    if director.load()['version']!=version:
++                    if director.load(s)['version']!=version:
+                         raise ValueError('其他会话已更改画面。')
+                     with trace.span('gpu_guard_preflight',sequence=seq):snapshot=await guard.ensure()
+                     s.emit('gpu_guard',**snapshot)
+                     rendered=time.perf_counter()
+-                    result=await media.render(TELA,payload,out,lambda stage,h:s.emit('render_health',sequence=seq,stage=stage,vram_free_mb=h.get('vram_free_mb'),degraded_reason=h.get('residency',{}).get('degraded_reason'),health=h),session_id=s.id,cancelled=lambda:s.closed or s.revision!=revision or director.load()['version']!=version)
++                    result=await media.render(TELA,payload,out,lambda stage,h:s.emit('render_health',sequence=seq,stage=stage,vram_free_mb=h.get('vram_free_mb'),degraded_reason=h.get('residency',{}).get('degraded_reason'),health=h),session_id=s.id,cancelled=lambda:s.closed or s.revision!=revision or director.load(s)['version']!=version)
+                 trace.add('tela_http_total',rendered,time.perf_counter(),sequence=seq,device='net',tela=result['job'].get('tela'))
+                 result['window_overlap']=payload.get('window_overlap',latent.OVERLAP)
+                 samples=result['queue_observation']['samples'];running=next((x['epoch'] for x in samples if x['status']=='in_progress'),samples[0]['epoch'])
+@@ -179,7 +178,17 @@
+                     await storage.run(handoff.save,tail_path,kind,out,result,payload['size'])
+                     handoff.remember_anchor(s,payload,tail_path,result)
+                     if s.closed or s.revision!=revision:break
+-                saved=director.commit(version,cid,shot['fields'],tail_path)
++                if s.closed or s.revision!=revision:break
++                saved=director.commit(s,version,cid,shot['fields'],tail_path,record.get('guest'))
++                if changing:
++                    previous=s.cid
++                    s.cid=cid
++                    s.role_name=c['prompt_name']
++                    s.history.clear()
++                    s.anchor_refs.clear()
++                    s.emit('role_changed',previous=previous,character=cid)
++                    s.apply_language(record['pending_language'])
++                    changing=False
+                 version=saved['version']
+                 s.idle_anchor=str(tail_path)
+                 s.anchor_version=version
+@@ -191,7 +200,7 @@
+                 s.emit('reply_delta',text=delta)
+                 if shot['changed']:
+                     s.history.clear()
+-                event=dict(sequence=seq,character=cid,text=''.join(texts),texts=texts,revision=revision,
++                event=dict(sequence=seq,character=cid,role_name=c['prompt_name'],text=''.join(texts),texts=texts,revision=revision,
+                     url=f'/media/{s.id}/{final.name}',duration=frames/24,frames=frames,native_frames=prepared.get('native_frames',frames),transcript_sha256=transcript_hash,
+                     audio=audio,tts_calls=0,attempts=1,quality_policy='observe_only',diagnostics_pending=True,
+                     director_prompt=director.prompt_info(payload,shot['fields'],seq,'head' if index==0 else 'continuation',shot),
+diff --git a/releases/latent-20261214-live/app/idle.py b/releases/latent-20261214-live/app/idle.py
+--- a/releases/latent-20261214-live/app/idle.py
++++ b/releases/latent-20261214-live/app/idle.py
+@@ -77,12 +77,12 @@
+  return d if (ROOT/'runtime'/d['url'].removeprefix('/media/')).exists() else None
+ 
+ async def resolve_anchor(s,token=None,fallback=None):
+- record=director.load()
++ record=director.load(s)
+  cid=record['preset'] or s.cid
+  directory=CACHE/cid;directory.mkdir(exist_ok=True)
+  version=record['version']
+  parent=cached(token,cid)
+- if parent and parent.get('version')==version:
++ if parent and parent.get('version')==version and parent.get('session') in (None,s.id):
+   first=directory/(parent['id']+'.tail.png')
+   if first.is_file():return first,parent,version
+  first=director.tail(record)
+@@ -98,7 +98,7 @@
+ async def set_anchor(s,token,fallback):
+  revision=s.revision
+  first,parent,version=await resolve_anchor(s,token,fallback)
+- if s.revision==revision and director.load()['version']==version:
++ if s.revision==revision and director.load(s)['version']==version:
+   s.idle_anchor=str(first)
+   s.anchor_version=version
+ 
+@@ -155,7 +155,7 @@
+   body=await request.json()
+   s=get_session(sid,activity=request.headers.get('X-H3-Background')!='1')
+   from . import handoff
+-  record=director.load()
++  record=director.load(s)
+   if (body.get('continuous') is True and record.get('tail') and record['version']
+       and body.get('version')==record['version'] and handoff.mode()=='latent'):
+    warm=s.playout.warm
+@@ -175,7 +175,7 @@
+   global active
+   await lifecycle.ensure(s)
+   if s.closed:return Response(status_code=204)
+-  record=director.load()
++  record=director.load(s)
+   cid=record['preset'] or s.cid
+   revision=s.revision;ticket=epoch
+   if body.get('version',record['version'])!=record['version']:return Response(status_code=204)
+@@ -189,20 +189,20 @@
+   if not use_context and os.getenv('H3_IDLE_SOFTEN')=='1' and parent and latest_seq==record['version']:
+    from . import idle_soften
+    # Compare the effective idle description, including any held motion.
+-   _,_,preview=idle_request(record,character(cid),first,body.get('beat'))
++   _,_,preview=idle_request(record,record.get('guest') or character(cid),first,body.get('beat'))
+    try:
+     first,soften=await asyncio.to_thread(idle_soften.prepare,first,parent,record,preview,cached)
+    except (OSError,ValueError,cv2.error) as exc:
+     log('idle_soften_failed',parent=parent['id'],error=str(exc))
+     return Response(status_code=204)
+-   if ticket!=epoch or s.closed or s.revision!=revision or director.load()['version']!=latest_seq:
++   if ticket!=epoch or s.closed or s.revision!=revision or director.load(s)['version']!=latest_seq:
+     return Response(status_code=204)
+    log('idle_soften',character=cid,version=latest_seq,parent=parent['id'],**soften)
+   if latest_seq!=record['version']:return Response(status_code=204)
+   source=parent['id'] if parent else body.get('parent')
+   if source and not parent and not str(source).startswith('speech:'):return Response(status_code=204)
+   continuing=bool(record.get('tail'))
+-  beat,audible,payload=idle_request(record,character(cid),first,body.get('beat'))
++  beat,audible,payload=idle_request(record,record.get('guest') or character(cid),first,body.get('beat'))
+   if use_context:
+    try:
+     continuity=await asyncio.to_thread(handoff.condition,payload,first,kind)
+@@ -254,7 +254,7 @@
+   async with httpx.AsyncClient(trust_env=False,timeout=2) as client:
+    health=(await client.get(tela+'/health')).json()
+   if health.get('jobs_in_progress') or health.get('jobs_queued') or not health.get('ready'):return Response(status_code=204)
+-  def cancelled():return director.load()["version"]!=latest_seq or ticket!=epoch or s.closed or stale() or busy() or (api_window and not getattr(s,'api_waiting',False))
++  def cancelled():return director.load(s)["version"]!=latest_seq or ticket!=epoch or s.closed or stale() or busy() or (api_window and not getattr(s,'api_waiting',False))
+   try:
+    for attempt in range(5 if flow else 1):
+     if cancelled() or gpu_lock.locked():return Response(status_code=204)
+diff --git a/releases/latent-20261214-live/static/index.html b/releases/latent-20261214-live/static/index.html
+--- a/releases/latent-20261214-live/static/index.html
++++ b/releases/latent-20261214-live/static/index.html
+@@ -1,6 +1,6 @@
+ <!doctype html>
+ <html lang="en" data-speech="en">
+-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261215-einstein"><script type="module" src="/static/app.js?v=20261215-einstein"></script><script src="/static/embedded-browser.js?v=20261215-einstein" defer></script></head>
++<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261215-roles"><script type="module" src="/static/app.js?v=20261215-roles"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
+ <body>
+ <main>
+   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">
+@@ -27,7 +27,7 @@
+     <p id="modelBusyText">这台机器正忙，请 5 分钟后再试。</p>
+     <form method="dialog"><button autofocus>知道了</button></form>
+   </dialog>
+-  <form id="joinForm"><strong>Albert Einstein · AI</strong><button id="join">加入通话</button><p id="joinHint">可直接在下方输入文字；麦克风需单独启用。</p></form>
++  <form id="joinForm"><strong id="roleName">Albert Einstein · AI</strong><button id="join">加入通话</button><p id="joinHint">可直接在下方输入文字；麦克风需单独启用。</p></form>
+   
+   <section id="call">
+     <aside hidden id="networkQuality" data-grade="measuring" aria-label="通话网络质量">
+@@ -124,7 +124,7 @@
+ <button id="lpRefresh" type="button">刷新</button> <span id="lpStatus"></span>
+ </div>
+ </details>
+-<script src="/static/i18n.js?v=20261215-einstein"></script>
++<script src="/static/i18n.js?v=20261215-roles"></script>
+ <script>
+ (function(){
+   const {label,translate}=window.callUI;
+diff --git a/releases/latent-20261214-live/static/app.js b/releases/latent-20261214-live/static/app.js
+--- a/releases/latent-20261214-live/static/app.js
++++ b/releases/latent-20261214-live/static/app.js
+@@ -1,4 +1,4 @@
+-import {CharacterPlayer} from './player.js?v=20261215-system-volume';
++import {CharacterPlayer} from './player.js?v=20261215-roles';
+ import {ConnectionState} from './connection.js?v=20261215-close1';
+ const {label,translate,setLanguage}=window.callUI;
+ const $=id=>document.getElementById(id);
+@@ -21,7 +21,7 @@
+ const rejectedRevisions=new Set();
+ function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','audio_session','input_submit','connection_retry','connection_restored','media','clip_start','speech_end','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
+ // Diagnostic delivery cannot change the call's connection state or block media.
+-setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261215-einstein',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
++setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261215-roles',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
+ const noticeBar=document.createElement('aside');noticeBar.id='connectionNotice';noticeBar.append($('error'));document.querySelector('main').prepend(noticeBar);$('error').setAttribute('role','status');
+ function chineseError(e){
+  const m=e?.message||String(e);
+@@ -87,7 +87,7 @@
+  else if(serviceDown)label($('error'),'连接暂时中断，正在自动恢复；文字已保留。');
+  syncBlocked();
+ }});
+-window.h3={get language(){return window.callUI.code},idlePrefetch,build:'20261215-einstein',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
++window.h3={get language(){return window.callUI.code},idlePrefetch,build:'20261215-roles',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
+ mark('app_build',{build:window.h3.build,direct_audio:player.directAudio});
+ audioMark('load',{platform:/Android/.test(navigator.userAgent)?'android':
+  /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':'other'});
+@@ -148,6 +148,24 @@
+ }
+ function saveText(){sessionStorage.setItem('h3-einstein-text',JSON.stringify({transcript:$('transcript').textContent,reply:$('reply').textContent,revision,previous:[...$('conversationPrevious').querySelectorAll('dd')].map(x=>x.textContent)}))}
+ const character='einstein';
++function showRole(cid,name){
++ const role=characters.find(c=>c.id===cid);
++ if(!role){
++  const title=(name||'Guest')+' · AI';
++  label($('roleName'),title,title,title,title);
++  return;
++ }
++ const title=(cid==='einstein'?'Albert Einstein':role.prompt_name)+' · AI';
++ label($('roleName'),role.name,title,title,title);
++}
++function receiveRole(cid,name){
++ if(!cid||cid===player.character)return;
++ // Keep the prefetched speech stream and old frame until the new head plays.
++ player.discardIdle();player.lastEndpoint=null;
++ player.character=cid;
++ showRole(cid,name);saveSettings();
++ mark('role_changed',{character:cid,revision});
++}
+ function saveSettings(){
+  // Track the applied character only to check whether this tab's session can resume.
+  sessionStorage.setItem('h3-einstein-settings',JSON.stringify({character:player.character,prompt:$('prompt').value}));
+@@ -182,7 +200,7 @@
+   rendering=true;
+   if(!rolling()||d.role!=='head')cancelIdle('foreground');
+  }
+- if(d.event==='segment')cancelIdle('foreground');
++ if(d.event==='segment'){cancelIdle('foreground');receiveRole(d.character,d.role_name)}
+  if(d.event==='segment'){d.continuousHead=continuousIdle&&d.final_segment&&!!d.shot_version;clearWait();mark('segment_received',{sequence:d.sequence,role:d.role,frames:d.frames});player.enqueue(d).catch(report)}
+  if(d.event==='generating'){
+   const item={...d,url:`/api/sessions/${sid}/segments/${d.sequence}.mp4?revision=${d.revision}`,duration:124/24};
+@@ -212,7 +230,7 @@
+  ensurePromise=(async()=>{
+   let replace=invalid&&sid===invalid;
+   if(sid&&!replace){try{const s=await rawApi(`/api/sessions/${sid}?lite=1`,undefined,'GET');if(s.id===sid&&adoptRevision(s.revision,'session_snapshot'))syncLanguage(s);return}catch(e){if(e.status!==404)throw e;replace=true}}
+-  if(replace){const old=sid;connection.update({status:'recovering',voice:active?'connecting':'off'});closeEvents();closeVoice();sid=null;rejectedRevisions.clear();clearWait();lock(false);adoptRevision(0,'expired_session',{reset:true});await player.playIdle();sessionStorage.removeItem('h3-einstein-session');sessionStorage.removeItem('h3-einstein-cursor');connection.noticePending=true;mark('session_expired',{old_session:old})}
++  if(replace){const old=sid;connection.update({status:'recovering',voice:active?'connecting':'off'});closeEvents();closeVoice();sid=null;rejectedRevisions.clear();clearWait();lock(false);adoptRevision(0,'expired_session',{reset:true});await player.setCharacter(character);showRole(character);sessionStorage.removeItem('h3-einstein-session');sessionStorage.removeItem('h3-einstein-cursor');connection.noticePending=true;mark('session_expired',{old_session:old})}
+   if(epoch!==callEpoch)return;
+   const s=await rawApi('/api/sessions',{character,prompt:$('prompt').value});if(epoch!==callEpoch){notifyClose(s.id);return}sid=s.id;adoptRevision(s.revision,'new_session',{reset:true});syncLanguage(s);sessionStorage.setItem('h3-einstein-session',sid);sessionStorage.setItem('h3-einstein-cursor','0');saveText();mark('session_created',{session:sid,replacement:!!replace});
+  })();try{await ensurePromise}finally{ensurePromise=null}
+@@ -486,6 +504,7 @@
+ function resumeCall(){
+  if(!ended)return;
+  ended=false;idleSilence=performance.now();idleEgg=false;
++ player.character=character;showRole(character);
+  player.resumeCall();phase('listening');
+  return connection.connect();
+ }
+@@ -494,7 +513,7 @@
+  try{
+   const snapshot=await api(`/api/sessions/${sid}?lite=1`,undefined,'GET');
+   if(ended||snapshot.id!==sid)return;
+-  if(snapshot.revision>=revision)syncLanguage(snapshot);
++  if(snapshot.revision>=revision){syncLanguage(snapshot);receiveRole(snapshot.character,snapshot.role_name)}
+   if(snapshot.revision!==revision){
+    if(snapshot.revision>revision)adoptRevision(snapshot.revision,'poll');
+    return;
+@@ -525,7 +544,7 @@
+ async function applySettings(){
+  await resumeCall();await ensure();if(ended||!sid)return;
+  const old=appliedPrompt;
+- const r=await api(`/api/sessions/${sid}/settings`,{character,prompt:$('prompt').value});
++ const r=await api(`/api/sessions/${sid}/settings`,{prompt:$('prompt').value});
+  adoptRevision(r.revision,'http_ack');
+  saveSettings();
+  appliedPrompt=$('prompt').value;
+@@ -545,18 +564,20 @@
+  if(initialized)return;if(initPromise)return initPromise;
+  initPromise=(async()=>{
+   characters=await rawApi('/api/characters',undefined,'GET');const assets=await rawApi('/api/assets',undefined,'GET');
+-  const director=await rawApi('/api/director',undefined,'GET');
++  let director;
++  if(sid){
++   try{director=await rawApi('/api/director?sid='+encodeURIComponent(sid),undefined,'GET')}
++   catch(e){
++    if(![404,410].includes(e.status))throw e;
++    sid=null;sessionStorage.removeItem('h3-einstein-session');sessionStorage.removeItem('h3-einstein-cursor');
++   }
++  }
++  director??=await rawApi('/api/director',undefined,'GET');
+   continuousIdle=idlePrefetch&&director.continuous_idle===true;
+   const saved=JSON.parse(sessionStorage.getItem('h3-einstein-settings')||'null');
+-  if(saved?.character===character)$('prompt').value=saved.prompt||'';
+-  if(sid&&saved?.character!==character){
+-   // A session keeps its own server-side character. Don't resume it under another name.
+-   sid=null;
+-   sessionStorage.removeItem('h3-einstein-session');
+-   sessionStorage.removeItem('h3-einstein-cursor');
+-  }
+-  await player.setup(characters,assets);await player.setCharacter(character,director.preview,director.shot_version);saveSettings();phase('listening');
+-  const old=JSON.parse(sessionStorage.getItem('h3-einstein-text')||'null');if(old){$('transcript').textContent=old.transcript;$('reply').textContent=old.reply;$('conversationCurrent').hidden=false;$('conversationEmpty').hidden=true;if(old.previous){const ds=$('conversationPrevious').querySelectorAll('dd');old.previous.forEach((x,i)=>ds[i].textContent=x);$('conversationPrevious').hidden=false}}
++  if(saved?.character===director.preset)$('prompt').value=saved.prompt||'';
++  await player.setup(characters,assets);await player.setCharacter(director.preset,director.preview,director.shot_version);showRole(director.preset,director.role_name);saveSettings();phase('listening');
++  const old=sid&&JSON.parse(sessionStorage.getItem('h3-einstein-text')||'null');if(old){$('transcript').textContent=old.transcript;$('reply').textContent=old.reply;$('conversationCurrent').hidden=false;$('conversationEmpty').hidden=true;if(old.previous){const ds=$('conversationPrevious').querySelectorAll('dd');old.previous.forEach((x,i)=>ds[i].textContent=x);$('conversationPrevious').hidden=false}}
+   label($('joinHint'),'加入通话后可使用麦克风，也可直接在下方输入文字。');initialized=true;
+  })();try{await initPromise}finally{initPromise=null}
+ }
+diff --git a/releases/latent-20261214-live/static/player.js b/releases/latent-20261214-live/static/player.js
+--- a/releases/latent-20261214-live/static/player.js
++++ b/releases/latent-20261214-live/static/player.js
+@@ -346,6 +346,7 @@
+         this.captureBreath(this.current);
+       }catch(error){this.emit('asset_error',{message:error.message})}
+     }
++    if(this.current&&preview)return;
+     await this.warmCharacter(cid);
+     if(cid===this.character&&!this.current)this.playIdle().catch(e=>this.emit('player_error',{message:e.message}));
+   }

@@ -1,0 +1,111 @@
+{
+  "label": "round3",
+  "session": "947dc4b187cc",
+  "chrome": "156.0.8078.35",
+  "webkit": null,
+  "voice": false,
+  "mobile": true,
+  "build": "20261215-flow3",
+  "seconds": 97.61,
+  "errors": [],
+  "turns": 6,
+  "clips": 25,
+  "wait12": 0,
+  "holds": [
+    {
+      "start_ms": 5292.3,
+      "end_ms": 5292.3,
+      "span_ms": 0.0,
+      "kind": "h3idle"
+    },
+    {
+      "start_ms": 11908.8,
+      "end_ms": 11908.8,
+      "span_ms": 0.0,
+      "kind": "speech"
+    },
+    {
+      "start_ms": 16175.3,
+      "end_ms": 16175.3,
+      "span_ms": 0.0,
+      "kind": "h3idle"
+    },
+    {
+      "start_ms": 34541.2,
+      "end_ms": 34541.2,
+      "span_ms": 0,
+      "kind": "h3idle"
+    },
+    {
+      "start_ms": 39041.0,
+      "end_ms": 39041.0,
+      "span_ms": 0.0,
+      "kind": "speech"
+    },
+    {
+      "start_ms": 43307.5,
+      "end_ms": 43307.5,
+      "span_ms": 0.0,
+      "kind": "h3idle"
+    },
+    {
+      "start_ms": 53940.4,
+      "end_ms": 54007.1,
+      "span_ms": 66.7,
+      "kind": "h3idle"
+    },
+    {
+      "start_ms": 58973.5,
+      "end_ms": 58973.5,
+      "span_ms": 0.0,
+      "kind": "speech"
+    },
+    {
+      "start_ms": 63240.1,
+      "end_ms": 63240.1,
+      "span_ms": 0.0,
+      "kind": "h3idle"
+    },
+    {
+      "start_ms": 82472.6,
+      "end_ms": 82472.6,
+      "span_ms": 0.0,
+      "kind": "h3idle"
+    },
+    {
+      "start_ms": 97172.0,
+      "end_ms": 97172.0,
+      "span_ms": 0.0,
+      "kind": "h3idle"
+    }
+  ],
+  "held_s": 0.067,
+  "dropped": 0,
+  "stalls": 0,
+  "yields": 1,
+  "gap_ms": {
+    "mean": 12.542,
+    "median": 10.5,
+    "max": 72.5
+  },
+  "frame_ms": {
+    "mean": 5633.317,
+    "median": 5691.35,
+    "max": 7676.8
+  },
+  "sound_ms": {
+    "mean": 5813.9,
+    "median": 5866.35,
+    "max": 7676.8
+  },
+  "reserve_s": {
+    "mean": 0.138,
+    "median": 0.0,
+    "max": 0.578
+  },
+  "parse_s": {
+    "mean": 0.95,
+    "median": 0.911,
+    "max": 1.6558
+  }
+}

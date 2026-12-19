@@ -1,0 +1,17 @@
+{
+  "at": "2026-12-15T11:47:13+08:00",
+  "release": "latent-20261214-live",
+  "active": 0,
+  "tela_sleeping": true,
+  "handoff": "latent",
+  "selftest": false,
+  "asr_error": false,
+  "served": {
+    "static/app.js": "752BCAB7BA9058F054EC7611F159B0943677CC75AC1AFD1C79E64D60BFF620EF",
+    "static/index.html": "64902D6DFC030B007FAC201360B3FDBEE64B8F25192509E9C2C29A944E38E1CB",
+    "static/player.js": "D9F457166D6CF42252901BBEDA6EA32A1EB0AE11465C60BB3334C0B54A575770",
+    "static/speech-stream.js": "6F63AF562D10677CAE2BA65F1D756E15B7757A1302739A017229287FC3DFC960"
+  },
+  "on_disk_match": 6,
+  "state_before_and_after": "3365005EE418892231E65314FC7495328E9F983875E641EDC27C436546D385EE"
+}

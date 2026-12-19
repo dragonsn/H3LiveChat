@@ -1,0 +1,95 @@
+{
+  "label": "voice6",
+  "session": "c8101918ca1c",
+  "chrome": "156.0.8078.35",
+  "webkit": null,
+  "voice": true,
+  "mobile": true,
+  "build": "20261215-flow6",
+  "direct": false,
+  "motion": false,
+  "seconds": 63.8,
+  "errors": [],
+  "turns": 3,
+  "clips": 15,
+  "wait12": 0,
+  "holds": [
+    {
+      "start_ms": 5277.4,
+      "end_ms": 5277.4,
+      "span_ms": 0.0,
+      "kind": "h3idle"
+    },
+    {
+      "start_ms": 10610.6,
+      "end_ms": 10610.6,
+      "span_ms": 0.0,
+      "kind": "h3idle"
+    },
+    {
+      "start_ms": 17377.0,
+      "end_ms": 17377.0,
+      "span_ms": 0.0,
+      "kind": "speech"
+    },
+    {
+      "start_ms": 21643.4,
+      "end_ms": 21643.4,
+      "span_ms": 0.0,
+      "kind": "h3idle"
+    },
+    {
+      "start_ms": 37276.1,
+      "end_ms": 37276.1,
+      "span_ms": 0.0,
+      "kind": "speech"
+    },
+    {
+      "start_ms": 41542.7,
+      "end_ms": 41542.7,
+      "span_ms": 0.0,
+      "kind": "h3idle"
+    },
+    {
+      "start_ms": 53775.5,
+      "end_ms": 53775.5,
+      "span_ms": 0.0,
+      "kind": "speech"
+    },
+    {
+      "start_ms": 58042.0,
+      "end_ms": 58042.0,
+      "span_ms": 0.0,
+      "kind": "h3idle"
+    }
+  ],
+  "held_s": 0.0,
+  "dropped": 0,
+  "stalls": 0,
+  "yields": 3,
+  "gap_ms": {
+    "mean": 11.921,
+    "median": 13.75,
+    "max": 20.5
+  },
+  "frame_ms": {
+    "mean": 5781.733,
+    "median": 5551.8,
+    "max": 6734.3
+  },
+  "sound_ms": {
+    "mean": 5848.4,
+    "median": 5651.9,
+    "max": 6734.3
+  },
+  "reserve_s": {
+    "mean": 0.0,
+    "median": 0.0,
+    "max": 0.0
+  },
+  "parse_s": {
+    "mean": 0.465,
+    "median": 0.482,
+    "max": 0.6126
+  }
+}

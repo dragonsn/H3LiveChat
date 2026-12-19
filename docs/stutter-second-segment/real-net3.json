@@ -1,0 +1,273 @@
+{
+  "chrome": "156.0.8078.35",
+  "trials": [
+    {
+      "build": "20261215-net3",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          990,
+          0
+        ],
+        [
+          2,
+          6037,
+          10
+        ],
+        [
+          2,
+          6415,
+          179
+        ],
+        [
+          3,
+          11265,
+          0
+        ],
+        [
+          4,
+          16336,
+          570
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          6036,
+          4968
+        ],
+        [
+          2,
+          11253,
+          4990
+        ],
+        [
+          3,
+          16320,
+          4990
+        ],
+        [
+          4,
+          20820,
+          4990
+        ]
+      ],
+      "stalled": [
+        [
+          2,
+          "playback stalled after append",
+          6371
+        ]
+      ],
+      "interruptions": [],
+      "error": [],
+      "queued": [],
+      "last": 4,
+      "mode": "hole",
+      "cursors": [
+        0
+      ],
+      "acks": [
+        1,
+        2,
+        2,
+        3,
+        4
+      ],
+      "position": [
+        6206,
+        0.17866666666666653
+      ],
+      "removed": {
+        "offset": 4.958333333333333,
+        "ranges": [
+          [
+            0,
+            5.208332
+          ],
+          [
+            5.982333,
+            19.833343
+          ]
+        ]
+      },
+      "cut_at": null,
+      "requests": [
+        [
+          1,
+          "gop"
+        ],
+        [
+          2,
+          "gop"
+        ],
+        [
+          3,
+          "gop"
+        ],
+        [
+          4,
+          "gop"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [
+        "input_submit",
+        "speech_route"
+      ],
+      "resume_ms": 209
+    },
+    {
+      "build": "20261215-net3",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          844,
+          0
+        ],
+        [
+          2,
+          5873,
+          4
+        ],
+        [
+          2,
+          6222,
+          178
+        ],
+        [
+          2,
+          8739,
+          1926
+        ],
+        [
+          3,
+          11868,
+          0
+        ],
+        [
+          4,
+          16937,
+          570
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          5873,
+          4962
+        ],
+        [
+          2,
+          11857,
+          4990
+        ],
+        [
+          3,
+          16923,
+          4990
+        ],
+        [
+          4,
+          21406,
+          4990
+        ]
+      ],
+      "stalled": [
+        [
+          2,
+          "playback stalled after append",
+          6206
+        ]
+      ],
+      "interruptions": [
+        [
+          "speech_interrupted",
+          8011
+        ],
+        [
+          "connection_retry",
+          8011
+        ],
+        [
+          "speech_resumed",
+          8730
+        ],
+        [
+          "connection_restored",
+          8933
+        ]
+      ],
+      "error": [],
+      "queued": [],
+      "last": 4,
+      "mode": "both",
+      "cursors": [
+        0,
+        8
+      ],
+      "acks": [
+        1,
+        2,
+        2,
+        2,
+        3,
+        4
+      ],
+      "position": [
+        6047.300000190735,
+        0.17766666666666708
+      ],
+      "removed": {
+        "offset": 4.958333333333333,
+        "ranges": [
+          [
+            0,
+            5.208332
+          ],
+          [
+            5.982333,
+            19.833343
+          ]
+        ]
+      },
+      "cut_at": [
+        8009.5,
+        1.924486
+      ],
+      "requests": [
+        [
+          1,
+          "gop"
+        ],
+        [
+          2,
+          "gop"
+        ],
+        [
+          3,
+          "gop"
+        ],
+        [
+          4,
+          "gop"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [
+        "connection_restored",
+        "connection_retry",
+        "input_submit",
+        "speech_interrupted",
+        "speech_resumed",
+        "speech_route"
+      ],
+      "resume_ms": 175,
+      "reconnect_ms": 730
+    }
+  ],
+  "source": "closed-excerpt",
+  "after_append_throttle": true
+}

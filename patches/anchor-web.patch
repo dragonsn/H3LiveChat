@@ -1,0 +1,383 @@
+diff --git a/releases/latent-20261214-live/app/engine.py b/releases/latent-20261214-live/app/engine.py
+--- a/releases/latent-20261214-live/app/engine.py
++++ b/releases/latent-20261214-live/app/engine.py
+@@ -22,7 +22,7 @@
+ PORT = 8766
+ TELA = Path('C:/AI/ComfyUI_41/ComfyUI-Easy-Install/ComfyUI/custom_nodes/ComfyUI-Mie-Tela/.runtime/tela-v0.5.19/bin/tela.exe')
+ if handoff.mode() == 'latent':
+-    TELA = Path(os.getenv('H3_HANDOFF_TELA') or ROOT / 'bin' / 'tela-live7.exe')
++    TELA = Path(os.getenv('H3_HANDOFF_TELA') or ROOT / 'bin' / 'tela-live7-anchor.exe')
+ CHECKPOINT = 'D:/AI/models/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors'
+ TEXT_ENCODER = 'D:/GITHUB/H3LiveChat/runtime/models/qwen32-int4.safetensors'
+ LORA = 'D:/AI/models/loras/h3/minimax_h3_fl2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors:1:fold'
+diff --git a/releases/latent-20261214-live/app/server.py b/releases/latent-20261214-live/app/server.py
+--- a/releases/latent-20261214-live/app/server.py
++++ b/releases/latent-20261214-live/app/server.py
+@@ -115,6 +115,8 @@
+         self.verbatim = False
+         self.seed = None
+         self.debug = {}
++        self.anchor = dict(enabled=False, strength=0.25)
++        self.anchor_refs = {}
+         self.history = []
+         self.history_version = None
+         self.idle_anchor = None
+@@ -397,12 +399,30 @@
+     out['state']=None
+     return out
+ 
++@app.get('/api/sessions/{sid}/debug')
++async def read_debug(sid:str):
++    s=get_session(sid)
++    return {'applied':s.debug,'anchor':s.anchor}
++
+ @app.post('/api/sessions/{sid}/debug')
+ async def debug_settings(sid:str,body:dict,request:Request):
+     s=get_session(sid,activity=not request.headers.get('X-H3-Background'))
+     allowed={'spark','spark_min_rows','spark_topk','spark_warmup','step_cache','ref_cache','steps','sampler','crf','swiglu_quant'}
+-    s.debug={k:v for k,v in (body or {}).items() if k in allowed and v not in (None,'')}
+-    return {'applied':s.debug}
++    # Legacy browser auto-pushes must never set or reset the session's anchor.
++    if 'anchor' in body and not request.headers.get('X-H3-Background'):
++        option=body['anchor']
++        if not isinstance(option,dict) or type(option.get('enabled')) is not bool:
++            raise HTTPException(422,'Anchor 开关必须为布尔值')
++        strength=option.get('strength',s.anchor['strength'])
++        if type(strength) not in (int,float) or not 0 <= strength <= 1:
++            raise HTTPException(422,'Anchor 强度范围为 0 到 1')
++        if option['enabled'] and handoff.mode()!='latent':
++            raise HTTPException(409,'Anchor 需要 latent 续接')
++        s.anchor=dict(enabled=option['enabled'],strength=float(strength))
++    # The one-click reset sends only anchor and leaves other overrides intact.
++    if 'anchor' not in body or body.get('replace_debug') or allowed.intersection(body):
++        s.debug={k:v for k,v in body.items() if k in allowed and v not in (None,'')}
++    return {'applied':s.debug,'anchor':s.anchor}
+ 
+ @app.post('/api/sessions/{sid}/messages')
+ async def message(sid:str,body:Message):
+diff --git a/releases/latent-20261214-live/app/handoff.py b/releases/latent-20261214-live/app/handoff.py
+--- a/releases/latent-20261214-live/app/handoff.py
++++ b/releases/latent-20261214-live/app/handoff.py
+@@ -58,7 +58,54 @@
+     return tail
+ 
+ 
+-def canvas(data, size, frames, *, speech=False):
++def plan_anchor(session, payload, *, idle=False):
++    """Follow the selected parent in this session, never a global last render."""
++    settings = getattr(session, 'anchor', None)
++    if not settings or not settings['enabled'] or payload.get('_handoff') != 'latent':
++        return
++    ref = session.anchor_refs.get(payload.get('_context'))
++    if ref is not None or not idle:
++        payload['_anchor'] = dict(strength=settings['strength'], reference=ref)
++
++
++def remember_anchor(session, payload, tail_path, result=None):
++    refs = getattr(session, 'anchor_refs', None)
++    if refs is None or payload.get('_handoff') != 'latent':
++        return
++    # Idle cache hits follow the same lineage. Keep the reference across a
++    # temporary disable, but never apply it unless explicitly enabled.
++    ref = refs.get(payload.get('_context'))
++    if result and 'anchor_reference' in result:
++        ref = result.pop('anchor_reference')
++    if ref is not None:
++        refs[str(context_path(tail_path, 'latent'))] = ref
++
++
++def request_log(payload):
++    """Keep full channel statistics out of the public runtime directory."""
++    anchor = payload.get('_anchor')
++    if not anchor:
++        return payload
++    ref = anchor['reference']
++    return dict(payload, _anchor=dict(strength=anchor['strength'],
++                mode='apply' if ref is not None else 'capture',
++                reference_sha256=hashlib.sha256(json.dumps(ref).encode()).hexdigest() if ref is not None else None))
++
++
++def anchor_reference(data):
++    length = int.from_bytes(data[:8], 'little')
++    if not 0 < length <= 65536:
++        raise ValueError('invalid Anchor tail header')
++    raw = json.loads(data[8:8+length]).get('__metadata__', {}).get('h3_anchor_v1')
++    if not raw:
++        raise ValueError('渲染器未返回 Anchor 首段统计')
++    ref = np.asarray(json.loads(raw), dtype=np.float32)
++    if ref.shape != (24, 2) or not np.isfinite(ref).all() or (ref[:, 1] < 0).any():
++        raise ValueError('invalid Anchor statistics')
++    return ref.tolist()
++
++
++def canvas(data, size, frames, *, speech=False, anchor=None):
+     if frames not in (90, 107, 124, 141) or (speech and frames < 124):
+         raise ValueError('unsupported handoff window')
+     tail = read_tail(data, size)
+@@ -66,6 +113,8 @@
+     grid = np.zeros((24, positions, *tail.shape[2:]), '<f4')
+     grid[:, :PREFIX_STEPS] = tail
+     metadata = {'h3_live_prefix_v1': str(PREFIX_STEPS)}
++    if anchor and anchor['reference'] is not None:
++        metadata['h3_anchor_v1'] = json.dumps(anchor, separators=(',', ':'), allow_nan=False)
+     if speech:
+         metadata['h3_live_quiet_v1'] = str(OVERLAP)
+     header = json.dumps(dict(__metadata__=metadata,
+@@ -126,6 +175,7 @@
+ 
+ def prepare(wire):
+     kind = wire.pop('_handoff')
++    anchor = wire.pop('_anchor', None)
+     path = wire.pop('_context', None)
+     idle = '_publish_fps' in wire
+     if idle:
+@@ -140,7 +190,7 @@
+     if kind == 'latent':
+         if not idle and (wire['frames'], wire.pop('_publish_frames')) not in WINDOWS.values():
+             raise ValueError('invalid live publication window')
+-        raw = canvas(data, wire['size'], wire['frames'], speech=wire['audio'] == 'generate')
++        raw = canvas(data, wire['size'], wire['frames'], speech=wire['audio'] == 'generate', anchor=anchor)
+         wire['canvas'] = 'data:application/x-safetensors;base64,' + base64.b64encode(raw).decode()
+     else:
+         wire['refs'] = ['data:video/mp4;base64,' + base64.b64encode(data).decode()]
+diff --git a/releases/latent-20261214-live/app/media.py b/releases/latent-20261214-live/app/media.py
+--- a/releases/latent-20261214-live/app/media.py
++++ b/releases/latent-20261214-live/app/media.py
+@@ -231,11 +231,14 @@
+         if degraded:
+             raise RuntimeError(f'Tela 已降级（{degraded}），空闲显存 {health_before.get("vram_free_mb","未测")} MiB；本段未提交，请检查其它进程占用。')
+         export_tail=payload.get('_handoff')=='latent'
++        anchor=payload.get('_anchor')
++        capture=export_tail and anchor is not None and anchor['reference'] is None
+         from . import lifecycle
+         async def submit():
+             if cancelled and cancelled():raise Superseded('session closed before submit')
+             lifecycle.log('submit',sid=session_id,priority=priority)
+             headers={'X-H3-Tail':'7'} if export_tail else {}
++            if capture:headers['X-H3-Anchor']='capture'
+             return await client.post(tela+'/v1/videos',json=wire,headers=headers)
+ 
+         # Keep the acknowledgement alive long enough to DELETE our own job,
+@@ -263,6 +266,8 @@
+                   handoff=payload.get('_handoff','off'),tail_header=r.request.headers.get('X-H3-Tail'),
+                   canvas='canvas' in wire,refs=bool(wire.get('refs')),first_frame='first_frame' in wire,
+                   parent_sha256=payload.get('_digest'))
++        if anchor:
++            info['anchor']=dict(mode='capture' if capture else 'apply',strength=anchor['strength'])
+         try:
+             await storage.run(storage.atomic_json,out.with_suffix('.submitted.json'),info)
+             posted_at=time.perf_counter()
+@@ -308,6 +313,7 @@
+             tail=await client.get(tela+'/v1/videos/'+job['id']+'/content?variant=h3-tail')
+             tail.raise_for_status()
+             extra['tail_bytes']=tail.content
++            if capture:extra['anchor_reference']=handoff.anchor_reference(tail.content)
+             logging.getLogger('uvicorn.error').info(
+                 "job=%s handoff=latent X-H3-Tail=%s canvas=%s refs=%s first_frame=%s parent=%s h3-tail=%d prefix_steps=%d frames=%d skip=%d publish=%d",
+                 job['id'],info['tail_header'],info['canvas'],info['refs'],info['first_frame'],
+diff --git a/releases/latent-20261214-live/app/native_worker.py b/releases/latent-20261214-live/app/native_worker.py
+--- a/releases/latent-20261214-live/app/native_worker.py
++++ b/releases/latent-20261214-live/app/native_worker.py
+@@ -144,11 +144,12 @@
+                             # A complete 124-frame render minus the handoff
+                             # prefix. Keep every new frame at its original fps.
+                             payload['frames'],payload['_publish_frames']=handoff.WINDOWS[102]
++                        handoff.plan_anchor(s,payload)
+                         if continuity!='bootstrap':reference=None
+                     s.emit('speech_anchor',sequence=seq,first_frame=payload.get('first_frame'),
+                            portrait=str(reference) if reference else None)
+                 out=stem.with_suffix('.attempt0.h3.mp4');final=stem.with_suffix('.mp4')
+-                await storage.run(storage.atomic_json,out.with_suffix('.request.json'),payload)
++                await storage.run(storage.atomic_json,out.with_suffix('.request.json'),handoff.request_log(payload))
+                 queued=time.perf_counter()
+                 async with gpu_lock:
+                     trace.add('app_gpu_queue',queued,time.perf_counter(),sequence=seq)
+@@ -176,6 +177,7 @@
+                 if prepared is None:break
+                 if use_context:
+                     await storage.run(handoff.save,tail_path,kind,out,result,payload['size'])
++                    handoff.remember_anchor(s,payload,tail_path,result)
+                     if s.closed or s.revision!=revision:break
+                 saved=director.commit(version,cid,shot['fields'],tail_path)
+                 version=saved['version']
+diff --git a/releases/latent-20261214-live/app/idle.py b/releases/latent-20261214-live/app/idle.py
+--- a/releases/latent-20261214-live/app/idle.py
++++ b/releases/latent-20261214-live/app/idle.py
+@@ -209,6 +209,7 @@
+    except (OSError,ValueError,KeyError) as exc:
+     log('handoff_failed',parent=source,error=str(exc))
+     return Response(status_code=204)
++   handoff.plan_anchor(s,payload,idle=True)
+    if continuity!='bootstrap':plate=None
+    if kind=='latent' and not audible and payload['audio']=='none':
+     # Apply only here. A wordless director turn still uses dialogue timing.
+@@ -217,6 +218,7 @@
+      window=handoff.FIRST_WINDOW if str(source).startswith('speech:') else handoff.CONTINUOUS_WINDOW
+     payload['frames'],payload['_publish_frames'],payload['_publish_fps']=window
+   def with_prompt(item):
++   handoff.remember_anchor(s,payload,directory/(item['id']+'.tail.png'))
+    info=director.prompt_info(payload,record['fields'],item['id'],'continuation' if continuing else 'idle')
+    return dict(item,director_prompt=info)
+   if use_context and '_digest' in payload:
+@@ -289,7 +291,7 @@
+    if post and 'postprocess' in publication:item['postprocess']=publication['postprocess']
+    if soften and soften['applied']:item['idle_soften']=soften
+    (directory/(key+'.json')).write_text(json.dumps(item,ensure_ascii=False),'utf-8')
+-   (directory/(key+'.request.json')).write_text(json.dumps(payload,ensure_ascii=False),'utf-8')
++   (directory/(key+'.request.json')).write_text(json.dumps(handoff.request_log(payload),ensure_ascii=False),'utf-8')
+    log('idle_render_done',**item,health_before=result['health_before'],health_after=result['health_after'])
+    return with_prompt(item)
+   except media.Superseded:
+diff --git a/releases/latent-20261214-live/static/index.html b/releases/latent-20261214-live/static/index.html
+--- a/releases/latent-20261214-live/static/index.html
++++ b/releases/latent-20261214-live/static/index.html
+@@ -1,6 +1,6 @@
+ <!doctype html>
+ <html lang="zh-CN">
+-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="stylesheet" href="/static/app.css?v=20261213-vk10-03"><script src="/static/face-camera.js" defer></script><script type="module" src="/static/app.js?v=20261215-net3"></script><script src="/static/embedded-browser.js" defer></script></head>
++<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261215-anchor1"><script src="/static/face-camera.js" defer></script><script type="module" src="/static/app.js?v=20261215-net3"></script><script src="/static/embedded-browser.js" defer></script></head>
+ <body>
+ <main>
+   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><span id="connection" role="status">未加入</span></header>
+@@ -69,7 +69,18 @@
+ <label>steps <input id="dbgSteps" type="number" step="1" placeholder="4"></label>
+ <label>sampler <select id="dbgSampler"><option value="">默认</option><option value="euler_ancestral">euler_ancestral</option><option value="euler">euler</option><option value="piflow">piflow</option></select></label>
+ </div>
+-<button id="dbgApply" type="button">应用</button> <span id="dbgStatus"></span>
++<section class="anchor-control" aria-labelledby="anchorTitle">
++  <div class="anchor-line">
++    <label><input type="checkbox" role="switch" id="dbgAnchor" disabled><strong id="anchorTitle">Anchor 漂移控制</strong></label>
++    <label>强度 <input id="dbgAnchorStrength" type="number" min="0" max="1" step="0.01" value="0.25" disabled></label>
++  </div>
++  <div class="anchor-line">
++    <output id="dbgAnchorState" aria-live="polite">默认关闭 · 强度 0.25</output>
++    <button type="button" id="dbgAnchorReset" disabled>恢复关闭</button>
++  </div>
++  <p>仅本次通话有效。首段建立参考，续接时渐入。实验功能可能影响人物比例与动作。</p>
++</section>
++<button id="dbgApply" type="button">应用</button> <span id="dbgStatus" role="status"></span>
+ </details>
+ <details id="enginePanel"><summary>引擎启动参数（改动后需重启）</summary>
+ <div class="dbg-grid">
+@@ -104,10 +115,81 @@
+   const K='h3debug.v1', KE='h3engine.v1';
+   function collect(map){const o={};for(const [k,id] of Object.entries(map)){const v=document.getElementById(id).value.trim();if(v!=='')o[k]=v;}return o;}
+   function restore(){try{const o=JSON.parse(localStorage.getItem(K)||'{}');for(const [k,v] of Object.entries(o)){const el=document.getElementById(ids[k]);if(el)el.value=v;}}catch(e){}}
+-  async function apply(user){const o=collect(ids);localStorage.setItem(K,JSON.stringify(o));if(user)localStorage.setItem(K+'::user','1');const sid=window.h3&&window.h3.session;const el=document.getElementById('dbgStatus');
+-    if(!sid){el.textContent='先进入通话';return;}
+-    try{const r=await fetch(`/api/sessions/${sid}/debug`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':user?'':'1'},body:JSON.stringify(o)});const d=await r.json();el.textContent='已应用 '+JSON.stringify(d.applied||{});}
+-    catch(e){el.textContent='失败 '+e.message;}}
++  const panel=document.getElementById('debugPanel'), status=document.getElementById('dbgStatus');
++  const toggle=document.getElementById('dbgAnchor'), strength=document.getElementById('dbgAnchorStrength');
++  const state=document.getElementById('dbgAnchorState'), resetAnchor=document.getElementById('dbgAnchorReset');
++  const applyButton=document.getElementById('dbgApply');
++  let session, applied, busy=false;
++  function anchorDirty(){
++    return applied && (toggle.checked!==applied.enabled || strength.valueAsNumber!==applied.strength);
++  }
++  function renderAnchor(){
++    const dirty=anchorDirty();
++    state.textContent=applied
++      ? `当前${applied.enabled?'开启':'关闭'} · 强度 ${applied.strength.toFixed(2)}${dirty?'（待应用）':''}`
++      : session?'正在读取…':'默认关闭 · 强度 0.25';
++    state.classList.toggle('on',!!applied?.enabled);
++    toggle.disabled=strength.disabled=resetAnchor.disabled=!applied||busy;
++    applyButton.disabled=busy;
++  }
++  function showAnchor(value){
++    applied=value;
++    toggle.checked=value?.enabled??false;
++    strength.value=(value?.strength??0.25).toFixed(2);
++    renderAnchor();
++  }
++  async function syncSession(force=false){
++    const sid=window.h3?.session||null;
++    if(session===sid&&(!force||busy||anchorDirty()))return;
++    session=sid;busy=false;status.textContent='';showAnchor(null);
++    if(!sid)return;
++    try{
++      const r=await fetch(`/api/sessions/${sid}/debug`,{cache:'no-store'});
++      const d=await r.json();
++      if(sid!==session)return;
++      if(!r.ok||!d.anchor)throw Error(d.detail||'没有 Anchor 状态');
++      showAnchor(d.anchor);
++    }catch(e){
++      if(sid===session){state.textContent='读取失败，请重新展开面板';status.textContent=e.message;}
++    }
++  }
++  panel.addEventListener('toggle',()=>{
++    if(panel.open)syncSession(true);
++  });
++  setInterval(()=>{if(panel.open||session)syncSession();},300);
++  for(const control of [toggle,strength])control.addEventListener('input',()=>{status.textContent='';renderAnchor();});
++  async function apply(user,resetOnly=false){
++    const sid=window.h3?.session;
++    const options=collect(ids);
++    if(!sid){if(user)status.textContent='先进入通话';return;}
++    const body=resetOnly?{}:{...options};
++    if(user){
++      if(busy||sid!==session||!applied){status.textContent='请等待读取会话状态';return;}
++      if(!resetOnly&&(!strength.reportValidity()||!Number.isFinite(strength.valueAsNumber))){
++        status.textContent='强度请填写 0 到 1 之间的数值';return;
++      }
++      if(!resetOnly)body.replace_debug=true;
++      body.anchor=resetOnly?{enabled:false,strength:0.25}:{enabled:toggle.checked,strength:strength.valueAsNumber};
++      busy=true;renderAnchor();status.textContent='正在应用…';
++    }
++    try{
++      const r=await fetch(`/api/sessions/${sid}/debug`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':user?'':'1'},body:JSON.stringify(body)});
++      const d=await r.json();
++      if(!user||sid!==session)return;
++      if(!r.ok||!d.anchor)throw Error(d.detail||'服务未确认');
++      showAnchor(d.anchor);
++      if(!resetOnly){
++        try{
++          localStorage.setItem(K,JSON.stringify(options));
++          if(Object.keys(options).length)localStorage.setItem(K+'::user','1');
++          else localStorage.removeItem(K+'::user');
++        }catch(e){/* Session settings also work without persistent storage. */}
++      }
++      status.textContent=resetOnly?'Anchor 已恢复默认关闭':'已应用'+(Object.keys(d.applied).length?' '+JSON.stringify(d.applied):'');
++    }catch(e){if(user&&sid===session)status.textContent='应用失败 '+e.message;}
++    finally{if(user&&sid===session){busy=false;renderAnchor();}}
++  }
++  resetAnchor.addEventListener('click',()=>apply(true,true));
+   async function loadEngine(){const el=document.getElementById('engStatus');
+     try{const d=await (await fetch('/api/engine')).json();const c=d.config||{};
+       for(const [k,id] of Object.entries(eids)){const e=document.getElementById(id);if(e&&c[k]!==undefined)e.value=String(c[k]);}
+@@ -165,12 +247,13 @@
+   setInterval(()=>{
+     if(promptPanel.open && (window.h3?.session!==promptSession || currentShot()!==promptItem))loadLastPrompt();
+   },200);
++  function hasLegacyOptions(){try{return localStorage.getItem(K+'::user')==='1';}catch(e){return false;}}
+   restore();loadEngine();
+   document.getElementById('dbgApply').addEventListener('click',()=>apply(true));
+   for(const id of Object.values(eids)){const e=document.getElementById(id);if(e)e.addEventListener('change',engineChange);}
+   document.getElementById('engRestart').addEventListener('click',restart);
+   document.getElementById('engReset').addEventListener('click',reset);
+-  setInterval(()=>{const sid=window.h3&&window.h3.session;if(sid&&!window.__dbgPushed&&localStorage.getItem(K+'::user')==='1'){window.__dbgPushed=1;apply(false);setTimeout(()=>window.__dbgPushed=0,1500);}},3000);
++  setInterval(()=>{const sid=window.h3&&window.h3.session;if(sid&&!window.__dbgPushed&&hasLegacyOptions()){window.__dbgPushed=1;apply(false);setTimeout(()=>window.__dbgPushed=0,1500);}},3000);
+ })();
+ </script>
+ </body></html>
+diff --git a/releases/latent-20261214-live/static/app.css b/releases/latent-20261214-live/static/app.css
+--- a/releases/latent-20261214-live/static/app.css
++++ b/releases/latent-20261214-live/static/app.css
+@@ -108,3 +108,17 @@
+ .stage{margin-bottom:0!important}
+ 
+ #debugPanel{margin-top:10px;font-size:12px}#debugPanel summary{cursor:pointer}#debugPanel .dbg-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 10px;margin:8px 0}#debugPanel label{display:flex;gap:6px;align-items:center;justify-content:space-between}#debugPanel input,#debugPanel select{width:96px;padding:4px;font-size:12px}
++
++#debugPanel .anchor-control{background:#f2f6f1;border-radius:12px;padding:10px 12px;margin:12px 0}
++#debugPanel .anchor-line{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:13px}
++#debugPanel #dbgAnchor{flex:none;appearance:none;cursor:pointer;background:#77847e;width:34px;height:20px;border:0;border-radius:10px;padding:3px;margin:0}
++#debugPanel #dbgAnchor:before{content:"";display:block;background:white;width:14px;height:14px;border-radius:50%}
++#debugPanel #dbgAnchor:checked{background:#35634f}
++#debugPanel #dbgAnchor:checked:before{transform:translateX(14px)}
++#debugPanel #dbgAnchorStrength{width:76px;flex:none;text-align:center;font-variant-numeric:tabular-nums}
++#debugPanel #dbgAnchorState{font-size:12px;color:#53665c}
++#debugPanel #dbgAnchorState.on{color:#17613a;font-weight:600}
++#debugPanel #dbgAnchorReset{background:transparent;color:#285641;text-decoration:underline;min-height:36px;padding:4px;font-size:12px}
++#debugPanel .anchor-control p{margin:0;color:#53665c;line-height:1.6;font-size:12px}
++#debugPanel #dbgStatus{overflow-wrap:anywhere}
++@media(max-width:390px){#debugPanel{padding:12px}#debugPanel .dbg-grid{column-gap:6px}#debugPanel .dbg-grid :is(input,select){width:78px;max-width:55%}}

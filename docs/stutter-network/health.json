@@ -1,0 +1,11 @@
+{
+  "time": "2026-12-15T09:36:10.8462705+08:00",
+  "release": "latent-20261214-live",
+  "active_sessions": 0,
+  "sleeping": true,
+  "handoff": "latent",
+  "single_plan": true,
+  "fragmented_mp4": true,
+  "build": true,
+  "sha256": "9442CB472446DE83BA95928A398DFA0C70F569EA5557705F9BBF45AFF465EFA5"
+}

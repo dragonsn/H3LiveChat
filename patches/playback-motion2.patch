@@ -1,0 +1,791 @@
+diff --git a/releases/latent-20261214-live/app/gpu_guard.py b/releases/latent-20261214-live/app/gpu_guard.py
+--- a/releases/latent-20261214-live/app/gpu_guard.py
++++ b/releases/latent-20261214-live/app/gpu_guard.py
+@@ -11,6 +11,53 @@
+     values=[snapshot[k] for k in ('tela_free_mb','driver_free_mb') if isinstance(snapshot.get(k),(int,float))]
+     if values and min(values)<threshold: return f'free VRAM {min(values)} MiB < {threshold} MiB'
+     return None
++
++# NVML is bundled with the Windows driver. Avoid a process launch on the
++# admission path. A missing DLL or failed sample always falls back to smi.
++class Driver:
++    def __init__(self):
++        import ctypes as c
++        self.lib = c.WinDLL('nvml.dll', winmode=0x800)  # System32
++        self.handle = c.c_void_p()
++        self.util = c.c_uint * 2
++        self.memory = c.c_ulonglong * 3
++        self.ref = c.byref
++        self.check(self.lib.nvmlInit_v2())
++        self.check(self.lib.nvmlDeviceGetHandleByIndex_v2(0, c.byref(self.handle)))
++
++    @staticmethod
++    def check(code):
++        if code:
++            raise OSError('NVML status %d' % code)
++
++    def value(self, metric):
++        if metric == 'memory.free':
++            data = self.memory()
++            self.check(self.lib.nvmlDeviceGetMemoryInfo(self.handle, self.ref(data)))
++            return data[1] // 1048576
++        data = self.util()
++        self.check(self.lib.nvmlDeviceGetUtilizationRates(self.handle, self.ref(data)))
++        return data[0]
++
++
++_driver = None
++async def sample_gpu(metric):
++    global _driver
++    if _driver is None:
++        try:
++            _driver = await asyncio.to_thread(Driver)
++        except (OSError, AttributeError):
++            _driver = False
++    if _driver:
++        try:
++            return await asyncio.to_thread(_driver.value, metric)
++        except (OSError, AttributeError):
++            pass
++    from .media import command
++    raw = await asyncio.wait_for(command(['nvidia-smi', '--query-gpu='+metric,
++        '--format=csv,noheader,nounits','-i','0']), 5)
++    return int(raw.strip())
++
+ 
+ class Guard:
+     def __init__(self):
+@@ -29,11 +76,8 @@
+     async def sample(self):
+         async with httpx.AsyncClient(timeout=3,trust_env=False) as c:
+             r=await c.get(os.environ.get('H3_TELA_URL','http://127.0.0.1:18880')+'/health');r.raise_for_status();h=r.json()
+-        p=await asyncio.create_subprocess_exec('nvidia-smi','--query-gpu=memory.free','--format=csv,noheader,nounits','-i','0',
+-            stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE,creationflags=subprocess.CREATE_NO_WINDOW)
+-        out,err=await asyncio.wait_for(p.communicate(),5)
+-        if p.returncode:raise RuntimeError('Cannot read GPU memory: '+err.decode(errors='replace')[:100])
+-        return {'tela_free_mb':h.get('vram_free_mb'),'driver_free_mb':int(out.strip()),
++        free=await sample_gpu('memory.free')
++        return {'tela_free_mb':h.get('vram_free_mb'),'driver_free_mb':free,
+             'degraded_reason':h.get('residency',{}).get('degraded_reason',''),
+             'aux_resident':h.get('residency',{}).get('aux_resident'),'sample_at':time.time()}
+     async def demote(self, reason):
+diff --git a/releases/latent-20261214-live/app/idle.py b/releases/latent-20261214-live/app/idle.py
+--- a/releases/latent-20261214-live/app/idle.py
++++ b/releases/latent-20261214-live/app/idle.py
+@@ -9,13 +9,32 @@
+ from fastapi import HTTPException,Request
+ from fastapi.responses import Response
+ from . import media,director,lifecycle
+-from .gpu_guard import guard
++from .gpu_guard import guard, sample_gpu
+ 
+ ROOT=Path(__file__).resolve().parents[1]
+ CACHE=ROOT/'runtime/h3idle';CACHE.mkdir(exist_ok=True)
+ epoch=0
+ active=False
+ api_idle_runner=None
++
++def on_message(s):
++ """Cancel early enough that residual GPU work overlaps the LLM.
++ Keep a nearly finished first child if it can be used while listening."""
++ s.bridge_from=s.revision-1
++ age=time.monotonic()-getattr(s,'idle_gpu_at',0)
++ if getattr(s,'idle_gpu_at',0) and age<2.65:
++  interrupt('foreground_head_start')
++
++def prime(s, sequence, version):
++ """Start the first child at commit, before SSE delivery and MP4 startup."""
++ if not getattr(s,'motion_buffer',False) or not s.prefetch_enabled or s.closed:return
++ parent='speech:'+str(sequence)
++ task=s.track(api_idle_runner(s,dict(parent=parent,version=version,beat='breathe',motion_buffer=True)))
++ s.first_idle=(s.revision,version,parent,task)
++ def observe(done):
++  if not done.cancelled() and done.exception():
++   log('prime_error',sid=s.id,error=str(done.exception()))
++ task.add_done_callback(observe)
+ 
+ def during_api(s):
+  """Use only an actual API-wait window; never queue behind foreground work."""
+@@ -121,7 +140,14 @@
+  async def next_idle(sid:str,request:Request):
+   body=await request.json()
+   s=get_session(sid,activity=request.headers.get('X-H3-Background')!='1')
+-  task=s.track(generate(s,body))
++  if 'motion_buffer' in body:
++   s.motion_buffer=body.get('motion_buffer') is True and os.getenv('H3_HANDOFF','latent')=='latent'
++   s.prefetch_enabled=body.get('prefetch') is True
++  prime_task=getattr(s,'first_idle',None)
++  if prime_task and prime_task[:3]==(s.revision,body.get('version'),body.get('parent')):
++   task=prime_task[3]
++   s.first_idle=None
++  else:task=s.track(generate(s,body))
+   try:return await task
+   except asyncio.CancelledError:
+    if s.closed:return Response(status_code=204)
+@@ -181,32 +207,55 @@
+    png=directory/(key+'.tail.png')
+    if not png.is_file() or not png.with_suffix('.handoff').is_file() or not handoff.context_path(png,kind).is_file():hit=None
+   if hit:log('idle_cache_hit',character=cid,beat=beat,id=key);return with_prompt(hit)
++  # Only a silent descendant of the still committed shot can finish
++  # during the next external director call. Actual speech always wins.
++  bridge=bool(body.get('motion_buffer') and getattr(s,'motion_buffer',False) and continuing and not audible and kind=='latent')
+   def busy():
+    # An unacknowledged published clip (including a disconnected tab's)
+    # has no GPU work left. Only pending inference takes priority here.
+    return any(not x.closed and (x.active_render or x.texts or
+      (x.pending and not continuing) or
+-     (x.reply_task and not x.reply_task.done() and not (api_window and x is s and getattr(s,'api_waiting',False))) or
++     (x.reply_task and not x.reply_task.done() and not (x is s and (bridge or (api_window and getattr(s,'api_waiting',False))))) or
+      (getattr(x,'idle_hold_until',0)>time.time() and not (x is s and api_window))) for x in sessions.values())
+-  if gpu_lock.locked() or busy():return Response(status_code=204)
++  def defer(reason):
++   log('idle_deferred',sid=s.id,parent=source,reason=reason)
++   return Response(status_code=204,headers={'X-Idle-Reason':reason})
++  if gpu_lock.locked() or busy():return defer('foreground')
+   async with httpx.AsyncClient(trust_env=False,timeout=2) as client:
+    health=(await client.get(tela+'/health')).json()
+-  if health.get('jobs_in_progress') or health.get('jobs_queued') or not health.get('ready'):return Response(status_code=204)
++  if health.get('jobs_in_progress') or health.get('jobs_queued') or not health.get('ready'):return defer('engine')
++  def cancelled(publishing=False):
++   carried=bridge and s.revision==revision+1 and getattr(s,'bridge_from',None)==revision
++   return ticket!=epoch or s.closed or (s.revision!=revision and not carried) or (busy() and not (publishing and carried)) or (api_window and not getattr(s,'api_waiting',False)) or director.load()['version']!=latest_seq
++  # A driver sample often still reflects the job just completed. Re-sample
++  # locally without occupying the GPU lock or dropping the browser's request.
++  admission=time.perf_counter()
+   try:
+-   usage=int((await media.command(['nvidia-smi','--query-gpu=utilization.gpu','--format=csv,noheader,nounits','-i','0'])).decode().strip())
+-   if usage>10:log('idle_deferred_gpu_busy',utilization=usage);return Response(status_code=204)
+-  except Exception:log('idle_deferred_gpu_unmeasured');return Response(status_code=204)
++   while True:
++    usage=await sample_gpu('utilization.gpu')
++    if usage<=10:break
++    if not bridge or time.perf_counter()-admission>.4:
++     log('idle_deferred_gpu_busy',utilization=usage)
++     return defer('gpu')
++    await asyncio.sleep(.035)
++    if cancelled() or gpu_lock.locked():return defer('superseded')
++  except Exception:
++   log('idle_deferred_gpu_unmeasured')
++   return defer('unmeasured')
+   start=time.perf_counter()
+   epoch_start=time.time()
+-  def cancelled():return director.load()["version"]!=latest_seq or ticket!=epoch or s.closed or s.revision!=revision or busy() or (api_window and not getattr(s,'api_waiting',False))
+-  if gpu_lock.locked() or cancelled():return Response(status_code=204)
++  if gpu_lock.locked() or cancelled():return defer('superseded')
+   try:
+    async with gpu_lock:
+     if cancelled():return Response(status_code=204)
+     await guard.ensure();active=True
+-    log('idle_render_start',id=key,character=cid,beat=beat,parent=source or 'fallback',audio=payload['audio'],seed=payload['seed'],vram_free_mb=health.get('vram_free_mb'))
+-    result=await media.render(tela,payload,directory/(key+'.raw.mp4'),cancelled=cancelled,priority='idle',session_id=s.id)
+-   if cancelled():raise media.Superseded()
++    log('idle_render_start',sid=s.id,admission_s=start-admission,id=key,character=cid,beat=beat,parent=source or 'fallback',audio=payload['audio'],seed=payload['seed'],vram_free_mb=health.get('vram_free_mb'))
++    s.idle_gpu_at=time.monotonic()
++    try:
++     result=await media.render(tela,payload,directory/(key+'.raw.mp4'),cancelled=cancelled,priority='idle',session_id=s.id)
++    finally:
++     s.idle_gpu_at=0
++   if cancelled(publishing=True):raise media.Superseded()
+    frames,skip=handoff.publication(payload)
+    fps=payload.get('_publish_fps',media.FPS)
+    await asyncio.to_thread(media.publish_video,directory/(key+'.raw.mp4'),directory/(key+'.mp4'),
+@@ -214,7 +263,7 @@
+    await asyncio.to_thread(tail,directory/(key+'.mp4'),directory/(key+'.tail.png'))
+    if use_context:
+     await asyncio.to_thread(handoff.save,directory/(key+'.tail.png'),kind,directory/(key+'.raw.mp4'),result,payload['size'])
+-   if cancelled():raise media.Superseded()
++   if cancelled(publishing=True):raise media.Superseded()
+    item=dict(id=key,kind='h3idle',beat=beat,character=cid,version=latest_seq,session=s.id if latest_seq else None,parent=source,segment_index=(parent.get('segment_index',0)+1 if parent else 1),
+      url=f'/media/h3idle/{cid}/{key}.mp4',seed=payload['seed'],duration=frames/fps,frames=frames,audible=audible,volume=.12 if audible else 0,render_s=time.perf_counter()-start)
+    if '_publish_fps' in payload:item.update(fps=fps,native_frames=payload['frames'],skip_frames=skip)
+@@ -226,7 +275,7 @@
+    log('idle_render_done',**item,health_before=result['health_before'],health_after=result['health_after'])
+    return with_prompt(item)
+   except media.Superseded:
+-   log('idle_yielded',id=key,elapsed_s=time.perf_counter()-start);return Response(status_code=204)
++   log('idle_yielded',id=key,elapsed_s=time.perf_counter()-start);return defer('yield')
+   except Exception as e:
+    log('idle_failed',id=key,error=str(e));return Response(status_code=204)
+   finally:
+diff --git a/releases/latent-20261214-live/app/native_asr.py b/releases/latent-20261214-live/app/native_asr.py
+--- a/releases/latent-20261214-live/app/native_asr.py
++++ b/releases/latent-20261214-live/app/native_asr.py
+@@ -29,11 +29,27 @@
+     _recognizer.decode_stream(stream)
+     return stream.result.text
+ 
++def _decode_audio(path):
++    # Decode the exact published AAC and resample with libswresample, just
++    # like the CLI. Avoid starting another ffmpeg during each hand-off.
++    import av
++    chunks=[]
++    with av.open(str(path)) as container:
++        if not container.streams.audio:return np.empty(0,np.float32)
++        convert=av.AudioResampler(format='flt',layout='mono',rate=16000)
++        for frame in container.decode(audio=0):
++            chunks.extend(x.to_ndarray().reshape(-1) for x in convert.resample(frame))
++        chunks.extend(x.to_ndarray().reshape(-1) for x in convert.resample(None))
++    return np.concatenate(chunks) if chunks else np.empty(0,np.float32)
++
+ async def read_audio(path):
+     start=time.perf_counter()
+-    raw=await media.command(['ffmpeg','-v','error','-i',str(path),'-vn','-ac','1','-ar','16000','-f','f32le','pipe:1'])
++    try:
++        samples=await asyncio.to_thread(_decode_audio,path)
++    except (ImportError, OSError, ValueError, RuntimeError):
++        raw=await media.command(['ffmpeg','-v','error','-i',str(path),'-vn','-ac','1','-ar','16000','-f','f32le','pipe:1'])
++        samples=np.frombuffer(raw,np.float32)
+     extracted=time.perf_counter()
+-    samples=np.frombuffer(raw,np.float32)
+     block=160
+     energy=np.sqrt(np.mean(samples[:len(samples)//block*block].reshape(-1,block)**2,axis=1))
+     active=np.flatnonzero(energy>max(.008,float(energy.max(initial=0))*.05))
+diff --git a/releases/latent-20261214-live/app/native_worker.py b/releases/latent-20261214-live/app/native_worker.py
+--- a/releases/latent-20261214-live/app/native_worker.py
++++ b/releases/latent-20261214-live/app/native_worker.py
+@@ -48,10 +48,13 @@
+ 
+ async def worker(s):
+     from .server import ROOT,TELA,WIDTH,HEIGHT,gpu_lock,character,stamp
+-    from . import pipeline,timeline
++    from . import pipeline,timeline,lifecycle
+     while not s.closed:
+-        if not s.texts or not s.done or len(s.pipeline_outstanding)>=2:
+-            await asyncio.sleep(.02);continue
++        if not s.texts or not s.done:
++            s.work_ready.clear()
++            await s.work_ready.wait()
++            continue
++        if not await pipeline.reserve(s,s.revision):continue
+         revision,text=s.texts.popleft()
+         if revision!=s.revision:continue
+         trace=s.trace;trace.mark('worker_dequeued')
+@@ -65,6 +68,7 @@
+         s.active_render=True
+         s.pipeline_error=None
+         published=[]
++        prime=None
+         anchor=director.tail(record)
+         from . import handoff
+         kind=handoff.mode()
+@@ -73,6 +77,8 @@
+             anchor=s.idle_anchor
+         version=record['version']
+         try:
++            await lifecycle.ensure(s)
++            if s.closed or s.revision!=revision:continue
+             for index,chunk in enumerate(chunks):
+                 if not await pipeline.reserve(s,revision):break
+                 s.sequence+=1;seq=s.sequence;s.pipeline_outstanding.add(seq)
+@@ -190,6 +196,7 @@
+                     event['subtitle_repair']=prepared['subtitle_repair']
+                     event['pixel_composite']=bool(prepared['subtitle_repair'].get('frames'))
+                 trace.mark('segment_ready',sequence=seq);event['profile']=trace.export();s.pending[seq]=event;s.emit('segment',**event)
++                if event['final_segment']:prime=(seq,version)
+                 await storage.run(storage.atomic_json,stem.with_suffix('.profile.json'),event['profile'])
+                 task=asyncio.create_task(record_diagnostics(s,trace,stem,final if skip else out,texts,prepared,result,seq,revision));s.diagnostic_tasks.add(task);task.add_done_callback(s.diagnostic_tasks.discard)
+                 anchor=tail_path
+@@ -209,3 +216,4 @@
+                 for seq in list(s.pipeline_outstanding):
+                     if seq not in s.pending:s.pipeline_outstanding.discard(seq)
+             s.pipeline_signal.set();s.active_render=False
++            if prime and s.revision==revision:idle.prime(s,*prime)
+diff --git a/releases/latent-20261214-live/app/server.py b/releases/latent-20261214-live/app/server.py
+--- a/releases/latent-20261214-live/app/server.py
++++ b/releases/latent-20261214-live/app/server.py
+@@ -41,8 +41,11 @@
+         from . import cpu_partition
+         app.state.cpu_partition=cpu_partition.activate()
+     director.initialize()
+-    from . import native_asr
++    from . import native_asr,conversation
+     import numpy as np
++    try:
++        import av  # Warm the optional AAC decoder before the first publication.
++    except ImportError:pass
+     try:
+         await asyncio.to_thread(native_asr.recognize,np.zeros(16000,dtype=np.float32))
+         app.state.asr_error=None
+@@ -100,6 +103,11 @@
+         self.pipeline_signal=asyncio.Event()
+         self.pipeline_error=None
+         self.api_waiting=False
++        self.motion_buffer=False
++        self.prefetch_enabled=False
++        self.first_idle=None
++        self.bridge_from=None
++        self.work_ready=asyncio.Event()
+         self.background_tasks=set()
+         self.directed_parts=None
+         self.shot_record=None
+@@ -160,6 +168,8 @@
+     def new_revision(self, cid, prompt):
+         before = {'character':self.cid,'prompt':self.prompt}
+         self.revision += 1
++        self.first_idle=None
++        self.bridge_from=None
+         self.trace = Trace(session=self.id,revision=self.revision)
+         self.remaining_frames=360
+         self.reply_audio_text=''
+@@ -185,10 +195,29 @@
+ 
+ class Message(BaseModel):
+     idle_anchor: str | None = None
++    motion_buffer: bool | None = None
++    prefetch: bool = True
+     idle_fallback: str | None = None
+     text: str = Field(min_length=1,max_length=5000)
+     verbatim: bool = False
+     seed: int | None = Field(default=None,ge=0,le=2147483647)
++
++last_warm=-float('inf')
++
++async def warm_director():
++    """Prime the existing provider pool without a completion or user data."""
++    global last_warm
++    if os.getenv('H3_EXTERNAL_LLM')!='1' or not LLM.startswith('https://'):return
++    if time.monotonic()-last_warm<60:return
++    last_warm=time.monotonic()
++    from . import providers
++    key=os.getenv('H3_LLM_KEY')
++    headers={'Authorization':'Bearer '+key} if key else {}
++    try:
++        await providers.client(LLM).get(LLM.rstrip('/')+'/models',headers=headers,timeout=3)
++    except httpx.HTTPError:
++        pass  # Normal provider handling still applies to the actual request.
++
+ 
+ async def warm_engine(s):
+     try:await lifecycle.ensure(s)
+@@ -224,6 +253,11 @@
+ 
+ async def reply(s, message, verbatim=False):
+     try:
++        # The cloud director uses no local VRAM. The worker still requires
++        # engine readiness and guard approval before submitting a video.
++        if os.getenv('H3_EXTERNAL_LLM')=='1':
++            await _reply(s,message,verbatim)
++            return
+         await lifecycle.ensure(s)
+         if s.closed:return
+         with s.trace.span('gpu_guard_reply'):snapshot=await guard.ensure()
+@@ -251,12 +285,13 @@
+         s.emit('error',stage='reply',message='本轮回复或导演指令未能生成，请再说一次。')
+     finally:
+         trace.add('llm_total',start,time.perf_counter(),verbatim=verbatim)
+-        if revision==s.revision:s.done=True;s.emit('generation_done')
++        if revision==s.revision:s.done=True;s.emit('generation_done');s.work_ready.set()
+ 
+ @app.get('/api/director')
+ async def current_shot():
+     state=director.load()
+-    return dict(preset=state['preset'],version=state['version'],fields=state['fields'],
++    return dict(motion_buffer=handoff.mode()=='latent' and os.getenv('H3_MOTION_BUFFER','1')=='1',
++                preset=state['preset'],version=state['version'],fields=state['fields'],
+                 shot_version=state['version'] if state['tail'] else None,
+                 preview='/media/'+state['tail'] if director.tail(state) else None)
+ 
+@@ -307,6 +342,7 @@
+     s=Session(director.load()['preset'] or body.character,body.prompt);sessions[s.id]=s
+     s.task=asyncio.create_task(worker(s))
+     s.track(warm_engine(s))
++    s.track(warm_director())
+     return {'id':s.id,'revision':s.revision}
+ 
+ @app.post('/api/sessions/{sid}/settings')
+@@ -381,9 +417,17 @@
+     s=get_session(sid,activity=True)
+     if s.reply_task and not s.reply_task.done():s.reply_task.cancel()
+     s.new_revision(director.load()['preset'] or s.cid,s.prompt)
+-    idle.interrupt('text_or_recognized_utterance')
++    if body.motion_buffer is not None:
++        s.motion_buffer=body.motion_buffer and handoff.mode()=='latent'
++        s.prefetch_enabled=body.prefetch
++    if s.motion_buffer:
++        idle.on_message(s)
++    else:idle.interrupt('text_or_recognized_utterance')
+     revision=s.revision
+-    await idle.set_anchor(s,body.idle_anchor,body.idle_fallback)
++    # Voice has no HTTP anchor. Keep the version-checked endpoint sent on
++    # clip_start rather than resetting it to the previous speech tail.
++    if body.idle_anchor or not (s.motion_buffer and s.idle_anchor):
++        await idle.set_anchor(s,body.idle_anchor,body.idle_fallback)
+     if s.revision!=revision or s.closed:return {'revision':s.revision,'superseded':True}
+     s.idle_hold_until=0
+     s.last_user,s.verbatim,s.request_at=body.text,body.verbatim,stamp()
+diff --git a/releases/latent-20261214-live/app/voice.py b/releases/latent-20261214-live/app/voice.py
+--- a/releases/latent-20261214-live/app/voice.py
++++ b/releases/latent-20261214-live/app/voice.py
+@@ -106,7 +106,8 @@
+      from . import idle
+      import time
+      s.last_seen=time.monotonic()
+-     idle.interrupt('voice_onset');s.idle_hold_until=time.time()+25
++     if not getattr(s,'motion_buffer',False):
++      idle.interrupt('voice_onset');s.idle_hold_until=time.time()+25
+      await ws.send_json({'phase':'capturing'})
+     if samples is None:continue
+     busy=True;vad.reset()
+diff --git a/releases/latent-20261214-live/static/app.js b/releases/latent-20261214-live/static/app.js
+--- a/releases/latent-20261214-live/static/app.js
++++ b/releases/latent-20261214-live/static/app.js
+@@ -1,4 +1,4 @@
+-import {CharacterPlayer} from './player.js?v=20261215-idle2';
++import {CharacterPlayer} from './player.js?v=20261215-motion2';
+ import {ConnectionState} from './connection.js?v=20261215-close1';
+ const $=id=>document.getElementById(id);
+ const idlePrefetch=new URLSearchParams(location.search).get('idlePrefetch')!=='0';
+@@ -11,9 +11,9 @@
+ const observations={devices:[],errors:[],states:[],marks:[]};window.callDiagnostics=observations;
+ const mediaTelemetry=[];let telemetryBusy=false;
+ const rejectedRevisions=new Set();
+-function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','media','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
++function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['playback_stats','input_submit','idle_request','idle_ready','idle_json','idle_deferred','replay_start','replay_end','wait_started','wait_released_12s','clip_start','app_build','media','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
+ // Diagnostic delivery cannot change the call's connection state or block media.
+-setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261215-idle2',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
++setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261215-motion2',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
+ const noticeBar=document.createElement('aside');noticeBar.id='connectionNotice';noticeBar.append($('error'));document.querySelector('main').prepend(noticeBar);$('error').setAttribute('role','status');
+ function chineseError(e){
+  const m=e?.message||String(e);
+@@ -34,7 +34,7 @@
+ function lock(value){locked=value;syncBlocked();$('stop').disabled=!value&&player.state!=='speech'}
+ const player=new CharacterPlayer($('scene'),(type,d)=>{
+  if(ended)return;
+- if(['boundary','clip_start','first_frame','first_sound','buffered','heartbeat','player_error','media','speech_end','buffer_slow','preparing','audio_route','enqueue_received','enqueue_dropped','player_revision','play_deferred','play_abandoned','revision_sync','recording_start','held_visual_fallback'].includes(type))mark(type,d);
++ if(['playback_stats','replay_start','replay_end','boundary','clip_start','first_frame','first_sound','buffered','heartbeat','player_error','media','speech_end','buffer_slow','preparing','audio_route','enqueue_received','enqueue_dropped','player_revision','play_deferred','play_abandoned','revision_sync','recording_start','held_visual_fallback'].includes(type))mark(type,d);
+  if(type==='preparing'){phase('buffering');lock(true)}
+  if(type==='first_frame'&&idlePrefetch&&idlePool.length)queueMicrotask(prefetchIdle);
+  if(type==='speech_end'&&d.revision===revision&&!player.queue.length){
+@@ -71,7 +71,7 @@
+  else if(serviceDown)$('error').textContent='连接暂时中断，正在自动恢复；文字已保留。';
+  syncBlocked();
+ }});
+-window.h3={idlePrefetch,build:'20261215-idle2',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
++window.h3={idlePrefetch,build:'20261215-motion2',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
+ mark('app_build',{build:window.h3.build,direct_audio:player.directAudio});
+ // All server revisions pass through this one monotonic update. Local text
+ // history is not a session revision; a restored player must adopt the snapshot.
+@@ -79,9 +79,15 @@
+  if(!Number.isInteger(next)||next<0){mark('event_dropped',{reason:'invalid_revision',source,next});return false}
+  if(!reset&&next<revision){mark('event_dropped',{reason:'stale_acknowledgement',source,event_revision:next,app_revision:revision});return false}
+  const changed=revision!==next||player.revision!==next||reset;
+- if(changed)cancelIdle('revision');
++ // Input can reuse a validated silent child from the same displayed shot.
++ // Settings, disconnect, stop and any unrelated revision still drop the chain.
++ const carry=changed&&!reset&&next===revision+1&&!!waiting&&player.canBridge()&&!changingSettings;
++ if(changed){
++  if(carry){for(const t of idlePool)t.rev=next}
++  else cancelIdle('revision');
++ }
+  if(changed)mark('revision_sync',{source,previous:revision,player_previous:player.revision,next,reset});
+- revision=next;player.beginRevision(next,{reset});
++ revision=next;player.beginRevision(next,{reset,carry});
+  if(waiting)waiting.revision=next;
+  if(changed)saveText();return true;
+ }
+@@ -136,7 +142,7 @@
+  $('conversationCurrent').hidden=false;$('conversationEmpty').hidden=true;$('transcript').textContent=text;$('reply').textContent='';saveText();}
+ function clearWait(){clearTimeout(timer12);clearTimeout(timerDeadline);waiting=null}
+ function startWait(){clearWait();const token=++turnToken;waiting={token,revision,started:performance.now()};mark('wait_started',{token,revision});
+- timer12=setTimeout(()=>{if(waiting?.token!==token)return;lock(false);player.thinking=true;phase('thinking');mark('wait_released_12s',{revision});report(Error('这一段还没准备好，可以直接说下一句。'))},12000);
++ timer12=setTimeout(()=>{if(waiting?.token!==token)return;lock(false);player.thinking=true;phase('thinking');mark('wait_released_12s',{revision});$('phase').textContent='仍在准备回应，可继续说话'},12000);
+  timerDeadline=setTimeout(async()=>{if(waiting?.token!==token)return;const old=waiting.revision;rejectedRevisions.add(old);clearWait();lock(false);mark('segment_timeout_160s',{revision:old});report(Error('这一段等待超时，可以直接说下一句。'));
+   try{const r=await api(`/api/sessions/${sid}/cancel`,{revision:old});if(revision===old){adoptRevision(r.revision,'http_ack')}}catch(e){report(e)}
+  },160000);
+@@ -148,7 +154,8 @@
+  if(['settings','segment','generating','reply_delta'].includes(d.event))mark('event_received',{event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});
+  if(d.revision<revision||rejectedRevisions.has(d.revision)){mark('event_dropped',{reason:rejectedRevisions.has(d.revision)?'rejected_revision':'stale_revision',event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});return;}
+  if(Number.isInteger(d.revision))adoptRevision(d.revision,'sse:'+d.event);
+- if(d.event==='segment'||d.event==='generating')cancelIdle('foreground');
++ if(d.event==='segment'||(d.event==='generating'&&!player.canBridge()))cancelIdle('foreground');
++ if(d.event==='generating'&&d.role==='head')phase('buffering');
+  if(d.event==='segment'){clearWait();mark('segment_received',{sequence:d.sequence,role:d.role,frames:d.frames});player.enqueue(d).catch(report)}
+  if(d.event==='generating'&&(!player.directAudio||d.role==='head'&&player.state!=='speech'&&!player.current?.item.audible&&!player.buffering)){
+   const item={...d,url:`/api/sessions/${sid}/segments/${d.sequence}.mp4?revision=${d.revision}`,duration:124/24};
+@@ -180,7 +187,7 @@
+   if(sid&&!replace){try{const s=await rawApi(`/api/sessions/${sid}?lite=1`,undefined,'GET');adoptRevision(s.revision,'session_snapshot');return}catch(e){if(e.status!==404)throw e;replace=true}}
+   if(replace){const old=sid;connection.update({status:'recovering',voice:active?'connecting':'off'});closeEvents();closeVoice();sid=null;rejectedRevisions.clear();clearWait();lock(false);adoptRevision(0,'expired_session',{reset:true});await player.playIdle();sessionStorage.removeItem('h3-session');sessionStorage.removeItem('h3-cursor');connection.noticePending=true;mark('session_expired',{old_session:old})}
+   if(epoch!==callEpoch)return;
+-  const s=await rawApi('/api/sessions',{character:$('character').value,prompt:$('prompt').value});if(epoch!==callEpoch){notifyClose(s.id);return}sid=s.id;adoptRevision(s.revision,'new_session',{reset:true});sessionStorage.setItem('h3-session',sid);sessionStorage.setItem('h3-cursor','0');saveText();mark('session_created',{session:sid,replacement:!!replace});
++  const s=await rawApi('/api/sessions',{character:$('character').value,prompt:$('prompt').value});if(epoch!==callEpoch){notifyClose(s.id);return}sid=s.id;adoptRevision(s.revision,'new_session',{reset:true});if(player.motionBuffer)player.thinking=false;sessionStorage.setItem('h3-session',sid);sessionStorage.setItem('h3-cursor','0');saveText();mark('session_created',{session:sid,replacement:!!replace});
+  })();try{await ensurePromise}finally{ensurePromise=null}
+ }
+ async function recoverConnection(){
+@@ -189,7 +196,7 @@
+  catch(e){if(e.network)failConnection('http');throw e}
+ }
+ async function submit(text){if(!text?.trim())return;const epoch=callEpoch;const restarting=resumeCall();idleInput(true);player.inputAt=mark('input_submit',{source:'typed'}).at_ms;await player.unlock();await restarting;await initialize();if(epoch!==callEpoch)return;if(!sid||connection.state.service!=='up')await ensure();await openEvents();if(epoch!==callEpoch||!sid)return;clearWait();player.queue=[];player.thinking=true;showTurn(text);lock(true);phase('thinking');startWait();
+- try{const r=await api(`/api/sessions/${sid}/messages`,{text,idle_anchor:player.current?.item.id,idle_fallback:player.current?.item.kind});adoptRevision(r.revision,'http_ack');if(waiting)waiting.revision=revision;saveText()}catch(e){clearWait();lock(false);if(e.network)failConnection('http');throw e}}
++ try{const r=await api(`/api/sessions/${sid}/messages`,{text,motion_buffer:player.motionBuffer,prefetch:idlePrefetch,idle_anchor:player.dynamicIdle?.id||player.current?.item.id,idle_fallback:player.current?.item.kind});adoptRevision(r.revision,'http_ack');if(waiting)waiting.revision=revision;saveText()}catch(e){clearWait();lock(false);if(e.network)failConnection('http');throw e}}
+ function voiceMessage(e){
+  let d;try{d=JSON.parse(e.data)}catch{return}
+  if(d.control==='blocked'){
+@@ -334,6 +341,7 @@
+   characters=await rawApi('/api/characters',undefined,'GET');const assets=await rawApi('/api/assets',undefined,'GET');
+   $('character').replaceChildren(...characters.map(c=>new Option(c.name,c.id)));
+   const director=await rawApi('/api/director',undefined,'GET');
++  player.motionBuffer=director.motion_buffer===true;
+   if(director.preset&&characters.some(c=>c.id===director.preset))$('character').value=director.preset;
+   else restoreCharacter();
+   const saved=JSON.parse(sessionStorage.getItem('h3-settings')||'null');
+@@ -379,6 +387,16 @@
+  // Only the server notification is throttled, never the local interruption.
+  const now=performance.now();
+  const notify=force||now-idleInputAt>=300||idlePool.length>0;
++ // Keystrokes, VAD levels and ASR do not pause the active video. The
++ // server cancels unfinished work as soon as foreground inference is ready.
++ if(player.motionBuffer&&player.current?.item.shot_version){
++  idleSilence=now;idleEgg=false;
++  if(force||now-idleInputAt>=1000){
++   idleInputAt=now;
++   notifyIdle(false,player.dynamicIdle?.id||player.current.item.id,false);
++  }
++  return;
++ }
+  cancelIdle('input');
+  idleSilence=now;idleEgg=false;idleRetryAt=now+300;
+  if(notify){idleInputAt=now;notifyIdle(true)}
+@@ -386,8 +404,11 @@
+ function idleAllowed(){
+  const current=player.current?.item;
+  if(ended||!current||!sid||changingSettings||connection.stopped||player.disconnected||player.buffering||player.queue.length||
+-    connection.state.status!=='online'||document.hidden||navigator.onLine===false||
+-    capturing||waiting||player.listen||$('input').value.trim())return false;
++    connection.state.status!=='online'||document.hidden||navigator.onLine===false)return false;
++ if(player.canBridge())return true;
++ if(!player.motionBuffer||!current.shot_version){
++  if(capturing||waiting||player.listen||$('input').value.trim())return false;
++ }
+  const finalSpeech=current.shot_version&&player.state==='speech'&&current.final_segment&&current.revision===revision;
+  return finalSpeech||(!locked&&!player.thinking&&player.state!=='speech');
+ }
+@@ -418,7 +439,7 @@
+   const r=await fetch(`/api/sessions/${t.session}/idle/next`,{method:'POST',
+    headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify(body),signal:t.controller.signal});
+   if(r.status===410&&t.session===sid){hangup('server');return null}
+-  if(r.status===204)return null;
++  if(r.status===204){mark('idle_deferred',{parent:t.parent,reason:r.headers.get('X-Idle-Reason')});return null}
+   if(!r.ok)throw Error('待机片段暂未准备好');
+   return await r.json();
+  }finally{t.requesting=false}
+@@ -431,7 +452,7 @@
+  idlePool.push(t);
+  mark('idle_request',{parent,version,lookahead:idlePool.length===2});
+  try{
+-  const item=await postIdle(t,{beat,parent,version,fallback});
++  const item=await postIdle(t,{beat,parent,version,fallback,motion_buffer:player.motionBuffer&&!!version,prefetch:idlePrefetch});
+   if(!item)return dropIdle(t,'deferred');
+   if(!validTicket(t)||!validChild(t,item,parent))return dropIdle(t,'chain');
+   onIdleJSON(t,item);
+@@ -478,7 +499,7 @@
+  if(!idleAllowed()||player.switching)return;
+  const current=player.current.item,version=current.shot_version;
+  if(!head){
+-  if(player.dynamicIdle||performance.now()<idleRetryAt)return;
++  if(waiting||player.dynamicIdle||performance.now()<idleRetryAt)return;
+   if(!version&&(current.kind==='h3idle'||performance.now()-idleSilence<10000))return;
+   return requestIdle(player.lastEndpoint,version,current.kind);
+  }
+@@ -487,7 +508,7 @@
+  pumpPlayback(head);
+  // A cache hit can arrive even before the final speech frame reaches canvas.
+  if(player.state==='speech'&&!player.current.firstFrame)return;
+- if(idlePrefetch&&version&&idlePool.length===1&&performance.now()>=idleRetryAt&&
++ if(!waiting&&idlePrefetch&&version&&idlePool.length===1&&performance.now()>=idleRetryAt&&
+     head.item.parent===player.lastEndpoint&&head.item.audible===false){
+   requestIdle(head.item.id,version,head.item.kind);
+  }
+diff --git a/releases/latent-20261214-live/static/index.html b/releases/latent-20261214-live/static/index.html
+--- a/releases/latent-20261214-live/static/index.html
++++ b/releases/latent-20261214-live/static/index.html
+@@ -1,6 +1,6 @@
+ <!doctype html>
+ <html lang="zh-CN">
+-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="stylesheet" href="/static/app.css?v=20261213-vk10-03"><script src="/static/face-camera.js" defer></script><script type="module" src="/static/app.js?v=20261215-idle2"></script><script src="/static/embedded-browser.js" defer></script></head>
++<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="stylesheet" href="/static/app.css?v=20261213-vk10-03"><script src="/static/face-camera.js" defer></script><script type="module" src="/static/app.js?v=20261215-motion2"></script><script src="/static/embedded-browser.js" defer></script></head>
+ <body>
+ <main>
+   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><span id="connection" role="status">未加入</span></header>
+diff --git a/releases/latent-20261214-live/static/player.js b/releases/latent-20261214-live/static/player.js
+--- a/releases/latent-20261214-live/static/player.js
++++ b/releases/latent-20261214-live/static/player.js
+@@ -12,6 +12,7 @@
+     this.pool=new Map();this.assets={};this.characters=[];
+     this.directAudio=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||(/Safari/.test(navigator.userAgent)&&!/Chrome|Chromium|Edg/.test(navigator.userAgent));
+     this.buffering=null;this.failedItem=null;this.videoSerial=0;
++    this.motionBuffer=false;this.replaySeconds=0;
+     this.character=null;this.current=null;this.queue=[];this.listen=false;this.thinking=false;
+     this.revision=0;this.drained=false;this.startedReply=false;this.hasFrame=false;
+     this.switching=false;this.playGeneration=0;this.audio=null;this.master=null;this.recordDest=null;this.unlocked=false;
+@@ -78,7 +79,18 @@
+           route:e.node?'webaudio':'direct',audio_decoded_bytes:video.webkitAudioDecodedByteCount??null});
+       });
+     }
+-    if(video.requestVideoFrameCallback){const onFrame=()=>{if(video.h3Entry)video.h3Entry.decodedAt=performance.now();video.requestVideoFrameCallback(onFrame)};video.requestVideoFrameCallback(onFrame)}
++    if(video.requestVideoFrameCallback){
++      const onFrame=now=>{
++        const e=video.h3Entry;
++        if(e){
++          if(e.decodedAt&&e===this.current?.entry&&!video.paused&&!document.hidden)
++            e.decodeGap=Math.max(e.decodeGap||0,now-e.decodedAt);
++          e.decodedAt=now;
++        }
++        video.requestVideoFrameCallback(onFrame);
++      };
++      video.requestVideoFrameCallback(onFrame);
++    }
+     return video;
+   }
+   async preload(item){
+@@ -178,13 +190,14 @@
+     this.loadingEntry=null;this.startingIdle=null;this.buffering=null;this.switching=false;this.failedItem=null;
+     this.state=this.current?.held?'idle':this.current?.state||'idle';this.emit('speech_gate',{blocked:false});
+   }
+-  beginRevision(revision,{reset=false}={}){
++  beginRevision(revision,{reset=false,carry=false}={}){
+     // SSE and the HTTP/voice acknowledgement may arrive in either order.
+     // Re-observing the same revision must not cancel its queued or loading video.
+     if(!reset&&revision===this.revision)return;
+     this.emit('player_revision',{previous:this.revision,next:revision,reset});
+-    if(this.buffering||this.current)this.cancelPending();
+-    this.discardIdle();this.revision=revision;this.lastSequence=0;this.queue=[];this.drained=false;this.startedReply=false;this.thinking=true;
++    if((this.buffering||this.current)&&!(carry&&this.startingIdle))this.cancelPending();
++    if(!carry)this.discardIdle();
++    this.revision=revision;this.lastSequence=0;this.queue=[];this.drained=false;this.startedReply=false;this.thinking=true;
+   }
+   releaseCurrent(){
+     const entry=this.current?.entry;
+@@ -202,7 +215,7 @@
+     this.listen=value;
+     if(!this.switching&&(this.current?.held||this.current?.state==='idle')){
+       this.state=value?'listening':this.thinking?'thinking':'idle';
+-      if(value&&this.current.item.kind!=='listen')this.playIdle();
++      if(value&&this.current.item.kind!=='listen'&&!this.silentShot())this.playIdle();
+     }
+   }
+   hold(){
+@@ -216,13 +229,23 @@
+       final_segment:current.item.final_segment,media_time:current.entry.video.currentTime,
+       last_sound_ms:current.lastSoundAt});
+   }
++  silentShot(){
++    const item=this.current?.item;
++    return this.motionBuffer&&!!item?.shot_version&&item.kind==='h3idle'&&
++      item.audible===false&&item.fps===16&&item.character===this.character;
++  }
++  canBridge(){
++    const item=this.current?.item;
++    return this.motionBuffer&&!!item?.shot_version&&item.character===this.character&&
++      (this.silentShot()||item.kind==='tail-breathe'||(item.sequence&&item.final_segment));
++  }
+   async playIdle(){
+     if(this.stopped)return;
+     if(this.disconnected||this.switching||this.queue.length)return;
+     const current=this.current;
+     if(current?.state==='speech'&&!current.held)return;
+     let item;
+-    if(!this.thinking&&!this.listen){
++    if((!this.thinking&&!this.listen)||this.canBridge()){
+       item=current?.item.afterIdle||this.dynamicIdle;
+       if(item&&(item.parent!==this.lastEndpoint||item.character!==this.character||
+           (item.shot_version&&item.shot_version!==current?.item.shot_version))){
+@@ -377,8 +400,11 @@
+         const elapsed=item.role==='head'&&this.inputAt?(performance.now()-this.inputAt)/1000:0;
+         const limit=item.final_segment&&!item.outfit_only?2.5:Math.max(0,elapsed+onset-5.95);
+         const preRoll=item.role==='continuation' ? 0.14 : 0.18;
+-        const trim=state==='speech'?Math.max(0,Math.min(onset-preRoll,limit)):0;
+-        entry.video.currentTime=trim||item.startAt||0;
++        // A short head must still cover the next full silent GPU window.
++        const budget=this.motionBuffer&&item.final_segment?Math.max(0,item.duration-3.96):limit;
++        const trim=state==='speech'?Math.max(0,Math.min(onset-preRoll,limit,budget)):0;
++        const target=trim||item.startAt||0;
++        if(target||entry.video.currentTime>.001)entry.video.currentTime=target;
+       }
+       entry.video.muted=!(state==='speech'||state==='ack'||item.audible)||!this.unlocked;entry.video.volume=item.audible?.12:1;
+       if(entry.gain){entry.gain.gain.cancelScheduledValues(this.audio.currentTime);entry.gain.gain.setValueAtTime(1,this.audio.currentTime)}
+@@ -417,7 +443,15 @@
+       if(state==='speech'){this.queue=this.queue.filter(x=>x!==item);this.buffering=null;this.failedItem=null;this.lastSequence=item.sequence}
+       const bridged=!!this.standby;
+       this.clearStandby(entry);
+-      const now=performance.now();this.current={entry,item,state,started:now};
++      const now=performance.now();
++      if(from?.entry&&from?.item?.url){
++        const q=from.entry.video.getVideoPlaybackQuality?.();
++        this.emit('playback_stats',{sequence:from.item.sequence,id:from.item.id,
++          dropped:q?.droppedVideoFrames,frames:q?.totalVideoFrames,
++          decode_gap_ms:from.entry.decodeGap,raf_gap_ms:from.rafGap});
++      }
++      if(from?.replayAt)this.emit('replay_end',{id:from.item.id,ms:now-from.replayAt});
++      this.current={entry,item,state,started:now};
+       this.startingIdle=null;
+       this.state=state==='idle'?(this.listen?'listening':this.thinking?'thinking':'idle'):state;
+       this.lastEndpoint=item.id||(item.sequence?'speech:'+item.sequence:null);
+@@ -474,6 +508,22 @@
+     if(this.queue.length&&this.state!=='speech'&&!this.switching&&!this.disconnected&&this.failedItem!==this.queue[0].url)this.play(this.queue[0],'speech');
+     const current=this.current;
+     let presented=false;
++    // Reuse only this shot's last fully downloaded, silent MP4 at native
++    // speed. A fresh child or a reply owns the next frame as soon as ready.
++    // Never loop dialogue, stock audio, or a clip from a different shot.
++    if(current&&!current.held&&!this.disconnected&&this.silentShot()){
++      const v=current.entry.video;
++      if(v.duration-v.currentTime<.16&&!v.ended){
++        v.loop=!this.dynamicIdle;
++      }
++      if(v.currentTime+.5<current.lastTime){
++        current.replayAt??=now;
++        this.outCtx.drawImage(this.scene,0,0);
++        current.fadeMs=180;current.fadeStart=null;
++        this.emit('replay_start',{id:current.item.id,reason:this.thinking?'reply':'late_idle'});
++      }
++      current.lastTime=v.currentTime;
++    }
+     const shouldAdvance=current&&!current.breath&&!current.held&&!this.switching&&
+       (current.ended||current.entry.video.ended);
+     if(current?.breath&&!current.held){
+@@ -494,7 +544,17 @@
+       this.showStandby(now);
+     }
+     // Measurements use the character image only, BEFORE text/clock overlays.
+-    if(this.hasFrame&&now-this.lastSample>=25){this.measure(now,false);this.lastSample=now}
++    const fallback=!!(current?.held||current?.breath);
++    const dt=Math.max(0,now-this.lastNow)/1000;
++    if(fallback)this.fallbackSeconds+=dt;
++    if(current?.replayAt)this.replaySeconds+=dt;
++    this.lastNow=now;
++    if(current&&!document.hidden)current.rafGap=Math.max(current.rafGap||0,dt*1000);
++    // On iOS synchronous getImageData stalls the rendering thread. Keep full
++    // cadence for captures and transition measurements. This only samples
++    // diagnostics, never gates decoding, drawing, compositing or audio.
++    const interval=this.directAudio&&!this.recording&&!this.boundaryPending?125:25;
++    if(this.hasFrame&&now-this.lastSample>=interval){this.measure(now,fallback);this.lastSample=now}
+     if(this.hasFrame)this.ctx.drawImage(this.scene,0,0);
+     if(presented&&current.state==='speech'&&!current.firstFrame){
+       current.firstFrame=true;this.emit('first_frame',{sequence:current.item.sequence,at_ms:now,
+@@ -508,7 +568,7 @@
+       if(this.queue.length&&!this.disconnected)this.play(this.queue[0],'speech');
+     }
+     if(current&&!this.switching&&!this.disconnected&&!this.queue.length&&
+-       (current.held||((current.breath||current.entry.video.loop)&&this.dynamicIdle&&!this.thinking&&!this.listen)))this.playIdle();
++       (current.held||this.dynamicIdle&&(current.replayAt||(current.breath&&this.canBridge())||((current.breath||current.entry.video.loop&&!current.item.id)&&!this.thinking&&!this.listen))))this.playIdle();
+     if(now-this.lastHeartbeat>1000){
+       this.emit('heartbeat',{state:this.state,sequence:current?.item.sequence,character:current?.item.character,
+         buffer_s:this.queue.reduce((a,c)=>a+c.duration,0),max_static_s:this.maxStatic,
+@@ -545,7 +605,7 @@
+     if(this.recording){c.font='12px monospace';c.textAlign='right';c.fillStyle='#a3b4b6';c.fillText(`REC ${((now-this.recording.started)/1000).toFixed(1)}s`,748,590)}
+   }
+   async startRecording(){
+-    await this.unlock();this.motionSamples=[];this.boundaryLog=[];this.maxStatic=0;this.stillAt=performance.now();this.fallbackSeconds=0;
++    await this.unlock();this.motionSamples=[];this.boundaryLog=[];this.maxStatic=0;this.stillAt=performance.now();this.fallbackSeconds=0;this.replaySeconds=0;
+     const stream=this.canvas.captureStream(30);for(const track of this.recordDest?.stream.getAudioTracks()||[])stream.addTrack(track);
+     const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus'].find(t=>MediaRecorder.isTypeSupported(t));
+     const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2500000});
+@@ -559,7 +619,7 @@
+     await new Promise(resolve=>{r.recorder.onstop=resolve;r.recorder.stop()});this.recording=null;
+     const blob=new Blob(r.chunks,{type:r.recorder.mimeType});
+     const report={duration_s:duration,max_static_s:this.maxStatic,fallback_seconds:this.fallbackSeconds,
+-      boundaries:this.boundaryLog,motion_samples:this.motionSamples,source:'Live browser canvas + Web Audio; no offline concatenation'};
++      replay_seconds:this.replaySeconds,boundaries:this.boundaryLog,motion_samples:this.motionSamples,source:'Live browser canvas + Web Audio; no offline concatenation'};
+     await fetch(`/api/evidence/${name}.webm`,{method:'POST',body:blob});
+     await fetch(`/api/evidence/${name}.json`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(report)});
+     this.emit('recording_saved',{name,duration_s:duration,bytes:blob.size,max_static_s:this.maxStatic});return report;

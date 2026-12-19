@@ -1,0 +1,962 @@
+{
+  "engine": "chromium",
+  "version": "156.0.8078.35",
+  "source": "closed-excerpt",
+  "continuous_schedule": false,
+  "publish_ms": [
+    5952,
+    10665,
+    15385,
+    20116,
+    24398,
+    29144,
+    33877,
+    38614,
+    43358
+  ],
+  "burst-180-1200": {
+    "rows": [
+      {
+        "seq": 10,
+        "bytes": 325648,
+        "ready": 5950,
+        "prepare": 5950,
+        "stream": false,
+        "play": 9372,
+        "frame": 9387,
+        "voice": 9604,
+        "last": 13954,
+        "end": 14338,
+        "switched": null,
+        "gap": null,
+        "excess": 8,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 11,
+        "bytes": 326916,
+        "ready": 10672,
+        "prepare": null,
+        "stream": true,
+        "play": 14338,
+        "frame": 14354,
+        "voice": 14487,
+        "last": 19054,
+        "end": 19304,
+        "switched": 0,
+        "gap": 533,
+        "excess": 8,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 12,
+        "bytes": 329912,
+        "ready": 15382,
+        "prepare": null,
+        "stream": true,
+        "play": 19304,
+        "frame": 19320,
+        "voice": 19570,
+        "last": 23953,
+        "end": 24254,
+        "switched": 0,
+        "gap": 516,
+        "excess": -8,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 13,
+        "bytes": 331877,
+        "ready": 20119,
+        "prepare": null,
+        "stream": true,
+        "play": 24254,
+        "frame": 24270,
+        "voice": 24420,
+        "last": 28753,
+        "end": 29221,
+        "switched": 0,
+        "gap": 467,
+        "excess": 9,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 14,
+        "bytes": 298970,
+        "ready": 24403,
+        "prepare": null,
+        "stream": true,
+        "play": 29221,
+        "frame": 29236,
+        "voice": 29470,
+        "last": 33286,
+        "end": 33471,
+        "switched": 0,
+        "gap": 717,
+        "excess": 0,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 15,
+        "bytes": 331232,
+        "ready": 29136,
+        "prepare": null,
+        "stream": true,
+        "play": 33471,
+        "frame": 33486,
+        "voice": 33653,
+        "last": 38386,
+        "end": 38437,
+        "switched": 0,
+        "gap": 367,
+        "excess": 8,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 16,
+        "bytes": 329663,
+        "ready": 33880,
+        "prepare": null,
+        "stream": true,
+        "play": 38437,
+        "frame": 38453,
+        "voice": 38936,
+        "last": 43319,
+        "end": 43387,
+        "switched": 0,
+        "gap": 550,
+        "excess": -8,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 17,
+        "bytes": 325739,
+        "ready": 38609,
+        "prepare": null,
+        "stream": true,
+        "play": 43387,
+        "frame": 43403,
+        "voice": 43503,
+        "last": 48319,
+        "end": 48336,
+        "switched": 0,
+        "gap": 184,
+        "excess": -9,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 18,
+        "bytes": 327365,
+        "ready": 43345,
+        "prepare": null,
+        "stream": true,
+        "play": 48336,
+        "frame": 48352,
+        "voice": 48336,
+        "last": 52936,
+        "end": 53337,
+        "switched": 0,
+        "gap": 17,
+        "excess": 43,
+        "waits": [],
+        "dropped": 0
+      }
+    ],
+    "reserve": [
+      {
+        "sequence": 10,
+        "transfer_ms": 11887,
+        "extra_ms": 20000,
+        "name": "speech_reserve",
+        "at": 8539.800000190735,
+        "media": null
+      },
+      {
+        "sequence": 10,
+        "full": true,
+        "transfer_ms": 3357,
+        "extra_ms": 0,
+        "name": "speech_reserve",
+        "at": 10443,
+        "media": null
+      }
+    ],
+    "network": [
+      [
+        "/segments/burst-180-1200/10.mp4",
+        1220,
+        6003,
+        9369,
+        324596
+      ],
+      [
+        "/segments/burst-180-1200/11.mp4",
+        9372,
+        10686,
+        12864,
+        325944
+      ],
+      [
+        "/segments/burst-180-1200/12.mp4",
+        10686,
+        15394,
+        17600,
+        328892
+      ],
+      [
+        "/segments/burst-180-1200/13.mp4",
+        15382,
+        20132,
+        22363,
+        330865
+      ],
+      [
+        "/segments/burst-180-1200/14.mp4",
+        20120,
+        24403,
+        26401,
+        298214
+      ],
+      [
+        "/segments/burst-180-1200/15.mp4",
+        24403,
+        29148,
+        31385,
+        330228
+      ],
+      [
+        "/segments/burst-180-1200/16.mp4",
+        29137,
+        33880,
+        36092,
+        328635
+      ],
+      [
+        "/segments/burst-180-1200/17.mp4",
+        33881,
+        38621,
+        40809,
+        324775
+      ],
+      [
+        "/segments/burst-180-1200/18.mp4",
+        38609,
+        43359,
+        45554,
+        326345
+      ]
+    ],
+    "fallback_samples": 0,
+    "errors": []
+  },
+  "managed-180-400": {
+    "rows": [
+      {
+        "seq": 10,
+        "bytes": 325648,
+        "ready": 5932,
+        "prepare": 5932,
+        "stream": false,
+        "play": 25166,
+        "frame": 25166,
+        "voice": 25400,
+        "last": 29733,
+        "end": 30134,
+        "switched": null,
+        "gap": null,
+        "excess": 10,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 11,
+        "bytes": 326916,
+        "ready": 10657,
+        "prepare": null,
+        "stream": true,
+        "play": 30134,
+        "frame": 30149,
+        "voice": 30283,
+        "last": 34832,
+        "end": 35084,
+        "switched": 0,
+        "gap": 550,
+        "excess": -8,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 12,
+        "bytes": 329912,
+        "ready": 15366,
+        "prepare": null,
+        "stream": true,
+        "play": 35084,
+        "frame": 35099,
+        "voice": 35349,
+        "last": 39749,
+        "end": 40051,
+        "switched": 0,
+        "gap": 517,
+        "excess": 9,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 13,
+        "bytes": 331877,
+        "ready": 20106,
+        "prepare": null,
+        "stream": true,
+        "play": 40051,
+        "frame": 40066,
+        "voice": 40216,
+        "last": 44549,
+        "end": 45017,
+        "switched": 0,
+        "gap": 467,
+        "excess": 8,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 14,
+        "bytes": 298970,
+        "ready": 24425,
+        "prepare": null,
+        "stream": true,
+        "play": 45017,
+        "frame": 45032,
+        "voice": 45265,
+        "last": 49065,
+        "end": 49266,
+        "switched": 0,
+        "gap": 716,
+        "excess": -1,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 15,
+        "bytes": 331232,
+        "ready": 29137,
+        "prepare": null,
+        "stream": true,
+        "play": 49266,
+        "frame": 49282,
+        "voice": 49432,
+        "last": 54165,
+        "end": 54217,
+        "switched": 0,
+        "gap": 367,
+        "excess": -7,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 16,
+        "bytes": 329663,
+        "ready": 33929,
+        "prepare": null,
+        "stream": true,
+        "play": 54217,
+        "frame": 54232,
+        "voice": 54732,
+        "last": 59098,
+        "end": 59168,
+        "switched": 0,
+        "gap": 567,
+        "excess": -7,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 17,
+        "bytes": 325739,
+        "ready": 38597,
+        "prepare": null,
+        "stream": true,
+        "play": 59168,
+        "frame": 59182,
+        "voice": 59282,
+        "last": 64115,
+        "end": 64132,
+        "switched": 0,
+        "gap": 184,
+        "excess": 6,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 18,
+        "bytes": 327365,
+        "ready": 43337,
+        "prepare": null,
+        "stream": true,
+        "play": 64132,
+        "frame": 64148,
+        "voice": 64131,
+        "last": 68748,
+        "end": 69116,
+        "switched": 0,
+        "gap": 16,
+        "excess": 26,
+        "waits": [],
+        "dropped": 0
+      }
+    ],
+    "reserve": [
+      {
+        "sequence": 10,
+        "transfer_ms": 6524,
+        "extra_ms": 18418,
+        "name": "speech_reserve",
+        "at": 8536.800000190735,
+        "media": null
+      }
+    ],
+    "network": [
+      [
+        "/segments/managed-180-400/10.mp4",
+        1208,
+        5936,
+        12477,
+        324596
+      ],
+      [
+        "/segments/managed-180-400/11.mp4",
+        12479,
+        12484,
+        19195,
+        325944
+      ],
+      [
+        "/segments/managed-180-400/12.mp4",
+        19197,
+        19204,
+        26010,
+        328892
+      ],
+      [
+        "/segments/managed-180-400/13.mp4",
+        26012,
+        26019,
+        32813,
+        330865
+      ],
+      [
+        "/segments/managed-180-400/14.mp4",
+        32815,
+        32822,
+        39003,
+        298214
+      ],
+      [
+        "/segments/managed-180-400/15.mp4",
+        39005,
+        39011,
+        45806,
+        330228
+      ],
+      [
+        "/segments/managed-180-400/16.mp4",
+        45809,
+        45816,
+        52586,
+        328635
+      ],
+      [
+        "/segments/managed-180-400/17.mp4",
+        52588,
+        52594,
+        59275,
+        324775
+      ],
+      [
+        "/segments/managed-180-400/18.mp4",
+        59276,
+        59283,
+        65989,
+        326345
+      ]
+    ],
+    "fallback_samples": 0,
+    "errors": []
+  },
+  "managed-180-1200": {
+    "rows": [
+      {
+        "seq": 10,
+        "bytes": 325648,
+        "ready": 5949,
+        "prepare": 5950,
+        "stream": false,
+        "play": 7129,
+        "frame": 7137,
+        "voice": 7354,
+        "last": 11703,
+        "end": 12088,
+        "switched": null,
+        "gap": null,
+        "excess": 1,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 11,
+        "bytes": 326916,
+        "ready": 10672,
+        "prepare": null,
+        "stream": true,
+        "play": 12088,
+        "frame": 12103,
+        "voice": 12237,
+        "last": 16803,
+        "end": 17054,
+        "switched": 0,
+        "gap": 534,
+        "excess": 8,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 12,
+        "bytes": 329912,
+        "ready": 15382,
+        "prepare": null,
+        "stream": true,
+        "play": 17054,
+        "frame": 17070,
+        "voice": 17320,
+        "last": 21703,
+        "end": 22004,
+        "switched": 0,
+        "gap": 517,
+        "excess": -8,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 13,
+        "bytes": 331877,
+        "ready": 20119,
+        "prepare": null,
+        "stream": true,
+        "play": 22004,
+        "frame": 22020,
+        "voice": 22170,
+        "last": 26503,
+        "end": 26970,
+        "switched": 0,
+        "gap": 467,
+        "excess": 8,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 14,
+        "bytes": 298970,
+        "ready": 24391,
+        "prepare": null,
+        "stream": true,
+        "play": 26970,
+        "frame": 26986,
+        "voice": 27219,
+        "last": 31036,
+        "end": 31221,
+        "switched": 0,
+        "gap": 716,
+        "excess": 1,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 15,
+        "bytes": 331232,
+        "ready": 29136,
+        "prepare": null,
+        "stream": true,
+        "play": 31221,
+        "frame": 31236,
+        "voice": 31403,
+        "last": 36136,
+        "end": 36187,
+        "switched": 0,
+        "gap": 367,
+        "excess": 8,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 16,
+        "bytes": 329663,
+        "ready": 33880,
+        "prepare": null,
+        "stream": true,
+        "play": 36187,
+        "frame": 36203,
+        "voice": 36686,
+        "last": 41052,
+        "end": 41137,
+        "switched": 0,
+        "gap": 550,
+        "excess": -8,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 17,
+        "bytes": 325739,
+        "ready": 38609,
+        "prepare": null,
+        "stream": true,
+        "play": 41137,
+        "frame": 41152,
+        "voice": 41252,
+        "last": 46069,
+        "end": 46087,
+        "switched": 0,
+        "gap": 200,
+        "excess": -8,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 18,
+        "bytes": 327365,
+        "ready": 43345,
+        "prepare": null,
+        "stream": true,
+        "play": 46087,
+        "frame": 46102,
+        "voice": 46085,
+        "last": 50702,
+        "end": 51088,
+        "switched": 0,
+        "gap": 16,
+        "excess": 43,
+        "waits": [],
+        "dropped": 0
+      }
+    ],
+    "reserve": [
+      {
+        "sequence": 10,
+        "transfer_ms": 2188,
+        "extra_ms": 837,
+        "name": "speech_reserve",
+        "at": 7355,
+        "media": null
+      }
+    ],
+    "network": [
+      [
+        "/segments/managed-180-1200/10.mp4",
+        1220,
+        6016,
+        8213,
+        324596
+      ],
+      [
+        "/segments/managed-180-1200/11.mp4",
+        6292,
+        10685,
+        12880,
+        325944
+      ],
+      [
+        "/segments/managed-180-1200/12.mp4",
+        10686,
+        15393,
+        17600,
+        328892
+      ],
+      [
+        "/segments/managed-180-1200/13.mp4",
+        15382,
+        20131,
+        22347,
+        330865
+      ],
+      [
+        "/segments/managed-180-1200/14.mp4",
+        20120,
+        24403,
+        26401,
+        298214
+      ],
+      [
+        "/segments/managed-180-1200/15.mp4",
+        24391,
+        29148,
+        31354,
+        330228
+      ],
+      [
+        "/segments/managed-180-1200/16.mp4",
+        29136,
+        33880,
+        36092,
+        328635
+      ],
+      [
+        "/segments/managed-180-1200/17.mp4",
+        33880,
+        38622,
+        40793,
+        324775
+      ],
+      [
+        "/segments/managed-180-1200/18.mp4",
+        38609,
+        43359,
+        45538,
+        326345
+      ]
+    ],
+    "fallback_samples": 0,
+    "errors": []
+  },
+  "managed-300-1000": {
+    "rows": [
+      {
+        "seq": 10,
+        "bytes": 325648,
+        "ready": 5933,
+        "prepare": 5933,
+        "stream": false,
+        "play": 7050,
+        "frame": 7056,
+        "voice": 7289,
+        "last": 11622,
+        "end": 12024,
+        "switched": null,
+        "gap": null,
+        "excess": 16,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 11,
+        "bytes": 326916,
+        "ready": 10656,
+        "prepare": null,
+        "stream": true,
+        "play": 12024,
+        "frame": 12039,
+        "voice": 12156,
+        "last": 16722,
+        "end": 16974,
+        "switched": 0,
+        "gap": 534,
+        "excess": -8,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 12,
+        "bytes": 329912,
+        "ready": 15366,
+        "prepare": null,
+        "stream": true,
+        "play": 16974,
+        "frame": 16989,
+        "voice": 17239,
+        "last": 21622,
+        "end": 21940,
+        "switched": 0,
+        "gap": 517,
+        "excess": 8,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 13,
+        "bytes": 331877,
+        "ready": 20108,
+        "prepare": null,
+        "stream": true,
+        "play": 21940,
+        "frame": 21955,
+        "voice": 22105,
+        "last": 26438,
+        "end": 26890,
+        "switched": 0,
+        "gap": 483,
+        "excess": -8,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 14,
+        "bytes": 298970,
+        "ready": 24408,
+        "prepare": null,
+        "stream": true,
+        "play": 26890,
+        "frame": 26905,
+        "voice": 27155,
+        "last": 30955,
+        "end": 31140,
+        "switched": 0,
+        "gap": 717,
+        "excess": 0,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 15,
+        "bytes": 331232,
+        "ready": 29136,
+        "prepare": null,
+        "stream": true,
+        "play": 31140,
+        "frame": 31155,
+        "voice": 31321,
+        "last": 36055,
+        "end": 36105,
+        "switched": 0,
+        "gap": 366,
+        "excess": 7,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 16,
+        "bytes": 329663,
+        "ready": 33873,
+        "prepare": null,
+        "stream": true,
+        "play": 36105,
+        "frame": 36121,
+        "voice": 36605,
+        "last": 40988,
+        "end": 41055,
+        "switched": 0,
+        "gap": 550,
+        "excess": -8,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 17,
+        "bytes": 325739,
+        "ready": 38598,
+        "prepare": null,
+        "stream": true,
+        "play": 41055,
+        "frame": 41071,
+        "voice": 41154,
+        "last": 46004,
+        "end": 46022,
+        "switched": 0,
+        "gap": 166,
+        "excess": 9,
+        "waits": [],
+        "dropped": 0
+      },
+      {
+        "seq": 18,
+        "bytes": 327365,
+        "ready": 43336,
+        "prepare": null,
+        "stream": true,
+        "play": 46022,
+        "frame": 46038,
+        "voice": 46021,
+        "last": 50621,
+        "end": 51005,
+        "switched": 0,
+        "gap": 17,
+        "excess": 25,
+        "waits": [],
+        "dropped": 0
+      }
+    ],
+    "reserve": [
+      {
+        "sequence": 10,
+        "transfer_ms": 2601,
+        "extra_ms": 788,
+        "name": "speech_reserve",
+        "at": 7751.800000190735,
+        "media": null
+      }
+    ],
+    "network": [
+      [
+        "/segments/managed-300-1000/10.mp4",
+        1212,
+        5937,
+        8541,
+        324596
+      ],
+      [
+        "/segments/managed-300-1000/11.mp4",
+        6262,
+        10661,
+        13294,
+        325944
+      ],
+      [
+        "/segments/managed-300-1000/12.mp4",
+        10671,
+        15370,
+        18032,
+        328892
+      ],
+      [
+        "/segments/managed-300-1000/13.mp4",
+        15366,
+        20113,
+        22774,
+        330865
+      ],
+      [
+        "/segments/managed-300-1000/14.mp4",
+        20108,
+        24398,
+        26795,
+        298214
+      ],
+      [
+        "/segments/managed-300-1000/15.mp4",
+        24408,
+        29142,
+        31810,
+        330228
+      ],
+      [
+        "/segments/managed-300-1000/16.mp4",
+        29137,
+        33873,
+        36525,
+        328635
+      ],
+      [
+        "/segments/managed-300-1000/17.mp4",
+        33874,
+        38602,
+        41224,
+        324775
+      ],
+      [
+        "/segments/managed-300-1000/18.mp4",
+        38599,
+        43340,
+        45981,
+        326345
+      ]
+    ],
+    "fallback_samples": 0,
+    "errors": []
+  }
+}

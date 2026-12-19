@@ -1,0 +1,652 @@
+{
+  "chrome": "156.0.8078.35",
+  "build": "20261215-net1",
+  "direct": true,
+  "latency_ms": 180,
+  "down_bps": 2000000,
+  "errors": [],
+  "turns": [
+    {
+      "director": 1623,
+      "calls": 1,
+      "idle_wait": 0,
+      "first_voice": 7154.3,
+      "playing": 40193.1,
+      "segments": [
+        {
+          "seq": 1,
+          "text": "从前有颗小星星贪玩，悄悄溜出了夜空。",
+          "recognized": "从前有颗小星星枪滩玩悄悄溜出了夜空",
+          "render": 4690,
+          "render_and_publish": 4918,
+          "request_to_publish": 6638,
+          "received": 6663.9,
+          "transfers": [
+            {
+              "start": 1746,
+              "headers": 6697,
+              "finish": 8196,
+              "bytes": 360510
+            }
+          ],
+          "play": 6910.7,
+          "frame": 6937.7,
+          "voice": 7154.3,
+          "last": 12070.8,
+          "end": 12088.6,
+          "frames": 124,
+          "prefix": 0,
+          "steps": 4,
+          "handoff": null,
+          "gap": null,
+          "wall_excess": 11.2,
+          "waits_after_start": []
+        },
+        {
+          "seq": 2,
+          "text": "它追着萤火虫跑，一不留神就迷了路。",
+          "recognized": "他追着萤火虫跑一不留神就迷了路",
+          "render": 4975,
+          "render_and_publish": 5267,
+          "request_to_publish": 11907,
+          "received": 11933.3,
+          "transfers": [
+            {
+              "start": 6667,
+              "headers": 11968,
+              "finish": 13372,
+              "bytes": 337107
+            }
+          ],
+          "play": 12088.8,
+          "frame": 12104.1,
+          "voice": 12254.1,
+          "last": 16420.6,
+          "end": 17120.8,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.2,
+          "gap": 183.3,
+          "wall_excess": 86.1,
+          "waits_after_start": [
+            12095.1
+          ]
+        },
+        {
+          "seq": 3,
+          "text": "小星星急得直眨眼，眼泪变成了露珠。",
+          "recognized": "小星星急得直眨眼眼泪变成了露珠",
+          "render": 4586,
+          "render_and_publish": 4870,
+          "request_to_publish": 16780,
+          "received": 16812.9,
+          "transfers": [
+            {
+              "start": 11935,
+              "headers": 16813,
+              "finish": 18168,
+              "bytes": 335638
+            }
+          ],
+          "play": 17120.9,
+          "frame": 17137.3,
+          "voice": 17237.2,
+          "last": 21503.7,
+          "end": 22071.5,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 816.6,
+          "wall_excess": 11.3,
+          "waits_after_start": []
+        },
+        {
+          "seq": 4,
+          "text": "这时一只小狐狸抬头，看见了它微弱的光。",
+          "recognized": "这时一只小狐狸抬头看见了他微弱的光",
+          "render": 4528,
+          "render_and_publish": 4799,
+          "request_to_publish": 21581,
+          "received": 21607.0,
+          "transfers": [
+            {
+              "start": 16813,
+              "headers": 21620,
+              "finish": 23009,
+              "bytes": 335777
+            }
+          ],
+          "play": 22071.6,
+          "frame": 22087.0,
+          "voice": 22270.3,
+          "last": 26636.9,
+          "end": 27037.4,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 766.6,
+          "wall_excess": 16.1,
+          "waits_after_start": []
+        },
+        {
+          "seq": 5,
+          "text": "小狐狸说别怕，我带你去找回家的路。",
+          "recognized": "小狐狸说别怕我带你去找回家的路",
+          "render": 4571,
+          "render_and_publish": 4797,
+          "request_to_publish": 26381,
+          "received": 26407.9,
+          "transfers": [
+            {
+              "start": 21615,
+              "headers": 26445,
+              "finish": 27933,
+              "bytes": 361297
+            }
+          ],
+          "play": 27037.4,
+          "frame": 27053.5,
+          "voice": 27053.5,
+          "last": 32170.0,
+          "end": 32187.0,
+          "frames": 124,
+          "prefix": 0,
+          "steps": 4,
+          "handoff": 0.0,
+          "gap": 416.6,
+          "wall_excess": 4.1,
+          "waits_after_start": []
+        },
+        {
+          "seq": 6,
+          "text": "它们沿着溪流走，萤火虫也来帮忙照路。",
+          "recognized": "他们沿着溪流走萤火虫也来帮忙照路",
+          "render": 4531,
+          "render_and_publish": 4812,
+          "request_to_publish": 31197,
+          "received": 31232.7,
+          "transfers": [
+            {
+              "start": 26410,
+              "headers": 31232,
+              "finish": 32602,
+              "bytes": 335923
+            }
+          ],
+          "play": 32187.1,
+          "frame": 32203.3,
+          "voice": 32186.7,
+          "last": 36353.1,
+          "end": 37153.9,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 16.7,
+          "wall_excess": 9.7,
+          "waits_after_start": []
+        },
+        {
+          "seq": 7,
+          "text": "翻过小山丘，夜空里终于亮起熟悉的星群。",
+          "recognized": "漫过小山丘夜空里终于亮起熟悉的星群",
+          "render": 4552,
+          "render_and_publish": 4830,
+          "request_to_publish": 36032,
+          "received": 36058.7,
+          "transfers": [
+            {
+              "start": 31233,
+              "headers": 36066,
+              "finish": 37452,
+              "bytes": 336041
+            }
+          ],
+          "play": 37154.0,
+          "frame": 37169.8,
+          "voice": 37869.7,
+          "last": 42002.9,
+          "end": 42120.4,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 1516.6,
+          "wall_excess": 13.4,
+          "waits_after_start": []
+        },
+        {
+          "seq": 8,
+          "text": "小星星飞回天上，朝小狐狸眨了眨眼睛。",
+          "recognized": "小星星飞回天上朝小狐狸眨了眨眼睛",
+          "render": 4518,
+          "render_and_publish": 5154,
+          "request_to_publish": 41189,
+          "received": 41215.9,
+          "transfers": [
+            {
+              "start": 36066,
+              "headers": 41222,
+              "finish": 42596,
+              "bytes": 340136
+            }
+          ],
+          "play": 42120.4,
+          "frame": 42136.2,
+          "voice": 42252.9,
+          "last": 46452.7,
+          "end": 47103.8,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.0,
+          "gap": 250.0,
+          "wall_excess": 44.1,
+          "waits_after_start": []
+        }
+      ]
+    },
+    {
+      "director": 483,
+      "calls": 1,
+      "idle_wait": 0,
+      "first_voice": 5598.5,
+      "playing": 9921.6,
+      "segments": [
+        {
+          "seq": 9,
+          "text": "小星星眨着眼睛说，谢谢你，",
+          "recognized": "小星星眨着眼睛说谢谢你",
+          "render": 4525,
+          "render_and_publish": 4784,
+          "request_to_publish": 5292,
+          "received": 5320.5,
+          "transfers": [
+            {
+              "start": 526,
+              "headers": 5320,
+              "finish": 6734,
+              "bytes": 344832
+            }
+          ],
+          "play": 5494.5,
+          "frame": 5515.2,
+          "voice": 5598.5,
+          "last": 9965.1,
+          "end": 10449.7,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": null,
+          "gap": null,
+          "wall_excess": 5.2,
+          "waits_after_start": []
+        },
+        {
+          "seq": 10,
+          "text": "我以后一定记得回家的路。",
+          "recognized": "我以后一定记得回家的路",
+          "render": 4534,
+          "render_and_publish": 4811,
+          "request_to_publish": 10106,
+          "received": 10125.4,
+          "transfers": [
+            {
+              "start": 5322,
+              "headers": 10131,
+              "finish": 11538,
+              "bytes": 347554
+            }
+          ],
+          "play": 10449.8,
+          "frame": 10465.1,
+          "voice": 10815.0,
+          "last": 14998.2,
+          "end": 15416.1,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 849.9,
+          "wall_excess": 9.6,
+          "waits_after_start": []
+        }
+      ]
+    },
+    {
+      "director": 2182,
+      "calls": 1,
+      "idle_wait": 2344,
+      "first_voice": 9918.3,
+      "playing": 54569.5,
+      "segments": [
+        {
+          "seq": 11,
+          "text": "第二天清晨小星星早早醒来，",
+          "recognized": "第二天清晨小星星早早醒来",
+          "render": 4752,
+          "render_and_publish": 5016,
+          "request_to_publish": 9545,
+          "received": 9562.8,
+          "transfers": [
+            {
+              "start": 4546,
+              "headers": 9572,
+              "finish": 10991,
+              "bytes": 344785
+            }
+          ],
+          "play": 9781.4,
+          "frame": 9801.7,
+          "voice": 9918.3,
+          "last": 14734.8,
+          "end": 14752.6,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": null,
+          "gap": null,
+          "wall_excess": 12.9,
+          "waits_after_start": []
+        },
+        {
+          "seq": 12,
+          "text": "心里还惦记着那只小狐狸。它悄悄溜下夜空，",
+          "recognized": "心里还惦记着那只小狐狸他悄悄溜下夜空",
+          "render": 4554,
+          "render_and_publish": 4848,
+          "request_to_publish": 14396,
+          "received": 14415.1,
+          "transfers": [
+            {
+              "start": 9572,
+              "headers": 14445,
+              "finish": 15860,
+              "bytes": 346211
+            }
+          ],
+          "play": 14752.7,
+          "frame": 14768.2,
+          "voice": 14818.1,
+          "last": 19451.3,
+          "end": 19702.3,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 83.3,
+          "wall_excess": 4.9,
+          "waits_after_start": []
+        },
+        {
+          "seq": 13,
+          "text": "沿着昨天的溪流一路轻轻飞过去。",
+          "recognized": "沿着昨天的溪流又路轻轻飞过去",
+          "render": 4547,
+          "render_and_publish": 4849,
+          "request_to_publish": 19249,
+          "received": 19266.8,
+          "transfers": [
+            {
+              "start": 14417,
+              "headers": 19300,
+              "finish": 20706,
+              "bytes": 346721
+            }
+          ],
+          "play": 19702.4,
+          "frame": 19718.0,
+          "voice": 19801.2,
+          "last": 24001.1,
+          "end": 24668.2,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 349.9,
+          "wall_excess": 10.8,
+          "waits_after_start": []
+        },
+        {
+          "seq": 14,
+          "text": "溪水边的小狐狸正发愁，",
+          "recognized": "溪水边的小狐狸正发愁",
+          "render": 4579,
+          "render_and_publish": 4865,
+          "request_to_publish": 24116,
+          "received": 24136.2,
+          "transfers": [
+            {
+              "start": 19269,
+              "headers": 24170,
+              "finish": 25577,
+              "bytes": 343790
+            }
+          ],
+          "play": 24668.4,
+          "frame": 24684.4,
+          "voice": 24701.1,
+          "last": 29034.3,
+          "end": 29635.2,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.2,
+          "gap": 700.0,
+          "wall_excess": 21.5,
+          "waits_after_start": []
+        },
+        {
+          "seq": 15,
+          "text": "说山那边的花田忽然不见了。小星星挥了挥光，",
+          "recognized": "说山那边的花田忽然不见了小星星挥了灰光",
+          "render": 4881,
+          "render_and_publish": 5156,
+          "request_to_publish": 29277,
+          "received": 29300.1,
+          "transfers": [
+            {
+              "start": 24138,
+              "headers": 29327,
+              "finish": 30735,
+              "bytes": 343052
+            }
+          ],
+          "play": 29635.4,
+          "frame": 29650.9,
+          "voice": 29667.5,
+          "last": 34550.7,
+          "end": 34585.2,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.2,
+          "gap": 633.2,
+          "wall_excess": 10.1,
+          "waits_after_start": []
+        },
+        {
+          "seq": 16,
+          "text": "说别急，我们一起去找找看吧。它们翻过小山丘，",
+          "recognized": "说别急我们一起去找找看吧他们翻过小山丘",
+          "render": 4615,
+          "render_and_publish": 4840,
+          "request_to_publish": 34120,
+          "received": 34147.1,
+          "transfers": [
+            {
+              "start": 29300,
+              "headers": 34147,
+              "finish": 35548,
+              "bytes": 343844
+            }
+          ],
+          "play": 34585.3,
+          "frame": 34600.7,
+          "voice": 34650.7,
+          "last": 39267.1,
+          "end": 39534.3,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 100.0,
+          "wall_excess": -1.0,
+          "waits_after_start": []
+        },
+        {
+          "seq": 17,
+          "text": "发现花田被一团灰雾悄悄盖住了。",
+          "recognized": "发现花田被一团灰雾悄悄盖住了",
+          "render": 4628,
+          "render_and_publish": 4924,
+          "request_to_publish": 39047,
+          "received": 39065.7,
+          "transfers": [
+            {
+              "start": 34148,
+              "headers": 39099,
+              "finish": 40552,
+              "bytes": 345053
+            }
+          ],
+          "play": 39534.3,
+          "frame": 39550.5,
+          "voice": 39850.5,
+          "last": 43250.3,
+          "end": 44501.2,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.0,
+          "gap": 583.4,
+          "wall_excess": 10.6,
+          "waits_after_start": []
+        },
+        {
+          "seq": 18,
+          "text": "小星星把光洒进雾里，灰雾慢慢散开，",
+          "recognized": "小星星把光洒进雾里灰雾慢慢散开",
+          "render": 4623,
+          "render_and_publish": 4923,
+          "request_to_publish": 43973,
+          "received": 43999.3,
+          "transfers": [
+            {
+              "start": 39070,
+              "headers": 43999,
+              "finish": 45411,
+              "bytes": 347142
+            }
+          ],
+          "play": 44501.4,
+          "frame": 44517.0,
+          "voice": 44650.3,
+          "last": 48916.8,
+          "end": 49452.0,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.2,
+          "gap": 1400.0,
+          "wall_excess": 3.0,
+          "waits_after_start": []
+        },
+        {
+          "seq": 19,
+          "text": "花朵重新亮起来。小狐狸开心地转着圈，",
+          "recognized": "花朵重新亮起来小狐狸开心的转着圈",
+          "render": 4608,
+          "render_and_publish": 4964,
+          "request_to_publish": 48940,
+          "received": 48958.7,
+          "transfers": [
+            {
+              "start": 44000,
+              "headers": 48979,
+              "finish": 50401,
+              "bytes": 345303
+            }
+          ],
+          "play": 49452.3,
+          "frame": 49466.8,
+          "voice": 49450.1,
+          "last": 54199.9,
+          "end": 54417.0,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.3,
+          "gap": 533.3,
+          "wall_excess": 10.4,
+          "waits_after_start": []
+        },
+        {
+          "seq": 20,
+          "text": "说原来你的光能赶走灰雾呀。",
+          "recognized": "说原来你的光能赶走灰雾呀",
+          "render": 4564,
+          "render_and_publish": 4930,
+          "request_to_publish": 53873,
+          "received": 53892.9,
+          "transfers": [
+            {
+              "start": 48971,
+              "headers": 53929,
+              "finish": 55341,
+              "bytes": 346457
+            }
+          ],
+          "play": 54417.1,
+          "frame": 54433.2,
+          "voice": 54816.5,
+          "last": 57883.1,
+          "end": 59384.3,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 616.6,
+          "wall_excess": 15.9,
+          "waits_after_start": []
+        },
+        {
+          "seq": 21,
+          "text": "小星星笑着眨眨眼，说以后有困难就抬头找我吧。",
+          "recognized": "小星星笑着眨眨眼说以后有困难就抬头找我吧",
+          "render": 4544,
+          "render_and_publish": 4827,
+          "request_to_publish": 58705,
+          "received": 58723.8,
+          "transfers": [
+            {
+              "start": 53896,
+              "headers": 58731,
+              "finish": 60182,
+              "bytes": 351791
+            }
+          ],
+          "play": 59384.3,
+          "frame": 59399.7,
+          "voice": 59449.7,
+          "last": 63632.8,
+          "end": 64350.9,
+          "frames": 119,
+          "prefix": 7,
+          "steps": 3,
+          "handoff": 0.0,
+          "gap": 1566.6,
+          "wall_excess": 24.9,
+          "waits_after_start": []
+        }
+      ]
+    }
+  ],
+  "fallback_s": 0,
+  "max_static_s": 0.167,
+  "dropped": 4,
+  "issues": []
+}

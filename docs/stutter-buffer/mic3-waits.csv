@@ -1,0 +1,4 @@
+﻿at_s,reason,utilization,parent,elapsed_s
+7.358,foreground_head_start,,,
+7.387,idle_yielded,,,0.6867166999727488
+7.387,yield,,4a3cefd2ff958421a292d94b,

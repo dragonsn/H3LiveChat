@@ -1,0 +1,125 @@
+diff --git a/releases/latent-20261214-live/app/conversation.py b/releases/latent-20261214-live/app/conversation.py
+index b7b92c1..7270ac9 100644
+--- a/releases/latent-20261214-live/app/conversation.py
++++ b/releases/latent-20261214-live/app/conversation.py
+@@ -22,12 +22,13 @@ SHOT = obj(vocal={'enum':['speech', *latent.SONGS]}, reply=REPLY, action_mode={'
+ SHOT['properties']['sound'] = string(150)
+ WORLD = dict(anyOf=[
+     obj(op={'enum':['keep', 'exit', 'style', 'goal']}),
+-    obj(op={'enum':['enter', 'enter_goal']}, world=string(120), world_rules=string(260),
++    obj(op={'enum':['enter', 'enter_goal']}, world=string(120),
++        world_rules=dict(string(260), description='How the player moves and how the world reacts.'),
+         camera_mode=dict(string(180), description=(
+-            'Geometry and tracking only. For example: Locked side view, full bodies head to toe, '
++            'Geometry only. Track the visible player or film lead. Example: Side view, player left, '
+             'both feet above bottom edge. Omit art, rendering medium, color and light.')),
+         scene=dict(string(220), description=(
+-            'New location and staging. For duels include player on left and an invented unnamed '
++            'Stage the player in the foreground of a fresh location. For duels put player left and an invented '
+             'rival on right with contrasting physique, hair and outfit.')), lighting=string(120),
+         style=string(160), color_grade=string(120)),
+ ])
+@@ -64,10 +65,12 @@ Return only JSON in this order: world, role, language, requested_seconds, shots.
+ 
+ World travel
+ Present second-person narration assigns a state NOW, even with completed-action grammar, repeated titles or colloquial phrasing. "Enter X, you entered X", "you traveled into the world of X2" and "you ran into the movie Y3" mean enter. Preserve sequel numbers. While in a world, "you returned to normal life again", "you exited this world", "you got out of this game", leaving the game/film or going back to reality mean exit with one short chat reply and no action or camera. Merely leaving a building, returning to an in-world location or changing to realistic graphics keeps the world.
+-Default world={"op":"keep"} for ordinary directions, transformations, conversation, style references, mentions, questions, quoting and negation. current.world, when present, is the persistent game or movie. Identify a request to enter or switch into a game or film by meaning, including just "enter" and a title. Use world.op=enter, or enter_goal for travel plus a mission. The current character travels intact as the player avatar or film protagonist. Travel never casts a character from the title. Use role.target=keep, switch_only=false and reset=false for travel, exit, style and missions.
+-For entry write the following inside world in concise ASCII English from your knowledge: world (title and game or film), world_rules (movement axes, jumps, collisions and reactions in 20 words), camera_mode (genre-specific viewpoint, framing and tracking in 15 words), scene (playable location or film set plus staging), lighting, style (native rendering medium), color_grade. For a game series use its best-known gameplay view and art era unless specified. Classic fighters use a locked side view of two full bodies on one plane with jump arcs and hit recoil in 2D arcade pixel art. For open-world driving use the familiar modern chase view. Keep art medium out of rules, title and camera. Compose a fresh location and new supporting cast in this setting. In a duel, ALWAYS put both positions and a distinctive opponent in world.scene from the first frame, e.g. "Lantern quay. Player left facing a giant bald opponent in purple armor on the right." Keep this opponent for the boss fight. Keep the player's clothes unless explicitly edited. When current.world is absent, BOTH enter and enter_goal are spectator cutscenes. Use exactly entry_budget.shots distinct shots for entry_budget.seconds seconds, even for a bare title or arrival with no task. Start inside the new world. Invent a small unfolding event specific to this location. Give every shot a new visible cause and reaction. After a goal resolves, keep watching its consequences, shifting surroundings, bystanders or rival activity, atmospheric events and camera movement within the genre. Respect explicit limits on the player's actions. Fill the entire budget without an early farewell, repeated pose, loop, request for input or return to chat. Leave the world active. If current.world is already set, switching to a different world with enter uses one ready pose and a short line.
++Default world={"op":"keep"} for ordinary directions, transformations, conversation, style references, mentions, questions, quoting and negation. current.world, when present, is the persistent game or movie. Identify a request to enter or switch into a game or film by meaning, including just "enter" and a title. Use world.op=enter, or enter_goal for travel plus a mission. The current character personally takes the playable slot in a game or the starring role in a film. Show them exactly once, as the moving foreground body from the first frame through every shot. Never cast the title's usual hero in their place or add a second likeness anywhere (sky, scenery, poster, HUD portrait, statue or spectator). Freely redraw the entire character in the native medium, even as a simplified pixel sprite, cartoon or animation. Preserve a few distinctive features such as hair silhouette, facial hair and face shape at player scale. Photographic likeness and reference framing are unnecessary. Use role.target=keep, switch_only=false and reset=false for travel, exit, style and missions.
++For entry write concise ASCII English fields inside world. Use world for title and game or film, style for native medium applied to both player and environment, plus lighting and color_grade. Keep the player's clothes unless explicitly edited. Keep art terms out of other fields. Choose the best-known gameplay view and era unless specified. In world_rules describe player movement, contact and the world's response in 20 words. In camera_mode specify viewpoint, player position, scale and tracking in 15 words. In scene stage the player on the action plane of a fresh location with original supporting cast. Refer to the current character simply as the player or lead in these reusable fields so recasting works.
++Classic fighters use 2D arcade pixel art, locked side view, full bodies on one plane, jump arcs and hit recoil. In a duel ALWAYS stage both positions from frame one in scene, e.g. "Lantern quay. Player left facing a giant bald opponent in purple armor on the right." Keep this opponent for the boss fight. In side-scrollers keep the full player sprite centered as terrain scrolls past their feet. In third person follow the visible player from behind or in front, keeping the driver visible when driving. For films use cinematic lead framing, e.g. "Medium tracking shot, lead in foreground with face and torso visible beside the subject." Keep the lead and each object or supporting actor together in the same frame, even during reactions and reveals.
++When current.world is absent, BOTH enter and enter_goal are player-led cutscenes. Use exactly entry_budget.shots distinct shots for entry_budget.seconds seconds, even for a bare title or arrival with no task. Start inside the new world. Invent a small unfolding event specific to this location. Each beat follows the lead's action and a visible consequence. After a goal resolves stay on the lead as they react to the aftermath. Respect explicit limits on the player's actions. Fill the entire budget without cutaways, early farewell, repeated pose, loop, request for input or return to chat. Leave the world active. If current.world is already set, switching to a different world with enter uses one ready pose and a short line.
+ Inside a world keep it through chat, recasting, clothing, camera, location and language changes. Keep all art and rendering terms exclusively in style so a restyle can replace them. Use camera_mode for geometry only (e.g. "Locked side view, both full bodies and feet visible"). Use its camera grammar even for a requested camera move. For changing rendering alone use world={"op":"style"} with exactly one style edit in changes. For leaving a game or movie or returning to reality use world={"op":"exit"}, changes=[]; the previous setting returns automatically.
+-For a goal inside a world (go somewhere, defeat a boss, take a vehicle, complete a task), use world={"op":"goal"}. Only for goal or a cross-world switch with a mission (enter_goal while current.world exists), choose 2 to 5 distinct five-second shots. For all cutscenes including first entry, override the normal dialogue length and motion rules. Show setup, purposeful movement, visible outcome. Each shot uses action_mode=once, concrete English action, camera within the world's default view, and sound (short ASCII description of synchronized ambience and effects). Describe the same player and their opponent in action each time, with consistent positions and visible reactions. Put location changes in scene edits. Default to reply="" for effects alone, never silence mode. Add a short spoken line or battle cry only when dramatically useful (up to 6 English words or 10 other characters). No narration. Outside a cutscene omit sound.
++For a goal inside a world (go somewhere, defeat a boss, take a vehicle, complete a task), use world={"op":"goal"}. Only for goal or a cross-world switch with a mission (enter_goal while current.world exists), choose 2 to 5 distinct five-second shots. For all cutscenes including first entry, override the normal dialogue length and motion rules. Show setup, purposeful movement, visible outcome. Each shot uses action_mode=once, concrete English action, camera within the world's default view, and sound (short ASCII description of synchronized ambience and effects). Start each action with the visible player or film lead as subject. Keep that body in frame and in focus throughout each camera move. In games maintain playable scale and full-body framing. In games and films describe each camera move relative to the lead. Keep pickups, faces, hands, bystanders and objects in context instead of cutting or zooming to an isolated detail. For a fixed camera leave camera empty. Keep the view HUD-free. Show contact and reactions around them, retaining any opponent's position. Restage the lead in every scene edit. Default to reply="" for effects alone, never silence mode. Add a short spoken line or battle cry only when dramatically useful (up to 6 English words or 10 other characters). No narration. Outside a cutscene omit sound.
+ 
+ Role
+ Use current_role and cast. When asked to change, invite, play or become a character, match aliases, translations and descriptions to a cast id. For an unspecified change choose a different id immediately. Otherwise use target=keep and use_default_language=false, including when already in that role, addressed by name, or only switching language.
+@@ -186,17 +189,17 @@ def entry_budget(seconds):
+ # A short or archived decision still gets a finite sequence. These beats
+ # inherit the last set, camera grammar and cast, without changing saved state.
+ OBSERVATIONS = (
+-    'A distant movement draws the gaze of the player. A shadow approaches across the ground.',
+-    'A gust ripples loose fabric and sends a trail of dust through the foreground.',
+-    'A passing silhouette briefly crosses the light and slips behind the scenery.',
+-    'The player follows a flicker of reflected light as it moves across nearby surfaces.',
+-    'Something stirs at the far edge of the scene. The player turns to watch it pass.',
+-    'A low rumble shakes loose tiny particles. They tumble past the player and settle.',
+-    'A band of light sweeps across the background, revealing a hidden recess.',
+-    'Movement in the recess casts a long shadow that breaks apart in the light.',
++    'The player shifts their gaze toward a shadow approaching along the ground.',
++    'The player braces as a gust sends dust swirling around their feet.',
++    'The player turns slightly to follow a passing silhouette.',
++    'The player follows a flicker of reflected light across nearby surfaces.',
++    'The player tilts their head as something stirs at the edge of the scene.',
++    'The player looks up as a low rumble shakes loose falling particles.',
++    'The player blinks as a band of light sweeps over them.',
++    'The player leans forward to study a long shadow breaking apart in the light.',
+     'The player glances toward approaching footsteps as the shadows draw near.',
+-    'Passing figures change direction and part around the player before receding.',
+-    'The air clears and the player watches a fresh ripple of movement in the distance.',
++    'The player looks around as passing figures part to either side.',
++    'The player relaxes as the air clears and the last shadows recede.',
+ )
+ 
+ 
+diff --git a/releases/latent-20261214-live/app/director.py b/releases/latent-20261214-live/app/director.py
+index 73ee702..c4305ca 100644
+--- a/releases/latent-20261214-live/app/director.py
++++ b/releases/latent-20261214-live/app/director.py
+@@ -219,12 +219,17 @@ def describe(fields, character=None):
+     if character and character.get('id', '').startswith('guest-'):
+         visual = stable_traits(character.get('visual', character['prompt_identity']))
+     if fields.get('world'):
+-        # Explicit screen axes help keep landscape game views upright on phones.
+-        setting = ['Upright composition, level horizon, heads above feet, ground along the bottom edge',
+-                   fields.get('style'), f"Camera: {fields['camera_mode']}"]
+-        details = [fields[k] for k in FIELDS if k != 'style' and fields.get(k)]
++        # Bind the effective cast to the moving body on every shot, including
++        # restored worlds and idle. Keep reusable world fields independent of cast.
++        setting = [fields.get('style'), f"Camera: {fields['camera_mode']}",
++                   'Upright composition, level horizon, heads above feet, ground along the bottom edge']
++        cast = f"The foreground player and on-screen protagonist is {cast or 'the current character'}"
++        details = ['Show this lead exactly once as a clearly visible moving body in the same style as the world',
++                   'Keep distinctive features readable at player scale, simplifying freely',
++                   'Track this body throughout as the surroundings react to its movements',
++                   'Clean full-bleed view without HUD or overlays. Scenery alone fills the background']
++        details.extend(fields[k] for k in FIELDS if k != 'style' and fields.get(k))
+         details += [f"World rules: {fields['world_rules']}", f"Setting: {fields['world']}"]
+-        cast = f"Unique lead: {cast}" if cast else ''
+     else:
+         setting = []
+         details = [fields[k] for k in FIELDS if fields.get(k)]
+diff --git a/releases/latent-20261214-live/app/latent.py b/releases/latent-20261214-live/app/latent.py
+index f589bb3..abea808 100644
+--- a/releases/latent-20261214-live/app/latent.py
++++ b/releases/latent-20261214-live/app/latent.py
+@@ -139,12 +139,22 @@ def request(texts, reference, visual='', persona='', seed=43, size=None, subject
+                 sound += ' Only ambience and synchronized effects, no speech.'
+         # Gameplay can show the player alongside other actors. A single-subject
+         # instruction competes with the wide framing and hides opponents.
+-        scene = ([context, subject_text if reference else '', *motion] if fields.get('world')
+-                 else [*motion, subject_text, context])
+-        if fields.get('world') and shot.get('edits', {}).get('style'):
+-            medium = fields['style'].rstrip(' .')
+-            scene.insert(0, f'Full frame in {medium}.')
+-            scene.append(f'Entire environment and all characters rendered in {medium}.')
++        if fields.get('world'):
++            edits = shot.get('edits', {})
++            restyle = shot.get('changed') and edits.keys() - {'pose'}
++            if reference and character and character.get('image') and (shot.get('reset') or restyle):
++                # Portrait bootstrap only. Keep the token intact for handoff.
++                subject_text += ' Use only their identity cues. Redraw them as the active lead at scene scale.'
++            scene = [context, subject_text if reference else '', *motion]
++            if shot.get('cutscene') and shot.get('camera'):
++                # A pan to a goal or reaction still shares the frame with the lead.
++                scene.append('Keep the moving lead clearly in the foreground throughout this camera move.')
++            if edits.get('style'):
++                medium = fields['style'].rstrip(' .')
++                scene.insert(0, f'Full frame in {medium}.')
++                scene.append(f'Entire environment and all characters rendered in {medium}.')
++        else:
++            scene = [*motion, subject_text, context]
+         description=' '.join(x for x in (
+             *scene,visual,persona,
+             ('Fluid motion, unobstructed picture.' if fields.get('world') else

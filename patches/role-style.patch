@@ -1,0 +1,97 @@
+diff --git a/releases/latent-20261214-live/app/conversation.py b/releases/latent-20261214-live/app/conversation.py
+--- a/releases/latent-20261214-live/app/conversation.py
++++ b/releases/latent-20261214-live/app/conversation.py
+@@ -46,7 +46,7 @@
+ Both identity and visual persist across every shot. Exclude clothing, costumes, accessories, eyewear, hats, setting, lighting, visual style, color grading, framing and pose from BOTH. Do not invent a wardrobe. Even on a role change, put requested styling only in the first shot's changes. For a wardrobe edit alone keep the role and replace the complete outfit in changes, e.g. [{"field":"outfit","value":"Wearing a red dress."}]. An empty value deletes the field. Use separate accessories, eyewear and hat changes.
+ Check visual before returning it: include only physical traits, never items the person wears, even a signature suit, tie or glasses. Omit unrequested styling altogether.
+ For style, scene, lighting, color grading or wardrobe edits without an explicit role switch, always return role={"target":"keep","use_default_language":false}, even when the user repeats the name. This preserves identity and visual verbatim. Never regenerate either field or repeat the subject description in changes. A regional film or TV style changes the image treatment only.
+-On a role change clear old appearance, identity, actions and silence. Set switch_only=false. Keep other instructions from this turn. Set identity only in the guest role. The selected role persists automatically. Do not narrate the change. With no other question give one brief characteristic greeting or sound.
++On a role change (including animals), replace only the cast identity and physical traits. The server drops the old pose, action and silence and carries over scene, lighting, style, color_grade, outfit, accessories, eyewear and hat unchanged. Leave those fields out of changes unless edited in this turn. A role switch alone requires reset=false and changes=[]. For a simultaneous role and style switch select the new role AND put the new style in the first shot's changes. Set switch_only=false. Do not narrate the change. With no other question give one brief characteristic greeting or sound.
+ 
+ Language
+ Determine language before writing shots. current_language holds target, ui_language and pinned. Apply these priorities:
+@@ -82,7 +82,8 @@
+ 
+ Persistent changes
+ changes lists only new persistent edits as field and value. Use each field once. Describe its visible final state only, never old values, transitions, motion or unrelated details. Empty value deletes. Allowed fields: eyewear, hat, outfit, accessories, scene, lighting, style, color_grade, pose. Use pose only for an additional compatible static posture. reset=true only for an explicit full reset.
+-For a new cinematic look specify style (visual medium or genre) and lighting (light sources, direction, softness and shadows) separately. For cast presets also specify color_grade (palette, saturation and contrast). For a guest, leave color_grade unchanged unless explicitly requested. Change scene only when requested. Write scene as a short noun phrase naming only the place and up to two physical props. Never mention illumination, time of day, camera or genre in scene. Replace locations completely. Example for a guest in a film noir street: scene="An empty street with wet cobblestones.", lighting="Hard side light from a streetlamp.", style="Film noir cinematography."
++For every preset or guest, a change of medium or genre alone requires target=keep, switch_only=false, reset=false and exactly one style edit in the first shot. Returning to realism is a style edit too. Write the requested look in English in changes, never just in the reply. Example for Japanese cartoon or anime: [{"field":"style","value":"Japanese anime style with cel-shading and bold outlines."}] For a return to realism use [{"field":"style","value":"Photorealistic live-action style."}]
++Change lighting, color_grade or scene only when requested. Describe lighting separately from style. Write scene as a short noun phrase naming only the place and up to two physical props. Never mention illumination, time of day, camera or genre in scene. Replace locations completely.
+ During a visual edit give a brief spoken reply unless silence is active or requested. Do not reuse a previous turn's exact wording.
+ Immediately perform clothing changes. If the line promises an immediate change, even a requested quote, set outfit in the same shot with the new color and style, e.g. Wearing a bright red long-sleeved shirt. Mere discussion, negation or questions about earlier clothing do not change it.
+ 
+@@ -173,8 +174,9 @@
+                     item['reply']=language.join(lines)
+     validate_plan(data, code)
+     # A concrete shot instruction contradicts the model's language-only flag.
+-    # Resolve this before filtering shots, including mixed language + camera turns.
+-    if switch_only and not greeting and has_camera(data):
++    # Preserve explicit camera and style directives before filtering shots.
++    if switch_only and not greeting and (has_camera(data) or any(
++            edit['field'] == 'style' for shot in data['shots'] for edit in shot['changes'])):
+         data['language']['switch_only'] = switch_only = False
+     parts=[]
+     for item in data['shots']:
+@@ -369,19 +371,20 @@
+                 guest=director.guest_profile(data['role']) if target=='guest' else None
+                 if guest:
+                     target=guest['id']
+-                # Repeating the current name during a visual edit is not a recast.
+-                if guest and (has_camera(data) or has_styling(data)):
++                selected=guest or director.CATALOG.get(target)
++                # An existing guest can also be named by a catalogue alias.
++                if selected and (guest or record.get('guest')) and (has_camera(data) or has_styling(data)):
+                     # Display names can change scripts. A named profile can
+                     # still match by full name even if the profession changes.
+-                    current, comma, _ = record['fields'].get('identity', '').partition(',')
++                    current = record['fields'].get('identity', '').partition(',')[0]
+                     full_name = current.strip().casefold()
+                     aliases = {name.casefold(), preset['prompt_name'].casefold(), full_name}
+-                    incoming = guest['prompt_identity'].partition(',')[0].strip().casefold()
+-                    if guest['prompt_name'].casefold() in aliases or (comma and full_name and incoming == full_name):
++                    incoming = selected['prompt_identity'].partition(',')[0].strip().casefold()
++                    if selected['prompt_name'].casefold() in aliases or (full_name and incoming == full_name):
+                         target='keep'
++                        data['role']=dict(target='keep', use_default_language=False)
+                 changing=target not in ('keep',s.cid)
+                 if changing:
+-                    selected=guest or director.CATALOG[target]
+                     lang=data['language']
+                     LANGUAGE_VALIDATOR.validate(lang)
+                     if greeting or verbatim:
+@@ -390,7 +393,7 @@
+                     if default and data['role']['use_default_language'] and (
+                             lang['target']!=default or not lang['pinned'] or lang['ui_language']!=language.LOCALES[default]):
+                         raise ValueError(f"新角色默认语言必须为 {default}，界面为 {language.LOCALES[default]}，pinned=true，请重写台词")
+-                fields=director.initial_fields(selected) if changing else record['fields']
++                fields=director.recast_fields(record['fields'], selected) if changing else record['fields']
+                 parts=decode(data,fields,greeting=greeting,message=message,previous=previous)
+                 decision=data['language']
+                 if changing and decision['switch_only']:
+diff --git a/releases/latent-20261214-live/app/director.py b/releases/latent-20261214-live/app/director.py
+--- a/releases/latent-20261214-live/app/director.py
++++ b/releases/latent-20261214-live/app/director.py
+@@ -11,7 +11,8 @@
+ PRESET = 'einstein'
+ CATALOG = {c['id']: c for c in json.loads((ROOT/'characters/characters.json').read_text('utf8'))}
+ # Storage columns, never matched against a user's words or the model's prose.
+-FIELDS = ('eyewear', 'hat', 'outfit', 'accessories', 'scene', 'lighting', 'style', 'color_grade', 'pose')
++STYLING_FIELDS = ('eyewear', 'hat', 'outfit', 'accessories', 'scene', 'lighting', 'style', 'color_grade')
++FIELDS = (*STYLING_FIELDS, 'pose')
+ # The role owns identity. Shot edits cannot silently replace it.
+ STATE_FIELDS = {*FIELDS, 'identity', 'active_action', 'active_action_silent'}
+ 
+@@ -41,6 +42,13 @@
+ def initial_fields(character):
+     # Catalogue styling is seeded once. A deleted field stays deleted on resume.
+     return dict(character.get('initial_fields', {}), identity=cast_identity(character))
++
++
++def recast_fields(before, character):
++    """Carry the set and wardrobe across a cut, leaving pose and motion behind."""
++    fields = {key: before[key] for key in STYLING_FIELDS if key in before}
++    fields['identity'] = cast_identity(character)
++    return fields
+ 
+ 
+ def guest_profile(role):

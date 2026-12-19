@@ -1,0 +1,9051 @@
+{
+ "marks": [
+  {
+   "build": "20261215-motion2",
+   "direct_audio": false,
+   "name": "app_build",
+   "at_ms": 562.7000007629395,
+   "at_iso": "2026-12-14T19:12:22.083Z"
+  },
+  {
+   "blocked": true,
+   "epoch": 1,
+   "sent": 0,
+   "name": "microphone_gate",
+   "at_ms": 937.4000005722046,
+   "at_iso": "2026-12-14T19:12:22.458Z"
+  },
+  {
+   "state": "idle",
+   "sequence": null,
+   "character": null,
+   "buffer_s": 0,
+   "max_static_s": 0,
+   "fallback_seconds": 0,
+   "media_time": 0,
+   "name": "heartbeat",
+   "at_ms": 1017.2000007629395,
+   "at_iso": "2026-12-14T19:12:22.538Z"
+  },
+  {
+   "state": "idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.03339999999999986,
+   "fallback_seconds": 0.35000000000000003,
+   "media_time": 0,
+   "name": "heartbeat",
+   "at_ms": 2017.5,
+   "at_iso": "2026-12-14T19:12:23.538Z"
+  },
+  {
+   "name": "media",
+   "element_id": "3",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/listen.mp4",
+   "rs": 1,
+   "network_state": 2,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 2629.4000005722046,
+   "at_iso": "2026-12-14T19:12:24.150Z",
+   "media_event": "loadedmetadata"
+  },
+  {
+   "name": "media",
+   "element_id": "3",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/listen.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 2630.800000190735,
+   "at_iso": "2026-12-14T19:12:24.151Z",
+   "media_event": "suspend"
+  },
+  {
+   "name": "media",
+   "element_id": "3",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/listen.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 2631,
+   "at_iso": "2026-12-14T19:12:24.151Z",
+   "media_event": "loadeddata"
+  },
+  {
+   "name": "media",
+   "element_id": "3",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/listen.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 2631,
+   "at_iso": "2026-12-14T19:12:24.151Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "2",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/breathe.mp4",
+   "rs": 1,
+   "network_state": 2,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 2690.5,
+   "at_iso": "2026-12-14T19:12:24.211Z",
+   "media_event": "loadedmetadata"
+  },
+  {
+   "name": "media",
+   "element_id": "2",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/breathe.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 2693.5,
+   "at_iso": "2026-12-14T19:12:24.214Z",
+   "media_event": "suspend"
+  },
+  {
+   "name": "media",
+   "element_id": "2",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/breathe.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 2693.6000003814697,
+   "at_iso": "2026-12-14T19:12:24.214Z",
+   "media_event": "loadeddata"
+  },
+  {
+   "name": "media",
+   "element_id": "2",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/breathe.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 2693.6000003814697,
+   "at_iso": "2026-12-14T19:12:24.214Z",
+   "media_event": "canplay"
+  },
+  {
+   "source": "new_session",
+   "previous": 0,
+   "player_previous": 0,
+   "next": 0,
+   "reset": true,
+   "name": "revision_sync",
+   "at_ms": 2826.4000005722046,
+   "at_iso": "2026-12-14T19:12:24.347Z"
+  },
+  {
+   "previous": 0,
+   "next": 0,
+   "reset": true,
+   "name": "player_revision",
+   "at_ms": 2826.4000005722046,
+   "at_iso": "2026-12-14T19:12:24.347Z"
+  },
+  {
+   "session": "3e309cc0e22d",
+   "replacement": false,
+   "name": "session_created",
+   "at_ms": 2826.6000003814697,
+   "at_iso": "2026-12-14T19:12:24.347Z"
+  },
+  {
+   "blocked": true,
+   "epoch": 2,
+   "sent": 0,
+   "name": "microphone_gate",
+   "at_ms": 2826.7000007629395,
+   "at_iso": "2026-12-14T19:12:24.347Z"
+  },
+  {
+   "blocked": true,
+   "epoch": 3,
+   "sent": 0,
+   "name": "microphone_gate",
+   "at_ms": 2826.7000007629395,
+   "at_iso": "2026-12-14T19:12:24.347Z"
+  },
+  {
+   "blocked": true,
+   "epoch": 4,
+   "sent": 0,
+   "name": "microphone_gate",
+   "at_ms": 2952.5,
+   "at_iso": "2026-12-14T19:12:24.473Z"
+  },
+  {
+   "session": "3e309cc0e22d",
+   "name": "sse_open",
+   "at_ms": 2952.5,
+   "at_iso": "2026-12-14T19:12:24.473Z"
+  },
+  {
+   "blocked": true,
+   "epoch": 5,
+   "sent": 0,
+   "name": "microphone_gate",
+   "at_ms": 2952.5,
+   "at_iso": "2026-12-14T19:12:24.473Z"
+  },
+  {
+   "blocked": true,
+   "epoch": 6,
+   "sent": 0,
+   "name": "microphone_gate",
+   "at_ms": 2952.6000003814697,
+   "at_iso": "2026-12-14T19:12:24.473Z"
+  },
+  {
+   "name": "connection_ready",
+   "at_ms": 2952.6000003814697,
+   "at_iso": "2026-12-14T19:12:24.473Z"
+  },
+  {
+   "state": "idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.03340000000000009,
+   "fallback_seconds": 1.3666,
+   "media_time": 0,
+   "name": "heartbeat",
+   "at_ms": 3034.300000190735,
+   "at_iso": "2026-12-14T19:12:24.555Z"
+  },
+  {
+   "parent": null,
+   "version": 4,
+   "lookahead": false,
+   "name": "idle_request",
+   "at_ms": 3068.300000190735,
+   "at_iso": "2026-12-14T19:12:24.589Z"
+  },
+  {
+   "blocked": true,
+   "epoch": 7,
+   "sent": 0,
+   "name": "microphone_gate",
+   "at_ms": 3687.9000005722046,
+   "at_iso": "2026-12-14T19:12:25.208Z"
+  },
+  {
+   "state": "idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.03340000000000009,
+   "fallback_seconds": 2.383299999999998,
+   "media_time": 0,
+   "name": "heartbeat",
+   "at_ms": 4050.300000190735,
+   "at_iso": "2026-12-14T19:12:25.571Z"
+  },
+  {
+   "state": "idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.03340000000000055,
+   "fallback_seconds": 3.3997999999999964,
+   "media_time": 0,
+   "name": "heartbeat",
+   "at_ms": 5067.10000038147,
+   "at_iso": "2026-12-14T19:12:26.587Z"
+  },
+  {
+   "state": "idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.16659999999999944,
+   "fallback_seconds": 4.4165,
+   "media_time": 0,
+   "name": "heartbeat",
+   "at_ms": 6083.900000572205,
+   "at_iso": "2026-12-14T19:12:27.604Z"
+  },
+  {
+   "blocked": true,
+   "epoch": 8,
+   "sent": 0,
+   "name": "microphone_gate",
+   "at_ms": 6691.700000762939,
+   "at_iso": "2026-12-14T19:12:28.212Z"
+  },
+  {
+   "state": "idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.16659999999999944,
+   "fallback_seconds": 5.433100000000013,
+   "media_time": 0,
+   "name": "heartbeat",
+   "at_ms": 7101.10000038147,
+   "at_iso": "2026-12-14T19:12:28.621Z"
+  },
+  {
+   "id": "d07150e9fa799f5d1ec24193",
+   "parent": null,
+   "name": "idle_json",
+   "at_ms": 7132.10000038147,
+   "at_iso": "2026-12-14T19:12:28.652Z"
+  },
+  {
+   "parent": "d07150e9fa799f5d1ec24193",
+   "version": 4,
+   "lookahead": true,
+   "name": "idle_request",
+   "at_ms": 7132.800000190735,
+   "at_iso": "2026-12-14T19:12:28.653Z"
+  },
+  {
+   "id": "d07150e9fa799f5d1ec24193",
+   "parent": null,
+   "beat": "breathe",
+   "name": "idle_ready",
+   "at_ms": 7736.60000038147,
+   "at_iso": "2026-12-14T19:12:29.257Z"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 1,
+   "network_state": 2,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 7738.300000190735,
+   "at_iso": "2026-12-14T19:12:29.259Z",
+   "media_event": "loadedmetadata"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 7741,
+   "at_iso": "2026-12-14T19:12:29.261Z",
+   "media_event": "suspend"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 7741,
+   "at_iso": "2026-12-14T19:12:29.261Z",
+   "media_event": "loadeddata"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 7741.10000038147,
+   "at_iso": "2026-12-14T19:12:29.261Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 7751.60000038147,
+   "at_iso": "2026-12-14T19:12:29.272Z",
+   "media_event": "playing"
+  },
+  {
+   "sequence": null,
+   "id": null,
+   "dropped": 0,
+   "frames": 0,
+   "decode_gap_ms": null,
+   "raf_gap_ms": 16.800000000000182,
+   "name": "playback_stats",
+   "at_ms": 7751.800000190735,
+   "at_iso": "2026-12-14T19:12:29.272Z"
+  },
+  {
+   "kind": "idle",
+   "motion": "h3idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "revision": null,
+   "duration": 4.9375,
+   "media_time": 0.001,
+   "id": "d07150e9fa799f5d1ec24193",
+   "beat": "breathe",
+   "audible": false,
+   "name": "clip_start",
+   "at_ms": 7752.10000038147,
+   "at_iso": "2026-12-14T19:12:29.272Z"
+  },
+  {
+   "blocked": true,
+   "epoch": 9,
+   "sent": 0,
+   "name": "microphone_gate",
+   "at_ms": 7752.800000190735,
+   "at_iso": "2026-12-14T19:12:29.273Z"
+  },
+  {
+   "mime": "video/webm;codecs=vp9,opus",
+   "audio_captured": true,
+   "name": "recording_start",
+   "at_ms": 7802.5,
+   "at_iso": "2026-12-14T19:12:29.323Z"
+  },
+  {
+   "blocked": true,
+   "epoch": 10,
+   "sent": 0,
+   "name": "microphone_gate",
+   "at_ms": 7855.700000762939,
+   "at_iso": "2026-12-14T19:12:29.376Z"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.265,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 8015.900000572205,
+   "at_iso": "2026-12-14T19:12:29.536Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "blocked": true,
+   "epoch": 11,
+   "sent": 0,
+   "name": "microphone_gate",
+   "at_ms": 8115.200000762939,
+   "at_iso": "2026-12-14T19:12:29.636Z"
+  },
+  {
+   "state": "idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0,
+   "fallback_seconds": 0,
+   "media_time": 0.3651,
+   "name": "heartbeat",
+   "at_ms": 8116.700000762939,
+   "at_iso": "2026-12-14T19:12:29.637Z"
+  },
+  {
+   "blocked": true,
+   "epoch": 12,
+   "sent": 0,
+   "name": "microphone_gate",
+   "at_ms": 8128,
+   "at_iso": "2026-12-14T19:12:29.648Z"
+  },
+  {
+   "blocked": true,
+   "epoch": 13,
+   "sent": 0,
+   "name": "microphone_gate",
+   "at_ms": 8250.900000572205,
+   "at_iso": "2026-12-14T19:12:29.771Z"
+  },
+  {
+   "blocked": true,
+   "epoch": 15,
+   "sent": 0,
+   "name": "microphone_gate",
+   "at_ms": 8251.10000038147,
+   "at_iso": "2026-12-14T19:12:29.771Z"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.53,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 8281.60000038147,
+   "at_iso": "2026-12-14T19:12:29.802Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "blocked": false,
+   "epoch": 16,
+   "sent": 0,
+   "name": "microphone_gate",
+   "at_ms": 8364,
+   "at_iso": "2026-12-14T19:12:29.884Z"
+  },
+  {
+   "blocked": false,
+   "epoch": 17,
+   "sent": 0,
+   "name": "microphone_gate",
+   "at_ms": 8364,
+   "at_iso": "2026-12-14T19:12:29.884Z"
+  },
+  {
+   "session": "3e309cc0e22d",
+   "name": "ws_open",
+   "at_ms": 8364,
+   "at_iso": "2026-12-14T19:12:29.884Z"
+  },
+  {
+   "name": "connection_ready",
+   "at_ms": 8364.10000038147,
+   "at_iso": "2026-12-14T19:12:29.884Z"
+  },
+  {
+   "from": "tail-breathe",
+   "to": "h3idle",
+   "from_character": "archived-cast",
+   "to_character": "archived-cast",
+   "state": "idle",
+   "at_ms": 7751.700000762939,
+   "peak_mae": 0.025828907952069716,
+   "peak_pixel": 229,
+   "luma_peak": 0.002333112064270152,
+   "samples": 20,
+   "name": "boundary",
+   "at_iso": "2026-12-14T19:12:29.272Z"
+  },
+  {
+   "epoch": 17,
+   "blocked": false,
+   "name": "microphone_gate_ack",
+   "at_ms": 8422.5,
+   "at_iso": "2026-12-14T19:12:29.943Z"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.795,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 8546.10000038147,
+   "at_iso": "2026-12-14T19:12:30.066Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 1.058,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 8808.800000190735,
+   "at_iso": "2026-12-14T19:12:30.329Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 1.33,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 9081.5,
+   "at_iso": "2026-12-14T19:12:30.602Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "state": "idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.033400000000001456,
+   "fallback_seconds": 0,
+   "media_time": 1.3831,
+   "name": "heartbeat",
+   "at_ms": 9134.300000190735,
+   "at_iso": "2026-12-14T19:12:30.655Z"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 1.597,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 9348.300000190735,
+   "at_iso": "2026-12-14T19:12:30.869Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 1.865,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 9616,
+   "at_iso": "2026-12-14T19:12:31.136Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 2.131,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 9881.900000572205,
+   "at_iso": "2026-12-14T19:12:31.402Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 2.397,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 10148.400000572205,
+   "at_iso": "2026-12-14T19:12:31.669Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "state": "idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.033400000000001456,
+   "fallback_seconds": 0,
+   "media_time": 2.3994,
+   "name": "heartbeat",
+   "at_ms": 10150.60000038147,
+   "at_iso": "2026-12-14T19:12:31.671Z"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 2.651,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 10401.900000572205,
+   "at_iso": "2026-12-14T19:12:31.922Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 2.916,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 10667.10000038147,
+   "at_iso": "2026-12-14T19:12:32.187Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "id": "024cf6559133856fd5800cab",
+   "parent": "d07150e9fa799f5d1ec24193",
+   "name": "idle_json",
+   "at_ms": 10782.300000190735,
+   "at_iso": "2026-12-14T19:12:32.303Z"
+  },
+  {
+   "parent": "024cf6559133856fd5800cab",
+   "version": 4,
+   "lookahead": true,
+   "name": "idle_request",
+   "at_ms": 10782.900000572205,
+   "at_iso": "2026-12-14T19:12:32.303Z"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 3.183,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 10933.60000038147,
+   "at_iso": "2026-12-14T19:12:32.454Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "state": "listening",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.033400000000001456,
+   "fallback_seconds": 0,
+   "media_time": 3.4147,
+   "name": "heartbeat",
+   "at_ms": 11165.900000572205,
+   "at_iso": "2026-12-14T19:12:32.686Z"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 3.451,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 11201.900000572205,
+   "at_iso": "2026-12-14T19:12:32.722Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "id": "024cf6559133856fd5800cab",
+   "parent": "d07150e9fa799f5d1ec24193",
+   "beat": "breathe",
+   "name": "idle_ready",
+   "at_ms": 11456.70000076294,
+   "at_iso": "2026-12-14T19:12:32.977Z"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 1,
+   "network_state": 2,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 11458.60000038147,
+   "at_iso": "2026-12-14T19:12:32.979Z",
+   "media_event": "loadedmetadata"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 11461.300000190735,
+   "at_iso": "2026-12-14T19:12:32.982Z",
+   "media_event": "suspend"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 11461.300000190735,
+   "at_iso": "2026-12-14T19:12:32.982Z",
+   "media_event": "loadeddata"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 11461.300000190735,
+   "at_iso": "2026-12-14T19:12:32.982Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 3.716,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 11466.900000572205,
+   "at_iso": "2026-12-14T19:12:32.987Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 3.983,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 11734.10000038147,
+   "at_iso": "2026-12-14T19:12:33.254Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 4.25,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 12000.800000190735,
+   "at_iso": "2026-12-14T19:12:33.521Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "state": "listening",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.033400000000001456,
+   "fallback_seconds": 0,
+   "media_time": 4.4316,
+   "name": "heartbeat",
+   "at_ms": 12183,
+   "at_iso": "2026-12-14T19:12:33.703Z"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 4.514,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 12265.5,
+   "at_iso": "2026-12-14T19:12:33.786Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 4.776,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 12526.800000190735,
+   "at_iso": "2026-12-14T19:12:34.047Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 4.937,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 12689.70000076294,
+   "at_iso": "2026-12-14T19:12:34.210Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "4",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 4.937,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 12689.800000190735,
+   "at_iso": "2026-12-14T19:12:34.210Z",
+   "media_event": "ended"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 12701.70000076294,
+   "at_iso": "2026-12-14T19:12:34.222Z",
+   "media_event": "playing"
+  },
+  {
+   "sequence": null,
+   "id": "d07150e9fa799f5d1ec24193",
+   "dropped": 0,
+   "frames": 79,
+   "decode_gap_ms": 83.40000000000146,
+   "raf_gap_ms": 16.80000000000109,
+   "name": "playback_stats",
+   "at_ms": 12701.800000190735,
+   "at_iso": "2026-12-14T19:12:34.222Z"
+  },
+  {
+   "kind": "idle",
+   "motion": "h3idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "revision": null,
+   "duration": 4.9375,
+   "media_time": 0.0015,
+   "id": "024cf6559133856fd5800cab",
+   "beat": "breathe",
+   "audible": false,
+   "name": "clip_start",
+   "at_ms": 12702.20000076294,
+   "at_iso": "2026-12-14T19:12:34.223Z"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.268,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 12968.400000572205,
+   "at_iso": "2026-12-14T19:12:34.489Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "state": "listening",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.09989999999999964,
+   "fallback_seconds": 0,
+   "media_time": 0.4988,
+   "name": "heartbeat",
+   "at_ms": 13199.5,
+   "at_iso": "2026-12-14T19:12:34.720Z"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.533,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 13233.900000572205,
+   "at_iso": "2026-12-14T19:12:34.754Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "from": "h3idle",
+   "to": "h3idle",
+   "from_character": "archived-cast",
+   "to_character": "archived-cast",
+   "state": "idle",
+   "at_ms": 12701.800000190735,
+   "peak_mae": 0.0335307734204793,
+   "peak_pixel": 211,
+   "luma_peak": 0.0026439525462962966,
+   "samples": 21,
+   "name": "boundary",
+   "at_iso": "2026-12-14T19:12:34.222Z"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.799,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 13500.20000076294,
+   "at_iso": "2026-12-14T19:12:35.021Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 1.066,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 13766.900000572205,
+   "at_iso": "2026-12-14T19:12:35.287Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 1.326,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 14026.800000190735,
+   "at_iso": "2026-12-14T19:12:35.547Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "state": "listening",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.09989999999999964,
+   "fallback_seconds": 0,
+   "media_time": 1.5152,
+   "name": "heartbeat",
+   "at_ms": 14216.20000076294,
+   "at_iso": "2026-12-14T19:12:35.737Z"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 1.599,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 14300.10000038147,
+   "at_iso": "2026-12-14T19:12:35.820Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 1.858,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 14558.60000038147,
+   "at_iso": "2026-12-14T19:12:36.079Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "id": "31d1f54a5d0439ca43ac4bf3",
+   "parent": "024cf6559133856fd5800cab",
+   "name": "idle_json",
+   "at_ms": 14723.900000572205,
+   "at_iso": "2026-12-14T19:12:36.244Z"
+  },
+  {
+   "parent": "31d1f54a5d0439ca43ac4bf3",
+   "version": 4,
+   "lookahead": true,
+   "name": "idle_request",
+   "at_ms": 14724.5,
+   "at_iso": "2026-12-14T19:12:36.245Z"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 2.132,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 14833.10000038147,
+   "at_iso": "2026-12-14T19:12:36.353Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 2.399,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 15100,
+   "at_iso": "2026-12-14T19:12:36.620Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "source": "microphone",
+   "at_ms": 14817.5,
+   "method": "last voiced captured block; includes VAD and ASR wait",
+   "name": "input_submit",
+   "at_iso": "2026-12-14T19:12:36.338Z"
+  },
+  {
+   "name": "vad_end_received",
+   "at_ms": 15166.60000038147,
+   "at_iso": "2026-12-14T19:12:36.687Z"
+  },
+  {
+   "at_ms": 14817.5,
+   "method": "last captured 100ms block RMS > 0.008 before server VAD end",
+   "name": "speech_end",
+   "at_iso": "2026-12-14T19:12:36.338Z"
+  },
+  {
+   "blocked": true,
+   "epoch": 18,
+   "sent": 67,
+   "name": "microphone_gate",
+   "at_ms": 15166.70000076294,
+   "at_iso": "2026-12-14T19:12:36.687Z"
+  },
+  {
+   "token": 1,
+   "revision": 0,
+   "name": "wait_started",
+   "at_ms": 15166.800000190735,
+   "at_iso": "2026-12-14T19:12:36.687Z"
+  },
+  {
+   "epoch": 18,
+   "blocked": true,
+   "name": "microphone_gate_ack",
+   "at_ms": 15198.60000038147,
+   "at_iso": "2026-12-14T19:12:36.719Z"
+  },
+  {
+   "state": "idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.09989999999999964,
+   "fallback_seconds": 0,
+   "media_time": 2.5333,
+   "name": "heartbeat",
+   "at_ms": 15234.10000038147,
+   "at_iso": "2026-12-14T19:12:36.754Z"
+  },
+  {
+   "reason": "revision",
+   "count": 2,
+   "name": "idle_discarded",
+   "at_ms": 15258.800000190735,
+   "at_iso": "2026-12-14T19:12:36.779Z"
+  },
+  {
+   "source": "voice_ack",
+   "previous": 0,
+   "player_previous": 0,
+   "next": 1,
+   "reset": false,
+   "name": "revision_sync",
+   "at_ms": 15258.800000190735,
+   "at_iso": "2026-12-14T19:12:36.779Z"
+  },
+  {
+   "previous": 0,
+   "next": 1,
+   "reset": false,
+   "name": "player_revision",
+   "at_ms": 15258.900000572205,
+   "at_iso": "2026-12-14T19:12:36.779Z"
+  },
+  {
+   "token": 2,
+   "revision": 1,
+   "name": "wait_started",
+   "at_ms": 15258.900000572205,
+   "at_iso": "2026-12-14T19:12:36.779Z"
+  },
+  {
+   "event": "settings",
+   "sequence": null,
+   "event_revision": 1,
+   "app_revision": 1,
+   "player_revision": 1,
+   "name": "event_received",
+   "at_ms": 15259,
+   "at_iso": "2026-12-14T19:12:36.779Z"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 2.666,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 15366.60000038147,
+   "at_iso": "2026-12-14T19:12:36.887Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 2.93,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 15630.800000190735,
+   "at_iso": "2026-12-14T19:12:37.151Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 3.187,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 15887.300000190735,
+   "at_iso": "2026-12-14T19:12:37.408Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 3.452,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 16152.900000572205,
+   "at_iso": "2026-12-14T19:12:37.673Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "event": "generating",
+   "sequence": 1,
+   "event_revision": 1,
+   "app_revision": 1,
+   "player_revision": 1,
+   "name": "event_received",
+   "at_ms": 16220.20000076294,
+   "at_iso": "2026-12-14T19:12:37.741Z"
+  },
+  {
+   "sequence": 1,
+   "name": "media_prefetch",
+   "at_ms": 16220.20000076294,
+   "at_iso": "2026-12-14T19:12:37.741Z"
+  },
+  {
+   "state": "thinking",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.09989999999999964,
+   "fallback_seconds": 0,
+   "media_time": 3.549,
+   "name": "heartbeat",
+   "at_ms": 16250.400000572205,
+   "at_iso": "2026-12-14T19:12:37.771Z"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 3.717,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 16417.20000076294,
+   "at_iso": "2026-12-14T19:12:37.938Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 3.982,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 16682.800000190735,
+   "at_iso": "2026-12-14T19:12:38.203Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 4.251,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 16951.300000190735,
+   "at_iso": "2026-12-14T19:12:38.472Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 4.516,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 17216.400000572205,
+   "at_iso": "2026-12-14T19:12:38.737Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "state": "thinking",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.09989999999999964,
+   "fallback_seconds": 0,
+   "media_time": 4.5652,
+   "name": "heartbeat",
+   "at_ms": 17266,
+   "at_iso": "2026-12-14T19:12:38.786Z"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 4.78,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 17480.70000076294,
+   "at_iso": "2026-12-14T19:12:39.001Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 1,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 17650.300000190735,
+   "at_iso": "2026-12-14T19:12:39.171Z",
+   "media_event": "waiting"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 17653.300000190735,
+   "at_iso": "2026-12-14T19:12:39.174Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 17653.400000572205,
+   "at_iso": "2026-12-14T19:12:39.174Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 17653.400000572205,
+   "at_iso": "2026-12-14T19:12:39.174Z",
+   "media_event": "playing"
+  },
+  {
+   "id": "024cf6559133856fd5800cab",
+   "reason": "reply",
+   "name": "replay_start",
+   "at_ms": 17667.70000076294,
+   "at_iso": "2026-12-14T19:12:39.188Z"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.264,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 17917.60000038147,
+   "at_iso": "2026-12-14T19:12:39.438Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.53,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 18183.300000190735,
+   "at_iso": "2026-12-14T19:12:39.704Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "state": "thinking",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.09989999999999964,
+   "fallback_seconds": 0,
+   "media_time": 0.6304,
+   "name": "heartbeat",
+   "at_ms": 18284,
+   "at_iso": "2026-12-14T19:12:39.804Z"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.799,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 18452.10000038147,
+   "at_iso": "2026-12-14T19:12:39.972Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 1.063,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 18716.10000038147,
+   "at_iso": "2026-12-14T19:12:40.236Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 1.331,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 18984.20000076294,
+   "at_iso": "2026-12-14T19:12:40.505Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 1.593,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 19246.5,
+   "at_iso": "2026-12-14T19:12:40.767Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "state": "thinking",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.09989999999999964,
+   "fallback_seconds": 0,
+   "media_time": 1.6465,
+   "name": "heartbeat",
+   "at_ms": 19299.900000572205,
+   "at_iso": "2026-12-14T19:12:40.820Z"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 0,
+   "network_state": 2,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 19485.300000190735,
+   "at_iso": "2026-12-14T19:12:41.006Z",
+   "media_event": "stalled"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 1.864,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 19517.10000038147,
+   "at_iso": "2026-12-14T19:12:41.037Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 2.13,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 19783.400000572205,
+   "at_iso": "2026-12-14T19:12:41.304Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "5",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/024cf6559133856fd5800cab.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 2.397,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 20050.20000076294,
+   "at_iso": "2026-12-14T19:12:41.571Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "event": "reply_delta",
+   "sequence": null,
+   "event_revision": 1,
+   "app_revision": 1,
+   "player_revision": 1,
+   "name": "event_received",
+   "at_ms": 20109.800000190735,
+   "at_iso": "2026-12-14T19:12:41.630Z"
+  },
+  {
+   "event": "segment",
+   "sequence": 1,
+   "event_revision": 1,
+   "app_revision": 1,
+   "player_revision": 1,
+   "name": "event_received",
+   "at_ms": 20109.900000572205,
+   "at_iso": "2026-12-14T19:12:41.630Z"
+  },
+  {
+   "sequence": 1,
+   "role": "head",
+   "frames": 100,
+   "name": "segment_received",
+   "at_ms": 20109.900000572205,
+   "at_iso": "2026-12-14T19:12:41.630Z"
+  },
+  {
+   "sequence": 1,
+   "item_revision": 1,
+   "player_revision": 1,
+   "url": "/api/sessions/3e309cc0e22d/segments/1.mp4?revision=1",
+   "state": "thinking",
+   "name": "enqueue_received",
+   "at_ms": 20110.10000038147,
+   "at_iso": "2026-12-14T19:12:41.630Z"
+  },
+  {
+   "sequence": 1,
+   "buffer_count": 1,
+   "name": "buffered",
+   "at_ms": 20110.10000038147,
+   "at_iso": "2026-12-14T19:12:41.630Z"
+  },
+  {
+   "sequence": 1,
+   "revision": 1,
+   "name": "preparing",
+   "at_ms": 20110.10000038147,
+   "at_iso": "2026-12-14T19:12:41.630Z"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 0,
+   "network_state": 2,
+   "paused": false,
+   "muted": false,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 20110.400000572205,
+   "at_iso": "2026-12-14T19:12:41.631Z",
+   "media_event": "waiting"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 1,
+   "network_state": 2,
+   "paused": false,
+   "muted": false,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 20184.400000572205,
+   "at_iso": "2026-12-14T19:12:41.705Z",
+   "media_event": "loadedmetadata"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 2,
+   "paused": false,
+   "muted": false,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 1891,
+   "at_ms": 20261,
+   "at_iso": "2026-12-14T19:12:41.781Z",
+   "media_event": "loadeddata"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 2,
+   "paused": false,
+   "muted": false,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 1891,
+   "at_ms": 20261,
+   "at_iso": "2026-12-14T19:12:41.781Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 2,
+   "paused": false,
+   "muted": false,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 1891,
+   "at_ms": 20261.10000038147,
+   "at_iso": "2026-12-14T19:12:41.781Z",
+   "media_event": "playing"
+  },
+  {
+   "sequence": null,
+   "id": "024cf6559133856fd5800cab",
+   "dropped": 0,
+   "frames": 125,
+   "decode_gap_ms": 1283.2999999999993,
+   "raf_gap_ms": 16.80000000000291,
+   "name": "playback_stats",
+   "at_ms": 20261.70000076294,
+   "at_iso": "2026-12-14T19:12:41.782Z"
+  },
+  {
+   "id": "024cf6559133856fd5800cab",
+   "ms": 2596.3000003814705,
+   "name": "replay_end",
+   "at_ms": 20261.70000076294,
+   "at_iso": "2026-12-14T19:12:41.782Z"
+  },
+  {
+   "kind": "speech",
+   "motion": null,
+   "sequence": 1,
+   "character": "archived-cast",
+   "revision": 1,
+   "duration": 4.166666666666667,
+   "media_time": 0,
+   "id": null,
+   "beat": null,
+   "audible": false,
+   "name": "clip_start",
+   "at_ms": 20262,
+   "at_iso": "2026-12-14T19:12:41.782Z"
+  },
+  {
+   "parent": "speech:1",
+   "version": 5,
+   "lookahead": false,
+   "name": "idle_request",
+   "at_ms": 20262.5,
+   "at_iso": "2026-12-14T19:12:41.783Z"
+  },
+  {
+   "sequence": 1,
+   "at_ms": 20281.8,
+   "media_time": 0.02,
+   "method": "requestAnimationFrame canvas draw",
+   "name": "first_frame",
+   "at_iso": "2026-12-14T19:12:41.802Z"
+  },
+  {
+   "state": "speech",
+   "sequence": 1,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.09989999999999964,
+   "fallback_seconds": 0,
+   "media_time": 0.052,
+   "name": "heartbeat",
+   "at_ms": 20316.400000572205,
+   "at_iso": "2026-12-14T19:12:41.837Z"
+  },
+  {
+   "kind": "speech",
+   "sequence": 1,
+   "at_ms": 20398.5,
+   "method": "current clip WebAudio analyser RMS > 0.008",
+   "rms": 0.05378851889076723,
+   "media_time": 0.139105,
+   "output_latency_s": 0.069,
+   "name": "first_sound",
+   "at_iso": "2026-12-14T19:12:41.919Z"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 2,
+   "paused": false,
+   "muted": false,
+   "t": 0.191,
+   "error_code": null,
+   "route": "webaudio",
+   "audio_decoded_bytes": 3037,
+   "at_ms": 20449.20000076294,
+   "at_iso": "2026-12-14T19:12:41.970Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": false,
+   "t": 0.442,
+   "error_code": null,
+   "route": "webaudio",
+   "audio_decoded_bytes": 4608,
+   "at_ms": 20698,
+   "at_iso": "2026-12-14T19:12:42.218Z",
+   "media_event": "suspend"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": false,
+   "t": 0.452,
+   "error_code": null,
+   "route": "webaudio",
+   "audio_decoded_bytes": 4608,
+   "at_ms": 20716.60000038147,
+   "at_iso": "2026-12-14T19:12:42.237Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "from": "h3idle",
+   "to": 1,
+   "from_character": "archived-cast",
+   "to_character": "archived-cast",
+   "state": "speech",
+   "at_ms": 20261.60000038147,
+   "peak_mae": 0.040073103894335514,
+   "peak_pixel": 209,
+   "luma_peak": 0.003456478077342048,
+   "samples": 20,
+   "name": "boundary",
+   "at_iso": "2026-12-14T19:12:41.782Z"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": false,
+   "t": 0.724,
+   "error_code": null,
+   "route": "webaudio",
+   "audio_decoded_bytes": 6133,
+   "at_ms": 20983.400000572205,
+   "at_iso": "2026-12-14T19:12:42.504Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": false,
+   "t": 0.991,
+   "error_code": null,
+   "route": "webaudio",
+   "audio_decoded_bytes": 7833,
+   "at_ms": 21249.70000076294,
+   "at_iso": "2026-12-14T19:12:42.770Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "state": "speech",
+   "sequence": 1,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.09989999999999964,
+   "fallback_seconds": 0,
+   "media_time": 1.072,
+   "name": "heartbeat",
+   "at_ms": 21332.5,
+   "at_iso": "2026-12-14T19:12:42.853Z"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": false,
+   "t": 1.252,
+   "error_code": null,
+   "route": "webaudio",
+   "audio_decoded_bytes": 9396,
+   "at_ms": 21514.70000076294,
+   "at_iso": "2026-12-14T19:12:43.035Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": false,
+   "t": 1.522,
+   "error_code": null,
+   "route": "webaudio",
+   "audio_decoded_bytes": 10935,
+   "at_ms": 21779.10000038147,
+   "at_iso": "2026-12-14T19:12:43.299Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": false,
+   "t": 1.791,
+   "error_code": null,
+   "route": "webaudio",
+   "audio_decoded_bytes": 12657,
+   "at_ms": 22049.60000038147,
+   "at_iso": "2026-12-14T19:12:43.570Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": false,
+   "t": 2.057,
+   "error_code": null,
+   "route": "webaudio",
+   "audio_decoded_bytes": 14174,
+   "at_ms": 22317.10000038147,
+   "at_iso": "2026-12-14T19:12:43.837Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "state": "speech",
+   "sequence": 1,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.09989999999999964,
+   "fallback_seconds": 0,
+   "media_time": 2.072,
+   "name": "heartbeat",
+   "at_ms": 22333.400000572205,
+   "at_iso": "2026-12-14T19:12:43.854Z"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": false,
+   "t": 2.312,
+   "error_code": null,
+   "route": "webaudio",
+   "audio_decoded_bytes": 15729,
+   "at_ms": 22575,
+   "at_iso": "2026-12-14T19:12:44.095Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": false,
+   "t": 2.58,
+   "error_code": null,
+   "route": "webaudio",
+   "audio_decoded_bytes": 17256,
+   "at_ms": 22841,
+   "at_iso": "2026-12-14T19:12:44.361Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": false,
+   "t": 2.844,
+   "error_code": null,
+   "route": "webaudio",
+   "audio_decoded_bytes": 18996,
+   "at_ms": 23107.400000572205,
+   "at_iso": "2026-12-14T19:12:44.628Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "state": "speech",
+   "sequence": 1,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.09989999999999964,
+   "fallback_seconds": 0,
+   "media_time": 3.091531,
+   "name": "heartbeat",
+   "at_ms": 23350.20000076294,
+   "at_iso": "2026-12-14T19:12:44.871Z"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": false,
+   "t": 3.112,
+   "error_code": null,
+   "route": "webaudio",
+   "audio_decoded_bytes": 20561,
+   "at_ms": 23375.800000190735,
+   "at_iso": "2026-12-14T19:12:44.896Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": false,
+   "t": 3.372,
+   "error_code": null,
+   "route": "webaudio",
+   "audio_decoded_bytes": 22078,
+   "at_ms": 23636,
+   "at_iso": "2026-12-14T19:12:45.156Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": false,
+   "t": 3.644,
+   "error_code": null,
+   "route": "webaudio",
+   "audio_decoded_bytes": 23817,
+   "at_ms": 23901.60000038147,
+   "at_iso": "2026-12-14T19:12:45.422Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "id": "757d2e1689e272ac879a1787",
+   "parent": "speech:1",
+   "name": "idle_json",
+   "at_ms": 23954.60000038147,
+   "at_iso": "2026-12-14T19:12:45.475Z"
+  },
+  {
+   "parent": "757d2e1689e272ac879a1787",
+   "version": 5,
+   "lookahead": true,
+   "name": "idle_request",
+   "at_ms": 23955.400000572205,
+   "at_iso": "2026-12-14T19:12:45.476Z"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": false,
+   "t": 3.908,
+   "error_code": null,
+   "route": "webaudio",
+   "audio_decoded_bytes": 25352,
+   "at_ms": 24167.20000076294,
+   "at_iso": "2026-12-14T19:12:45.688Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "state": "speech",
+   "sequence": 1,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.09989999999999964,
+   "fallback_seconds": 0,
+   "media_time": 4.091367,
+   "name": "heartbeat",
+   "at_ms": 24349.800000190735,
+   "at_iso": "2026-12-14T19:12:45.870Z"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": false,
+   "t": 4.167,
+   "error_code": null,
+   "route": "webaudio",
+   "audio_decoded_bytes": 25623,
+   "at_ms": 24426.70000076294,
+   "at_iso": "2026-12-14T19:12:45.947Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "7",
+   "sequence": 1,
+   "revision": 1,
+   "url": "segments/1.mp4?revision=1",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": false,
+   "t": 4.167,
+   "error_code": null,
+   "route": "webaudio",
+   "audio_decoded_bytes": 25623,
+   "at_ms": 24426.900000572205,
+   "at_iso": "2026-12-14T19:12:45.947Z",
+   "media_event": "ended"
+  },
+  {
+   "sequence": 1,
+   "revision": 1,
+   "final_segment": true,
+   "media_time": 4.167,
+   "last_sound_ms": 24181.7,
+   "name": "speech_end",
+   "at_ms": 24433.900000572205,
+   "at_iso": "2026-12-14T19:12:45.954Z"
+  },
+  {
+   "kind": "idle",
+   "motion": "tail-breathe",
+   "character": "archived-cast",
+   "parent": "speech:1",
+   "name": "clip_start",
+   "at_ms": 24434.20000076294,
+   "at_iso": "2026-12-14T19:12:45.955Z"
+  },
+  {
+   "id": "757d2e1689e272ac879a1787",
+   "parent": "speech:1",
+   "beat": "breathe",
+   "name": "idle_ready",
+   "at_ms": 24552.60000038147,
+   "at_iso": "2026-12-14T19:12:46.073Z"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 1,
+   "network_state": 2,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 24555.300000190735,
+   "at_iso": "2026-12-14T19:12:46.076Z",
+   "media_event": "loadedmetadata"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 24558,
+   "at_iso": "2026-12-14T19:12:46.078Z",
+   "media_event": "suspend"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 24558.10000038147,
+   "at_iso": "2026-12-14T19:12:46.078Z",
+   "media_event": "loadeddata"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 24558.10000038147,
+   "at_iso": "2026-12-14T19:12:46.078Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 24568.5,
+   "at_iso": "2026-12-14T19:12:46.089Z",
+   "media_event": "playing"
+  },
+  {
+   "kind": "idle",
+   "motion": "h3idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "revision": null,
+   "duration": 4.9375,
+   "media_time": 0.0015,
+   "id": "757d2e1689e272ac879a1787",
+   "beat": "breathe",
+   "audible": false,
+   "name": "clip_start",
+   "at_ms": 24569.20000076294,
+   "at_iso": "2026-12-14T19:12:46.090Z"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.263,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 24831.20000076294,
+   "at_iso": "2026-12-14T19:12:46.352Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "blocked": false,
+   "epoch": 19,
+   "sent": 67,
+   "name": "microphone_gate",
+   "at_ms": 24933.70000076294,
+   "at_iso": "2026-12-14T19:12:46.454Z"
+  },
+  {
+   "epoch": 19,
+   "blocked": false,
+   "name": "microphone_gate_ack",
+   "at_ms": 24961,
+   "at_iso": "2026-12-14T19:12:46.481Z"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.533,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 25100.60000038147,
+   "at_iso": "2026-12-14T19:12:46.621Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "from": "tail-breathe",
+   "to": "h3idle",
+   "from_character": "archived-cast",
+   "to_character": "archived-cast",
+   "state": "idle",
+   "at_ms": 24568.70000076294,
+   "peak_mae": 0.011668326184640523,
+   "peak_pixel": 219,
+   "luma_peak": 0.0022605613425925927,
+   "samples": 21,
+   "name": "boundary",
+   "at_iso": "2026-12-14T19:12:46.089Z"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.789,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 25357.20000076294,
+   "at_iso": "2026-12-14T19:12:46.878Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "state": "idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.09989999999999964,
+   "fallback_seconds": 0.13329999999999928,
+   "media_time": 0.7983,
+   "name": "heartbeat",
+   "at_ms": 25366.70000076294,
+   "at_iso": "2026-12-14T19:12:46.887Z"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 1.065,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 25632.900000572205,
+   "at_iso": "2026-12-14T19:12:47.153Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 1.319,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 25886.70000076294,
+   "at_iso": "2026-12-14T19:12:47.407Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 1.584,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 26151.5,
+   "at_iso": "2026-12-14T19:12:47.672Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "state": "idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.09989999999999964,
+   "fallback_seconds": 0.13329999999999928,
+   "media_time": 1.816,
+   "name": "heartbeat",
+   "at_ms": 26384.300000190735,
+   "at_iso": "2026-12-14T19:12:47.905Z"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 1.851,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 26418.400000572205,
+   "at_iso": "2026-12-14T19:12:47.939Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 2.116,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 26684,
+   "at_iso": "2026-12-14T19:12:48.204Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 2.383,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 26951,
+   "at_iso": "2026-12-14T19:12:48.471Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 2.649,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 27217.10000038147,
+   "at_iso": "2026-12-14T19:12:48.737Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "state": "idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.09989999999999964,
+   "fallback_seconds": 0.13329999999999928,
+   "media_time": 2.8314,
+   "name": "heartbeat",
+   "at_ms": 27399.400000572205,
+   "at_iso": "2026-12-14T19:12:48.920Z"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 2.917,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 27484.900000572205,
+   "at_iso": "2026-12-14T19:12:49.005Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 3.183,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 27750.60000038147,
+   "at_iso": "2026-12-14T19:12:49.271Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "id": "82f08d0402d0a5ccd82986c1",
+   "parent": "757d2e1689e272ac879a1787",
+   "name": "idle_json",
+   "at_ms": 27817.5,
+   "at_iso": "2026-12-14T19:12:49.338Z"
+  },
+  {
+   "parent": "82f08d0402d0a5ccd82986c1",
+   "version": 5,
+   "lookahead": true,
+   "name": "idle_request",
+   "at_ms": 27818.10000038147,
+   "at_iso": "2026-12-14T19:12:49.338Z"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 3.449,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 28017.10000038147,
+   "at_iso": "2026-12-14T19:12:49.537Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 3.715,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 28283.10000038147,
+   "at_iso": "2026-12-14T19:12:49.803Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "state": "idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.09989999999999964,
+   "fallback_seconds": 0.13329999999999928,
+   "media_time": 3.8477,
+   "name": "heartbeat",
+   "at_ms": 28416.300000190735,
+   "at_iso": "2026-12-14T19:12:49.937Z"
+  },
+  {
+   "id": "82f08d0402d0a5ccd82986c1",
+   "parent": "757d2e1689e272ac879a1787",
+   "beat": "breathe",
+   "name": "idle_ready",
+   "at_ms": 28527.5,
+   "at_iso": "2026-12-14T19:12:50.048Z"
+  },
+  {
+   "name": "media",
+   "element_id": "9",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/82f08d0402d0a5ccd82986c1.mp4",
+   "rs": 1,
+   "network_state": 2,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 28530.5,
+   "at_iso": "2026-12-14T19:12:50.051Z",
+   "media_event": "loadedmetadata"
+  },
+  {
+   "name": "media",
+   "element_id": "9",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/82f08d0402d0a5ccd82986c1.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 28533.5,
+   "at_iso": "2026-12-14T19:12:50.054Z",
+   "media_event": "suspend"
+  },
+  {
+   "name": "media",
+   "element_id": "9",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/82f08d0402d0a5ccd82986c1.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 28533.5,
+   "at_iso": "2026-12-14T19:12:50.054Z",
+   "media_event": "loadeddata"
+  },
+  {
+   "name": "media",
+   "element_id": "9",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/82f08d0402d0a5ccd82986c1.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 0,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 28533.5,
+   "at_iso": "2026-12-14T19:12:50.054Z",
+   "media_event": "canplay"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 3.984,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 28551.5,
+   "at_iso": "2026-12-14T19:12:50.072Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 4.249,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 28816.800000190735,
+   "at_iso": "2026-12-14T19:12:50.337Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 4.516,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 29084,
+   "at_iso": "2026-12-14T19:12:50.604Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 4.78,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 29347.60000038147,
+   "at_iso": "2026-12-14T19:12:50.868Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "state": "idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.09989999999999964,
+   "fallback_seconds": 0.13329999999999928,
+   "media_time": 4.8647,
+   "name": "heartbeat",
+   "at_ms": 29433.300000190735,
+   "at_iso": "2026-12-14T19:12:50.954Z"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 4.938,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 29506.20000076294,
+   "at_iso": "2026-12-14T19:12:51.027Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "8",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/757d2e1689e272ac879a1787.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": true,
+   "muted": true,
+   "t": 4.938,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 29506.5,
+   "at_iso": "2026-12-14T19:12:51.027Z",
+   "media_event": "ended"
+  },
+  {
+   "name": "media",
+   "element_id": "9",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/82f08d0402d0a5ccd82986c1.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.001,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 29518.300000190735,
+   "at_iso": "2026-12-14T19:12:51.039Z",
+   "media_event": "playing"
+  },
+  {
+   "sequence": null,
+   "id": "757d2e1689e272ac879a1787",
+   "dropped": 0,
+   "frames": 79,
+   "decode_gap_ms": 83.40000000000146,
+   "raf_gap_ms": 16.80000000000291,
+   "name": "playback_stats",
+   "at_ms": 29518.400000572205,
+   "at_iso": "2026-12-14T19:12:51.039Z"
+  },
+  {
+   "kind": "idle",
+   "motion": "h3idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "revision": null,
+   "duration": 4.9375,
+   "media_time": 0.0019,
+   "id": "82f08d0402d0a5ccd82986c1",
+   "beat": "breathe",
+   "audible": false,
+   "name": "clip_start",
+   "at_ms": 29519,
+   "at_iso": "2026-12-14T19:12:51.039Z"
+  },
+  {
+   "name": "media",
+   "element_id": "9",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/82f08d0402d0a5ccd82986c1.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.266,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 29783.400000572205,
+   "at_iso": "2026-12-14T19:12:51.304Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "name": "media",
+   "element_id": "9",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/82f08d0402d0a5ccd82986c1.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.536,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 30053.70000076294,
+   "at_iso": "2026-12-14T19:12:51.574Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "from": "h3idle",
+   "to": "h3idle",
+   "from_character": "archived-cast",
+   "to_character": "archived-cast",
+   "state": "idle",
+   "at_ms": 29518.400000572205,
+   "peak_mae": 0.0522809861791939,
+   "peak_pixel": 235,
+   "luma_peak": 0.0031401058687363834,
+   "samples": 20,
+   "name": "boundary",
+   "at_iso": "2026-12-14T19:12:51.039Z"
+  },
+  {
+   "name": "media",
+   "element_id": "9",
+   "sequence": null,
+   "revision": null,
+   "url": "archived-cast/82f08d0402d0a5ccd82986c1.mp4",
+   "rs": 4,
+   "network_state": 1,
+   "paused": false,
+   "muted": true,
+   "t": 0.791,
+   "error_code": null,
+   "route": "direct",
+   "audio_decoded_bytes": 0,
+   "at_ms": 30307.800000190735,
+   "at_iso": "2026-12-14T19:12:51.828Z",
+   "media_event": "timeupdate"
+  },
+  {
+   "state": "idle",
+   "sequence": null,
+   "character": "archived-cast",
+   "buffer_s": 0,
+   "max_static_s": 0.09989999999999964,
+   "fallback_seconds": 0.13329999999999928,
+   "media_time": 0.9333,
+   "name": "heartbeat",
+   "at_ms": 30451.400000572205,
+   "at_iso": "2026-12-14T19:12:51.972Z"
+  }
+ ],
+ "samples": [
+  [
+   7816,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   65,
+   0,
+   false
+  ],
+  [
+   7849,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   99,
+   0,
+   false
+  ],
+  [
+   7882,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   132,
+   0,
+   false
+  ],
+  [
+   7916,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   166,
+   0,
+   false
+  ],
+  [
+   7949,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   199,
+   0,
+   false
+  ],
+  [
+   7982,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   232,
+   0,
+   false
+  ],
+  [
+   8016,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   265,
+   0,
+   false
+  ],
+  [
+   8049,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   299,
+   0,
+   false
+  ],
+  [
+   8082,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   333,
+   0,
+   false
+  ],
+  [
+   8116,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   365,
+   0,
+   false
+  ],
+  [
+   8149,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   398,
+   0,
+   false
+  ],
+  [
+   8182,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   433,
+   0,
+   false
+  ],
+  [
+   8216,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   466,
+   0,
+   false
+  ],
+  [
+   8249,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   499,
+   0,
+   false
+  ],
+  [
+   8282,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   532,
+   0,
+   false
+  ],
+  [
+   8316,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   567,
+   0,
+   false
+  ],
+  [
+   8349,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   599,
+   0,
+   false
+  ],
+  [
+   8382,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   634,
+   0,
+   false
+  ],
+  [
+   8416,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   666,
+   0,
+   false
+  ],
+  [
+   8449,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   698,
+   0,
+   false
+  ],
+  [
+   8482,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   732,
+   0,
+   false
+  ],
+  [
+   8516,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   766,
+   0,
+   false
+  ],
+  [
+   8549,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   800,
+   0,
+   false
+  ],
+  [
+   8582,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   833,
+   0,
+   false
+  ],
+  [
+   8616,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   865,
+   0,
+   false
+  ],
+  [
+   8649,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   899,
+   0,
+   false
+  ],
+  [
+   8682,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   932,
+   0,
+   false
+  ],
+  [
+   8716,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   966,
+   0,
+   false
+  ],
+  [
+   8749,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1000,
+   0,
+   false
+  ],
+  [
+   8782,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1033,
+   0,
+   false
+  ],
+  [
+   8816,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1066,
+   0,
+   false
+  ],
+  [
+   8849,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1100,
+   0,
+   false
+  ],
+  [
+   8882,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1132,
+   0,
+   false
+  ],
+  [
+   8916,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1165,
+   0,
+   false
+  ],
+  [
+   8949,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1198,
+   0,
+   false
+  ],
+  [
+   8982,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1232,
+   0,
+   false
+  ],
+  [
+   9016,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1265,
+   0,
+   false
+  ],
+  [
+   9049,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1299,
+   0,
+   false
+  ],
+  [
+   9082,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1333,
+   0,
+   false
+  ],
+  [
+   9116,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1365,
+   0,
+   false
+  ],
+  [
+   9149,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1399,
+   0,
+   false
+  ],
+  [
+   9182,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1432,
+   0,
+   false
+  ],
+  [
+   9216,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1465,
+   0,
+   false
+  ],
+  [
+   9249,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1498,
+   0,
+   false
+  ],
+  [
+   9282,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1532,
+   0,
+   false
+  ],
+  [
+   9316,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1565,
+   0,
+   false
+  ],
+  [
+   9349,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1600,
+   0,
+   false
+  ],
+  [
+   9382,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1633,
+   0,
+   false
+  ],
+  [
+   9416,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1666,
+   0,
+   false
+  ],
+  [
+   9449,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1700,
+   0,
+   false
+  ],
+  [
+   9482,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1733,
+   0,
+   false
+  ],
+  [
+   9516,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1765,
+   0,
+   false
+  ],
+  [
+   9549,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1799,
+   0,
+   false
+  ],
+  [
+   9582,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1832,
+   0,
+   false
+  ],
+  [
+   9616,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1865,
+   0,
+   false
+  ],
+  [
+   9649,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1898,
+   0,
+   false
+  ],
+  [
+   9682,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1933,
+   0,
+   false
+  ],
+  [
+   9716,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1966,
+   0,
+   false
+  ],
+  [
+   9749,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   1998,
+   0,
+   false
+  ],
+  [
+   9782,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2032,
+   0,
+   false
+  ],
+  [
+   9816,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2066,
+   0,
+   false
+  ],
+  [
+   9849,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2099,
+   0,
+   false
+  ],
+  [
+   9882,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2132,
+   0,
+   false
+  ],
+  [
+   9916,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2165,
+   0,
+   false
+  ],
+  [
+   9949,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2198,
+   0,
+   false
+  ],
+  [
+   9982,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2231,
+   0,
+   false
+  ],
+  [
+   10016,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2265,
+   0,
+   false
+  ],
+  [
+   10049,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2299,
+   0,
+   false
+  ],
+  [
+   10082,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2332,
+   0,
+   false
+  ],
+  [
+   10116,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2365,
+   0,
+   false
+  ],
+  [
+   10149,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2399,
+   0,
+   false
+  ],
+  [
+   10182,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2433,
+   0,
+   false
+  ],
+  [
+   10216,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2465,
+   0,
+   false
+  ],
+  [
+   10249,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2499,
+   0,
+   false
+  ],
+  [
+   10282,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2532,
+   0,
+   false
+  ],
+  [
+   10316,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2566,
+   0,
+   false
+  ],
+  [
+   10349,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2599,
+   0,
+   false
+  ],
+  [
+   10382,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2633,
+   0,
+   false
+  ],
+  [
+   10416,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2666,
+   0,
+   false
+  ],
+  [
+   10449,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2699,
+   0,
+   false
+  ],
+  [
+   10482,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2732,
+   0,
+   false
+  ],
+  [
+   10516,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2766,
+   0,
+   false
+  ],
+  [
+   10549,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2799,
+   0,
+   false
+  ],
+  [
+   10582,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2833,
+   0,
+   false
+  ],
+  [
+   10616,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2865,
+   0,
+   false
+  ],
+  [
+   10649,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2899,
+   0,
+   false
+  ],
+  [
+   10682,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2933,
+   0,
+   false
+  ],
+  [
+   10716,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   2965,
+   0,
+   false
+  ],
+  [
+   10749,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3000,
+   0,
+   false
+  ],
+  [
+   10782,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3032,
+   0,
+   false
+  ],
+  [
+   10816,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3065,
+   0,
+   false
+  ],
+  [
+   10849,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3099,
+   0,
+   false
+  ],
+  [
+   10882,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3133,
+   0,
+   false
+  ],
+  [
+   10916,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3165,
+   0,
+   false
+  ],
+  [
+   10949,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3199,
+   0,
+   false
+  ],
+  [
+   10982,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3232,
+   0,
+   false
+  ],
+  [
+   11016,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3266,
+   0,
+   false
+  ],
+  [
+   11049,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3299,
+   0,
+   false
+  ],
+  [
+   11082,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3332,
+   0,
+   false
+  ],
+  [
+   11116,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3365,
+   0,
+   false
+  ],
+  [
+   11149,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3399,
+   0,
+   false
+  ],
+  [
+   11182,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3432,
+   0,
+   false
+  ],
+  [
+   11216,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3466,
+   0,
+   false
+  ],
+  [
+   11249,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3499,
+   0,
+   false
+  ],
+  [
+   11282,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3533,
+   0,
+   false
+  ],
+  [
+   11316,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3565,
+   0,
+   false
+  ],
+  [
+   11349,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3599,
+   0,
+   false
+  ],
+  [
+   11382,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3632,
+   0,
+   false
+  ],
+  [
+   11416,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3665,
+   0,
+   false
+  ],
+  [
+   11449,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3699,
+   0,
+   false
+  ],
+  [
+   11482,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3733,
+   0,
+   false
+  ],
+  [
+   11516,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3765,
+   0,
+   false
+  ],
+  [
+   11549,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3799,
+   0,
+   false
+  ],
+  [
+   11582,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3833,
+   0,
+   false
+  ],
+  [
+   11616,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3865,
+   0,
+   false
+  ],
+  [
+   11649,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3900,
+   0,
+   false
+  ],
+  [
+   11682,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3932,
+   0,
+   false
+  ],
+  [
+   11715,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3966,
+   0,
+   false
+  ],
+  [
+   11749,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   3999,
+   0,
+   false
+  ],
+  [
+   11782,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4032,
+   0,
+   false
+  ],
+  [
+   11816,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4065,
+   0,
+   false
+  ],
+  [
+   11849,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4100,
+   0,
+   false
+  ],
+  [
+   11882,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4132,
+   0,
+   false
+  ],
+  [
+   11916,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4165,
+   0,
+   false
+  ],
+  [
+   11949,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4200,
+   0,
+   false
+  ],
+  [
+   11982,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4233,
+   0,
+   false
+  ],
+  [
+   12016,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4265,
+   0,
+   false
+  ],
+  [
+   12049,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4300,
+   0,
+   false
+  ],
+  [
+   12082,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4333,
+   0,
+   false
+  ],
+  [
+   12116,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4365,
+   0,
+   false
+  ],
+  [
+   12149,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4399,
+   0,
+   false
+  ],
+  [
+   12182,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4432,
+   0,
+   false
+  ],
+  [
+   12216,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4466,
+   0,
+   false
+  ],
+  [
+   12249,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4499,
+   0,
+   false
+  ],
+  [
+   12282,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4532,
+   0,
+   false
+  ],
+  [
+   12316,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4565,
+   0,
+   false
+  ],
+  [
+   12349,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4598,
+   0,
+   false
+  ],
+  [
+   12382,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4631,
+   0,
+   false
+  ],
+  [
+   12416,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4665,
+   0,
+   false
+  ],
+  [
+   12449,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4698,
+   0,
+   false
+  ],
+  [
+   12482,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4731,
+   0,
+   false
+  ],
+  [
+   12515,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4765,
+   0,
+   false
+  ],
+  [
+   12549,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4800,
+   0,
+   false
+  ],
+  [
+   12582,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4833,
+   0,
+   false
+  ],
+  [
+   12616,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4865,
+   0,
+   false
+  ],
+  [
+   12649,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4898,
+   0,
+   false
+  ],
+  [
+   12682,
+   "d07150e9fa799f5d1ec24193",
+   "h3idle",
+   4932,
+   0,
+   false
+  ],
+  [
+   12715,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   16,
+   0,
+   false
+  ],
+  [
+   12749,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   50,
+   0,
+   false
+  ],
+  [
+   12782,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   82,
+   0,
+   false
+  ],
+  [
+   12815,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   117,
+   0,
+   false
+  ],
+  [
+   12849,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   149,
+   0,
+   false
+  ],
+  [
+   12882,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   183,
+   0,
+   false
+  ],
+  [
+   12915,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   217,
+   0,
+   false
+  ],
+  [
+   12949,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   249,
+   0,
+   false
+  ],
+  [
+   12982,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   283,
+   0,
+   false
+  ],
+  [
+   13015,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   316,
+   0,
+   false
+  ],
+  [
+   13049,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   349,
+   0,
+   false
+  ],
+  [
+   13082,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   383,
+   0,
+   false
+  ],
+  [
+   13116,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   415,
+   0,
+   false
+  ],
+  [
+   13149,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   449,
+   0,
+   false
+  ],
+  [
+   13182,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   483,
+   0,
+   false
+  ],
+  [
+   13215,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   516,
+   0,
+   false
+  ],
+  [
+   13249,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   549,
+   0,
+   false
+  ],
+  [
+   13282,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   583,
+   0,
+   false
+  ],
+  [
+   13315,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   615,
+   0,
+   false
+  ],
+  [
+   13349,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   649,
+   0,
+   false
+  ],
+  [
+   13382,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   682,
+   0,
+   false
+  ],
+  [
+   13415,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   717,
+   0,
+   false
+  ],
+  [
+   13449,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   750,
+   0,
+   false
+  ],
+  [
+   13482,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   783,
+   0,
+   false
+  ],
+  [
+   13515,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   815,
+   0,
+   false
+  ],
+  [
+   13549,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   850,
+   0,
+   false
+  ],
+  [
+   13582,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   883,
+   0,
+   false
+  ],
+  [
+   13615,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   917,
+   0,
+   false
+  ],
+  [
+   13649,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   950,
+   0,
+   false
+  ],
+  [
+   13682,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   982,
+   0,
+   false
+  ],
+  [
+   13715,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1016,
+   0,
+   false
+  ],
+  [
+   13749,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1049,
+   0,
+   false
+  ],
+  [
+   13782,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1083,
+   0,
+   false
+  ],
+  [
+   13815,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1115,
+   0,
+   false
+  ],
+  [
+   13849,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1149,
+   0,
+   false
+  ],
+  [
+   13882,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1183,
+   0,
+   false
+  ],
+  [
+   13915,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1215,
+   0,
+   false
+  ],
+  [
+   13949,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1249,
+   0,
+   false
+  ],
+  [
+   13982,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1283,
+   0,
+   false
+  ],
+  [
+   14015,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1315,
+   0,
+   false
+  ],
+  [
+   14049,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1349,
+   0,
+   false
+  ],
+  [
+   14082,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1383,
+   0,
+   false
+  ],
+  [
+   14115,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1416,
+   0,
+   false
+  ],
+  [
+   14149,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1450,
+   0,
+   false
+  ],
+  [
+   14182,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1483,
+   0,
+   false
+  ],
+  [
+   14215,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1515,
+   0,
+   false
+  ],
+  [
+   14249,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1550,
+   0,
+   false
+  ],
+  [
+   14282,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1583,
+   0,
+   false
+  ],
+  [
+   14315,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1615,
+   0,
+   false
+  ],
+  [
+   14349,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1650,
+   0,
+   false
+  ],
+  [
+   14382,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1682,
+   0,
+   false
+  ],
+  [
+   14415,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1716,
+   0,
+   false
+  ],
+  [
+   14449,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1750,
+   0,
+   false
+  ],
+  [
+   14482,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1783,
+   0,
+   false
+  ],
+  [
+   14515,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1816,
+   0,
+   false
+  ],
+  [
+   14549,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1850,
+   0,
+   false
+  ],
+  [
+   14582,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1883,
+   0,
+   false
+  ],
+  [
+   14615,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1915,
+   0,
+   false
+  ],
+  [
+   14649,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1950,
+   0,
+   false
+  ],
+  [
+   14682,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1984,
+   0,
+   false
+  ],
+  [
+   14715,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2015,
+   0,
+   false
+  ],
+  [
+   14749,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2050,
+   0,
+   false
+  ],
+  [
+   14782,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2083,
+   0,
+   false
+  ],
+  [
+   14815,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2115,
+   0,
+   false
+  ],
+  [
+   14849,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2148,
+   0,
+   false
+  ],
+  [
+   14882,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2183,
+   0,
+   false
+  ],
+  [
+   14915,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2215,
+   0,
+   false
+  ],
+  [
+   14949,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2250,
+   0,
+   false
+  ],
+  [
+   14982,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2282,
+   0,
+   false
+  ],
+  [
+   15015,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2316,
+   0,
+   false
+  ],
+  [
+   15049,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2349,
+   0,
+   false
+  ],
+  [
+   15082,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2383,
+   0,
+   false
+  ],
+  [
+   15115,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2416,
+   0,
+   false
+  ],
+  [
+   15149,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2450,
+   0,
+   false
+  ],
+  [
+   15182,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2482,
+   0,
+   false
+  ],
+  [
+   15215,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2516,
+   0,
+   false
+  ],
+  [
+   15249,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2550,
+   0,
+   false
+  ],
+  [
+   15282,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2583,
+   0,
+   false
+  ],
+  [
+   15315,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2615,
+   0,
+   false
+  ],
+  [
+   15349,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2649,
+   0,
+   false
+  ],
+  [
+   15382,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2682,
+   0,
+   false
+  ],
+  [
+   15415,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2715,
+   0,
+   false
+  ],
+  [
+   15449,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2749,
+   0,
+   false
+  ],
+  [
+   15482,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2782,
+   0,
+   false
+  ],
+  [
+   15515,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2817,
+   0,
+   false
+  ],
+  [
+   15549,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2848,
+   0,
+   false
+  ],
+  [
+   15582,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2882,
+   0,
+   false
+  ],
+  [
+   15615,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2916,
+   0,
+   false
+  ],
+  [
+   15649,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2950,
+   0,
+   false
+  ],
+  [
+   15682,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2982,
+   0,
+   false
+  ],
+  [
+   15715,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3015,
+   0,
+   false
+  ],
+  [
+   15749,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3049,
+   0,
+   false
+  ],
+  [
+   15782,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3082,
+   0,
+   false
+  ],
+  [
+   15815,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3115,
+   0,
+   false
+  ],
+  [
+   15849,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3148,
+   0,
+   false
+  ],
+  [
+   15882,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3183,
+   0,
+   false
+  ],
+  [
+   15915,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3216,
+   0,
+   false
+  ],
+  [
+   15949,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3249,
+   0,
+   false
+  ],
+  [
+   15982,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3282,
+   0,
+   false
+  ],
+  [
+   16015,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3315,
+   0,
+   false
+  ],
+  [
+   16049,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3349,
+   0,
+   false
+  ],
+  [
+   16082,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3383,
+   0,
+   false
+  ],
+  [
+   16115,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3415,
+   0,
+   false
+  ],
+  [
+   16149,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3449,
+   0,
+   false
+  ],
+  [
+   16182,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3483,
+   0,
+   false
+  ],
+  [
+   16215,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3515,
+   0,
+   false
+  ],
+  [
+   16249,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3549,
+   0,
+   false
+  ],
+  [
+   16282,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3583,
+   0,
+   false
+  ],
+  [
+   16315,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3615,
+   0,
+   false
+  ],
+  [
+   16349,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3649,
+   0,
+   false
+  ],
+  [
+   16382,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3682,
+   0,
+   false
+  ],
+  [
+   16415,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3715,
+   0,
+   false
+  ],
+  [
+   16449,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3750,
+   0,
+   false
+  ],
+  [
+   16482,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3783,
+   0,
+   false
+  ],
+  [
+   16515,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3815,
+   0,
+   false
+  ],
+  [
+   16549,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3849,
+   0,
+   false
+  ],
+  [
+   16582,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3884,
+   0,
+   false
+  ],
+  [
+   16615,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3915,
+   0,
+   false
+  ],
+  [
+   16649,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3950,
+   0,
+   false
+  ],
+  [
+   16682,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   3982,
+   0,
+   false
+  ],
+  [
+   16715,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4015,
+   0,
+   false
+  ],
+  [
+   16749,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4050,
+   0,
+   false
+  ],
+  [
+   16782,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4083,
+   0,
+   false
+  ],
+  [
+   16815,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4115,
+   0,
+   false
+  ],
+  [
+   16849,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4148,
+   0,
+   false
+  ],
+  [
+   16882,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4183,
+   0,
+   false
+  ],
+  [
+   16915,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4217,
+   0,
+   false
+  ],
+  [
+   16949,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4250,
+   0,
+   false
+  ],
+  [
+   16982,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4282,
+   0,
+   false
+  ],
+  [
+   17015,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4315,
+   0,
+   false
+  ],
+  [
+   17049,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4348,
+   0,
+   false
+  ],
+  [
+   17082,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4383,
+   0,
+   false
+  ],
+  [
+   17115,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4416,
+   0,
+   false
+  ],
+  [
+   17149,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4449,
+   0,
+   false
+  ],
+  [
+   17182,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4483,
+   0,
+   false
+  ],
+  [
+   17215,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4515,
+   0,
+   false
+  ],
+  [
+   17249,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4548,
+   0,
+   false
+  ],
+  [
+   17282,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4583,
+   0,
+   false
+  ],
+  [
+   17315,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4616,
+   0,
+   false
+  ],
+  [
+   17349,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4650,
+   0,
+   false
+  ],
+  [
+   17382,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4683,
+   0,
+   false
+  ],
+  [
+   17415,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4716,
+   0,
+   false
+  ],
+  [
+   17449,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4749,
+   0,
+   false
+  ],
+  [
+   17482,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4782,
+   0,
+   false
+  ],
+  [
+   17515,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4816,
+   0,
+   false
+  ],
+  [
+   17549,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4849,
+   0,
+   false
+  ],
+  [
+   17582,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4883,
+   0,
+   false
+  ],
+  [
+   17615,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4915,
+   0,
+   false
+  ],
+  [
+   17649,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   4938,
+   0,
+   false
+  ],
+  [
+   17682,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   30,
+   0,
+   false
+  ],
+  [
+   17715,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   63,
+   0,
+   false
+  ],
+  [
+   17749,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   97,
+   0,
+   false
+  ],
+  [
+   17782,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   129,
+   0,
+   false
+  ],
+  [
+   17815,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   163,
+   0,
+   false
+  ],
+  [
+   17849,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   197,
+   0,
+   false
+  ],
+  [
+   17882,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   231,
+   0,
+   false
+  ],
+  [
+   17915,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   263,
+   0,
+   false
+  ],
+  [
+   17949,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   296,
+   0,
+   false
+  ],
+  [
+   17982,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   330,
+   0,
+   false
+  ],
+  [
+   18015,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   363,
+   0,
+   false
+  ],
+  [
+   18049,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   396,
+   0,
+   false
+  ],
+  [
+   18082,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   430,
+   0,
+   false
+  ],
+  [
+   18115,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   462,
+   0,
+   false
+  ],
+  [
+   18149,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   497,
+   0,
+   false
+  ],
+  [
+   18182,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   530,
+   0,
+   false
+  ],
+  [
+   18215,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   564,
+   0,
+   false
+  ],
+  [
+   18249,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   596,
+   0,
+   false
+  ],
+  [
+   18282,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   630,
+   0,
+   false
+  ],
+  [
+   18315,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   664,
+   0,
+   false
+  ],
+  [
+   18349,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   697,
+   0,
+   false
+  ],
+  [
+   18382,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   730,
+   0,
+   false
+  ],
+  [
+   18415,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   763,
+   0,
+   false
+  ],
+  [
+   18449,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   796,
+   0,
+   false
+  ],
+  [
+   18482,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   831,
+   0,
+   false
+  ],
+  [
+   18515,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   863,
+   0,
+   false
+  ],
+  [
+   18549,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   896,
+   0,
+   false
+  ],
+  [
+   18582,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   931,
+   0,
+   false
+  ],
+  [
+   18615,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   963,
+   0,
+   false
+  ],
+  [
+   18649,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   997,
+   0,
+   false
+  ],
+  [
+   18682,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1031,
+   0,
+   false
+  ],
+  [
+   18715,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1062,
+   0,
+   false
+  ],
+  [
+   18749,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1096,
+   0,
+   false
+  ],
+  [
+   18782,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1130,
+   0,
+   false
+  ],
+  [
+   18815,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1163,
+   0,
+   false
+  ],
+  [
+   18849,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1198,
+   0,
+   false
+  ],
+  [
+   18882,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1230,
+   0,
+   false
+  ],
+  [
+   18915,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1263,
+   0,
+   false
+  ],
+  [
+   18949,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1296,
+   0,
+   false
+  ],
+  [
+   18982,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1330,
+   0,
+   false
+  ],
+  [
+   19015,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1364,
+   0,
+   false
+  ],
+  [
+   19049,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1396,
+   0,
+   false
+  ],
+  [
+   19082,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1429,
+   0,
+   false
+  ],
+  [
+   19115,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1464,
+   0,
+   false
+  ],
+  [
+   19149,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1497,
+   0,
+   false
+  ],
+  [
+   19182,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1529,
+   0,
+   false
+  ],
+  [
+   19215,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1563,
+   0,
+   false
+  ],
+  [
+   19249,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1596,
+   0,
+   false
+  ],
+  [
+   19282,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1629,
+   0,
+   false
+  ],
+  [
+   19315,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1663,
+   0,
+   false
+  ],
+  [
+   19349,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1697,
+   0,
+   false
+  ],
+  [
+   19382,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1730,
+   0,
+   false
+  ],
+  [
+   19415,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1763,
+   0,
+   false
+  ],
+  [
+   19449,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1797,
+   0,
+   false
+  ],
+  [
+   19482,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1831,
+   0,
+   false
+  ],
+  [
+   19515,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1863,
+   0,
+   false
+  ],
+  [
+   19549,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1897,
+   0,
+   false
+  ],
+  [
+   19582,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1929,
+   0,
+   false
+  ],
+  [
+   19615,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1963,
+   0,
+   false
+  ],
+  [
+   19649,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   1997,
+   0,
+   false
+  ],
+  [
+   19682,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2029,
+   0,
+   false
+  ],
+  [
+   19715,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2063,
+   0,
+   false
+  ],
+  [
+   19749,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2097,
+   0,
+   false
+  ],
+  [
+   19782,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2130,
+   0,
+   false
+  ],
+  [
+   19815,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2163,
+   0,
+   false
+  ],
+  [
+   19849,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2196,
+   0,
+   false
+  ],
+  [
+   19882,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2229,
+   0,
+   false
+  ],
+  [
+   19915,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2263,
+   0,
+   false
+  ],
+  [
+   19949,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2297,
+   0,
+   false
+  ],
+  [
+   19982,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2329,
+   0,
+   false
+  ],
+  [
+   20015,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2363,
+   0,
+   false
+  ],
+  [
+   20049,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2396,
+   0,
+   false
+  ],
+  [
+   20082,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2429,
+   0,
+   false
+  ],
+  [
+   20115,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2464,
+   0,
+   false
+  ],
+  [
+   20149,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2496,
+   0,
+   false
+  ],
+  [
+   20182,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2530,
+   0,
+   false
+  ],
+  [
+   20215,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2563,
+   0,
+   false
+  ],
+  [
+   20249,
+   "024cf6559133856fd5800cab",
+   "h3idle",
+   2596,
+   0,
+   false
+  ],
+  [
+   20282,
+   1,
+   "speech",
+   20,
+   0,
+   false
+  ],
+  [
+   20315,
+   1,
+   "speech",
+   52,
+   0,
+   false
+  ],
+  [
+   20349,
+   1,
+   "speech",
+   91,
+   0,
+   false
+  ],
+  [
+   20382,
+   1,
+   "speech",
+   124,
+   0,
+   false
+  ],
+  [
+   20415,
+   1,
+   "speech",
+   152,
+   0,
+   false
+  ],
+  [
+   20448,
+   1,
+   "speech",
+   191,
+   0,
+   false
+  ],
+  [
+   20482,
+   1,
+   "speech",
+   220,
+   0,
+   false
+  ],
+  [
+   20515,
+   1,
+   "speech",
+   252,
+   0,
+   false
+  ],
+  [
+   20549,
+   1,
+   "speech",
+   292,
+   0,
+   false
+  ],
+  [
+   20582,
+   1,
+   "speech",
+   324,
+   0,
+   false
+  ],
+  [
+   20615,
+   1,
+   "speech",
+   361,
+   0,
+   false
+  ],
+  [
+   20649,
+   1,
+   "speech",
+   391,
+   0,
+   false
+  ],
+  [
+   20682,
+   1,
+   "speech",
+   420,
+   0,
+   false
+  ],
+  [
+   20715,
+   1,
+   "speech",
+   452,
+   0,
+   false
+  ],
+  [
+   20749,
+   1,
+   "speech",
+   490,
+   0,
+   false
+  ],
+  [
+   20782,
+   1,
+   "speech",
+   524,
+   0,
+   false
+  ],
+  [
+   20815,
+   1,
+   "speech",
+   552,
+   0,
+   false
+  ],
+  [
+   20849,
+   1,
+   "speech",
+   591,
+   0,
+   false
+  ],
+  [
+   20882,
+   1,
+   "speech",
+   620,
+   0,
+   false
+  ],
+  [
+   20915,
+   1,
+   "speech",
+   652,
+   0,
+   false
+  ],
+  [
+   20949,
+   1,
+   "speech",
+   691,
+   0,
+   false
+  ],
+  [
+   20982,
+   1,
+   "speech",
+   724,
+   0,
+   false
+  ],
+  [
+   21015,
+   1,
+   "speech",
+   752,
+   0,
+   false
+  ],
+  [
+   21048,
+   1,
+   "speech",
+   791,
+   0,
+   false
+  ],
+  [
+   21082,
+   1,
+   "speech",
+   820,
+   0,
+   false
+  ],
+  [
+   21115,
+   1,
+   "speech",
+   852,
+   0,
+   false
+  ],
+  [
+   21148,
+   1,
+   "speech",
+   891,
+   0,
+   false
+  ],
+  [
+   21182,
+   1,
+   "speech",
+   924,
+   0,
+   false
+  ],
+  [
+   21215,
+   1,
+   "speech",
+   961,
+   0,
+   false
+  ],
+  [
+   21249,
+   1,
+   "speech",
+   992,
+   0,
+   false
+  ],
+  [
+   21282,
+   1,
+   "speech",
+   1020,
+   0,
+   false
+  ],
+  [
+   21315,
+   1,
+   "speech",
+   1052,
+   0,
+   false
+  ],
+  [
+   21348,
+   1,
+   "speech",
+   1091,
+   0,
+   false
+  ],
+  [
+   21382,
+   1,
+   "speech",
+   1124,
+   0,
+   false
+  ],
+  [
+   21415,
+   1,
+   "speech",
+   1160,
+   0,
+   false
+  ],
+  [
+   21448,
+   1,
+   "speech",
+   1190,
+   0,
+   false
+  ],
+  [
+   21482,
+   1,
+   "speech",
+   1220,
+   0,
+   false
+  ],
+  [
+   21515,
+   1,
+   "speech",
+   1252,
+   0,
+   false
+  ],
+  [
+   21549,
+   1,
+   "speech",
+   1292,
+   0,
+   false
+  ],
+  [
+   21582,
+   1,
+   "speech",
+   1324,
+   0,
+   false
+  ],
+  [
+   21615,
+   1,
+   "speech",
+   1352,
+   0,
+   false
+  ],
+  [
+   21648,
+   1,
+   "speech",
+   1391,
+   0,
+   false
+  ],
+  [
+   21682,
+   1,
+   "speech",
+   1420,
+   0,
+   false
+  ],
+  [
+   21715,
+   1,
+   "speech",
+   1457,
+   0,
+   false
+  ],
+  [
+   21748,
+   1,
+   "speech",
+   1491,
+   0,
+   false
+  ],
+  [
+   21782,
+   1,
+   "speech",
+   1524,
+   0,
+   false
+  ],
+  [
+   21815,
+   1,
+   "speech",
+   1552,
+   0,
+   false
+  ],
+  [
+   21848,
+   1,
+   "speech",
+   1591,
+   0,
+   false
+  ],
+  [
+   21882,
+   1,
+   "speech",
+   1620,
+   0,
+   false
+  ],
+  [
+   21915,
+   1,
+   "speech",
+   1656,
+   0,
+   false
+  ],
+  [
+   21948,
+   1,
+   "speech",
+   1690,
+   0,
+   false
+  ],
+  [
+   21982,
+   1,
+   "speech",
+   1724,
+   0,
+   false
+  ],
+  [
+   22015,
+   1,
+   "speech",
+   1752,
+   0,
+   false
+  ],
+  [
+   22048,
+   1,
+   "speech",
+   1791,
+   0,
+   false
+  ],
+  [
+   22082,
+   1,
+   "speech",
+   1820,
+   0,
+   false
+  ],
+  [
+   22115,
+   1,
+   "speech",
+   1852,
+   0,
+   false
+  ],
+  [
+   22148,
+   1,
+   "speech",
+   1892,
+   0,
+   false
+  ],
+  [
+   22182,
+   1,
+   "speech",
+   1924,
+   0,
+   false
+  ],
+  [
+   22215,
+   1,
+   "speech",
+   1952,
+   0,
+   false
+  ],
+  [
+   22248,
+   1,
+   "speech",
+   1990,
+   0,
+   false
+  ],
+  [
+   22282,
+   1,
+   "speech",
+   2020,
+   0,
+   false
+  ],
+  [
+   22315,
+   1,
+   "speech",
+   2056,
+   0,
+   false
+  ],
+  [
+   22348,
+   1,
+   "speech",
+   2092,
+   0,
+   false
+  ],
+  [
+   22382,
+   1,
+   "speech",
+   2124,
+   0,
+   false
+  ],
+  [
+   22415,
+   1,
+   "speech",
+   2161,
+   0,
+   false
+  ],
+  [
+   22448,
+   1,
+   "speech",
+   2191,
+   0,
+   false
+  ],
+  [
+   22482,
+   1,
+   "speech",
+   2220,
+   0,
+   false
+  ],
+  [
+   22515,
+   1,
+   "speech",
+   2252,
+   0,
+   false
+  ],
+  [
+   22548,
+   1,
+   "speech",
+   2291,
+   0,
+   false
+  ],
+  [
+   22582,
+   1,
+   "speech",
+   2324,
+   0,
+   false
+  ],
+  [
+   22615,
+   1,
+   "speech",
+   2360,
+   0,
+   false
+  ],
+  [
+   22648,
+   1,
+   "speech",
+   2390,
+   0,
+   false
+  ],
+  [
+   22682,
+   1,
+   "speech",
+   2420,
+   0,
+   false
+  ],
+  [
+   22715,
+   1,
+   "speech",
+   2452,
+   0,
+   false
+  ],
+  [
+   22748,
+   1,
+   "speech",
+   2490,
+   0,
+   false
+  ],
+  [
+   22782,
+   1,
+   "speech",
+   2524,
+   0,
+   false
+  ],
+  [
+   22815,
+   1,
+   "speech",
+   2552,
+   0,
+   false
+  ],
+  [
+   22848,
+   1,
+   "speech",
+   2591,
+   0,
+   false
+  ],
+  [
+   22882,
+   1,
+   "speech",
+   2620,
+   0,
+   false
+  ],
+  [
+   22915,
+   1,
+   "speech",
+   2652,
+   0,
+   false
+  ],
+  [
+   22948,
+   1,
+   "speech",
+   2691,
+   0,
+   false
+  ],
+  [
+   22982,
+   1,
+   "speech",
+   2724,
+   0,
+   false
+  ],
+  [
+   23015,
+   1,
+   "speech",
+   2752,
+   0,
+   false
+  ],
+  [
+   23048,
+   1,
+   "speech",
+   2791,
+   0,
+   false
+  ],
+  [
+   23082,
+   1,
+   "speech",
+   2820,
+   0,
+   false
+  ],
+  [
+   23115,
+   1,
+   "speech",
+   2852,
+   0,
+   false
+  ],
+  [
+   23148,
+   1,
+   "speech",
+   2891,
+   0,
+   false
+  ],
+  [
+   23182,
+   1,
+   "speech",
+   2924,
+   0,
+   false
+  ],
+  [
+   23215,
+   1,
+   "speech",
+   2952,
+   0,
+   false
+  ],
+  [
+   23248,
+   1,
+   "speech",
+   2992,
+   0,
+   false
+  ],
+  [
+   23282,
+   1,
+   "speech",
+   3020,
+   0,
+   false
+  ],
+  [
+   23315,
+   1,
+   "speech",
+   3056,
+   0,
+   false
+  ],
+  [
+   23348,
+   1,
+   "speech",
+   3092,
+   0,
+   false
+  ],
+  [
+   23382,
+   1,
+   "speech",
+   3124,
+   0,
+   false
+  ],
+  [
+   23415,
+   1,
+   "speech",
+   3152,
+   0,
+   false
+  ],
+  [
+   23448,
+   1,
+   "speech",
+   3192,
+   0,
+   false
+  ],
+  [
+   23482,
+   1,
+   "speech",
+   3220,
+   0,
+   false
+  ],
+  [
+   23515,
+   1,
+   "speech",
+   3252,
+   0,
+   false
+  ],
+  [
+   23548,
+   1,
+   "speech",
+   3292,
+   0,
+   false
+  ],
+  [
+   23582,
+   1,
+   "speech",
+   3324,
+   0,
+   false
+  ],
+  [
+   23615,
+   1,
+   "speech",
+   3360,
+   0,
+   false
+  ],
+  [
+   23648,
+   1,
+   "speech",
+   3392,
+   0,
+   false
+  ],
+  [
+   23682,
+   1,
+   "speech",
+   3420,
+   0,
+   false
+  ],
+  [
+   23715,
+   1,
+   "speech",
+   3456,
+   0,
+   false
+  ],
+  [
+   23748,
+   1,
+   "speech",
+   3492,
+   0,
+   false
+  ],
+  [
+   23782,
+   1,
+   "speech",
+   3524,
+   0,
+   false
+  ],
+  [
+   23815,
+   1,
+   "speech",
+   3560,
+   0,
+   false
+  ],
+  [
+   23848,
+   1,
+   "speech",
+   3591,
+   0,
+   false
+  ],
+  [
+   23882,
+   1,
+   "speech",
+   3620,
+   0,
+   false
+  ],
+  [
+   23915,
+   1,
+   "speech",
+   3656,
+   0,
+   false
+  ],
+  [
+   23948,
+   1,
+   "speech",
+   3690,
+   0,
+   false
+  ],
+  [
+   23982,
+   1,
+   "speech",
+   3724,
+   0,
+   false
+  ],
+  [
+   24015,
+   1,
+   "speech",
+   3752,
+   0,
+   false
+  ],
+  [
+   24048,
+   1,
+   "speech",
+   3791,
+   0,
+   false
+  ],
+  [
+   24082,
+   1,
+   "speech",
+   3820,
+   0,
+   false
+  ],
+  [
+   24115,
+   1,
+   "speech",
+   3852,
+   0,
+   false
+  ],
+  [
+   24148,
+   1,
+   "speech",
+   3890,
+   0,
+   false
+  ],
+  [
+   24182,
+   1,
+   "speech",
+   3924,
+   0,
+   false
+  ],
+  [
+   24215,
+   1,
+   "speech",
+   3952,
+   0,
+   false
+  ],
+  [
+   24248,
+   1,
+   "speech",
+   3992,
+   0,
+   false
+  ],
+  [
+   24282,
+   1,
+   "speech",
+   4020,
+   0,
+   false
+  ],
+  [
+   24315,
+   1,
+   "speech",
+   4052,
+   0,
+   false
+  ],
+  [
+   24348,
+   1,
+   "speech",
+   4091,
+   0,
+   false
+  ],
+  [
+   24382,
+   1,
+   "speech",
+   4124,
+   0,
+   false
+  ],
+  [
+   24415,
+   1,
+   "speech",
+   4152,
+   0,
+   false
+  ],
+  [
+   24448,
+   null,
+   "tail-breathe",
+   4167,
+   0,
+   true
+  ],
+  [
+   24482,
+   null,
+   "tail-breathe",
+   4167,
+   0,
+   true
+  ],
+  [
+   24515,
+   null,
+   "tail-breathe",
+   4167,
+   0,
+   true
+  ],
+  [
+   24548,
+   null,
+   "tail-breathe",
+   4167,
+   0,
+   true
+  ],
+  [
+   24582,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   15,
+   0,
+   false
+  ],
+  [
+   24615,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   50,
+   0,
+   false
+  ],
+  [
+   24648,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   82,
+   0,
+   false
+  ],
+  [
+   24682,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   115,
+   0,
+   false
+  ],
+  [
+   24715,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   148,
+   0,
+   false
+  ],
+  [
+   24748,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   182,
+   0,
+   false
+  ],
+  [
+   24782,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   214,
+   0,
+   false
+  ],
+  [
+   24815,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   248,
+   0,
+   false
+  ],
+  [
+   24848,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   282,
+   0,
+   false
+  ],
+  [
+   24882,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   315,
+   0,
+   false
+  ],
+  [
+   24915,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   348,
+   0,
+   false
+  ],
+  [
+   24948,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   381,
+   0,
+   false
+  ],
+  [
+   24982,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   415,
+   0,
+   false
+  ],
+  [
+   25015,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   448,
+   0,
+   false
+  ],
+  [
+   25048,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   482,
+   0,
+   false
+  ],
+  [
+   25082,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   516,
+   0,
+   false
+  ],
+  [
+   25115,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   549,
+   0,
+   false
+  ],
+  [
+   25148,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   582,
+   0,
+   false
+  ],
+  [
+   25182,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   616,
+   0,
+   false
+  ],
+  [
+   25215,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   648,
+   0,
+   false
+  ],
+  [
+   25248,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   682,
+   0,
+   false
+  ],
+  [
+   25282,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   716,
+   0,
+   false
+  ],
+  [
+   25315,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   748,
+   0,
+   false
+  ],
+  [
+   25348,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   782,
+   0,
+   false
+  ],
+  [
+   25382,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   815,
+   0,
+   false
+  ],
+  [
+   25415,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   848,
+   0,
+   false
+  ],
+  [
+   25448,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   881,
+   0,
+   false
+  ],
+  [
+   25482,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   916,
+   0,
+   false
+  ],
+  [
+   25515,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   948,
+   0,
+   false
+  ],
+  [
+   25548,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   981,
+   0,
+   false
+  ],
+  [
+   25582,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1015,
+   0,
+   false
+  ],
+  [
+   25615,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1048,
+   0,
+   false
+  ],
+  [
+   25648,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1082,
+   0,
+   false
+  ],
+  [
+   25682,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1115,
+   0,
+   false
+  ],
+  [
+   25715,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1148,
+   0,
+   false
+  ],
+  [
+   25748,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1182,
+   0,
+   false
+  ],
+  [
+   25782,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1215,
+   0,
+   false
+  ],
+  [
+   25815,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1248,
+   0,
+   false
+  ],
+  [
+   25848,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1282,
+   0,
+   false
+  ],
+  [
+   25882,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1316,
+   0,
+   false
+  ],
+  [
+   25915,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1348,
+   0,
+   false
+  ],
+  [
+   25948,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1381,
+   0,
+   false
+  ],
+  [
+   25982,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1415,
+   0,
+   false
+  ],
+  [
+   26015,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1448,
+   0,
+   false
+  ],
+  [
+   26048,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1482,
+   0,
+   false
+  ],
+  [
+   26082,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1514,
+   0,
+   false
+  ],
+  [
+   26115,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1548,
+   0,
+   false
+  ],
+  [
+   26148,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1582,
+   0,
+   false
+  ],
+  [
+   26182,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1616,
+   0,
+   false
+  ],
+  [
+   26215,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1649,
+   0,
+   false
+  ],
+  [
+   26248,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1681,
+   0,
+   false
+  ],
+  [
+   26282,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1715,
+   0,
+   false
+  ],
+  [
+   26315,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1748,
+   0,
+   false
+  ],
+  [
+   26348,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1781,
+   0,
+   false
+  ],
+  [
+   26382,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1816,
+   0,
+   false
+  ],
+  [
+   26415,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1848,
+   0,
+   false
+  ],
+  [
+   26448,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1882,
+   0,
+   false
+  ],
+  [
+   26482,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1915,
+   0,
+   false
+  ],
+  [
+   26515,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1949,
+   0,
+   false
+  ],
+  [
+   26548,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   1982,
+   0,
+   false
+  ],
+  [
+   26582,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2014,
+   0,
+   false
+  ],
+  [
+   26615,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2048,
+   0,
+   false
+  ],
+  [
+   26648,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2082,
+   0,
+   false
+  ],
+  [
+   26682,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2115,
+   0,
+   false
+  ],
+  [
+   26715,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2148,
+   0,
+   false
+  ],
+  [
+   26748,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2181,
+   0,
+   false
+  ],
+  [
+   26782,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2216,
+   0,
+   false
+  ],
+  [
+   26815,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2249,
+   0,
+   false
+  ],
+  [
+   26848,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2282,
+   0,
+   false
+  ],
+  [
+   26882,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2314,
+   0,
+   false
+  ],
+  [
+   26915,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2348,
+   0,
+   false
+  ],
+  [
+   26948,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2382,
+   0,
+   false
+  ],
+  [
+   26982,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2415,
+   0,
+   false
+  ],
+  [
+   27015,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2448,
+   0,
+   false
+  ],
+  [
+   27048,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2481,
+   0,
+   false
+  ],
+  [
+   27082,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2514,
+   0,
+   false
+  ],
+  [
+   27115,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2547,
+   0,
+   false
+  ],
+  [
+   27148,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2581,
+   0,
+   false
+  ],
+  [
+   27182,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2615,
+   0,
+   false
+  ],
+  [
+   27215,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2648,
+   0,
+   false
+  ],
+  [
+   27248,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2682,
+   0,
+   false
+  ],
+  [
+   27282,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2715,
+   0,
+   false
+  ],
+  [
+   27315,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2749,
+   0,
+   false
+  ],
+  [
+   27348,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2781,
+   0,
+   false
+  ],
+  [
+   27382,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2814,
+   0,
+   false
+  ],
+  [
+   27415,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2849,
+   0,
+   false
+  ],
+  [
+   27448,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2882,
+   0,
+   false
+  ],
+  [
+   27482,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2916,
+   0,
+   false
+  ],
+  [
+   27515,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2948,
+   0,
+   false
+  ],
+  [
+   27548,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   2982,
+   0,
+   false
+  ],
+  [
+   27582,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3015,
+   0,
+   false
+  ],
+  [
+   27615,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3048,
+   0,
+   false
+  ],
+  [
+   27648,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3082,
+   0,
+   false
+  ],
+  [
+   27682,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3114,
+   0,
+   false
+  ],
+  [
+   27715,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3148,
+   0,
+   false
+  ],
+  [
+   27748,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3182,
+   0,
+   false
+  ],
+  [
+   27782,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3215,
+   0,
+   false
+  ],
+  [
+   27815,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3248,
+   0,
+   false
+  ],
+  [
+   27848,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3281,
+   0,
+   false
+  ],
+  [
+   27882,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3315,
+   0,
+   false
+  ],
+  [
+   27915,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3348,
+   0,
+   false
+  ],
+  [
+   27948,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3382,
+   0,
+   false
+  ],
+  [
+   27982,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3415,
+   0,
+   false
+  ],
+  [
+   28015,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3448,
+   0,
+   false
+  ],
+  [
+   28048,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3481,
+   0,
+   false
+  ],
+  [
+   28082,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3515,
+   0,
+   false
+  ],
+  [
+   28115,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3548,
+   0,
+   false
+  ],
+  [
+   28148,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3582,
+   0,
+   false
+  ],
+  [
+   28182,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3615,
+   0,
+   false
+  ],
+  [
+   28215,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3648,
+   0,
+   false
+  ],
+  [
+   28248,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3682,
+   0,
+   false
+  ],
+  [
+   28282,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3714,
+   0,
+   false
+  ],
+  [
+   28315,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3748,
+   0,
+   false
+  ],
+  [
+   28348,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3782,
+   0,
+   false
+  ],
+  [
+   28382,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3815,
+   0,
+   false
+  ],
+  [
+   28415,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3848,
+   0,
+   false
+  ],
+  [
+   28448,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3883,
+   0,
+   false
+  ],
+  [
+   28482,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3915,
+   0,
+   false
+  ],
+  [
+   28515,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3948,
+   0,
+   false
+  ],
+  [
+   28548,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   3982,
+   0,
+   false
+  ],
+  [
+   28582,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4015,
+   0,
+   false
+  ],
+  [
+   28615,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4048,
+   0,
+   false
+  ],
+  [
+   28648,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4081,
+   0,
+   false
+  ],
+  [
+   28682,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4115,
+   0,
+   false
+  ],
+  [
+   28715,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4148,
+   0,
+   false
+  ],
+  [
+   28748,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4182,
+   0,
+   false
+  ],
+  [
+   28782,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4215,
+   0,
+   false
+  ],
+  [
+   28815,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4248,
+   0,
+   false
+  ],
+  [
+   28848,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4282,
+   0,
+   false
+  ],
+  [
+   28882,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4315,
+   0,
+   false
+  ],
+  [
+   28915,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4349,
+   0,
+   false
+  ],
+  [
+   28948,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4382,
+   0,
+   false
+  ],
+  [
+   28982,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4415,
+   0,
+   false
+  ],
+  [
+   29015,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4448,
+   0,
+   false
+  ],
+  [
+   29048,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4483,
+   0,
+   false
+  ],
+  [
+   29082,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4515,
+   0,
+   false
+  ],
+  [
+   29115,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4548,
+   0,
+   false
+  ],
+  [
+   29148,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4581,
+   0,
+   false
+  ],
+  [
+   29181,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4615,
+   0,
+   false
+  ],
+  [
+   29215,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4647,
+   0,
+   false
+  ],
+  [
+   29248,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4682,
+   0,
+   false
+  ],
+  [
+   29281,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4715,
+   0,
+   false
+  ],
+  [
+   29315,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4748,
+   0,
+   false
+  ],
+  [
+   29348,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4781,
+   0,
+   false
+  ],
+  [
+   29381,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4816,
+   0,
+   false
+  ],
+  [
+   29415,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4848,
+   0,
+   false
+  ],
+  [
+   29448,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4882,
+   0,
+   false
+  ],
+  [
+   29482,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4915,
+   0,
+   false
+  ],
+  [
+   29515,
+   "757d2e1689e272ac879a1787",
+   "h3idle",
+   4938,
+   0,
+   false
+  ],
+  [
+   29548,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   33,
+   0,
+   false
+  ],
+  [
+   29581,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   66,
+   0,
+   false
+  ],
+  [
+   29615,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   99,
+   0,
+   false
+  ],
+  [
+   29648,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   132,
+   0,
+   false
+  ],
+  [
+   29682,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   165,
+   0,
+   false
+  ],
+  [
+   29715,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   199,
+   0,
+   false
+  ],
+  [
+   29748,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   233,
+   0,
+   false
+  ],
+  [
+   29781,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   265,
+   0,
+   false
+  ],
+  [
+   29815,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   299,
+   0,
+   false
+  ],
+  [
+   29848,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   333,
+   0,
+   false
+  ],
+  [
+   29881,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   365,
+   0,
+   false
+  ],
+  [
+   29915,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   399,
+   0,
+   false
+  ],
+  [
+   29948,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   432,
+   0,
+   false
+  ],
+  [
+   29981,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   465,
+   0,
+   false
+  ],
+  [
+   30015,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   499,
+   0,
+   false
+  ],
+  [
+   30048,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   533,
+   0,
+   false
+  ],
+  [
+   30081,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   566,
+   0,
+   false
+  ],
+  [
+   30115,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   599,
+   0,
+   false
+  ],
+  [
+   30148,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   633,
+   0,
+   false
+  ],
+  [
+   30181,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   666,
+   0,
+   false
+  ],
+  [
+   30215,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   699,
+   0,
+   false
+  ],
+  [
+   30248,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   733,
+   0,
+   false
+  ],
+  [
+   30281,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   765,
+   0,
+   false
+  ],
+  [
+   30315,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   799,
+   0,
+   false
+  ],
+  [
+   30348,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   831,
+   0,
+   false
+  ],
+  [
+   30381,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   866,
+   0,
+   false
+  ],
+  [
+   30415,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   899,
+   0,
+   false
+  ],
+  [
+   30448,
+   "82f08d0402d0a5ccd82986c1",
+   "h3idle",
+   933,
+   0,
+   false
+  ]
+ ],
+ "requests": [
+  {
+   "path": "/characters/motion/archived-cast/listen.mp4",
+   "start": 1797275543.200128,
+   "end": 1797275543.2031412,
+   "status": 200,
+   "reason": null
+  },
+  {
+   "path": "/characters/motion/archived-cast/breathe.mp4",
+   "start": 1797275543.198598,
+   "end": 1797275543.2046494,
+   "status": 200,
+   "reason": null
+  },
+  {
+   "name": "d07150e9fa799f5d1ec24193.raw",
+   "start": 1797275544.6098964,
+   "end": 1797275548.4754117,
+   "steps": 4,
+   "frames": 107,
+   "timing": {
+    "request_prepare_s": 0.00764829944819212,
+    "ready_wait_s": 0.008554399944841862,
+    "post_s": 0.027666700072586536,
+    "job_wait_s": 3.8123586997389793,
+    "download_s": 0.002887100912630558,
+    "write_s": 0.0016181999817490578,
+    "tail_s": 0.002183600328862667
+   },
+   "tela": {
+    "cache_hit": false,
+    "decode_ms": 1390.5365,
+    "dit_ms": 1934.2263488769531,
+    "encode_ms": 2.0149,
+    "io_ms": 205.8121,
+    "wall_ms": 3791.3842
+   }
+  },
+  {
+   "path": "/api/sessions/3e309cc0e22d/idle/next",
+   "start": 1797275544.5898857,
+   "end": 1797275548.6363537,
+   "status": 200,
+   "reason": null
+  },
+  {
+   "path": "/media/h3idle/archived-cast/d07150e9fa799f5d1ec24193.mp4",
+   "start": 1797275548.654127,
+   "end": 1797275548.6555214,
+   "status": 200,
+   "reason": null
+  },
+  {
+   "name": "024cf6559133856fd5800cab.raw",
+   "start": 1797275548.746709,
+   "end": 1797275552.101543,
+   "steps": 4,
+   "frames": 107,
+   "timing": {
+    "request_prepare_s": 0.0074077993631362915,
+    "ready_wait_s": 0.011496500112116337,
+    "post_s": 0.029566800221800804,
+    "job_wait_s": 3.296161100268364,
+    "download_s": 0.003299199976027012,
+    "write_s": 0.0019193999469280243,
+    "tail_s": 0.0026885997503995895
+   },
+   "tela": {
+    "cache_hit": true,
+    "decode_ms": 1071.722,
+    "dit_ms": 1933.4000549316406,
+    "encode_ms": 0.0158,
+    "io_ms": 207.9751,
+    "wall_ms": 3294.5852
+   }
+  },
+  {
+   "path": "/api/sessions/3e309cc0e22d/idle/next",
+   "start": 1797275548.654127,
+   "end": 1797275552.2775707,
+   "status": 200,
+   "reason": null
+  },
+  {
+   "path": "/media/h3idle/archived-cast/024cf6559133856fd5800cab.mp4",
+   "start": 1797275552.3039892,
+   "end": 1797275552.3055007,
+   "status": 200,
+   "reason": null
+  },
+  {
+   "name": "31d1f54a5d0439ca43ac4bf3.raw",
+   "start": 1797275552.3384585,
+   "end": 1797275555.724266,
+   "steps": 4,
+   "frames": 107,
+   "timing": {
+    "request_prepare_s": 0.007126799784600735,
+    "ready_wait_s": 0.009313399903476238,
+    "post_s": 0.03302589990198612,
+    "job_wait_s": 3.3262379998341203,
+    "download_s": 0.0038294000551104546,
+    "write_s": 0.0014503002166748047,
+    "tail_s": 0.0027446001768112183
+   },
+   "tela": {
+    "cache_hit": true,
+    "decode_ms": 1078.7876,
+    "dit_ms": 1937.221435546875,
+    "encode_ms": 0.0178,
+    "io_ms": 210.7828,
+    "wall_ms": 3304.2775
+   }
+  },
+  {
+   "path": "/api/sessions/3e309cc0e22d/idle/next",
+   "start": 1797275552.3039892,
+   "end": 1797275556.2241006,
+   "status": 200,
+   "reason": null
+  },
+  {
+   "path": "/media/h3idle/archived-cast/31d1f54a5d0439ca43ac4bf3.mp4",
+   "start": 1797275556.2455053,
+   "end": 1797275556.2470138,
+   "status": 200,
+   "reason": null
+  },
+  {
+   "path": "/api/sessions/3e309cc0e22d/idle/next",
+   "start": 1797275556.2455053,
+   "end": 1797275556.7827406,
+   "status": 204,
+   "reason": "yield"
+  },
+  {
+   "name": "0001.attempt0.h3",
+   "start": 1797275557.7514458,
+   "end": 1797275561.398623,
+   "steps": 3,
+   "frames": 124,
+   "timing": {
+    "request_prepare_s": 0.012502499856054783,
+    "ready_wait_s": 0.013477000407874584,
+    "post_s": 0.04489179980009794,
+    "job_wait_s": 3.5599809996783733,
+    "download_s": 0.006400899961590767,
+    "write_s": 0.0040432000532746315,
+    "tail_s": 0.0033886004239320755
+   },
+   "tela": {
+    "cache_hit": false,
+    "decode_ms": 1286.5693,
+    "dit_ms": 1758.3519287109375,
+    "encode_ms": 16.4063,
+    "io_ms": 267.008,
+    "wall_ms": 3558.6007
+   }
+  },
+  {
+   "path": "/api/sessions/3e309cc0e22d/segments/1.mp4",
+   "start": 1797275557.7413,
+   "end": 1797275561.6296663,
+   "status": 206,
+   "reason": null
+  },
+  {
+   "name": "757d2e1689e272ac879a1787.raw",
+   "start": 1797275561.6624184,
+   "end": 1797275565.2541974,
+   "steps": 4,
+   "frames": 107,
+   "timing": {
+    "request_prepare_s": 0.009122399613261223,
+    "ready_wait_s": 0.016270999796688557,
+    "post_s": 0.04843390081077814,
+    "job_wait_s": 3.503774099983275,
+    "download_s": 0.004207199439406395,
+    "write_s": 0.0022700000554323196,
+    "tail_s": 0.005203300155699253
+   },
+   "tela": {
+    "cache_hit": false,
+    "decode_ms": 1089.4399,
+    "dit_ms": 1934.3165588378906,
+    "encode_ms": 22.6123,
+    "io_ms": 283.8476,
+    "wall_ms": 3489.1816
+   }
+  },
+  {
+   "path": "/api/sessions/3e309cc0e22d/idle/next",
+   "start": 1797275561.784828,
+   "end": 1797275565.4619226,
+   "status": 200,
+   "reason": null
+  },
+  {
+   "path": "/media/h3idle/archived-cast/757d2e1689e272ac879a1787.mp4",
+   "start": 1797275565.4767308,
+   "end": 1797275565.4782917,
+   "status": 200,
+   "reason": null
+  },
+  {
+   "name": "82f08d0402d0a5ccd82986c1.raw",
+   "start": 1797275565.5111892,
+   "end": 1797275569.163128,
+   "steps": 4,
+   "frames": 107,
+   "timing": {
+    "request_prepare_s": 0.007777499966323376,
+    "ready_wait_s": 0.009593499824404716,
+    "post_s": 0.038962800055742264,
+    "job_wait_s": 3.580312100239098,
+    "download_s": 0.0069679999724030495,
+    "write_s": 0.0016769003123044968,
+    "tail_s": 0.003832399845123291
+   },
+   "tela": {
+    "cache_hit": true,
+    "decode_ms": 1151.0807,
+    "dit_ms": 1934.616455078125,
+    "encode_ms": 0.018,
+    "io_ms": 373.3249,
+    "wall_ms": 3568.4311
+   }
+  },
+  {
+   "path": "/api/sessions/3e309cc0e22d/idle/next",
+   "start": 1797275565.4772546,
+   "end": 1797275569.3317113,
+   "status": 200,
+   "reason": null
+  },
+  {
+   "path": "/media/h3idle/archived-cast/82f08d0402d0a5ccd82986c1.mp4",
+   "start": 1797275569.3384962,
+   "end": 1797275569.3400347,
+   "status": 200,
+   "reason": null
+  },
+  {
+   "path": "/api/sessions/3e309cc0e22d/idle/next",
+   "start": 1797275569.3384962,
+   "end": 1797275572.102825,
+   "status": 204,
+   "reason": null
+  }
+ ],
+ "ui": null
+}

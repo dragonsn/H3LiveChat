@@ -1,0 +1,107 @@
+[
+  {
+    "segment": 0,
+    "job": "vid_00002127_10b348ee",
+    "canvas_sha256": "8239fb82ace924415667ac42157d302346ac28eec9999b4e547130280ac174e4",
+    "parent": "bef6cc77a16472638028a9245a5fb848aa55ea36c01d35333c6b4caa7a55108e",
+    "tail": "10ad02e6e1b22dfbbbeb3abf56955cceb25da985570893305410c91c57526c70",
+    "raw": {
+      "total": 124,
+      "detected": 124,
+      "dark": 0,
+      "minimum": 206.173
+    },
+    "published": {
+      "total": 100,
+      "detected": 99,
+      "dark": 0,
+      "minimum": 211.531
+    },
+    "mean_rgb_error": 5.044,
+    "file": "0001.mp4"
+  },
+  {
+    "segment": 1,
+    "job": "vid_00002245_57de3963",
+    "canvas_sha256": "11b2a421211b0d226971b3ed735ed111c656987bb5eb73c9d9657e31e7e1615b",
+    "parent": "10ad02e6e1b22dfbbbeb3abf56955cceb25da985570893305410c91c57526c70",
+    "tail": "beb79bf9fe060fc89a51b3ba7e1c2e754738c4bccfced609da97a2602b8e9c6b",
+    "raw": {
+      "total": 141,
+      "detected": 141,
+      "dark": 0,
+      "minimum": 214.664
+    },
+    "published": {
+      "total": 119,
+      "detected": 119,
+      "dark": 0,
+      "minimum": 214.877
+    },
+    "mean_rgb_error": 5.105,
+    "file": "8d0fb057aad5e4e5460d9448.mp4"
+  },
+  {
+    "segment": 2,
+    "job": "vid_00002398_5f0d3d09",
+    "canvas_sha256": "9ccdfb26703bc2d53114aa1f3a15629d7d79c7730a83e1430f51bb35a6d48e13",
+    "parent": "beb79bf9fe060fc89a51b3ba7e1c2e754738c4bccfced609da97a2602b8e9c6b",
+    "tail": "06867c114dbe51a871de6f4f7c051bdf2dabdea90148cd9c713582d6502a419a",
+    "raw": {
+      "total": 141,
+      "detected": 141,
+      "dark": 0,
+      "minimum": 212.179
+    },
+    "published": {
+      "total": 119,
+      "detected": 119,
+      "dark": 0,
+      "minimum": 212.936
+    },
+    "mean_rgb_error": 5.299,
+    "file": "dea6821b4b63d0bbaae6c67a.mp4"
+  },
+  {
+    "segment": 3,
+    "job": "vid_00002553_d319f555",
+    "canvas_sha256": "2d73f2dcfeae4da51b6c438c3719bb082bb05b5c6674d9e2525cefb92bec2ff1",
+    "parent": "06867c114dbe51a871de6f4f7c051bdf2dabdea90148cd9c713582d6502a419a",
+    "tail": "951ccd089f453ff8fd5719569a02994032d31c2f72780a73037d968b69ab07bb",
+    "raw": {
+      "total": 141,
+      "detected": 141,
+      "dark": 0,
+      "minimum": 210.934
+    },
+    "published": {
+      "total": 119,
+      "detected": 119,
+      "dark": 0,
+      "minimum": 212.165
+    },
+    "mean_rgb_error": 5.449,
+    "file": "26293ebfdf0a41e2dbfe893a.mp4"
+  },
+  {
+    "segment": 4,
+    "job": "vid_00002713_86550319",
+    "canvas_sha256": "3f53076a9b33b680e024b6c4ca03bf17aa2241e78f42b31fc6abb41f8d40041b",
+    "parent": "951ccd089f453ff8fd5719569a02994032d31c2f72780a73037d968b69ab07bb",
+    "tail": "6f132250f95e44b3308a2a4518593e1ec0f33f39b3b0c4fcee39f6291fab0e68",
+    "raw": {
+      "total": 141,
+      "detected": 141,
+      "dark": 0,
+      "minimum": 207.169
+    },
+    "published": {
+      "total": 119,
+      "detected": 119,
+      "dark": 0,
+      "minimum": 207.629
+    },
+    "mean_rgb_error": 5.69,
+    "file": "2b47c4d64503eb5cb62faeff.mp4"
+  }
+]

@@ -1,0 +1,117 @@
+[
+  {
+    "seq": 717,
+    "revision": 411,
+    "intent": "scene",
+    "delta": [
+      "active_action"
+    ],
+    "submit": "eca1477eef583f3c3e986091",
+    "played_before_reply": "eca1477eef583f3c3e986091",
+    "prediction": "eca1477eef583f3c3e986091",
+    "selected": "eca1477eef583f3c3e986091",
+    "prompt_identical": true,
+    "same_direction": true,
+    "pose_framing": false,
+    "parent_sha": "f0a48e96953e7d2db72306b3edac135516325644b76e77187725ee769044ad96",
+    "canvas": true,
+    "frames": 141,
+    "publication": [
+      119,
+      22
+    ],
+    "recorded_file_mae": 0.05965
+  },
+  {
+    "seq": 725,
+    "revision": 418,
+    "intent": "scene",
+    "delta": [
+      "pose"
+    ],
+    "submit": "e357ce248a19897226245688",
+    "played_before_reply": "b66901c575563afd1b8385ff",
+    "prediction": "b66901c575563afd1b8385ff",
+    "selected": "b66901c575563afd1b8385ff",
+    "prompt_identical": true,
+    "same_direction": true,
+    "pose_framing": false,
+    "parent_sha": null,
+    "canvas": false,
+    "frames": 124,
+    "publication": [
+      124,
+      0
+    ],
+    "recorded_file_mae": 0.38076
+  },
+  {
+    "seq": 726,
+    "revision": 419,
+    "intent": "scene",
+    "delta": [
+      "pose"
+    ],
+    "submit": "ef15d1b2d5fbf6abfc609c87",
+    "played_before_reply": "7f487bb0eda95b9020d8626e",
+    "prediction": "1ca6e9dd1969583be03b2872",
+    "selected": "1ca6e9dd1969583be03b2872",
+    "prompt_identical": true,
+    "same_direction": true,
+    "pose_framing": false,
+    "parent_sha": null,
+    "canvas": false,
+    "frames": 124,
+    "publication": [
+      124,
+      0
+    ],
+    "recorded_file_mae": 0.26559
+  },
+  {
+    "seq": 727,
+    "revision": 420,
+    "intent": "scene",
+    "delta": [
+      "pose"
+    ],
+    "submit": "b35786cef3552fe8884634a2",
+    "played_before_reply": "1adea6f28464641b15cfb9ef",
+    "prediction": "1adea6f28464641b15cfb9ef",
+    "selected": "1adea6f28464641b15cfb9ef",
+    "prompt_identical": true,
+    "same_direction": true,
+    "pose_framing": false,
+    "parent_sha": null,
+    "canvas": false,
+    "frames": 124,
+    "publication": [
+      124,
+      0
+    ],
+    "recorded_file_mae": 0.29658
+  },
+  {
+    "seq": 728,
+    "revision": 421,
+    "intent": "scene",
+    "delta": [
+      "pose"
+    ],
+    "submit": "9a359ca0e3de1abe7917d8cc",
+    "played_before_reply": "947b7c3203c37ae0c4732f6d",
+    "prediction": "947b7c3203c37ae0c4732f6d",
+    "selected": "947b7c3203c37ae0c4732f6d",
+    "prompt_identical": true,
+    "same_direction": true,
+    "pose_framing": false,
+    "parent_sha": null,
+    "canvas": false,
+    "frames": 124,
+    "publication": [
+      124,
+      0
+    ],
+    "recorded_file_mae": 0.26443
+  }
+]

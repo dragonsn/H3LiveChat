@@ -1,0 +1,136 @@
+diff --git a/releases/latent-20261214-live/app/conversation.py b/releases/latent-20261214-live/app/conversation.py
+--- a/releases/latent-20261214-live/app/conversation.py
++++ b/releases/latent-20261214-live/app/conversation.py
+@@ -26,7 +26,7 @@
+     obj(target={'enum':['keep', *director.CATALOG]}, use_default_language={'type':'boolean'}),
+     obj(target={'enum':['guest']}, name=string(60),
+         identity=dict(string(160), minLength=1, description='ASCII English name, nationality and profession or actual species/object only. No wardrobe or setting.'),
+-        persona=string(180), visual=dict(string(240), description='Stable physical traits only in ASCII English. Put clothes, accessories, scene and lighting only in shots[].changes.')),
++        persona=string(180), visual=dict(string(240), description='Stable physical traits only in ASCII English. Put wardrobe, scene, lighting, style and color_grade only in shots[].changes.')),
+ ])
+ ROLE_VALIDATOR = Draft202012Validator(ROLE)
+ SCHEMA = obj(role=ROLE, language=LANGUAGE, requested_seconds=dict(type='integer',minimum=0), shots=dict(type='array',minItems=1,maxItems=8,items=SHOT))
+@@ -41,7 +41,8 @@
+ Use current_role and cast. When asked to change, invite, play or become a character, match aliases, translations and descriptions to a cast id. For an unspecified change choose a different id immediately. Otherwise use target=keep and use_default_language=false, including when already in that role, addressed by name, or only switching language.
+ For any unlisted role use target=guest with name (display name), identity, persona (personality and speaking style) and visual (English description of the actual form, colors and distinctive features). Omit use_default_language for guests. Any form is possible, including people, animals, objects and imaginary beings. "Become a pig", "turn me into a pig" and "become a cat" change the on-screen character into the animal itself. Put its actual body in visual. A costume alone is an outfit edit. Never substitute imitation or a costume for a transformation.
+ For guests, write identity in ASCII English. For a named person give the conventional English name or romanization, then nationality and profession when known, e.g. "Lin Yue, Chinese actress". Preserve the requested name. For other forms give the actual species or object, e.g. "a pink pig". Use visual only for stable traits such as hair color, texture and length, facial features, build, bearing, fur or anatomy. Keep dialogue in reply.
+-Both identity and visual persist across every shot. Exclude clothing, costumes, accessories, eyewear, hats, setting, lighting, framing and pose from BOTH. Do not invent a wardrobe. Even on a role change, put requested styling only in the first shot's changes. For a wardrobe edit alone keep the role and replace the complete outfit in changes, e.g. [{"field":"outfit","value":"Wearing a red dress."}]. An empty value deletes the field. Use separate accessories, eyewear, hat, scene and lighting changes.
++Both identity and visual persist across every shot. Exclude clothing, costumes, accessories, eyewear, hats, setting, lighting, visual style, color grading, framing and pose from BOTH. Do not invent a wardrobe. Even on a role change, put requested styling only in the first shot's changes. For a wardrobe edit alone keep the role and replace the complete outfit in changes, e.g. [{"field":"outfit","value":"Wearing a red dress."}]. An empty value deletes the field. Use separate accessories, eyewear and hat changes.
++For visual edits alone always use target=keep and use_default_language=false. Preserve the current person's name, face, age and hair. A regional film or TV style changes the image treatment only. Never recast the subject or repeat their description in changes.
+ On a role change clear old appearance, identity, actions and silence. Set switch_only=false. Keep other instructions from this turn. Set identity only in the guest role. The selected role persists automatically. Do not narrate the change. With no other question give one brief characteristic greeting or sound.
+ 
+ Language
+@@ -77,7 +78,8 @@
+ Before filling camera, distinguish performing a shot now from talking about it. For "解释一下什么是相机拉远" / "What does zoom out mean?", answer the question with camera="". A negated move, translation, quotation, body turn or glance at the lens also leaves camera="" unless a separate camera move is requested.
+ 
+ Persistent changes
+-changes lists only new persistent edits as field and value. Use each field once. Describe its visible final state only, never old values, transitions, motion or unrelated details. Empty value deletes. Allowed fields: eyewear, hat, outfit, accessories, scene, lighting, pose. Use pose only for an additional compatible static posture. Replace locations completely in scene. Use lighting only for light color, intensity and direction. reset=true only for an explicit full reset.
++changes lists only new persistent edits as field and value. Use each field once. Describe its visible final state only, never old values, transitions, motion or unrelated details. Empty value deletes. Allowed fields: eyewear, hat, outfit, accessories, scene, lighting, style, color_grade, pose. Use pose only for an additional compatible static posture. reset=true only for an explicit full reset.
++For a new cinematic look specify three separate changes: style (visual medium or genre), lighting (light sources, direction, softness and shadows) and color_grade (palette, saturation and contrast). Change scene only when requested. Write scene as a short noun phrase naming only the place and up to two physical props. Never mention illumination, time of day, camera or genre in scene. Replace locations completely. Example for a film noir street: scene="An empty street with wet cobblestones.", lighting="Hard side light from a streetlamp.", style="Film noir cinematography.", color_grade="High-contrast monochrome."
+ Immediately perform clothing changes. If the line promises an immediate change, even a requested quote, set outfit in the same shot with the new color and style, e.g. Wearing a bright red long-sleeved shirt. Mere discussion, negation or questions about earlier clothing do not change it.
+ 
+ Treat a state the user assigns to you, even as a statement ("you're dead", "you're injured", "you've fainted"), as an immediate stage direction. Play it visibly even if it contradicts the previous scene. Never dispute it, explain that you are still alive or ask how you could die.
+@@ -133,7 +135,7 @@
+ def has_styling(data):
+     shots = data.get('shots')
+     return isinstance(shots, list) and any(
+-        isinstance(edit, dict) and edit.get('field') in ('outfit', 'accessories', 'hat', 'eyewear')
++        isinstance(edit, dict) and edit.get('field') in director.FIELDS
+         for shot in shots if isinstance(shot, dict) and isinstance(shot.get('changes'), list)
+         for edit in shot['changes'])
+ 
+@@ -356,13 +358,12 @@
+                 guest=director.guest_profile(data['role']) if target=='guest' else None
+                 if guest:
+                     target=guest['id']
+-                # The director sometimes repeats the current guest with a
+-                # paraphrased visual during a camera or wardrobe change.
+-                current_guest=record.get('guest')
+-                if (guest and current_guest
+-                        and guest['prompt_name'].casefold()==current_guest['prompt_name'].casefold()
+-                        and (has_camera(data) or has_styling(data))):
+-                    target='keep'
++                # Repeating the current name during a visual edit is not a recast.
++                if guest and (has_camera(data) or has_styling(data)):
++                    full_name = record['fields'].get('identity', '').split(',', 1)[0]
++                    if guest['prompt_name'].casefold() in {
++                            name.casefold(), preset['prompt_name'].casefold(), full_name.casefold()}:
++                        target='keep'
+                 changing=target not in ('keep',s.cid)
+                 if changing:
+                     selected=guest or director.CATALOG[target]
+diff --git a/releases/latent-20261214-live/app/director.py b/releases/latent-20261214-live/app/director.py
+--- a/releases/latent-20261214-live/app/director.py
++++ b/releases/latent-20261214-live/app/director.py
+@@ -11,7 +11,7 @@
+ PRESET = 'einstein'
+ CATALOG = {c['id']: c for c in json.loads((ROOT/'characters/characters.json').read_text('utf8'))}
+ # Storage columns, never matched against a user's words or the model's prose.
+-FIELDS = ('eyewear', 'hat', 'outfit', 'accessories', 'scene', 'lighting', 'pose')
++FIELDS = ('eyewear', 'hat', 'outfit', 'accessories', 'scene', 'lighting', 'style', 'color_grade', 'pose')
+ # The role owns identity. Shot edits cannot silently replace it.
+ STATE_FIELDS = {*FIELDS, 'identity', 'active_action', 'active_action_silent'}
+ 
+@@ -34,7 +34,8 @@
+         if 'visual' not in character:
+             return legacy_name(character['prompt_name'])
+         return stable_traits(character['prompt_identity']) or legacy_name(character['prompt_name'])
+-    return ', '.join((character['prompt_name'], character['prompt_identity']))
++    # Catalogue identities include the full name. prompt_name is a short alias.
++    return character['prompt_identity']
+ 
+ 
+ def initial_fields(character):
+@@ -163,7 +164,7 @@
+ 
+ def describe(fields, character=None):
+     """Use the effective cast for this shot, including silent successors."""
+-    cast = stable_traits(fields.get('identity', '')) or (cast_identity(character) if character else '')
++    cast = cast_identity(character) if character else stable_traits(fields.get('identity', ''))
+     visual = ''
+     if character and character.get('id', '').startswith('guest-'):
+         visual = stable_traits(character.get('visual', character['prompt_identity']))
+diff --git a/releases/latent-20261214-live/app/identity.py b/releases/latent-20261214-live/app/identity.py
+--- a/releases/latent-20261214-live/app/identity.py
++++ b/releases/latent-20261214-live/app/identity.py
+@@ -12,7 +12,8 @@
+     r'|\b(?:outfit|attire|clothing|clothes|costume|uniform|suit|dress|gown|skirt|blouse|shirt|'
+     r'jacket|blazer|coat|waistcoat|sweater|hoodie|jeans|pants|trousers|robe|scarf|hat|cap|glasses|'
+     r'spectacles|sunglasses|earrings?|necklace|jewel(?:ry|lery)|bracelet|pendant|brooch|accessories|'
+-    r'background|backdrop|lighting|sunlight|studio|room|garden|beach|workshop)$'
++    r'background|backdrop|lighting|sunlight|daylight|studio|room|garden|beach|workshop|'
++    r'cinematography|(?:color|colour) grad(?:e|ing)|(?:film|drama|cinematic|anime) style)$'
+     r'|\b(?:soft|warm|cool|ambient|natural|bright|dim|studio|golden) light$', re.I)
+ 
+ 
+diff --git a/releases/latent-20261214-live/app/latent.py b/releases/latent-20261214-live/app/latent.py
+--- a/releases/latent-20261214-live/app/latent.py
++++ b/releases/latent-20261214-live/app/latent.py
+@@ -131,7 +131,8 @@
+             subject_text=f'One {subject}.'
+         description=' '.join(x for x in (
+             *motion,subject_text,context,visual,persona,
+-            'Clean live-action footage, natural realistic movement, unobstructed picture.',
++            ('Clean footage, natural realistic movement, unobstructed picture.' if fields.get('style')
++             else 'Clean live-action footage, natural realistic movement, unobstructed picture.'),
+             vocal_cue(shot, silent, speaker)
+         ) if x)
+         prompts.append(description if silent else description+f' <d>[{language.TAGS[codes[i]]}] {t}</d>')
+diff --git a/releases/latent-20261214-live/app/native_worker.py b/releases/latent-20261214-live/app/native_worker.py
+--- a/releases/latent-20261214-live/app/native_worker.py
++++ b/releases/latent-20261214-live/app/native_worker.py
+@@ -108,11 +108,11 @@
+             with trace.span('h3_prompt_assembly',sequence=seq):
+                 moving=bool(shot['action'] or shot['camera'] or shot['action_mode'] != 'keep')
+                 directed=moving or shot['changed']
+-                reference=None if shot['reset'] else anchor
++                # A new look cuts the old geometry but retains the cast portrait.
++                restyle = shot['changed'] and bool(shot['edits'].keys() - {'pose'})
++                reference=None if shot['reset'] or restyle else anchor
+                 if not reference and c.get('image'):
+                     reference=latent.portrait_path(ROOT/'characters/images'/c['image'])
+-                if 'scene' in shot['edits']:
+-                    reference=None
+                 subject=c.get('h3_subject','person')
+                 delivery = ''
+                 if len(chunks)>1 and not silent and shot.get('vocal','speech')=='speech':

@@ -1,0 +1,14 @@
+{
+  "build": "20261215-continuous3",
+  "session": "b878da70fc32",
+  "recorded_frames": 2388,
+  "max_recording_pts_gap_ms": 53.0,
+  "low_motion_over_200ms": [],
+  "formats": {
+    "320x512 107->85 @ 16 fps / 4 steps": 14,
+    "320x512 124->100 @ 24 fps / 3 steps": 4,
+    "320x512 141->119 @ 24 fps / 4 steps": 2
+  },
+  "unique_idle_seeds": 14,
+  "playing_clips": 20
+}

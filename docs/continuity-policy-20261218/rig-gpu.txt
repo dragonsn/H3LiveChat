@@ -1,0 +1,19 @@
+Fri Dec 18 08:41:01 2026 isolated renderer 114212 active_sessions=0 sleeping=true
+track0 continue vid_00000011_40d1a653 4.891
+track1 continue vid_00000082_d6a645a2 3.969
+track2 continue vid_00000126_e49903ff 3.953
+wide0 continue vid_00000168_0dee81f6 4.516
+wide1 continue vid_00000230_26d6b73f 4.078
+wide2 continue vid_00000274_740d9873 4.234
+follow0 continue vid_00000318_d2db95a8 4.5
+follow1 continue vid_00000381_7d7f9b15 3.922
+follow2 continue vid_00000427_967b247e 3.969
+outfitNext continue vid_00000472_e73cd945 4.391
+outfitLater continue vid_00000544_14ecada8 4.515
+styleNext continue vid_00000605_e1d1cddd 4.141
+styleLater continue vid_00000665_c157e33b 4.063
+lightNext continue vid_00000725_f6275321 4.0
+lightLater continue vid_00000784_86eacb8a 3.984
+morphNext continue vid_00000843_a3d58f0a 4.0
+morphLater continue vid_00000900_c9b6c368 4.031
+Fri Dec 18 08:42:35 2026 isolated renderer closed

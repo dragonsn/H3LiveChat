@@ -1,0 +1,117 @@
+{
+  "label": "round1",
+  "session": "ad8592e7922f",
+  "chrome": "156.0.8078.35",
+  "webkit": null,
+  "voice": false,
+  "mobile": true,
+  "build": "20261215-flow1",
+  "seconds": 100.75,
+  "errors": [],
+  "turns": 6,
+  "clips": 24,
+  "wait12": 0,
+  "holds": [
+    {
+      "start_ms": 12252.4,
+      "end_ms": 12352.4,
+      "span_ms": 100.0,
+      "kind": "tail-breathe"
+    },
+    {
+      "start_ms": 17318.9,
+      "end_ms": 17318.9,
+      "span_ms": 0.0,
+      "kind": "h3idle"
+    },
+    {
+      "start_ms": 25651.8,
+      "end_ms": 25651.8,
+      "span_ms": 0.0,
+      "kind": "tail-breathe"
+    },
+    {
+      "start_ms": 35551.5,
+      "end_ms": 35551.5,
+      "span_ms": 0.0,
+      "kind": "h3idle"
+    },
+    {
+      "start_ms": 40751.2,
+      "end_ms": 41084.5,
+      "span_ms": 333.3,
+      "kind": "tail-breathe"
+    },
+    {
+      "start_ms": 46051,
+      "end_ms": 46051,
+      "span_ms": 0,
+      "kind": "h3idle"
+    },
+    {
+      "start_ms": 60350.4,
+      "end_ms": 60350.4,
+      "span_ms": 0.0,
+      "kind": "speech"
+    },
+    {
+      "start_ms": 70250,
+      "end_ms": 70250,
+      "span_ms": 0,
+      "kind": "h3idle"
+    },
+    {
+      "start_ms": 76466.5,
+      "end_ms": 76566.4,
+      "span_ms": 99.9,
+      "kind": "tail-breathe"
+    },
+    {
+      "start_ms": 81532.9,
+      "end_ms": 81532.9,
+      "span_ms": 0.0,
+      "kind": "h3idle"
+    },
+    {
+      "start_ms": 90749.2,
+      "end_ms": 92282.5,
+      "span_ms": 1533.3,
+      "kind": "tail-breathe"
+    },
+    {
+      "start_ms": 97249,
+      "end_ms": 97249,
+      "span_ms": 0,
+      "kind": "h3idle"
+    }
+  ],
+  "held_s": 2.067,
+  "dropped": 0,
+  "stalls": 0,
+  "yields": 3,
+  "gap_ms": {
+    "mean": 108.339,
+    "median": 12.3,
+    "max": 1581.1
+  },
+  "frame_ms": {
+    "mean": 6300.1,
+    "median": 5954.75,
+    "max": 8051.1
+  },
+  "sound_ms": {
+    "mean": 6380.65,
+    "median": 5963.05,
+    "max": 8151.1
+  },
+  "reserve_s": {
+    "mean": 0.154,
+    "median": 0.032,
+    "max": 0.765
+  },
+  "parse_s": {
+    "mean": 1.339,
+    "median": 0.871,
+    "max": 3.8753
+  }
+}

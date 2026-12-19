@@ -1,0 +1,233 @@
+diff --git a/releases/latent-20261214-live/app/server.py b/releases/latent-20261214-live/app/server.py
+index 087f875..132e1cb 100644
+--- a/releases/latent-20261214-live/app/server.py
++++ b/releases/latent-20261214-live/app/server.py
+@@ -253,7 +253,7 @@ def get_session(sid,activity=False,*,reopen=False):
+         if not reopen and (RUN/sid/'closed').exists():raise HTTPException(410,'通话已结束')
+         path=RUN/sid/'events.jsonl'
+         if not path.exists():
+-            if path.parent.exists():raise HTTPException(409,'会话记录缺失')
++            if path.parent.exists():raise HTTPException(404,'会话记录缺失')
+             raise HTTPException(404,'会话不存在')
+         if sum(not s.closed for s in sessions.values())>=64:raise HTTPException(429,'会话数量暂时较多')
+         saved=[]
+@@ -262,7 +262,7 @@ def get_session(sid,activity=False,*,reopen=False):
+             except json.JSONDecodeError:continue
+         first=next((e for e in saved if e['event']=='session'),None)
+         # Do not replay old mixed-cast events, even if their initial preset matches.
+-        if not first:raise HTTPException(409,'会话记录缺失')
++        if not first:raise HTTPException(404,'会话记录缺失')
+         if first.get('cast_version')!=2:raise HTTPException(404,'会话无法恢复')
+         latest=next((e['after'] for e in reversed(saved) if e['event']=='settings'),{})
+         s=Session(director.PRESET,latest.get('prompt',first.get('prompt','')),sid,saved)
+@@ -401,6 +401,7 @@ async def attach(s):
+     # and already published video must never play on a newly attached page.
+     shot=await current_shot(s.id)
+     s.attachment=uuid.uuid4().hex
++    lifecycle.log('attached',sid=s.id,status=200,cursor=len(s.events))
+     return dict(id=s.id,revision=s.revision,attachment=s.attachment,cursor=len(s.events),
+                 prompt=s.prompt,turns=published_history(s.events)[-2:],**shot,**s.language_state())
+ 
+@@ -410,9 +411,14 @@ async def resume_session(sid:str):
+     # Only an explicit attach may reopen a closed call. A late poll, beacon
+     # or media request must not keep the GPU awake after timeout.
+     if sid in sessions and sessions[sid].closed:
++        lifecycle.log('resume_pending',sid=sid,status=409)
+         raise HTTPException(409,'正在结束上次通话')
+     cold=sid not in sessions
+-    s=get_session(sid,activity=True,reopen=True)
++    try:s=get_session(sid,activity=True,reopen=True)
++    except HTTPException as exc:
++        if re.fullmatch(r'[a-f0-9]{12}',sid):
++            lifecycle.log('resume_failed',sid=sid,status=exc.status_code)
++        raise
+     if cold:s.track(warm_engine(s))
+     return await attach(s)
+ 
+@@ -549,6 +555,8 @@ async def events(sid:str,request:Request,after:int=0):
+     except ValueError:raise HTTPException(400,'Invalid event cursor')
+     async def stream():
+         cursor=after
++        # Flush headers through proxies before the client's 8s open deadline.
++        yield ': connected\n\n'
+         while not await request.is_disconnected():
+             s.signal.clear()
+             while cursor<len(s.events):
+@@ -568,7 +576,7 @@ async def events(sid:str,request:Request,after:int=0):
+             if s.closed:return
+             try:await asyncio.wait_for(s.signal.wait(),10)
+             except asyncio.TimeoutError:yield ': keepalive\n\n'
+-    return StreamingResponse(stream(),media_type='text/event-stream',headers={'Cache-Control':'no-cache'})
++    return StreamingResponse(stream(),media_type='text/event-stream',headers={'Cache-Control':'no-cache','X-Accel-Buffering':'no'})
+ 
+ @app.get('/api/sessions/{sid}/segments/{seq}.mp4')
+ async def early_segment(sid:str,seq:int,revision:int,request:Request,fragmented:bool=False,keyframes:bool=False):
+@@ -626,7 +634,7 @@ async def close_session(sid, reason):
+     for task in tasks:task.cancel()
+     try:(s.directory/'closed').touch()
+     except OSError:lifecycle.logger.exception('Cannot persist hangup for %s',sid)
+-    await asyncio.gather(*tasks,*(ws.close(code=4000) for ws in list(s.sockets)),return_exceptions=True)
++    await asyncio.gather(*tasks,*(ws.close(code=4000,reason=reason) for ws in list(s.sockets)),return_exceptions=True)
+     # The next page can arrive immediately after pagehide. Finish queued
+     # events before making this session eligible for disk recovery.
+     from . import timeline
+diff --git a/releases/latent-20261214-live/app/voice.py b/releases/latent-20261214-live/app/voice.py
+index a854e6f..32d5052 100644
+--- a/releases/latent-20261214-live/app/voice.py
++++ b/releases/latent-20261214-live/app/voice.py
+@@ -44,12 +44,13 @@ def install(app,get_session,message,Message):
+  async def voice(ws:WebSocket,sid:str):
+   if os.getenv('H3_MIC_ENABLED','0')!='1':
+    await ws.close(code=1008,reason='本项目麦克风未启用');return
+-  try:s=get_session(sid)
++  # Opening a microphone is user activity even before VAD detects speech.
++  try:s=get_session(sid,activity=True)
+   except HTTPException:
+    await ws.accept();await ws.close(code=4404,reason='会话需要恢复');return
+   await ws.accept()
+   if s.closed:
+-   await ws.close(code=4000);return
++   await ws.close(code=4404);return
+   s.sockets.add(ws)
+   vad=await asyncio.to_thread(MeetingVAD)
+   blocked=True;epoch=-1;busy=False;pending=None;cancel_generation=0
+diff --git a/releases/latent-20261214-live/static/app.js b/releases/latent-20261214-live/static/app.js
+index 987eb62..2e84d9f 100644
+--- a/releases/latent-20261214-live/static/app.js
++++ b/releases/latent-20261214-live/static/app.js
+@@ -34,7 +34,7 @@ const mediaTelemetry=[];let telemetryBusy=false;
+ const rejectedRevisions=new Set();
+ function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','audio_session','input_submit','connection_retry','connection_restored','media','clip_start','speech_end','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
+ // Diagnostic delivery cannot change the call's connection state or block media.
+-setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261216-resume1',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
++setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261216-resume2',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
+ const noticeBar=document.createElement('aside');noticeBar.id='connectionNotice';noticeBar.append($('error'));document.querySelector('main').prepend(noticeBar);$('error').setAttribute('role','status');
+ function chineseError(e){
+  const m=e?.message||String(e);
+@@ -100,7 +100,7 @@ const connection=new ConnectionState({recover:recoverConnection,mark,changed:(s,
+  else if(serviceDown)label($('error'),'连接暂时中断，正在自动恢复；文字已保留。');
+  syncBlocked();
+ }});
+-window.h3={get language(){return window.callUI.code},idlePrefetch,build:'20261216-resume1',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
++window.h3={get language(){return window.callUI.code},idlePrefetch,build:'20261216-resume2',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
+ mark('app_build',{build:window.h3.build,direct_audio:player.directAudio});
+ audioMark('load',{platform:/Android/.test(navigator.userAgent)?'android':
+  /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':'other'});
+@@ -142,19 +142,22 @@ async function rawApi(path,data,method='POST'){
+  try{r=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),signal:controller.signal});}
+  catch(e){const err=Error('连接暂时中断，正在自动恢复；文字已保留。');err.network=true;throw err}
+  finally{clearTimeout(timeout)}
+- if(r.status===410&&sid&&connection.state.status==='online'&&path.startsWith('/api/sessions/'+sid))hangup('server');
+  if(!r.ok){const e=Error(({400:'请求未能完成，请检查输入。',404:'会话需要恢复。',409:'会话状态已变化，请再试一次。',422:'输入格式不正确，请检查后再试。',429:'当前通话较多，正在等待服务恢复。'})[r.status]||'服务暂时无法连接，正在自动恢复。');e.status=r.status;e.network=r.status>=500||r.status===429;throw e}
+  return r.json();
+ }
+ async function api(path,data,method='POST'){
+  const match=path.match(/^\/api\/sessions\/([a-f0-9]{12})(.*)$/);
++ const epoch=callEpoch,token=attachment;
+  try{return await rawApi(path,data,method)}catch(e){
+-  if(e.status===404&&match&&match[1]===sid&&!ended){
++  if([404,410].includes(e.status)&&match&&match[1]===sid&&!ended&&epoch===callEpoch&&token===attachment){
+    await ensure(match[1]);connection.noticePending=true;
++   if(ended||epoch!==callEpoch||!sid)throw e;
++   await connection.connect();
++   if(ended||epoch!==callEpoch||!sid)throw e;
+    const suffix=match[2];
+    // Old reply acknowledgements must never cancel or mutate a new session's reply.
+    const result=/^\/(cancel|played\/)/.test(suffix)?{revision,superseded:true}:await rawApi(`/api/sessions/${sid}${suffix}`,data,method);
+-   connection.connect();return result;
++   return result;
+   }
+   if(e.network)failConnection('http');throw e;
+  }
+@@ -196,10 +199,19 @@ function startWait(){clearWait();const token=++turnToken;waiting={token,revision
+   try{const r=await api(`/api/sessions/${sid}/cancel`,{revision:old});if(revision===old){adoptRevision(r.revision,'http_ack')}}catch(e){report(e)}
+  },160000);
+ }
++function serverClosed(reason){
++ // A different page can close our shared SID. Only a command or a real
++ // inactivity timeout ends this attachment. Local hangup already stopped it.
++ if(ended)return;
++ if(reason==='command'||(reason==='timeout'&&!joining)){
++  hangup(reason==='timeout'?'timeout':'server');return;
++ }
++ failConnection('sse');
++}
+ function handleEvent(e,session){
+  if(session!==sid){mark('event_dropped',{reason:'obsolete_session',event_session:session,current_session:sid});return;}
+  eventCursor=Number(e.lastEventId||0);let d;try{d=JSON.parse(e.data)}catch{mark('event_dropped',{reason:'invalid_json'});return;}
+- if(d.event==='session_closed'){hangup('server');return}
++ if(d.event==='session_closed'){serverClosed(d.reason);return}
+  if(['settings','segment','generating','reply_delta'].includes(d.event))mark('event_received',{event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});
+  if(d.revision<revision||rejectedRevisions.has(d.revision)){mark('event_dropped',{reason:rejectedRevisions.has(d.revision)?'rejected_revision':'stale_revision',event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});return;}
+  if(Number.isInteger(d.revision))adoptRevision(d.revision,'sse:'+d.event);
+@@ -243,8 +255,15 @@ async function attachCall(epoch){
+  const id=rememberedSession()||remembered;
+  let s;
+  if(id){
+-  try{s=await rawApi('/api/sessions/'+id+'/resume',{})}
+-  catch(e){if(e.status!==404)throw e}
++  // A pagehide beacon may still be flushing the previous event log.
++  for(let attempt=0;epoch===callEpoch;attempt++){
++   try{s=await rawApi('/api/sessions/'+id+'/resume',{});break}
++   catch(e){
++    if([404,410].includes(e.status))break;
++    if(e.status!==409||attempt>=5)throw e;
++    await new Promise(resolve=>setTimeout(resolve,100*2**attempt));
++   }
++  }
+  }
+  if(epoch!==callEpoch){
+   if(s)notifyClose(s.id,false,s.attachment);
+@@ -337,7 +356,7 @@ async function openVoice(){
+   socket.onopen=()=>{clearTimeout(timer);if(ws!==socket)return;connection.update({voice:'open'});syncBlocked(true);mark('ws_open',{session});resolve()};
+   socket.onmessage=e=>{if(ws===socket&&session===sid)voiceMessage(e)};
+   socket.onerror=()=>{if(ws===socket)mark('ws_error',{session})};
+-  socket.onclose=e=>{clearTimeout(timer);if(ws!==socket)return;mark('ws_closed',{code:e.code,session});if(e.code===4000&&session===sid){hangup('server');resolve();return}if(active)failConnection('voice');reject(Error('麦克风连接中断，正在自动重连；文字对话可用。'))};
++  socket.onclose=e=>{clearTimeout(timer);if(ws!==socket)return;mark('ws_closed',{code:e.code,session});if(e.code===4000&&session===sid)serverClosed(e.reason);else if(active)failConnection('voice');reject(Error('麦克风连接中断，正在自动重连；文字对话可用。'))};
+  });
+ }
+ // Session type describes intent. Neither it nor the default sink identifies a physical speaker.
+@@ -476,6 +495,8 @@ async function releaseMic(){
+ }
+ async function join(){
+  if(active||joining)return;const epoch=callEpoch;const restarting=resumeCall();joining=true;connection.update({microphone:'requesting'});
++ // Renew immediately, before health checks and the microphone permission prompt.
++ notifyIdle(false,null,false);
+  try{
+   player.unlock();
+   const InputAudioContext=window.AudioContext||window.webkitAudioContext;
+@@ -531,11 +552,11 @@ function notifyClose(id,leaving=false,token=attachment){
+ }
+ async function hangup(reason='manual'){
+  const old=sid;
+- resumeOnReturn=reason==='server'&&document.hidden;
++ resumeOnReturn=reason==='timeout'&&document.hidden;
+  ended=true;callEpoch++;sid=null;
+  cancelIdle('hangup');
+  connection.stop();closeEvents();clearWait();clearTimeout(gateTimer);
+- const notification=old&&reason!=='server'?notifyClose(old,reason==='pagehide'):null;
++ const notification=old&&['manual','pagehide'].includes(reason)?notifyClose(old,reason==='pagehide'):null;
+  const cleanup=releaseMic();
+  if(recording){
+   recording=false;label($('record'),'录制画面');
+@@ -690,7 +711,7 @@ async function postIdle(t,body){
+  try{
+   const r=await fetch(`/api/sessions/${t.session}/idle/next`,{method:'POST',
+    headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify(body),signal:t.controller.signal});
+-  if(r.status===410&&t.session===sid){hangup('server');return null}
++  if(r.status===410)return null; // Background prefetch never owns call lifetime.
+   if(r.status===204)return null;
+   if(!r.ok)throw Error('待机片段暂未准备好');
+   return await r.json();
+diff --git a/releases/latent-20261214-live/static/index.html b/releases/latent-20261214-live/static/index.html
+index 1574343..a2c698e 100644
+--- a/releases/latent-20261214-live/static/index.html
++++ b/releases/latent-20261214-live/static/index.html
+@@ -1,6 +1,6 @@
+ <!doctype html>
+ <html lang="en" data-speech="en">
+-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261215-roles"><script type="module" src="/static/app.js?v=20261216-resume1"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
++<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261215-roles"><script type="module" src="/static/app.js?v=20261216-resume2"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
+ <body>
+ <main>
+   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">

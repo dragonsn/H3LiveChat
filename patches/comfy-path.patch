@@ -1,0 +1,397 @@
+diff --git a/releases/latent-20261214-live/app/loras.py b/releases/latent-20261214-live/app/loras.py
+--- a/releases/latent-20261214-live/app/loras.py
++++ b/releases/latent-20261214-live/app/loras.py
+@@ -6,53 +6,93 @@
+ 
+ import yaml
+ 
+-CONFIG = Path('C:/AI/ComfyUI_41/ComfyUI-Easy-Install/ComfyUI/extra_model_paths.yaml')
+-FALLBACK = Path('D:/AI/models/loras')
+-BASELINE = 'h3/minimax_h3_fl2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors'
++DEFAULT_COMFYUI = 'C:/AI/ComfyUI_41/ComfyUI-Easy-Install/ComfyUI'
++BASELINE = 'D:/AI/models/loras/h3/minimax_h3_fl2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors'
+ _lock = threading.Lock()
+ _cache = None
+ 
+ 
+-def discover():
++def suggestions():
++    paths = {Path(DEFAULT_COMFYUI): None}
++    for parent in (Path('C:/AI'), Path('D:/AI'), Path('D:/COMFY')):
++        try:
++            for pattern in ('ComfyUI', 'ComfyUI*/ComfyUI', 'ComfyUI*/ComfyUI*/ComfyUI'):
++                for root in sorted(parent.glob(pattern)):
++                    if (root / 'main.py').is_file():
++                        paths[root] = None
++        except OSError:
++            continue  # An inaccessible optional install must not break engine settings.
++    return [p.as_posix() for p in paths]
++
++
++def discover(root):
+     roots = {}
+-    file = CONFIG
++    file = root / 'extra_model_paths.yaml'
++    fallback = root / 'models' / 'loras'
++    if not file.exists():
++        if not (root / 'main.py').is_file() and not fallback.is_dir():
++            raise ValueError(f'请选择 ComfyUI 根目录，未找到 extra_model_paths.yaml 或 models/loras（{root}）')
++        return fallback, [fallback]
+     try:
+         config = yaml.safe_load(file.read_text(encoding='utf-8-sig'))
+-    except (OSError, ValueError, yaml.YAMLError) as exc:
++    except (OSError, ValueError, yaml.YAMLError, RecursionError) as exc:
+         raise ValueError(f"无法读取 {file}: {exc}") from exc
+-    for group in config.values() if isinstance(config, dict) else ():
++    if config is not None and not isinstance(config, dict):
++        raise ValueError(f'配置格式错误（{file}）')
++    for group in (config or {}).values():
+         if not isinstance(group, dict):
+             continue
+-        base = file.parent / os.path.expandvars(str(group.get('base_path') or ''))
++        base = root / os.path.expanduser(os.path.expandvars(str(group.get('base_path') or '')))
+         paths = group.get('loras', [])
+         for entry in paths if isinstance(paths, list) else [paths]:
+             for line in str(entry or '').splitlines():
+                 if line.strip():
+-                    path = (base / os.path.expandvars(line.strip())).expanduser().resolve()
+-                    if path.is_dir():
+-                        roots[path] = None
+-    return list(roots)
++                    path = (base / os.path.expanduser(os.path.expandvars(line.strip()))).resolve()
++                    roots[path] = None
++    # Explicit but missing directories must not silently select another catalog.
++    return (file, list(roots)) if roots else (fallback, [fallback])
+ 
+ 
+-def catalog():
++def catalog(comfyui_path):
++    if not isinstance(comfyui_path, str) or not comfyui_path.strip():
++        raise ValueError('请输入 ComfyUI 根目录')
++    root = Path(comfyui_path.strip())
++    if not root.is_absolute() or root.drive.startswith('\\') or '\0' in comfyui_path:
++        raise ValueError('请输入本机 ComfyUI 根目录的绝对路径')
++    try:
++        if not root.is_dir():
++            raise ValueError(f'ComfyUI 目录不存在或无法访问（{root}）')
++        return _scan(root.resolve())
++    except (OSError, RuntimeError, OverflowError) as exc:
++        raise ValueError(f'无法扫描 ComfyUI 目录（{root}）{exc}') from exc
++
++
++def _scan(root):
+     global _cache
+     with _lock:
+-        if not _cache or time.monotonic() >= _cache[0]:
+-            roots = discover()
+-            files = {}
+-            for root in roots:
+-                if any(parent in roots for parent in root.parents):
++        config = root / 'extra_model_paths.yaml'
++        key = (root, config.stat().st_mtime_ns if config.exists() else None)
++        if not _cache or key != _cache[0] or time.monotonic() >= _cache[1]:
++            source, configured = discover(root)
++            roots = [p for p in configured if p.is_dir()]
++            missing = [p.as_posix() for p in configured if p not in roots]
++            files, scanned = {}, []
++            for folder in roots:
++                if any(parent in roots for parent in folder.parents):
+                     continue  # Already covered by a recursive scan.
+-                for path in root.rglob('*.safetensors'):
++                scanned.append(folder.as_posix())
++                for path in folder.rglob('*.safetensors'):
+                     if path.is_file():
+-                        files.setdefault(path.as_posix(), path.relative_to(root).as_posix())
++                        files.setdefault(path.as_posix(), path.relative_to(folder).as_posix())
+             items = sorted(files.items(), key=lambda pair: pair[1].casefold())
+-            _cache = time.monotonic() + 30, [r.as_posix() for r in roots], dict(items)
+-        return _cache[1:]
++            info = dict(comfyui_path=root.as_posix(), source=source.as_posix(), scanned=scanned,
++                        roots=[r.as_posix() for r in roots], missing=missing, count=len(items))
++            _cache = key, time.monotonic() + 30, info, dict(items)
++        return _cache[2:]
+ 
+ 
+-def search(q, offset, limit):
+-    roots, files = catalog()
++def search(q, offset, limit, comfyui_path):
++    info, files = catalog(comfyui_path)
+     query = ''.join(q.casefold().split())
+     exact, partial, fuzzy = [], [], []
+     for path, name in files.items():
+@@ -66,20 +106,20 @@
+             if all(c in chars for c in query):
+                 fuzzy.append(path)
+     matches = exact + partial + fuzzy
+-    return dict(source=CONFIG.as_posix(), roots=roots, count=len(files), total=len(matches),
++    return dict(**info, total=len(matches),
+                 items=[dict(path=p, name=files[p]) for p in matches[offset:offset+limit]])
+ 
+ 
+-def validate(rows):
++def validate(rows, files, previous):
+     if not isinstance(rows, list):
+         raise ValueError('LoRA 列表格式错误')
+-    files = catalog()[1]
++    retained = {row['path'] for row in previous} | {BASELINE}
+     result = []
+     for row in rows:
+         if not isinstance(row, dict):
+             raise ValueError('LoRA 格式错误')
+         path = row.get('path')
+-        if not isinstance(path, str) or (path not in files and path != (FALLBACK / BASELINE).as_posix()) or not Path(path).is_file():
++        if not isinstance(path, str) or (path not in files and path not in retained) or not Path(path).is_file():
+             raise ValueError(f'LoRA 文件不可用，请重新选择 {path}')
+         strength, mode = row.get('strength', 1), row.get('mode', 'fold')
+         if type(strength) not in (float, int) or not -10 <= strength <= 10:
+diff --git a/releases/latent-20261214-live/app/engine.py b/releases/latent-20261214-live/app/engine.py
+--- a/releases/latent-20261214-live/app/engine.py
++++ b/releases/latent-20261214-live/app/engine.py
+@@ -29,7 +29,8 @@
+ DEBUG_KEYS = {'spark','spark_min_rows','spark_topk','spark_warmup','step_cache','ref_cache','steps','sampler','crf','swiglu_quant'}
+ 
+ DEFAULTS = {
+-    'loras': [dict(path=(loras.FALLBACK / loras.BASELINE).as_posix(), strength=1, mode='fold')],
++    'comfyui_path': loras.DEFAULT_COMFYUI,
++    'loras': [dict(path=loras.BASELINE, strength=1, mode='fold')],
+     'debug': {}, 'anchor': dict(enabled=False, strength=0.25),
+     'vae_dec': 'int8', 'vae_enc': 'int8', 'dit_quant': 'w4a4', 'text_quant': 'w4a8',
+     'cuda_graph': 'off', 'spark': 'off', 'spark_min_rows': 4096, 'spark_topk': 0.1, 'spark_warmup': 0.2,
+@@ -77,8 +78,6 @@
+ def save(cfg):
+     data = {}
+     for k, v in (cfg or {}).items():
+-        if k == 'loras':
+-            v = loras.validate(v)
+         if k == 'debug':
+             v = validate_debug(v)
+         if k == 'anchor':
+@@ -102,7 +101,13 @@
+             v = float(v)
+         data[k] = v
+     with _write_lock:
+-        cfg = {**load(), **data}
++        current = load()
++        if 'comfyui_path' in data or 'loras' in data:
++            info, files = loras.catalog(data.get('comfyui_path', current['comfyui_path']))
++            data['comfyui_path'] = info['comfyui_path']
++            if 'loras' in data:
++                data['loras'] = loras.validate(data['loras'], files, current['loras'])
++        cfg = {**current, **data}
+         CONF.parent.mkdir(exist_ok=True)
+         storage.atomic_json(CONF, cfg)
+     return cfg
+@@ -188,4 +193,5 @@
+ def status():
+     h = health()
+     return {'port': PORT, 'pid': pid_on_port(), 'ready': bool(h and h.get('ready')), 'health': h,
+-            'config': load(), 'defaults': DEFAULTS, 'choices': {k: list(v) for k, v in CHOICES.items()}, 'log': str(LOG)}
++            'config': load(), 'defaults': DEFAULTS, 'comfyui_paths': loras.suggestions(),
++            'choices': {k: list(v) for k, v in CHOICES.items()}, 'log': str(LOG)}
+diff --git a/releases/latent-20261214-live/app/server.py b/releases/latent-20261214-live/app/server.py
+--- a/releases/latent-20261214-live/app/server.py
++++ b/releases/latent-20261214-live/app/server.py
+@@ -437,9 +437,9 @@
+ @app.get('/api/engine/loras')
+ def engine_loras(q:str='', offset:int=0, limit:int=40):
+     try:
+-        return loras.search(q, max(0,offset), max(1,min(80,limit)))
++        return loras.search(q, max(0,offset), max(1,min(80,limit)), engine.load()['comfyui_path'])
+     except ValueError as exc:
+-        raise HTTPException(503,str(exc)) from exc
++        raise HTTPException(422,str(exc)) from exc
+ 
+ 
+ async def save_options(body):
+diff --git a/releases/latent-20261214-live/static/index.html b/releases/latent-20261214-live/static/index.html
+--- a/releases/latent-20261214-live/static/index.html
++++ b/releases/latent-20261214-live/static/index.html
+@@ -1,6 +1,6 @@
+ <!doctype html>
+ <html lang="en" data-speech="en">
+-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261216-lora"><script type="module" src="/static/app.js?v=20261216-resume3"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
++<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261216-comfy"><script type="module" src="/static/app.js?v=20261216-resume3"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
+ <body>
+ <main>
+   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">
+@@ -109,10 +109,18 @@
+ <label>默认采样器 <select id="engSampler"><option value="euler">euler</option><option value="euler_ancestral">euler_ancestral</option><option value="piflow">piflow</option></select></label>
+ </div>
+ <section class="lora-section">
++  <div class="comfy-head">
++    <label for="comfyPath"><strong>ComfyUI 路径</strong></label>
++    <select id="comfyChoices" aria-label="本机安装"><option value="">本机安装</option></select>
++  </div>
++  <input id="comfyPath" type="text" autocomplete="off" spellcheck="false" aria-describedby="comfyStatus">
++  <div id="comfyStatus" class="lora-roots" role="status"></div>
+   <div class="lora-head"><strong>LoRA</strong><span id="loraCount"></span>
+     <button id="loraAdd" type="button">+ 添加 LoRA</button>
+   </div>
+-  <div class="lora-roots"><b>扫描目录</b> <span id="loraSource"></span></div>
++  <div class="lora-roots"><b>扫描目录</b> <span id="loraSource"></span>
++    <div id="loraMissing" role="status"></div>
++  </div>
+   <div class="lora-labels"><span>文件</span><span>强度</span><span>模式</span></div>
+   <div id="loraRows"></div>
+   <template id="loraTemplate">
+@@ -141,7 +149,7 @@
+ <button id="lpRefresh" type="button">刷新</button> <span id="lpStatus"></span>
+ </div>
+ </details>
+-<script src="/static/i18n.js?v=20261216-lora"></script>
++<script src="/static/i18n.js?v=20261216-comfy"></script>
+ <script>
+ (function(){
+   const {label,translate}=window.callUI;
+@@ -194,5 +202,5 @@
+   },200);
+ })();
+ </script>
+-<script src="/static/settings.js?v=20261216-lora2"></script>
++<script src="/static/settings.js?v=20261216-comfy"></script>
+ </body></html>
+diff --git a/releases/latent-20261214-live/static/settings.js b/releases/latent-20261214-live/static/settings.js
+--- a/releases/latent-20261214-live/static/settings.js
++++ b/releases/latent-20261214-live/static/settings.js
+@@ -8,6 +8,7 @@
+   const grid = $('loraRows'), status = $('engStatus'), dbgStatus = $('dbgStatus');
+   const toggle = $('dbgAnchor'), strength = $('dbgAnchorStrength');
+   const panels = [$('debugPanel'),$('enginePanel')];
++  const comfy = $('comfyPath'), choices = $('comfyChoices'), pathStatus = $('comfyStatus');
+   let roots=[], pending=Promise.resolve(), loaded=false, loading=false;
+   function lock(value) {
+     for(const panel of panels) for(const input of panel.querySelectorAll('button,input,select')) input.disabled=value;
+@@ -58,6 +59,56 @@
+   function saveLayers(){
+     try{save({loras:layers()},status);}catch(e){label(status,e.message);}
+   }
++  function showPath(path){
++    comfy.value=path;
++    comfy.title=path;
++    comfy.removeAttribute('aria-invalid');
++    label(pathStatus,'仅用于扫描 LoRA，修改后自动保存','LoRA scan only · changes save automatically',
++      'LoRA 検索専用・変更は自動保存','LoRA 검색 전용 · 변경 시 자동 저장');
++  }
++  async function refreshCatalog(){
++    const source=$('loraSource'), count=$('loraCount'), missing=$('loraMissing');
++    try{
++      const data=await request('/loras?limit=1');
++      roots=data.scanned;
++      count.textContent=data.count.toLocaleString();
++      source.textContent=roots.join('   ·   ') || '—';
++      source.title=data.source;
++      const paths=data.missing.join('   ·   ');
++      if(paths)label(missing,'目录不存在或无法访问 · '+paths,'Missing or inaccessible · '+paths,
++        'フォルダが見つかりません · '+paths,'폴더를 찾을 수 없음 · '+paths);
++      else label(missing,'');
++    }catch(e){
++      roots=[];
++      count.textContent=source.textContent='—';
++      source.title='';
++      label(missing,e.message);
++    }
++  }
++  function changePath(){
++    const path=comfy.value;
++    label(pathStatus,'扫描中…','Scanning…','検索中…','검색 중…');
++    pending=pending.then(async()=>{
++      const data=await request('/config',{comfyui_path:path});
++      if(comfy.value===path)showPath(data.config.comfyui_path);
++      await refreshCatalog();
++    }).catch(e=>{
++      if(comfy.value!==path)return;
++      comfy.setAttribute('aria-invalid','true');
++      label(pathStatus,t('未保存，仍使用原目录','Not saved · previous folder retained',
++        '未保存・元のフォルダを使用','저장 안 됨 · 기존 폴더 유지')+' · '+e.message);
++    });
++  }
++  choices.onchange=()=>{
++    if(!choices.value)return;
++    comfy.value=choices.value;
++    choices.value='';
++    changePath();
++  };
++  comfy.onchange=changePath;
++  comfy.onkeydown=e=>{
++    if(e.key==='Enter'&&!e.isComposing){e.preventDefault();comfy.blur();}
++  };
+   function addLayer(item){
+     const row=$('loraTemplate').content.firstElementChild.cloneNode(true);
+     const [input,num]=row.querySelectorAll('input'), mode=row.querySelector('select');
+@@ -92,6 +143,8 @@
+     async function search(offset=0){
+       const token=++generation, q=input.value===selected?'':input.value;
+       try{
++        await pending;
++        if(token!==generation || !row.isConnected)return;
+         const data=await request('/loras?limit=32&offset='+offset+'&q='+encodeURIComponent(q));
+         if(token!==generation || !row.isConnected)return;
+         menu.replaceChildren();
+@@ -139,6 +192,7 @@
+     if(item)choose(item);else input.focus();
+   }
+   function display(cfg){
++    showPath(cfg.comfyui_path);
+     for(const [map,source] of [[engine,cfg],[debug,cfg.debug]]){
+       for(const [k,id] of Object.entries(map))$(id).value=source[k]??'';
+     }
+@@ -153,12 +207,13 @@
+     try{
+       if(!reset){
+         if(grid.querySelector('.lora-row:not([data-path])'))throw Error(t('请先选择 LoRA 或删除空行','Select a LoRA or remove the empty row'));
+-        body={...collect(engine),loras:layers()};
++        body={...collect(engine),loras:layers(),comfyui_path:comfy.value};
+       }
+       lock(true);
+       await pending;
+       if(reset){
+         const data=await request('/reset',{});
++        await refreshCatalog();
+         display(data.config);lock(true);
+         label(dbgStatus,'');
+       }
+@@ -184,15 +239,9 @@
+     loading=true;
+     lock(true);
+     try{
+-      const [data,catalog]=await Promise.all([request(),request('/loras?limit=1').catch(e=>{
+-        $('loraSource').textContent=e.message;
+-      })]);
+-      if(catalog){
+-        roots=catalog.roots;
+-        $('loraCount').textContent=catalog.count.toLocaleString();
+-        $('loraSource').textContent=roots.join('   ·   ');
+-        $('loraSource').title=catalog.source;
+-      }
++      const [data]=await Promise.all([request(),refreshCatalog()]);
++      choices.length=1;
++      for(const path of data.comfyui_paths)choices.add(new Option(path,path));
+       display(data.config);
+       loaded=true;lock(false);
+       if(data.ready)label(status,'运行中 PID '+data.pid,'Running · PID '+data.pid,'実行中 · PID '+data.pid,'실행 중 · PID '+data.pid);
+diff --git a/releases/latent-20261214-live/static/app.css b/releases/latent-20261214-live/static/app.css
+--- a/releases/latent-20261214-live/static/app.css
++++ b/releases/latent-20261214-live/static/app.css
+@@ -134,6 +134,10 @@
+ #enginePanel button{min-height:36px;padding:8px 14px;border-radius:9px}
+ #engStatus{display:block;color:#53665c;overflow-wrap:anywhere;margin-top:8px}
+ .lora-section{margin:18px 0;padding:14px;background:#f2f6f1;border-radius:14px}
++.comfy-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
++#enginePanel #comfyChoices{width:auto;max-width:48%;height:32px;padding:4px 6px}
++#enginePanel #comfyPath[aria-invalid=true]{border-color:#ad4733}
++#comfyPath[aria-invalid=true]+#comfyStatus,#loraMissing{color:#913f28}
+ .lora-head{display:flex;align-items:center;gap:8px;font-size:15px}
+ #loraCount{color:#46674d;background:#dfeade;padding:2px 8px;border-radius:10px;font-size:12px}
+ #loraAdd{margin-left:auto;background:#deebdf;color:#234e37;font-size:13px;font-weight:600}
+diff --git a/releases/latent-20261214-live/static/i18n.js b/releases/latent-20261214-live/static/i18n.js
+--- a/releases/latent-20261214-live/static/i18n.js
++++ b/releases/latent-20261214-live/static/i18n.js
+@@ -3,6 +3,8 @@
+ window.callUI = (() => {
+   // Each entry is [English, Japanese, Korean]. The key is the Chinese label.
+   const labels = {
++    "ComfyUI 路径": ["ComfyUI path", "ComfyUI パス", "ComfyUI 경로"],
++    "本机安装": ["Local installs", "ローカル一覧", "로컬 설치"],
+     "+ 添加 LoRA": ["+ Add LoRA", "+ LoRA を追加", "+ LoRA 추가"],
+     "扫描目录": ["Scanned folders", "検索先", "검색 폴더"],
+     "文件": ["File", "ファイル", "파일"],

@@ -1,0 +1,221 @@
+{
+  "chrome": "156.0.8078.35",
+  "runs": [
+    {
+      "mode": "before",
+      "input_to_frame_ms": 51.8,
+      "paused_on_input": false,
+      "simulated_late": 0
+    },
+    {
+      "mode": "off",
+      "input_to_frame_ms": 52.0,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "on",
+      "input_to_frame_ms": 51.8,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "before",
+      "input_to_frame_ms": 46.2,
+      "paused_on_input": false,
+      "simulated_late": 0
+    },
+    {
+      "mode": "off",
+      "input_to_frame_ms": 51.4,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "on",
+      "input_to_frame_ms": 45.8,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "before",
+      "input_to_frame_ms": 36.4,
+      "paused_on_input": false,
+      "simulated_late": 0
+    },
+    {
+      "mode": "off",
+      "input_to_frame_ms": 40.5,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "on",
+      "input_to_frame_ms": 44.3,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "before",
+      "input_to_frame_ms": 50.5,
+      "paused_on_input": false,
+      "simulated_late": 0
+    },
+    {
+      "mode": "off",
+      "input_to_frame_ms": 45.8,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "on",
+      "input_to_frame_ms": 50.3,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "before",
+      "input_to_frame_ms": 46.5,
+      "paused_on_input": false,
+      "simulated_late": 0
+    },
+    {
+      "mode": "off",
+      "input_to_frame_ms": 33.8,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "on",
+      "input_to_frame_ms": 59.3,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "before",
+      "input_to_frame_ms": 44.9,
+      "paused_on_input": false,
+      "simulated_late": 0
+    },
+    {
+      "mode": "off",
+      "input_to_frame_ms": 45.6,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "on",
+      "input_to_frame_ms": 45.4,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "before",
+      "input_to_frame_ms": 79.9,
+      "paused_on_input": false,
+      "simulated_late": 0
+    },
+    {
+      "mode": "off",
+      "input_to_frame_ms": 45.0,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "on",
+      "input_to_frame_ms": 44.8,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "before",
+      "input_to_frame_ms": 41.0,
+      "paused_on_input": false,
+      "simulated_late": 0
+    },
+    {
+      "mode": "off",
+      "input_to_frame_ms": 64.1,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "on",
+      "input_to_frame_ms": 38.0,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "before",
+      "input_to_frame_ms": 47.8,
+      "paused_on_input": false,
+      "simulated_late": 0
+    },
+    {
+      "mode": "off",
+      "input_to_frame_ms": 47.7,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "on",
+      "input_to_frame_ms": 35.2,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "before",
+      "input_to_frame_ms": 44.7,
+      "paused_on_input": false,
+      "simulated_late": 0
+    },
+    {
+      "mode": "off",
+      "input_to_frame_ms": 44.7,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "on",
+      "input_to_frame_ms": 46.3,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "before",
+      "input_to_frame_ms": 80.6,
+      "paused_on_input": false,
+      "simulated_late": 0
+    },
+    {
+      "mode": "off",
+      "input_to_frame_ms": 45.8,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "on",
+      "input_to_frame_ms": 46,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "before",
+      "input_to_frame_ms": 42.8,
+      "paused_on_input": false,
+      "simulated_late": 0
+    },
+    {
+      "mode": "off",
+      "input_to_frame_ms": 44.3,
+      "paused_on_input": true,
+      "simulated_late": 0
+    },
+    {
+      "mode": "on",
+      "input_to_frame_ms": 42.7,
+      "paused_on_input": true,
+      "simulated_late": 0
+    }
+  ]
+}

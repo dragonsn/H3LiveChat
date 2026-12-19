@@ -1,0 +1,43 @@
+{
+  "user": "你好",
+  "model": "qwen3.8-flash-next-iq3_s",
+  "responses": [
+    "{\"shots\":[{\"reply\":\"你好呀，今天想聊点什么？\",\"action_mode\":\"keep\",\"conflicts_active\":false,\"action_name\":\"\",\"action\":\"\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+  ],
+  "before": {
+    "version": 1,
+    "preset": "studio",
+    "fields": {
+      "active_action": "Dancing. Full-body view. The dancer moves rhythmically, arms sweeping in wide arcs while feet step and pivot in sync with the beat, body swaying gently."
+    },
+    "tail": "e189e0b207cd/0001.tail.png"
+  },
+  "snapshot": {
+    "version": 2,
+    "preset": "studio",
+    "fields": {
+      "active_action": "Dancing. Full-body view. The dancer moves rhythmically, arms sweeping in wide arcs while feet step and pivot in sync with the beat, body swaying gently."
+    },
+    "tail": "e189e0b207cd/0002.tail.png"
+  },
+  "panel": {
+    "prompt": "Dancing. Full-body view. The dancer moves rhythmically, arms sweeping in wide arcs while feet step and pivot in sync with the beat, body swaying gently. The person in <Picture 1>. Lan, a fictional adult female performer in blue sportswear and white sneakers in a bright studio. Clean live-action footage, natural realistic movement, unobstructed picture. The person speaks in Chinese: <d>[Chinese] 你好呀，今天想聊点什么？</d>",
+    "size": "320x512",
+    "steps": 3,
+    "sampler": "euler_ancestral",
+    "frames": 100,
+    "sequence": 2,
+    "role": "head",
+    "state": {
+      "active_action": "Dancing. Full-body view. The dancer moves rhythmically, arms sweeping in wide arcs while feet step and pivot in sync with the beat, body swaying gently."
+    },
+    "action_mode": "keep",
+    "conflicts_active": false,
+    "action_source": "inherited"
+  },
+  "successor_prompt": "The person in <Picture 1>. Lan, a fictional adult female performer in blue sportswear and white sneakers in a bright studio. Same framing. Dancing. Full-body view. The dancer moves rhythmically, arms sweeping in wide arcs while feet step and pivot in sync with the beat, body swaying gently. Natural continuous motion, soft blinks.",
+  "job_id": "vid_00008437_1692c118",
+  "submitted_at": 1797178478.3813972,
+  "source": "runtime/e189e0b207cd/0002.attempt0.h3.mp4",
+  "sha256": "8a62c59bd6fefd8146f9e9999def5a487667a02ebc18f3fa4d56b8bf0b8291f2"
+}

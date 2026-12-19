@@ -1,0 +1,525 @@
+{
+  "chrome": "156.0.8078.35",
+  "trials": [
+    {
+      "build": "20261215-net3",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          785,
+          0
+        ],
+        [
+          2,
+          6094,
+          16
+        ],
+        [
+          2,
+          6898,
+          258
+        ],
+        [
+          3,
+          11705,
+          16
+        ],
+        [
+          4,
+          16759,
+          0
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          6083,
+          5184
+        ],
+        [
+          2,
+          11667,
+          4959
+        ],
+        [
+          3,
+          16716,
+          4959
+        ],
+        [
+          4,
+          21766,
+          4959
+        ]
+      ],
+      "stalled": [],
+      "interruptions": [
+        [
+          "speech_interrupted",
+          6386
+        ],
+        [
+          "connection_retry",
+          6387
+        ],
+        [
+          "speech_resumed",
+          6893
+        ],
+        [
+          "connection_restored",
+          6896
+        ]
+      ],
+      "error": [],
+      "queued": [],
+      "last": 4,
+      "mode": "fallback",
+      "cursors": [
+        0,
+        8
+      ],
+      "acks": [
+        1,
+        2,
+        2,
+        3,
+        4
+      ],
+      "position": [
+        6384.10000038147,
+        0.255923
+      ],
+      "requests": [
+        [
+          1,
+          "native"
+        ],
+        [
+          2,
+          "native"
+        ],
+        [
+          3,
+          "native"
+        ],
+        [
+          4,
+          "native"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [
+        "connection_restored",
+        "connection_retry",
+        "input_submit",
+        "speech_interrupted",
+        "speech_resumed",
+        "speech_route"
+      ],
+      "resume_ms": 514
+    },
+    {
+      "build": "20261215-net3",
+      "direct": false,
+      "starts": [
+        [
+          1,
+          1043,
+          0
+        ],
+        [
+          2,
+          6217,
+          4
+        ],
+        [
+          2,
+          6989,
+          255
+        ],
+        [
+          3,
+          11713,
+          0
+        ],
+        [
+          4,
+          16695,
+          0
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          6216,
+          5171
+        ],
+        [
+          2,
+          11700,
+          4959
+        ],
+        [
+          3,
+          16683,
+          4959
+        ],
+        [
+          4,
+          21666,
+          4959
+        ]
+      ],
+      "stalled": [],
+      "interruptions": [
+        [
+          "speech_interrupted",
+          6469
+        ],
+        [
+          "connection_retry",
+          6470
+        ],
+        [
+          "speech_resumed",
+          6974
+        ],
+        [
+          "connection_restored",
+          6976
+        ]
+      ],
+      "error": [],
+      "queued": [],
+      "last": 4,
+      "mode": "web",
+      "cursors": [
+        0,
+        8
+      ],
+      "acks": [
+        1,
+        2,
+        2,
+        3,
+        4
+      ],
+      "position": [
+        6467.900000572205,
+        0.2546663333333328
+      ],
+      "requests": [
+        [
+          1,
+          "fmp4"
+        ],
+        [
+          2,
+          "fmp4"
+        ],
+        [
+          3,
+          "fmp4"
+        ],
+        [
+          4,
+          "fmp4"
+        ],
+        [
+          2,
+          "native"
+        ],
+        [
+          3,
+          "native"
+        ],
+        [
+          4,
+          "native"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [
+        "connection_restored",
+        "connection_retry",
+        "input_submit",
+        "speech_interrupted",
+        "speech_resumed",
+        "speech_route"
+      ],
+      "resume_ms": 521
+    },
+    {
+      "build": "20261215-net3",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          577,
+          0
+        ],
+        [
+          2,
+          5833,
+          16
+        ],
+        [
+          2,
+          6262,
+          269
+        ],
+        [
+          3,
+          11055,
+          0
+        ],
+        [
+          4,
+          16111,
+          0
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          5833,
+          5183
+        ],
+        [
+          2,
+          11016,
+          4990
+        ],
+        [
+          3,
+          16099,
+          4990
+        ],
+        [
+          4,
+          21148,
+          4990
+        ]
+      ],
+      "stalled": [
+        [
+          2,
+          "playback stalled after append",
+          6248
+        ]
+      ],
+      "interruptions": [],
+      "error": [],
+      "queued": [],
+      "last": 4,
+      "mode": "gap",
+      "cursors": [
+        0
+      ],
+      "acks": [
+        1,
+        2,
+        2,
+        3,
+        4
+      ],
+      "position": [
+        6085.39999961853,
+        0.269028333333333
+      ],
+      "requests": [
+        [
+          1,
+          "gop"
+        ],
+        [
+          2,
+          "gop"
+        ],
+        [
+          3,
+          "gop"
+        ],
+        [
+          4,
+          "gop"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [
+        "input_submit",
+        "speech_route"
+      ],
+      "resume_ms": 177
+    },
+    {
+      "build": "20261215-net3",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          702,
+          0
+        ],
+        [
+          2,
+          5959,
+          15
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          5959,
+          5182
+        ]
+      ],
+      "stalled": [],
+      "interruptions": [
+        [
+          "speech_interrupted",
+          6211
+        ],
+        [
+          "connection_retry",
+          6211
+        ],
+        [
+          "connection_restored",
+          6728
+        ]
+      ],
+      "error": [],
+      "queued": [],
+      "last": 0,
+      "mode": "stale",
+      "cursors": [
+        0,
+        8
+      ],
+      "acks": [
+        1,
+        2
+      ],
+      "position": [
+        6209.300000190735,
+        0.26445033333333345
+      ],
+      "requests": [
+        [
+          1,
+          "gop"
+        ],
+        [
+          2,
+          "gop"
+        ],
+        [
+          3,
+          "gop"
+        ],
+        [
+          4,
+          "gop"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [
+        "connection_restored",
+        "connection_retry",
+        "input_submit",
+        "speech_interrupted",
+        "speech_route"
+      ]
+    },
+    {
+      "build": "20261215-net3",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          682,
+          0
+        ],
+        [
+          2,
+          5936,
+          3
+        ],
+        [
+          3,
+          10901,
+          10
+        ],
+        [
+          4,
+          15851,
+          1
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          5936,
+          5169
+        ],
+        [
+          2,
+          10901,
+          4968
+        ],
+        [
+          3,
+          15851,
+          4960
+        ],
+        [
+          4,
+          20835,
+          4958
+        ]
+      ],
+      "stalled": [],
+      "interruptions": [],
+      "error": [],
+      "queued": [],
+      "last": 4,
+      "mode": "clean",
+      "cursors": [
+        0
+      ],
+      "acks": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "position": null,
+      "requests": [
+        [
+          1,
+          "gop"
+        ],
+        [
+          2,
+          "gop"
+        ],
+        [
+          3,
+          "gop"
+        ],
+        [
+          4,
+          "gop"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [
+        "input_submit",
+        "speech_route"
+      ]
+    }
+  ]
+}

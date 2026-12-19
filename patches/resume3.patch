@@ -1,0 +1,112 @@
+diff --git a/releases/latent-20261214-live/static/app.js b/releases/latent-20261214-live/static/app.js
+--- a/releases/latent-20261214-live/static/app.js
++++ b/releases/latent-20261214-live/static/app.js
+@@ -32,9 +32,9 @@
+ const observations={devices:[],errors:[],states:[],marks:[]};window.callDiagnostics=observations;
+ const mediaTelemetry=[];let telemetryBusy=false;
+ const rejectedRevisions=new Set();
+-function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','audio_session','input_submit','connection_retry','connection_restored','media','clip_start','speech_end','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
++function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','audio_session','input_submit','snapshot_failed','connection_retry','connection_restored','media','clip_start','speech_end','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
+ // Diagnostic delivery cannot change the call's connection state or block media.
+-setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261216-resume2',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
++setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261216-resume3',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
+ const noticeBar=document.createElement('aside');noticeBar.id='connectionNotice';noticeBar.append($('error'));document.querySelector('main').prepend(noticeBar);$('error').setAttribute('role','status');
+ function chineseError(e){
+  const m=e?.message||String(e);
+@@ -100,7 +100,7 @@
+  else if(serviceDown)label($('error'),'连接暂时中断，正在自动恢复；文字已保留。');
+  syncBlocked();
+ }});
+-window.h3={get language(){return window.callUI.code},idlePrefetch,build:'20261216-resume2',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
++window.h3={get language(){return window.callUI.code},idlePrefetch,build:'20261216-resume3',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
+ mark('app_build',{build:window.h3.build,direct_audio:player.directAudio});
+ audioMark('load',{platform:/Android/.test(navigator.userAgent)?'android':
+  /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':'other'});
+@@ -137,13 +137,18 @@
+  else closeVoice();
+  connection.failure(channel);
+ }
+-async function rawApi(path,data,method='POST'){
++async function rawApi(path,data,method='POST',cache='default'){
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);let r;
+- try{r=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),signal:controller.signal});}
++ try{r=await fetch(path,{method,cache,headers:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),signal:controller.signal});}
+  catch(e){const err=Error('连接暂时中断，正在自动恢复；文字已保留。');err.network=true;throw err}
+  finally{clearTimeout(timeout)}
+  if(!r.ok){const e=Error(({400:'请求未能完成，请检查输入。',404:'会话需要恢复。',409:'会话状态已变化，请再试一次。',422:'输入格式不正确，请检查后再试。',429:'当前通话较多，正在等待服务恢复。'})[r.status]||'服务暂时无法连接，正在自动恢复。');e.status=r.status;e.network=r.status>=500||r.status===429;throw e}
+  return r.json();
++}
++// A closed SID can become live again. Bypass both browser and intermediary
++// caches, including negative responses for the previous attachment.
++function readSnapshot(id){
++ return rawApi(`/api/sessions/${id}?lite=1&_=${Date.now()}`,undefined,'GET','no-store');
+ }
+ async function api(path,data,method='POST'){
+  const match=path.match(/^\/api\/sessions\/([a-f0-9]{12})(.*)$/);
+@@ -289,8 +294,10 @@
+  if(ensurePromise){await ensurePromise;if(!ended&&!sid)return ensure();return}
+  ensurePromise=(async()=>{
+   if(sid&&invalid!==sid){
++   // Joining voice or getting an online event on a live stream needs no reattach.
++   if(events?.readyState===EventSource.OPEN)return;
+    try{
+-    const s=await rawApi('/api/sessions/'+sid+'?lite=1',undefined,'GET');
++    const s=await readSnapshot(sid);
+     if(epoch===callEpoch&&s.id===sid&&adoptRevision(s.revision,'session_snapshot'))syncLanguage(s);
+     return;
+    }catch(e){if(![404,410].includes(e.status))throw e}
+@@ -356,7 +363,14 @@
+   socket.onopen=()=>{clearTimeout(timer);if(ws!==socket)return;connection.update({voice:'open'});syncBlocked(true);mark('ws_open',{session});resolve()};
+   socket.onmessage=e=>{if(ws===socket&&session===sid)voiceMessage(e)};
+   socket.onerror=()=>{if(ws===socket)mark('ws_error',{session})};
+-  socket.onclose=e=>{clearTimeout(timer);if(ws!==socket)return;mark('ws_closed',{code:e.code,session});if(e.code===4000&&session===sid)serverClosed(e.reason);else if(active)failConnection('voice');reject(Error('麦克风连接中断，正在自动重连；文字对话可用。'))};
++  socket.onclose=e=>{
++   clearTimeout(timer);if(ws!==socket)return;
++   mark('ws_closed',{code:e.code,session});
++   if(e.code===4000&&session===sid)serverClosed(e.reason);
++   // The voice endpoint can detect a lost session before the old SSE stream closes.
++   else if(active)failConnection(e.code===4404?'session':'voice');
++   reject(Error('麦克风连接中断，正在自动重连；文字对话可用。'));
++  };
+  });
+ }
+ // Session type describes intent. Neither it nor the default sink identifies a physical speaker.
+@@ -578,11 +592,15 @@
+  player.resumeCall();phase('listening');
+  return connection.connect();
+ }
++// Polling only reconciles playback. Do not feed a stale/missing snapshot into
++// api()'s command replay or tear down healthy SSE and voice transports.
+ let pollBusy=false;setInterval(async()=>{
+  if(!sid||pollBusy||connection.state.status!=='online'||connection.running)return;pollBusy=true;
+- try{
+-  const snapshot=await api(`/api/sessions/${sid}?lite=1`,undefined,'GET');
+-  if(ended||snapshot.id!==sid)return;
++ const session=sid,token=attachment,stream=events;
++ const current=()=>!ended&&sid===session&&attachment===token&&events===stream&&connection.state.status==='online';
++ try{
++  const snapshot=await readSnapshot(session);
++  if(!current()||snapshot.id!==session)return;
+   if(snapshot.revision>=revision){syncLanguage(snapshot);receiveRole(snapshot.character,snapshot.role_name)}
+   if(snapshot.revision!==revision){
+    if(snapshot.revision>revision)adoptRevision(snapshot.revision,'poll');
+@@ -593,7 +611,7 @@
+    lock(false);player.thinking=false;phase('listening');
+   }
+  }
+- catch(e){if(e.network)failConnection('http');else connection.failure('http')}
++ catch(e){if(current())mark('snapshot_failed',{status:e.status||0,stream:stream?.readyState})}
+  finally{pollBusy=false}
+ },3000);
+ $('language').onchange=async e=>{
+diff --git a/releases/latent-20261214-live/static/index.html b/releases/latent-20261214-live/static/index.html
+--- a/releases/latent-20261214-live/static/index.html
++++ b/releases/latent-20261214-live/static/index.html
+@@ -1,6 +1,6 @@
+ <!doctype html>
+ <html lang="en" data-speech="en">
+-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261215-roles"><script type="module" src="/static/app.js?v=20261216-resume2"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
++<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261215-roles"><script type="module" src="/static/app.js?v=20261216-resume3"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
+ <body>
+ <main>
+   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">

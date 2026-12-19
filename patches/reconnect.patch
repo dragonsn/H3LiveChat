@@ -1,0 +1,480 @@
+diff --git a/releases/latent-20261214-live/app/server.py b/releases/latent-20261214-live/app/server.py
+--- a/releases/latent-20261214-live/app/server.py
++++ b/releases/latent-20261214-live/app/server.py
+@@ -87,6 +87,23 @@
+ 
+ def stamp():
+     return time.time()
++
++def published_history(events):
++    """Only published answers count. A role switch is committed after its user event."""
++    history = []
++    question = None
++    for event in events:
++        kind = event['event']
++        if kind == 'user':
++            question = event
++        elif kind == 'role_changed':
++            history.clear()
++        elif kind == 'reply_delta' and question and event['revision'] == question['revision']:
++            if not history or history[-1]['revision'] != event['revision']:
++                history.append(dict(revision=event['revision'], user=question['text'], reply=''))
++            history[-1]['reply'] += event['text']
++    return history[-6:]
++
+ 
+ class Session:
+     def __init__(self, cid, prompt, restored_id=None, restored_events=None):
+@@ -130,6 +147,7 @@
+         self.reply_task = None
+         self.done = True
+         self.closed = False
++        self.attachment = None
+         self.sequence = 0
+         self.last_user = ''
+         self.visual_once = ''
+@@ -153,15 +171,13 @@
+                     self.ui_language=e.get('ui_language',language.LOCALES[self.language])
+                     self.preference=self.language if e.get('pinned') else None
+                     self.language_revision=e.get('revision',0)
+-                if e['event']=='role_changed':self.history.clear()
+-                if e['event']=='user':self.history.append({'role':'user','content':e['text']});self.last_user=e['text']
+-                if e['event']=='reply_delta':
+-                    if self.history and self.history[-1]['role']=='assistant':
+-                        self.history[-1]['content']+=e['text']
+-                    else:
+-                        self.history.append({'role':'assistant','content':e['text']})
++                if e['event']=='debug_settings':
++                    self.anchor,self.debug=e['anchor'],e['debug']
+                 if e['event']=='segment':self.history_version=e.get('shot_version')
+-            self.history=self.history[-12:]
++            for turn in published_history(self.events):
++                self.last_user=turn['user']
++                self.history.extend([dict(role='user',content=turn['user']),
++                                     dict(role='assistant',content=turn['reply'])])
+             self.emit('session_resumed',id=self.id,interrupted_work_not_requeued=True)
+         else:self.emit('session', id=self.id, character=cid, prompt=prompt, cast_version=2)
+ 
+@@ -231,21 +247,26 @@
+     except Exception:lifecycle.logger.exception('Tela startup failed for %s',s.id)
+ 
+ 
+-def get_session(sid,activity=False):
++def get_session(sid,activity=False,*,reopen=False):
+     if sid not in sessions:
+         if not re.fullmatch(r'[a-f0-9]{12}',sid):raise HTTPException(404,'会话不存在')
+-        if (RUN/sid/'closed').exists():raise HTTPException(410,'通话已结束')
++        if not reopen and (RUN/sid/'closed').exists():raise HTTPException(410,'通话已结束')
+         path=RUN/sid/'events.jsonl'
+-        if not path.exists():raise HTTPException(404,'会话不存在')
++        if not path.exists():
++            if path.parent.exists():raise HTTPException(409,'会话记录缺失')
++            raise HTTPException(404,'会话不存在')
++        if sum(not s.closed for s in sessions.values())>=64:raise HTTPException(429,'会话数量暂时较多')
+         saved=[]
+         for line in path.read_text('utf-8').splitlines():
+             try:saved.append(json.loads(line))
+             except json.JSONDecodeError:continue
+         first=next((e for e in saved if e['event']=='session'),None)
+         # Do not replay old mixed-cast events, even if their initial preset matches.
+-        if not first or first.get('cast_version')!=2:raise HTTPException(404,'会话无法恢复')
++        if not first:raise HTTPException(409,'会话记录缺失')
++        if first.get('cast_version')!=2:raise HTTPException(404,'会话无法恢复')
+         latest=next((e['after'] for e in reversed(saved) if e['event']=='settings'),{})
+         s=Session(director.PRESET,latest.get('prompt',first.get('prompt','')),sid,saved)
++        if reopen:(s.directory/'closed').unlink(missing_ok=True)
+         sessions[sid]=s;s.task=asyncio.create_task(worker(s))
+     if sessions[sid].closed:raise HTTPException(410,'通话已结束')
+     if activity:sessions[sid].last_seen=time.monotonic()
+@@ -372,7 +393,28 @@
+     s=Session(director.PRESET,body.prompt);sessions[s.id]=s
+     s.task=asyncio.create_task(worker(s))
+     s.track(warm_engine(s))
+-    return {'id':s.id,'revision':s.revision,**s.language_state()}
++    return await attach(s)
++
++
++async def attach(s):
++    # One snapshot boundary for both the transcript and SSE. Old close events
++    # and already published video must never play on a newly attached page.
++    shot=await current_shot(s.id)
++    s.attachment=uuid.uuid4().hex
++    return dict(id=s.id,revision=s.revision,attachment=s.attachment,cursor=len(s.events),
++                prompt=s.prompt,turns=published_history(s.events)[-2:],**shot,**s.language_state())
++
++
++@app.post('/api/sessions/{sid}/resume')
++async def resume_session(sid:str):
++    # Only an explicit attach may reopen a closed call. A late poll, beacon
++    # or media request must not keep the GPU awake after timeout.
++    if sid in sessions and sessions[sid].closed:
++        raise HTTPException(409,'正在结束上次通话')
++    cold=sid not in sessions
++    s=get_session(sid,activity=True,reopen=True)
++    if cold:s.track(warm_engine(s))
++    return await attach(s)
+ 
+ @app.post('/api/sessions/{sid}/settings')
+ async def settings(sid:str,body:Settings):
+@@ -455,6 +497,8 @@
+     # The one-click reset sends only anchor and leaves other overrides intact.
+     if 'anchor' not in body or body.get('replace_debug') or allowed.intersection(body):
+         s.debug={k:v for k,v in body.items() if k in allowed and v not in (None,'')}
++    if not request.headers.get('X-H3-Background'):
++        s.emit('debug_settings',anchor=s.anchor,debug=s.debug)
+     return {'applied':s.debug,'anchor':s.anchor}
+ 
+ @app.post('/api/sessions/{sid}/messages')
+@@ -583,14 +627,22 @@
+     try:(s.directory/'closed').touch()
+     except OSError:lifecycle.logger.exception('Cannot persist hangup for %s',sid)
+     await asyncio.gather(*tasks,*(ws.close(code=4000) for ws in list(s.sockets)),return_exceptions=True)
+-    if (s.directory/'closed').exists():sessions.pop(sid,None)
++    # The next page can arrive immediately after pagehide. Finish queued
++    # events before making this session eligible for disk recovery.
++    from . import timeline
++    try:await asyncio.to_thread(timeline.flush)
++    except OSError:lifecycle.logger.exception('Cannot flush session log for %s',sid)
++    sessions.pop(sid,None)
+     await lifecycle.release(sessions)
+     return {'ok':True}
+ 
+ 
+ @app.post('/api/sessions/{sid}/hangup')
+ @app.delete('/api/sessions/{sid}')
+-async def close(sid:str):
++async def close(sid:str,attachment:str|None=None):
++    s=sessions.get(sid)
++    if attachment and s and s.attachment!=attachment:
++        return {'ok':True,'superseded':True}
+     return await close_session(sid,'client')
+ 
+ @app.get('/api/assets')
+diff --git a/releases/latent-20261214-live/app/native_worker.py b/releases/latent-20261214-live/app/native_worker.py
+--- a/releases/latent-20261214-live/app/native_worker.py
++++ b/releases/latent-20261214-live/app/native_worker.py
+@@ -197,9 +197,9 @@
+                 if published and language.needs_space(published[-1], delta):
+                     delta = ' ' + delta
+                 published.append(delta)
++                # A visual edit (including silence) keeps the same speaker's dialogue.
++                # The role-change branch above is the context boundary.
+                 s.emit('reply_delta',text=delta)
+-                if shot['changed']:
+-                    s.history.clear()
+                 event=dict(sequence=seq,character=cid,role_name=c['prompt_name'],text=''.join(texts),texts=texts,revision=revision,
+                     url=f'/media/{s.id}/{final.name}',duration=frames/24,frames=frames,native_frames=prepared.get('native_frames',frames),transcript_sha256=transcript_hash,
+                     audio=audio,tts_calls=0,attempts=1,quality_policy='observe_only',diagnostics_pending=True,
+diff --git a/releases/latent-20261214-live/static/app.js b/releases/latent-20261214-live/static/app.js
+--- a/releases/latent-20261214-live/static/app.js
++++ b/releases/latent-20261214-live/static/app.js
+@@ -1,4 +1,4 @@
+-import {CharacterPlayer} from './player.js?v=20261215-roles';
++import {CharacterPlayer} from './player.js?v=20261216-resume1';
+ import {ConnectionState} from './connection.js?v=20261215-close1';
+ const {label,translate,setLanguage}=window.callUI;
+ const $=id=>document.getElementById(id);
+@@ -11,8 +11,21 @@
+   (m.kind==='h3idle'&&m.audible===false||m.kind==='tail-breathe'||m.final_segment));
+ }
+ const phases={listening:'对方正在听',capturing:'对方正在听',transcribing:'正在识别…',thinking:'对方正在想',buffering:'正在准备回应…',speaking:'对方正在说',error:'本轮未完成，可以继续说话'};
+-let sid=sessionStorage.getItem('h3-einstein-session'),events,ws,mic,ctx,node,source,muted=false,locked=false,revision=0,characters=[],recording=false,active=false,capturing=false;
+-let ended=false,callEpoch=0;
++const sessionKey='h3-einstein-session';
++function rememberedSession(){
++ // Migrate an open tab from either earlier client. Never guess another visitor's ID.
++ for(const [store,key] of [['localStorage',sessionKey],['sessionStorage',sessionKey],['sessionStorage','h3-session']]){
++  try{const id=window[store].getItem(key);if(/^[a-f0-9]{12}$/.test(id))return id}catch{}
++ }
++ return null;
++}
++function rememberSession(id){
++ try{localStorage.setItem(sessionKey,id)}catch{}
++ try{sessionStorage.setItem(sessionKey,id)}catch{}
++}
++let remembered=rememberedSession(),attachment=null,eventCursor=0;
++let sid=null,events,ws,mic,ctx,node,source,muted=false,locked=false,revision=0,characters=[],recording=false,active=false,capturing=false;
++let ended=false,callEpoch=0,resumeOnReturn=false;
+ let ensurePromise,initPromise,initialized=false,lastCaptureSound=null,waiting=null,timer12,timerDeadline,turnToken=0,joining=false;
+ let voiceEpoch=0,voiceAck=-1,gateBlocked=true,gateTimer,speechPending=false,echoUntil=0;
+ const voiceStats={sent:0,discarded:0};
+@@ -21,7 +34,7 @@
+ const rejectedRevisions=new Set();
+ function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','audio_session','input_submit','connection_retry','connection_restored','media','clip_start','speech_end','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
+ // Diagnostic delivery cannot change the call's connection state or block media.
+-setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261215-roles',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
++setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261216-resume1',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
+ const noticeBar=document.createElement('aside');noticeBar.id='connectionNotice';noticeBar.append($('error'));document.querySelector('main').prepend(noticeBar);$('error').setAttribute('role','status');
+ function chineseError(e){
+  const m=e?.message||String(e);
+@@ -87,7 +100,7 @@
+  else if(serviceDown)label($('error'),'连接暂时中断，正在自动恢复；文字已保留。');
+  syncBlocked();
+ }});
+-window.h3={get language(){return window.callUI.code},idlePrefetch,build:'20261215-roles',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
++window.h3={get language(){return window.callUI.code},idlePrefetch,build:'20261216-resume1',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
+ mark('app_build',{build:window.h3.build,direct_audio:player.directAudio});
+ audioMark('load',{platform:/Android/.test(navigator.userAgent)?'android':
+  /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':'other'});
+@@ -114,7 +127,7 @@
+  if(changed)mark('revision_sync',{source,previous:revision,player_previous:player.revision,next,reset});
+  revision=next;player.beginRevision(next,{reset,carry});
+  if(waiting)waiting.revision=next;
+- if(changed)saveText();return true;
++ return true;
+ }
+ function closeVoice(){const old=ws;ws=null;voiceAck=-1;node?.port.postMessage({enabled:false,epoch:++voiceEpoch});if(old){old.onclose=old.onerror=old.onmessage=null;old.close()}}
+ function closeEvents(){events?.close();events=null;connection.update({events:'closed'})}
+@@ -129,7 +142,7 @@
+  try{r=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),signal:controller.signal});}
+  catch(e){const err=Error('连接暂时中断，正在自动恢复；文字已保留。');err.network=true;throw err}
+  finally{clearTimeout(timeout)}
+- if(r.status===410&&sid&&path.startsWith('/api/sessions/'+sid))hangup('server');
++ if(r.status===410&&sid&&connection.state.status==='online'&&path.startsWith('/api/sessions/'+sid))hangup('server');
+  if(!r.ok){const e=Error(({400:'请求未能完成，请检查输入。',404:'会话需要恢复。',409:'会话状态已变化，请再试一次。',422:'输入格式不正确，请检查后再试。',429:'当前通话较多，正在等待服务恢复。'})[r.status]||'服务暂时无法连接，正在自动恢复。');e.status=r.status;e.network=r.status>=500||r.status===429;throw e}
+  return r.json();
+ }
+@@ -146,7 +159,14 @@
+   if(e.network)failConnection('http');throw e;
+  }
+ }
+-function saveText(){sessionStorage.setItem('h3-einstein-text',JSON.stringify({transcript:$('transcript').textContent,reply:$('reply').textContent,revision,previous:[...$('conversationPrevious').querySelectorAll('dd')].map(x=>x.textContent)}))}
++function restoreTurns(turns){
++ const latest=turns.at(-1),previous=turns.at(-2);
++ $('conversationCurrent').hidden=!latest;$('conversationEmpty').hidden=!!latest;
++ $('transcript').textContent=latest?.user||'—';$('reply').textContent=latest?.reply||'';
++ $('conversationPrevious').hidden=!previous;
++ const ds=$('conversationPrevious').querySelectorAll('dd');
++ ds[0].textContent=previous?.user||'';ds[1].textContent=previous?.reply||'';
++}
+ const character='einstein';
+ function showRole(cid,name){
+  const role=characters.find(c=>c.id===cid);
+@@ -163,15 +183,11 @@
+  // Keep the prefetched speech stream and old frame until the new head plays.
+  player.discardIdle();player.lastEndpoint=null;
+  player.character=cid;
+- showRole(cid,name);saveSettings();
++ showRole(cid,name);
+  mark('role_changed',{character:cid,revision});
+ }
+-function saveSettings(){
+- // Track the applied character only to check whether this tab's session can resume.
+- sessionStorage.setItem('h3-einstein-settings',JSON.stringify({character:player.character,prompt:$('prompt').value}));
+-}
+ function showTurn(text){if($('transcript').textContent&&$('transcript').textContent!=='—'){$('conversationPrevious').hidden=false;const ds=$('conversationPrevious').querySelectorAll('dd');ds[0].textContent=$('transcript').textContent;ds[1].textContent=$('reply').textContent;}
+- $('conversationCurrent').hidden=false;$('conversationEmpty').hidden=true;$('transcript').textContent=text;$('reply').textContent='';saveText();}
++ $('conversationCurrent').hidden=false;$('conversationEmpty').hidden=true;$('transcript').textContent=text;$('reply').textContent='';}
+ const delayNotice='这一段还没准备好，可以直接说下一句。';
+ function clearWait(){rendering=false;if($('error').textContent===translate(delayNotice))label($('error'),'');clearTimeout(timer12);clearTimeout(timerDeadline);waiting=null}
+ function startWait(){clearWait();const token=++turnToken;waiting={token,revision,started:performance.now()};mark('wait_started',{token,revision});
+@@ -182,7 +198,7 @@
+ }
+ function handleEvent(e,session){
+  if(session!==sid){mark('event_dropped',{reason:'obsolete_session',event_session:session,current_session:sid});return;}
+- sessionStorage.setItem('h3-einstein-cursor',e.lastEventId||'0');let d;try{d=JSON.parse(e.data)}catch{mark('event_dropped',{reason:'invalid_json'});return;}
++ eventCursor=Number(e.lastEventId||0);let d;try{d=JSON.parse(e.data)}catch{mark('event_dropped',{reason:'invalid_json'});return;}
+  if(d.event==='session_closed'){hangup('server');return}
+  if(['settings','segment','generating','reply_delta'].includes(d.event))mark('event_received',{event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});
+  if(d.revision<revision||rejectedRevisions.has(d.revision)){mark('event_dropped',{reason:rejectedRevisions.has(d.revision)?'rejected_revision':'stale_revision',event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});return;}
+@@ -207,15 +223,15 @@
+   mark('media_prefetch',{sequence:d.sequence});player.prepareSegment(item)?.catch(e=>{mark('player_error',{sequence:d.sequence,message:e.message,stage:'prefetch'});report(e)});
+  }
+  if(d.event==='generating'&&d.role==='continuation')startWait();
+- if(d.event==='reply_delta'){$('reply').textContent+=d.text;saveText()}
+- if(d.event==='transcript'){$('transcript').textContent=d.text;saveText()}
++ if(d.event==='reply_delta'){$('reply').textContent+=d.text;}
++ if(d.event==='transcript'){$('transcript').textContent=d.text;}
+  if(d.event==='error'){player.speechStream?.finish();clearWait();report(Error(d.message));lock(false);mark('backend_failure',{stage:d.stage,reason:d.message})}
+  if(d.event==='session_resumed'){mark('session_resumed',{session:sid});clearWait();lock(false);connection.noticePending=true;}
+ }
+ async function openEvents(){
+  if(ended||!sid)return;
+  if(events?.readyState===EventSource.OPEN)return;
+- closeEvents();const session=sid,stream=new EventSource(`/api/sessions/${session}/events?after=${Number(sessionStorage.getItem('h3-einstein-cursor')||0)}`);events=stream;
++ closeEvents();const session=sid,stream=new EventSource(`/api/sessions/${session}/events?after=${eventCursor}`);events=stream;
+  await new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>{stream.close();reject(Error('事件连接超时，正在自动恢复。'))},8000);
+   stream.onopen=()=>{clearTimeout(timer);if(events!==stream)return;connection.update({events:'open',service:'up'});mark('sse_open',{session});resolve()};
+@@ -223,16 +239,49 @@
+   stream.onmessage=e=>{if(events===stream)handleEvent(e,session)};
+  });
+ }
++async function attachCall(epoch){
++ const id=rememberedSession()||remembered;
++ let s;
++ if(id){
++  try{s=await rawApi('/api/sessions/'+id+'/resume',{})}
++  catch(e){if(e.status!==404)throw e}
++ }
++ if(epoch!==callEpoch){
++  if(s)notifyClose(s.id,false,s.attachment);
++  return;
++ }
++ if(!s)s=await rawApi('/api/sessions',{character,prompt:$('prompt').value});
++ rememberSession(s.id);remembered=s.id;
++ if(epoch!==callEpoch){notifyClose(s.id,false,s.attachment);return}
++ attachment=s.attachment;eventCursor=s.cursor;
++ adoptRevision(s.revision,'call_attach',{reset:true});syncLanguage(s);
++ continuousIdle=idlePrefetch&&s.continuous_idle===true;
++ $('prompt').value=appliedPrompt=s.prompt;
++ restoreTurns(s.turns);
++ showRole(s.preset,s.role_name);
++ await player.setCharacter(s.preset,s.preview,s.shot_version);
++ if(epoch!==callEpoch){notifyClose(s.id,false,s.attachment);return}
++ sid=s.id;player.thinking=false;phase('listening');
++ mark(id===sid?'session_resumed':'session_created',{session:sid});
++}
+ async function ensure(invalid=null){
+  if(ended)throw Error('通话已结束');
+  const epoch=callEpoch;
+- if(ensurePromise){await ensurePromise;if(!ended&&(!sid||invalid&&sid===invalid))return ensure(invalid);return}
++ if(ensurePromise){await ensurePromise;if(!ended&&!sid)return ensure();return}
+  ensurePromise=(async()=>{
+-  let replace=invalid&&sid===invalid;
+-  if(sid&&!replace){try{const s=await rawApi(`/api/sessions/${sid}?lite=1`,undefined,'GET');if(s.id===sid&&adoptRevision(s.revision,'session_snapshot'))syncLanguage(s);return}catch(e){if(e.status!==404)throw e;replace=true}}
+-  if(replace){const old=sid;connection.update({status:'recovering',voice:active?'connecting':'off'});closeEvents();closeVoice();sid=null;rejectedRevisions.clear();clearWait();lock(false);adoptRevision(0,'expired_session',{reset:true});await player.setCharacter(character);showRole(character);sessionStorage.removeItem('h3-einstein-session');sessionStorage.removeItem('h3-einstein-cursor');connection.noticePending=true;mark('session_expired',{old_session:old})}
++  if(sid&&invalid!==sid){
++   try{
++    const s=await rawApi('/api/sessions/'+sid+'?lite=1',undefined,'GET');
++    if(epoch===callEpoch&&s.id===sid&&adoptRevision(s.revision,'session_snapshot'))syncLanguage(s);
++    return;
++   }catch(e){if(![404,410].includes(e.status))throw e}
++  }
+   if(epoch!==callEpoch)return;
+-  const s=await rawApi('/api/sessions',{character,prompt:$('prompt').value});if(epoch!==callEpoch){notifyClose(s.id);return}sid=s.id;adoptRevision(s.revision,'new_session',{reset:true});syncLanguage(s);sessionStorage.setItem('h3-einstein-session',sid);sessionStorage.setItem('h3-einstein-cursor','0');saveText();mark('session_created',{session:sid,replacement:!!replace});
++  if(sid){
++   closeEvents();closeVoice();sid=null;clearWait();lock(false);rejectedRevisions.clear();
++   player.releaseCurrent();connection.noticePending=true;
++  }
++  await attachCall(epoch);
+  })();try{await ensurePromise}finally{ensurePromise=null}
+ }
+ async function recoverConnection(){
+@@ -248,7 +297,7 @@
+   syncLanguage(r);
+   if(r.control==='playback')return finishStop();
+  }
+- if(waiting)waiting.revision=revision;saveText()}catch(e){clearWait();lock(false);if(e.network)failConnection('http');throw e}}
++ if(waiting)waiting.revision=revision}catch(e){clearWait();lock(false);if(e.network)failConnection('http');throw e}}
+ function voiceMessage(e){
+  let d;try{d=JSON.parse(e.data)}catch{return}
+  if(d.control==='blocked'){
+@@ -277,7 +326,7 @@
+    lock(true);adoptRevision(d.revision,'voice_ack');player.thinking=true;
+    player.acknowledge();startWait();
+   }
+-  saveText();
++
+  }
+ }
+ async function openVoice(){
+@@ -473,15 +522,16 @@
+   if(sid===session&&revision===old)adoptRevision(r.revision,'http_ack');
+  }catch(e){report(e)}
+ }
+-function notifyClose(id,leaving=false){
+- const url='/api/sessions/'+id;
+- if(leaving&&navigator.sendBeacon?.(url+'/hangup'))return;
+- return fetch(url,{method:'DELETE',keepalive:true}).then(r=>{
++function notifyClose(id,leaving=false,token=attachment){
++ const url='/api/sessions/'+id,query='?attachment='+encodeURIComponent(token);
++ if(leaving&&navigator.sendBeacon?.(url+'/hangup'+query))return;
++ return fetch(url+query,{method:'DELETE',keepalive:true}).then(r=>{
+   if(!r.ok)throw Error('挂断请求失败');
+- }).catch(()=>navigator.sendBeacon?.(url+'/hangup'));
++ }).catch(()=>navigator.sendBeacon?.(url+'/hangup'+query));
+ }
+ async function hangup(reason='manual'){
+  const old=sid;
++ resumeOnReturn=reason==='server'&&document.hidden;
+  ended=true;callEpoch++;sid=null;
+  cancelIdle('hangup');
+  connection.stop();closeEvents();clearWait();clearTimeout(gateTimer);
+@@ -493,7 +543,7 @@
+  }
+  player.hangup();lock(false);speechPending=false;
+  mediaTelemetry.length=0;rejectedRevisions.clear();
+- sessionStorage.removeItem('h3-einstein-session');sessionStorage.removeItem('h3-einstein-cursor');
++ eventCursor=0;attachment=null;
+  connection.update({status:'closed',events:'closed',voice:'off',service:'unknown'});
+  label($('phase'),reason==='server'?'通话已结束':'已挂断');
+  label($('joinHint'),'重新加入通话或发送文字即可继续。');
+@@ -503,8 +553,7 @@
+ }
+ function resumeCall(){
+  if(!ended)return;
+- ended=false;idleSilence=performance.now();idleEgg=false;
+- player.character=character;showRole(character);
++ ended=false;resumeOnReturn=false;idleSilence=performance.now();idleEgg=false;
+  player.resumeCall();phase('listening');
+  return connection.connect();
+ }
+@@ -546,38 +595,27 @@
+  const old=appliedPrompt;
+  const r=await api(`/api/sessions/${sid}/settings`,{prompt:$('prompt').value});
+  adoptRevision(r.revision,'http_ack');
+- saveSettings();
++
+  appliedPrompt=$('prompt').value;
+  label($('before'),old||'默认人设',old||'Default persona',old||undefined,old||undefined);
+  label($('after'),appliedPrompt||'默认人设',appliedPrompt||'Default persona',appliedPrompt||undefined,appliedPrompt||undefined);
+  label($('change-state'),'已应用到下一段');
+ }
+-$('prompt').addEventListener('input',saveSettings);$('apply').onclick=()=>settings().catch(report);
++$('apply').onclick=()=>settings().catch(report);
+ $('record').onclick=async()=>{try{if(!recording){await player.startRecording();recording=true;label($('record'),'停止并保存录制')}else{const r=await player.stopRecording('call-'+Date.now());recording=false;label($('record'),'录制画面');label($('recordStatus'),'已保存 '+r.duration_s.toFixed(1)+' 秒','Saved '+r.duration_s.toFixed(1)+' s',r.duration_s.toFixed(1)+' 秒を保存しました',r.duration_s.toFixed(1)+'초 저장됨')}}catch(e){report(e)}};
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)cancelIdle('hidden',true);
++ else if(ended&&resumeOnReturn)resumeCall();
+  else if(active)syncBlocked();
+ });
+ window.addEventListener('offline',()=>{cancelIdle('offline',true);failConnection('http')});window.addEventListener('online',()=>{if(!ended)connection.connect()});
+-window.addEventListener('pagehide',()=>{hangup('pagehide');saveText();saveSettings()});
++window.addEventListener('pagehide',()=>hangup('pagehide'));
++window.addEventListener('pageshow',e=>{if(e.persisted&&ended)resumeCall()});
+ async function initialize(){
+  if(initialized)return;if(initPromise)return initPromise;
+  initPromise=(async()=>{
+   characters=await rawApi('/api/characters',undefined,'GET');const assets=await rawApi('/api/assets',undefined,'GET');
+-  let director;
+-  if(sid){
+-   try{director=await rawApi('/api/director?sid='+encodeURIComponent(sid),undefined,'GET')}
+-   catch(e){
+-    if(![404,410].includes(e.status))throw e;
+-    sid=null;sessionStorage.removeItem('h3-einstein-session');sessionStorage.removeItem('h3-einstein-cursor');
+-   }
+-  }
+-  director??=await rawApi('/api/director',undefined,'GET');
+-  continuousIdle=idlePrefetch&&director.continuous_idle===true;
+-  const saved=JSON.parse(sessionStorage.getItem('h3-einstein-settings')||'null');
+-  if(saved?.character===director.preset)$('prompt').value=saved.prompt||'';
+-  await player.setup(characters,assets);await player.setCharacter(director.preset,director.preview,director.shot_version);showRole(director.preset,director.role_name);saveSettings();phase('listening');
+-  const old=sid&&JSON.parse(sessionStorage.getItem('h3-einstein-text')||'null');if(old){$('transcript').textContent=old.transcript;$('reply').textContent=old.reply;$('conversationCurrent').hidden=false;$('conversationEmpty').hidden=true;if(old.previous){const ds=$('conversationPrevious').querySelectorAll('dd');old.previous.forEach((x,i)=>ds[i].textContent=x);$('conversationPrevious').hidden=false}}
++  await player.setup(characters,assets);
+   label($('joinHint'),'加入通话后可使用麦克风，也可直接在下方输入文字。');initialized=true;
+  })();try{await initPromise}finally{initPromise=null}
+ }
+diff --git a/releases/latent-20261214-live/static/player.js b/releases/latent-20261214-live/static/player.js
+--- a/releases/latent-20261214-live/static/player.js
++++ b/releases/latent-20261214-live/static/player.js
+@@ -545,7 +545,7 @@
+     if(!this.stopped)return;
+     this.stopped=false;
+     this.animation=requestAnimationFrame(t=>this.tick(t));
+-    this.warmCharacter(this.character).then(()=>this.playIdle()).catch(e=>this.emit('player_error',{message:e.message}));
++    // attachCall restores the committed preview before starting idle playback.
+   }
+   stopPlayback(){
+     this.interrupted=null;
+diff --git a/releases/latent-20261214-live/static/index.html b/releases/latent-20261214-live/static/index.html
+--- a/releases/latent-20261214-live/static/index.html
++++ b/releases/latent-20261214-live/static/index.html
+@@ -1,6 +1,6 @@
+ <!doctype html>
+ <html lang="en" data-speech="en">
+-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261215-roles"><script type="module" src="/static/app.js?v=20261215-roles"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
++<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261215-roles"><script type="module" src="/static/app.js?v=20261216-resume1"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
+ <body>
+ <main>
+   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">

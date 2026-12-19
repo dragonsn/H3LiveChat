@@ -1,0 +1,278 @@
+[
+  {
+    "revision": 367,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "input_sha256": "5ea37f8bf6bbd6ba6f65644dfeec90627b3582a88792cf595a86b173aa9f1519",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6424,
+        "completion_tokens": 163,
+        "input_sha256": "349b6accafa40e2d71d9fd2ff083674251a89723d480cf0d759ba487269478a2",
+        "repair": "Regenerate the JSON. Correct this error: shots[0]: action_name must be printable ASCII English without < > |. Translate all visual fields, including action_name. Keep reply in the requested language.",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Continuous elemental burst\",\"action\":\"The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "风雷不息，剑意长鸣。",
+    "mode": "ongoing",
+    "active": "Continuous elemental burst. The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone."
+  },
+  {
+    "revision": 338,
+    "message": "你和机器人持续战斗",
+    "calls": [
+      {
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "input_sha256": "0c375331640515b77125ecc247d9522e98a45bf88299fcb11a68d97399b56dd4",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":[\"它又站起来了，别停火！\",\"我绕到车后，引它过来！\",\"趁现在，打它的关节！\"],\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续与终结者交火\",\"action\":\"玩家在湿滑街道上边后退边举枪射击，侧身绕向废弃警车作掩体，枪口始终对准前方逼近的金属机器人，脚下溅起雨水。\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6455,
+        "completion_tokens": 182,
+        "input_sha256": "7a28e5edf8ac27886824e30e397ac6d8dba77fb09d4bb17c3a9c975a86c222fd",
+        "repair": "Regenerate the JSON. Correct this error: shots[0]: action must be printable ASCII English without < > |. Translate all visual fields, including action_name. Keep reply in the requested language.",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":[\"它又站起来了，别停火！\",\"我绕到车后，引它过来！\",\"趁现在，打它的关节！\"],\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Sustained firefight with the Terminator\",\"action\":\"The player backs along the wet street while firing, sidesteps toward the wrecked police car for cover, keeps the gun aimed at the advancing metal robot, and splashes through rainwater with each step.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "它又站起来了，别停火！我绕到车后，引它过来！趁现在，打它的关节！",
+    "mode": "ongoing",
+    "active": "Sustained firefight with the Terminator. The player backs along the wet street while firing, sidesteps toward the wrecked police car for cover, keeps the gun aimed at the advancing metal robot, and splashes through rainwater with each step."
+  },
+  {
+    "revision": 368,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "input_sha256": "5ea37f8bf6bbd6ba6f65644dfeec90627b3582a88792cf595a86b173aa9f1519",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6424,
+        "completion_tokens": 163,
+        "input_sha256": "349b6accafa40e2d71d9fd2ff083674251a89723d480cf0d759ba487269478a2",
+        "repair": "Regenerate the JSON. Correct this error: shots[0]: action_name must be printable ASCII English without < > |. Translate all visual fields, including action_name. Keep reply in the requested language.",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Continuous elemental burst\",\"action\":\"The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "风雷不息，剑意长鸣。",
+    "mode": "ongoing",
+    "active": "Continuous elemental burst. The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone."
+  },
+  {
+    "revision": 367,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "input_sha256": "5ea37f8bf6bbd6ba6f65644dfeec90627b3582a88792cf595a86b173aa9f1519",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6424,
+        "completion_tokens": 163,
+        "input_sha256": "349b6accafa40e2d71d9fd2ff083674251a89723d480cf0d759ba487269478a2",
+        "repair": "Regenerate the JSON. Correct this error: shots[0]: action_name must be printable ASCII English without < > |. Translate all visual fields, including action_name. Keep reply in the requested language.",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Continuous elemental burst\",\"action\":\"The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "风雷不息，剑意长鸣。",
+    "mode": "ongoing",
+    "active": "Continuous elemental burst. The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone."
+  },
+  {
+    "revision": 338,
+    "message": "你和机器人持续战斗",
+    "calls": [
+      {
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "input_sha256": "0c375331640515b77125ecc247d9522e98a45bf88299fcb11a68d97399b56dd4",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":[\"它又站起来了，别停火！\",\"我绕到车后，引它过来！\",\"趁现在，打它的关节！\"],\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续战斗\",\"action\":\"The player keeps moving in a low crouch around the wrecked police car, firing the shotgun at the chrome endoskeleton, then ducks behind cover and pops up to fire again, full body visible and feet on the wet street.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6460,
+        "completion_tokens": 183,
+        "input_sha256": "e1d0d9d102e14ad8098d5c590685660eb1a1cbc80d683145601636a9432af35e",
+        "repair": "Regenerate the JSON. Correct this error: shots[0]: action_name must be printable ASCII English without < > |. Translate all visual fields, including action_name. Keep reply in the requested language.",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":[\"它又站起来了，别停火！\",\"我绕到车后，引它过来！\",\"趁现在，打它的关节！\"],\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Sustained combat\",\"action\":\"The player keeps moving in a low crouch around the wrecked police car, firing the shotgun at the chrome endoskeleton, then ducks behind cover and pops up to fire again, full body visible and feet on the wet street.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "它又站起来了，别停火！我绕到车后，引它过来！趁现在，打它的关节！",
+    "mode": "ongoing",
+    "active": "Sustained combat. The player keeps moving in a low crouch around the wrecked police car, firing the shotgun at the chrome endoskeleton, then ducks behind cover and pops up to fire again, full body visible and feet on the wet street."
+  },
+  {
+    "revision": 368,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "input_sha256": "5ea37f8bf6bbd6ba6f65644dfeec90627b3582a88792cf595a86b173aa9f1519",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风与剑，随我一同落下。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands full-body on the cliff, both hands gripping the long steel sword, repeatedly sweeping it in wide arcs as wind and golden light burst outward toward the Hilichurl.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6411,
+        "completion_tokens": 150,
+        "input_sha256": "af0c26effda8537378fb7c27ebe3ab51f2155b8c97bcd69a58961e1b0033eb80",
+        "repair": "Regenerate the JSON. Correct this error: shots[0]: action_name must be printable ASCII English without < > |. Translate all visual fields, including action_name. Keep reply in the requested language.",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风与剑，随我一同落下。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Continuous elemental burst\",\"action\":\"The player stands full-body on the cliff, both hands gripping the long steel sword, repeatedly sweeping it in wide arcs as wind and golden light burst outward toward the Hilichurl.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "风与剑，随我一同落下。",
+    "mode": "ongoing",
+    "active": "Continuous elemental burst. The player stands full-body on the cliff, both hands gripping the long steel sword, repeatedly sweeping it in wide arcs as wind and golden light burst outward toward the Hilichurl."
+  },
+  {
+    "revision": 367,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "input_sha256": "5ea37f8bf6bbd6ba6f65644dfeec90627b3582a88792cf595a86b173aa9f1519",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands with feet planted, both hands gripping the long steel sword as she swings it in a wide continuous arc, sending repeated bursts of wind and lightning forward while her body turns with each strike.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6415,
+        "completion_tokens": 154,
+        "input_sha256": "2f55ed3e317d3dc58f9036177574920f5dfce4748fd5e35a0bc6ce2ccca9b706",
+        "repair": "Regenerate the JSON. Correct this error: shots[0]: action_name must be printable ASCII English without < > |. Translate all visual fields, including action_name. Keep reply in the requested language.",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Continuous elemental burst\",\"action\":\"The player stands with feet planted, both hands gripping the long steel sword as she swings it in a wide continuous arc, sending repeated bursts of wind and lightning forward while her body turns with each strike.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "风雷不息，剑意长鸣。",
+    "mode": "ongoing",
+    "active": "Continuous elemental burst. The player stands with feet planted, both hands gripping the long steel sword as she swings it in a wide continuous arc, sending repeated bursts of wind and lightning forward while her body turns with each strike."
+  },
+  {
+    "revision": 338,
+    "message": "你和机器人持续战斗",
+    "calls": [
+      {
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "input_sha256": "0c375331640515b77125ecc247d9522e98a45bf88299fcb11a68d97399b56dd4",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":[\"它又冲过来了，先躲到车后面！\",\"趁它转身，我瞄准它的关节。\",\"这一枪打中了，可它还没倒下。\",\"别停，继续压制它，别让它靠近！\"],\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续与终结者交火\",\"action\":\"玩家在湿滑街道上边后退边举枪射击，利用报废警车作掩体，侧身探头瞄准机器人的腿部关节，开火后迅速缩回，反复换位并保持双脚可见。\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6477,
+        "completion_tokens": 204,
+        "input_sha256": "118d2698dd80bb362a8f120b74754930ec2f7696640db79bc9e0ecd051a03764",
+        "repair": "Regenerate the JSON. Correct this error: shots[0]: action must be printable ASCII English without < > |. Translate all visual fields, including action_name. Keep reply in the requested language.",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":[\"它又冲过来了，先躲到车后面！\",\"趁它转身，我瞄准它的关节。\",\"这一枪打中了，可它还没倒下。\",\"别停，继续压制它，别让它靠近！\"],\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Sustained firefight with the Terminator\",\"action\":\"The player backs along the wet street while raising the shotgun, takes cover behind the wrecked police car, leans out to aim at the robot's leg joints, fires, then ducks back and repeats the exchange while keeping both feet visible.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "它又冲过来了，先躲到车后面！趁它转身，我瞄准它的关节。这一枪打中了，可它还没倒下。别停，继续压制它，别让它靠近！",
+    "mode": "ongoing",
+    "active": "Sustained firefight with the Terminator. The player backs along the wet street while raising the shotgun, takes cover behind the wrecked police car, leans out to aim at the robot's leg joints, fires, then ducks back and repeats the exchange while keeping both feet visible."
+  },
+  {
+    "revision": 368,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "input_sha256": "5ea37f8bf6bbd6ba6f65644dfeec90627b3582a88792cf595a86b173aa9f1519",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风与剑，都听我号令。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player plants both armored boots on the cliff, raises the long steel sword overhead with both hands, then sweeps it in a wide arc again and again, each swing sending a crescent of wind and golden light forward while her body turns with the follow-through.\",\"camera\":\"The camera stays behind the visible player at full-body scale, tracking her turns and the sweeping sword arcs while keeping the cliff and the Hilichurl in frame.\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6460,
+        "completion_tokens": 199,
+        "input_sha256": "a62871454cdcdad53f6ae31a78eef13257d21095b2584f4defcc5aac6d24ce97",
+        "repair": "Regenerate the JSON. Correct this error: shots[0]: action_name must be printable ASCII English without < > |. Translate all visual fields, including action_name. Keep reply in the requested language.",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风与剑，都听我号令。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Continuous elemental burst\",\"action\":\"The player plants both armored boots on the cliff, raises the long steel sword overhead with both hands, then sweeps it in a wide arc again and again, each swing sending a crescent of wind and golden light forward while her body turns with the follow-through.\",\"camera\":\"The camera stays behind the visible player at full-body scale, tracking her turns and the sweeping sword arcs while keeping the cliff and the Hilichurl in frame.\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "风与剑，都听我号令。",
+    "mode": "ongoing",
+    "active": "Continuous elemental burst. The player plants both armored boots on the cliff, raises the long steel sword overhead with both hands, then sweeps it in a wide arc again and again, each swing sending a crescent of wind and golden light forward while her body turns with the follow-through."
+  },
+  {
+    "revision": 367,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "input_sha256": "5ea37f8bf6bbd6ba6f65644dfeec90627b3582a88792cf595a86b173aa9f1519",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6424,
+        "completion_tokens": 163,
+        "input_sha256": "349b6accafa40e2d71d9fd2ff083674251a89723d480cf0d759ba487269478a2",
+        "repair": "Regenerate the JSON. Correct this error: shots[0]: action_name must be printable ASCII English without < > |. Translate all visual fields, including action_name. Keep reply in the requested language.",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Continuous elemental burst\",\"action\":\"The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "风雷不息，剑意长鸣。",
+    "mode": "ongoing",
+    "active": "Continuous elemental burst. The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone."
+  },
+  {
+    "revision": 338,
+    "message": "你和机器人持续战斗",
+    "calls": [
+      {
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "input_sha256": "0c375331640515b77125ecc247d9522e98a45bf88299fcb11a68d97399b56dd4",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":[\"它又站起来了，别停火！\",\"我绕到车后，引它转身！\",\"趁现在，打它的关节！\"],\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续与终结者交战\",\"action\":\"The player keeps low behind the wrecked police car, fires the shotgun at the chrome endoskeleton, then sidesteps around the car to draw its turn while firing again.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6452,
+        "completion_tokens": 176,
+        "input_sha256": "e49bb9f47895ec1acceb11ee4754e8ae3942090f60d126e9133257a3ac43efd4",
+        "repair": "Regenerate the JSON. Correct this error: shots[0]: action_name must be printable ASCII English without < > |. Translate all visual fields, including action_name. Keep reply in the requested language.",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":[\"它又站起来了，别停火！\",\"我绕到车后，引它转身！\",\"趁现在，打它的关节！\"],\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Sustained battle with the Terminator\",\"action\":\"The player keeps low behind the wrecked police car, fires the shotgun at the chrome endoskeleton, then sidesteps around the car to draw its turn while firing again.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "它又站起来了，别停火！我绕到车后，引它转身！趁现在，打它的关节！",
+    "mode": "ongoing",
+    "active": "Sustained battle with the Terminator. The player keeps low behind the wrecked police car, fires the shotgun at the chrome endoskeleton, then sidesteps around the car to draw its turn while firing again."
+  },
+  {
+    "revision": 368,
+    "message": "你持续放大招",
+    "calls": [
+      {
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "input_sha256": "5ea37f8bf6bbd6ba6f65644dfeec90627b3582a88792cf595a86b173aa9f1519",
+        "repair": null,
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"持续释放元素爆发\",\"action\":\"The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      },
+      {
+        "prompt_tokens": 6424,
+        "completion_tokens": 163,
+        "input_sha256": "349b6accafa40e2d71d9fd2ff083674251a89723d480cf0d759ba487269478a2",
+        "repair": "Regenerate the JSON. Correct this error: shots[0]: action_name must be printable ASCII English without < > |. Translate all visual fields, including action_name. Keep reply in the requested language.",
+        "raw": "{\"world\":{\"op\":\"keep\"},\"role\":{\"target\":\"keep\",\"use_default_language\":false},\"language\":{\"switch_language\":false,\"target\":\"zh\",\"ui_language\":\"zh\",\"pinned\":true,\"switch_only\":false},\"requested_seconds\":0,\"shots\":[{\"vocal\":\"speech\",\"reply\":\"风雷不息，剑意长鸣。\",\"action_mode\":\"ongoing\",\"conflicts_active\":true,\"action_name\":\"Continuous elemental burst\",\"action\":\"The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone.\",\"camera\":\"\",\"reset\":false,\"changes\":[]}]}"
+      }
+    ],
+    "text": "风雷不息，剑意长鸣。",
+    "mode": "ongoing",
+    "active": "Continuous elemental burst. The player stands planted on the cliff, both hands gripping the long steel sword as she sweeps it in wide arcs; wind and lightning spiral around her body and surge outward toward the Hilichurl, her armored boots braced against the stone."
+  }
+]

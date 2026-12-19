@@ -1,0 +1,551 @@
+diff --git a/releases/latent-20261214-live/Start-Web.ps1 b/releases/latent-20261214-live/Start-Web.ps1
+--- a/releases/latent-20261214-live/Start-Web.ps1
++++ b/releases/latent-20261214-live/Start-Web.ps1
+@@ -17,11 +17,8 @@
+ $env:H3_EARLY_TAIL='1'
+ $env:H3_BINARY_CANVAS='1'
+ $env:H3_NVML='1'
+-$env:H3_STEPS='4'
+ $env:H3_SAMPLER='euler_ancestral'
+ $env:H3_HEAD_FRAMES='100'
+-$env:H3_DIALOGUE_STEPS='3'
+-$env:H3_CONTINUATION_STEPS='4'
+ $env:H3_WINDOW_MODE='chain124'
+ $env:H3_ENABLE_LEGACY_TTS='0'
+ $env:H3_MIC_ENABLED='1'
+diff --git a/releases/latent-20261214-live/static/index.html b/releases/latent-20261214-live/static/index.html
+--- a/releases/latent-20261214-live/static/index.html
++++ b/releases/latent-20261214-live/static/index.html
+@@ -75,14 +75,11 @@
+     <p id="session"></p><label for="prompt">即时提示词</label><textarea id="prompt" rows="3"></textarea><button id="apply">应用到下一段</button><p id="change-state"></p><details><summary>提示词修改前后</summary><p id="before">默认人设</p><p id="after">默认人设</p></details><button id="record">录制画面</button><p id="recordStatus"></p>
+   </section>
+ <details id="debugPanel"><summary>生成选项（自动保存，下一段生效）</summary>
++<p class="lora-roots" id="dbgSparkStatus" role="status">Spark …</p>
+ <div class="dbg-grid">
+-<label>spark <select id="dbgSpark"><option value="">默认</option><option value="on">on</option><option value="off">off</option></select></label>
+-<label>min-rows <input id="dbgRows" type="number" step="1" placeholder="4096"></label>
+-<label>topk <input id="dbgTopk" type="number" step="0.05" placeholder="0.1"></label>
+-<label>warmup <input id="dbgWarm" type="number" step="0.1" placeholder="0.2"></label>
+ <label>step-cache <select id="dbgStep"><option value="">默认</option><option value="off">off</option><option value="reuse">reuse</option><option value="tea">tea</option></select></label>
+ <label>ref-cache <select id="dbgRef"><option value="">默认</option><option value="off">off</option><option value="on">on</option></select></label>
+-<label>steps <input id="dbgSteps" min="1" max="16" type="number" step="1" placeholder="4"></label>
++<label>steps <input id="dbgSteps" min="1" max="16" type="number" step="1"></label>
+ <label>sampler <select id="dbgSampler"><option value="">默认</option><option value="euler_ancestral">euler_ancestral</option><option value="euler">euler</option><option value="piflow">piflow</option></select></label>
+ </div>
+ <section class="anchor-control" aria-labelledby="anchorTitle">
+@@ -112,12 +109,16 @@
+ <label>高度 (px) <input id="engHeight" required type="number" min="256" max="1280" step="32"></label>
+ <label>VAE 解码 <select id="engVae"><option value="int8">int8</option><option value="int4">int4</option></select></label>
+ <label>CUDA Graph <select id="engGraph"><option value="off">off</option><option value="auto">auto</option><option value="on">on</option></select></label>
+-<label>默认 spark <select id="engSpark"><option value="off">off</option><option value="on">on</option></select></label>
++<label>Spark <select id="engSpark"><option value="off">off</option><option value="on">on</option></select></label>
++<label>Spark min-rows <input id="engRows" required type="number" step="1" min="0" max="2147483647"></label>
++<label>Spark topk <input id="engTopk" required type="number" step="any" min="0" max="1"></label>
++<label>Spark warmup <input id="engWarm" required type="number" step="any" min="0" max="1"></label>
+ <label>默认 step-cache <select id="engStep"><option value="off">off</option><option value="reuse">reuse</option><option value="tea">tea</option></select></label>
+ <label>默认 ref-cache <select id="engRef"><option value="off">off</option><option value="on">on</option></select></label>
+ <label>默认步数 <input id="engSteps" required type="number" step="1" min="1" max="16"></label>
+ <label>默认采样器 <select id="engSampler"><option value="euler">euler</option><option value="euler_ancestral">euler_ancestral</option><option value="piflow">piflow</option></select></label>
+ </div>
++<p class="lora-roots" id="engSparkStatus" role="status">Spark …</p>
+ <section class="lora-section">
+   <div class="comfy-head">
+     <label for="comfyPath"><strong>ComfyUI 路径</strong></label>
+@@ -212,5 +213,5 @@
+   },200);
+ })();
+ </script>
+-<script src="/static/settings.js?v=20261216-resolution"></script>
++<script src="/static/settings.js?v=20261216-generation"></script>
+ </body></html>
+diff --git a/releases/latent-20261214-live/static/settings.js b/releases/latent-20261214-live/static/settings.js
+--- a/releases/latent-20261214-live/static/settings.js
++++ b/releases/latent-20261214-live/static/settings.js
+@@ -18,10 +18,10 @@
+     saveSize();
+   };
+   width.onchange=height.onchange=saveSize;
+-  const engine = {width:'engWidth',height:'engHeight',vae_dec:'engVae',cuda_graph:'engGraph',spark:'engSpark',step_cache:'engStep',
++  const engine = {width:'engWidth',height:'engHeight',vae_dec:'engVae',cuda_graph:'engGraph',spark:'engSpark',
++    spark_min_rows:'engRows',spark_topk:'engTopk',spark_warmup:'engWarm',step_cache:'engStep',
+     ref_cache:'engRef',steps:'engSteps',sampler:'engSampler'};
+-  const debug = {spark:'dbgSpark',spark_min_rows:'dbgRows',spark_topk:'dbgTopk',
+-    spark_warmup:'dbgWarm',step_cache:'dbgStep',ref_cache:'dbgRef',steps:'dbgSteps',sampler:'dbgSampler'};
++  const debug = {step_cache:'dbgStep',ref_cache:'dbgRef',steps:'dbgSteps',sampler:'dbgSampler'};
+   const grid = $('loraRows'), status = $('engStatus'), dbgStatus = $('dbgStatus');
+   const toggle = $('dbgAnchor'), strength = $('dbgAnchorStrength');
+   const panels = [$('debugPanel'),$('enginePanel')];
+@@ -52,9 +52,22 @@
+     label(el,toggle.checked?'开启':'关闭',toggle.checked?'On':'Off',toggle.checked?'オン':'オフ',toggle.checked?'켜짐':'꺼짐');
+     el.classList.toggle('on',toggle.checked);
+   }
++  function showGeneration(data){
++    const {values:v,pending:changed}=data.spark;
++    const values='Spark '+v.spark.toUpperCase()+' · min-rows '+v.spark_min_rows+' · topk '+v.spark_topk+' · warmup '+v.spark_warmup;
++    const sources=!data.ready
++      ? ['启动设置 · 下次启动','Startup settings · next start','起動設定 · 次回起動時','시작 설정 · 다음 시작']
++      : changed
++        ? ['启动设置 · 当前生效（更改待重启）','Startup settings · active (restart pending)','起動設定 · 適用中（再起動待ち）','시작 설정 · 적용 중 (재시작 대기)']
++        : ['启动设置 · 当前生效','Startup settings · active','起動設定 · 適用中','시작 설정 · 적용 중'];
++    for(const id of ['dbgSparkStatus','engSparkStatus'])
++      label($(id),...sources.map(source=>source+' · '+values));
++    $('dbgSteps').placeholder=String(data.default_steps);
++  }
+   function save(body,el){
+     label(el,'保存中…','Saving…','保存中…','저장 중…');
+-    pending=pending.then(()=>request('/config',body)).then(()=>{
++    pending=pending.then(()=>request('/config',body)).then(data=>{
++      showGeneration(data.status);
+       if(el===status) label(el,'已保存，重启引擎后生效','Saved · restart to apply','保存済み・再起動で適用','저장됨 · 재시작 후 적용');
+       else label(el,'已保存，下一段生效','Saved · applies to next clip','保存済み・次の区間から有効','저장됨 · 다음 구간부터 적용');
+     }).catch(e=>label(el,e.message));
+@@ -244,6 +257,7 @@
+       }
+       label(status,'重启中…（约 40 秒）');
+       const d=await request('/restart',body);
++      showGeneration(d);
+       previewSize(d.resolution);
+       if(!d.ready)throw Error(t('重启失败，看日志'));
+       label(status,reset?'已重置为默认并重启':'已重启',reset?'Defaults restored · restarted':'Restarted',
+@@ -269,6 +283,7 @@
+       choices.length=1;
+       for(const path of data.comfyui_paths)choices.add(new Option(path,path));
+       display(data.config);
++      showGeneration(data);
+       previewSize(data.resolution);
+       loaded=true;lock(false);
+       if(data.ready)label(status,'运行中 PID '+data.pid,'Running · PID '+data.pid,'実行中 · PID '+data.pid,'실행 중 · PID '+data.pid);
+@@ -276,6 +291,12 @@
+     }catch(e){label(status,e.message);label(dbgStatus,e.message);}
+     finally{loading=false;}
+   }
+-  for(const panel of panels)panel.ontoggle=()=>{if(panel.open&&!loaded)load();};
++  async function refreshGeneration(){
++    if(loading || !loaded || document.hidden || !panels.some(p=>p.open && p.getClientRects().length))return;
++    try{showGeneration(await request('/generation'));}
++    catch(e){for(const id of ['dbgSparkStatus','engSparkStatus'])label($(id),'Spark · '+e.message);}
++  }
++  for(const panel of panels)panel.ontoggle=()=>{if(panel.open)loaded?refreshGeneration():load();};
++  setInterval(refreshGeneration,5000);
+   load();
+ })();
+diff --git a/releases/latent-20261214-live/app/conversation.py b/releases/latent-20261214-live/app/conversation.py
+--- a/releases/latent-20261214-live/app/conversation.py
++++ b/releases/latent-20261214-live/app/conversation.py
+@@ -25,8 +25,8 @@
+ ROLE = dict(anyOf=[
+     obj(target={'enum':['keep', *director.CATALOG]}, use_default_language={'type':'boolean'}),
+     obj(target={'enum':['guest']}, name=string(60),
+-        identity=dict(string(160), minLength=1, description='ASCII English full name or romanization, then known nationality and profession. For animals or objects give the species or object. No role labels, wardrobe, setting, lighting, style or color grading.'),
+-        persona=string(180), visual=dict(string(240), minLength=1, description='Stable physical traits only in ASCII English. Preserve supplied features. Omit uncertain details, persona labels, wardrobe, scene, lighting, style and color grading.')),
++        identity=dict(string(160), minLength=1, description='ASCII English. For a public figure use only the real full public name or romanization, known nationality and profession. For animals or objects give the species or object. No role labels, wardrobe, setting, lighting, style or color grading.'),
++        persona=string(180), visual=dict(string(240), minLength=1, description='ASCII English physical traits only. For public figures recall actual well-known features: face shape, eyes and other specific facial features, hair color and cut, facial hair, apparent age, build. Stop after build. No wardrobe or accessories even if iconic. No labels, scene, lighting, style or grading.')),
+ ])
+ ROLE_VALIDATOR = Draft202012Validator(ROLE)
+ SCHEMA = obj(role=ROLE, language=LANGUAGE, requested_seconds=dict(type='integer',minimum=0), shots=dict(type='array',minItems=1,maxItems=8,items=SHOT))
+@@ -41,8 +41,10 @@
+ Use current_role and cast. When asked to change, invite, play or become a character, match aliases, translations and descriptions to a cast id. For an unspecified change choose a different id immediately. Otherwise use target=keep and use_default_language=false, including when already in that role, addressed by name, or only switching language.
+ For any unlisted role use target=guest with name (display name), identity, persona (personality and speaking style) and visual (English description of the actual form, colors and distinctive features). Omit use_default_language for guests. Any form is possible, including people, animals, objects and imaginary beings. "Become a pig", "turn me into a pig" and "become a cat" change the on-screen character into the animal itself. Put its actual body in visual. A costume alone is an outfit edit. Never substitute imitation or a costume for a transformation.
+ Write guest identity and visual in ASCII English. For a named person preserve the full conventional English name or romanization, followed by known nationality and profession, e.g. "Lin Yue, Chinese actress". Do not guess missing facts. For an unnamed person use the requested description. For an animal or object give its species or object type, e.g. "a pink pig".
+-Use visual only for stable physical traits such as hair color and cut, face shape, facial features, facial hair, apparent age, build, fur or anatomy. Preserve supplied traits and omit uncertain details. Never derive features from the setting, wardrobe or genre. In both fields omit labels like "fictional", "original", "invented", "a character", "a persona" or "science mentor". Keep characterization in persona and dialogue in reply.
++For a real public figure, identity contains ONLY the real full public name, known nationality and profession. Even with only a name you MUST recall the individual's actual widely recognized appearance from your own knowledge. In visual write one compact list of concrete physical traits in this order: face shape and jaw, eye shape and brows, distinctive nose or lips, hair color and cut, facial hair if present, apparent age, build. End visual immediately after build. Use one familiar period of their public life. Never invent facts. Omit only uncertain specifics like exact height or mole position, never the recognizable traits. Avoid generic praise or vague phrases like "delicate facial features".
++Use visual only for stable physical traits, including fur or anatomy for other forms. Preserve supplied traits. Never derive features from the setting, wardrobe or genre. In both fields omit labels like "fictional", "original", "invented", "a character", "a persona" or "science mentor". Keep characterization in persona and dialogue in reply.
+ Both identity and visual persist across every shot. Exclude clothing, costumes, accessories, eyewear, hats, setting, lighting, visual style, color grading, framing and pose from BOTH. Do not invent a wardrobe. Even on a role change, put requested styling only in the first shot's changes. For a wardrobe edit alone keep the role and replace the complete outfit in changes, e.g. [{"field":"outfit","value":"Wearing a red dress."}]. An empty value deletes the field. Use separate accessories, eyewear and hat changes.
++Check visual before returning it: include only physical traits, never items the person wears, even a signature suit, tie or glasses. Omit unrequested styling altogether.
+ For style, scene, lighting, color grading or wardrobe edits without an explicit role switch, always return role={"target":"keep","use_default_language":false}, even when the user repeats the name. This preserves identity and visual verbatim. Never regenerate either field or repeat the subject description in changes. A regional film or TV style changes the image treatment only.
+ On a role change clear old appearance, identity, actions and silence. Set switch_only=false. Keep other instructions from this turn. Set identity only in the guest role. The selected role persists automatically. Do not narrate the change. With no other question give one brief characteristic greeting or sound.
+ 
+@@ -355,7 +357,14 @@
+                     data['role']=dict(target='keep',use_default_language=False)
+                 if not isinstance(data,dict) or 'role' not in data or 'language' not in data:
+                     raise ValueError('缺少 role 或 language 决策')
+-                ROLE_VALIDATOR.validate(data['role'])
++                # anyOf reports the entire role first, burying the length error
++                # beyond the repair message's 240-character excerpt.
++                role = data['role']
++                if isinstance(role, dict) and role.get('target') == 'guest':
++                    limit = ROLE['anyOf'][1]['properties']['visual']['maxLength']
++                    if isinstance(role.get('visual'), str) and len(role['visual']) > limit:
++                        raise ValueError(f"role.visual exceeds {limit} characters. Use concise ASCII phrases under 190 characters, keeping distinctive facial features.")
++                ROLE_VALIDATOR.validate(role)
+                 target=data['role']['target']
+                 guest=director.guest_profile(data['role']) if target=='guest' else None
+                 if guest:
+diff --git a/releases/latent-20261214-live/app/identity.py b/releases/latent-20261214-live/app/identity.py
+--- a/releases/latent-20261214-live/app/identity.py
++++ b/releases/latent-20261214-live/app/identity.py
+@@ -10,7 +10,7 @@
+ _STYLING = re.compile(
+     r'^(?:(?:and|is) )?(?:wears?|wearing|dressed|clad|donning|accessori[sz]ed|lit|illuminated)\b'
+     r'|\b(?:outfit|attire|clothing|clothes|costume|uniform|suit|dress|gown|skirt|blouse|shirt|'
+-    r'jacket|blazer|coat|waistcoat|sweater|hoodie|jeans|pants|trousers|robe|scarf|hat|cap|glasses|'
++    r'jacket|blazer|coat|waistcoat|sweater|hoodie|jeans|pants|trousers|robe|scarf|tie|necktie|hat|cap|glasses|'
+     r'spectacles|sunglasses|earrings?|necklace|jewel(?:ry|lery)|bracelet|pendant|brooch|accessories|'
+     r'background|backdrop|lighting|sunlight|daylight|studio|room|garden|beach|workshop|'
+     r'cinematography|(?:color|colour) grad(?:e|ing)|(?:film|drama|cinematic|anime) style)$'
+@@ -23,7 +23,11 @@
+     result = ''
+     for i in range(0, len(pieces), 2):
+         part = pieces[i]
+-        if not part or _STYLING.search(part) or (i and pieces[i-1].strip().lower() in ('under', 'against')):
++        relation = pieces[i-1].strip().lower() if i else ''
++        # "Eyes under thick brows" describes anatomy, not illumination.
++        if relation == 'under' and re.search(r'\b(?:eye)?brows?$', part, re.I):
++            relation = ''
++        if not part or _STYLING.search(part) or relation in ('under', 'against'):
+             continue
+         separator = pieces[i-1] if result else ''
+         result += separator + part
+diff --git a/releases/latent-20261214-live/app/engine.py b/releases/latent-20261214-live/app/engine.py
+--- a/releases/latent-20261214-live/app/engine.py
++++ b/releases/latent-20261214-live/app/engine.py
+@@ -4,7 +4,7 @@
+   width / height   输出宽高，32 的倍数
+   vae_dec     int8 | int4        视频 VAE 解码精度
+   cuda_graph  off | on | auto     CUDA Graph
+-  spark       off | on            稀疏注意力默认值
++  spark       off | on            稀疏注意力（仅启动设置）
+   spark_min_rows / spark_topk / spark_warmup
+   step_cache  off | reuse | tea
+   ref_cache   off | on
+@@ -27,7 +27,7 @@
+ CHECKPOINT = 'D:/AI/models/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors'
+ TEXT_ENCODER = 'D:/GITHUB/H3LiveChat/runtime/models/qwen32-int4.safetensors'
+ _write_lock = threading.Lock()
+-DEBUG_KEYS = {'spark','spark_min_rows','spark_topk','spark_warmup','step_cache','ref_cache','steps','sampler','crf','swiglu_quant'}
++DEBUG_KEYS = {'step_cache','ref_cache','steps','sampler','crf','swiglu_quant'}
+ 
+ DEFAULTS = {
+     'width': 320, 'height': 512,
+@@ -70,24 +70,30 @@
+ # Tela takes width x height on every request, not on the serve command.
+ # Keep a single immutable pair until the next successful engine start.
+ def activate(cfg):
+-    global resolution, active_spark
++    global resolution, active_spark, active_steps
+     resolution = dimensions(cfg)
++    active_steps = int(cfg.get('steps', DEFAULTS['steps']))
+     active_spark = {k: cfg.get(k, DEFAULTS[k]) for k in SPARK_KEYS}
+ 
+ 
+ SPARK_KEYS = ('spark', 'spark_min_rows', 'spark_topk', 'spark_warmup')
+ 
+ 
+-def resolve_spark(payload, debug=None):
+-    """Freeze engine -> session -> request precedence before hashing/logging.
+-    Keep disabled jobs explicit and preserve valid zero values.
+-    """
+-    debug = debug or {}
+-    for key in SPARK_KEYS:
+-        if payload.get(key) in (None, ''):
+-            value = debug.get(key)
+-            payload[key] = active_spark[key] if value in (None, '') else value
++def resolve_steps(debug=None):
++    """One session override for all clips, otherwise use the running engine."""
++    value = (debug or {}).get('steps')
++    return active_steps if value in (None, '') else int(value)
++
++
++def resolve_spark(payload):
++    """Use the startup snapshot even for legacy clients sending overrides."""
++    payload.update(active_spark)
+     return payload
++
++
++def public_config(cfg):
++    # Old debug.spark* entries are retained on disk for rollback only.
++    return dict(cfg, debug={k: v for k, v in cfg['debug'].items() if k in DEBUG_KEYS})
+ 
+ 
+ def size():
+@@ -107,14 +113,10 @@
+             continue
+         if key in CHOICES and value not in CHOICES[key]:
+             raise ValueError(f'{key} 只能是 {CHOICES[key]}')
+-        if key in ('steps','spark_min_rows','crf'):
++        if key in ('steps','crf'):
+             value = int(value)
+             if key == 'steps' and not 1 <= value <= 16:
+                 raise ValueError('步数范围为 1 到 16')
+-        if key in ('spark_topk','spark_warmup'):
+-            value = float(value)
+-            if not math.isfinite(value):
+-                raise ValueError(key)
+         result[key] = value
+     return result
+ 
+@@ -123,6 +125,8 @@
+     data = {}
+     for k, v in (cfg or {}).items():
+         if k == 'debug':
++            if isinstance(v, dict) and v and v.keys() <= set(SPARK_KEYS):
++                continue  # A legacy Spark-only POST must not clear saved steps.
+             v = validate_debug(v)
+         if k == 'anchor':
+             if not isinstance(v, dict) or type(v.get('enabled')) is not bool:
+@@ -139,11 +143,17 @@
+             raise ValueError(f'{k} 只能是 {CHOICES[k]}')
+         if k == 'steps':
+             v = max(1, min(16, int(v)))
+-        if k in ('spark_min_rows',):
++        if k == 'spark_min_rows':
+             v = int(v)
++            if not 0 <= v <= 2147483647:
++                raise ValueError(k)
+         if k in ('spark_topk', 'spark_warmup'):
+             v = float(v)
++            if not math.isfinite(v) or not (0 < v < 1 if k == 'spark_topk' else 0 <= v <= 1):
++                raise ValueError(k)
+         data[k] = v
++    if not data:
++        return load()
+     with _write_lock:
+         current = load()
+         if 'comfyui_path' in data or 'loras' in data:
+@@ -151,6 +161,8 @@
+             data['comfyui_path'] = info['comfyui_path']
+             if 'loras' in data:
+                 data['loras'] = loras.validate(data['loras'], files, current['loras'])
++        if 'debug' in data:
++            data['debug'].update({k: v for k, v in current['debug'].items() if k in SPARK_KEYS})
+         cfg = {**current, **data}
+         dimensions(cfg)
+         CONF.parent.mkdir(exist_ok=True)
+@@ -167,7 +179,6 @@
+          '--spark', cfg['spark']]
+     for row in cfg.get('loras', DEFAULTS['loras']):
+         a += ['--lora', f"{row['path']}:{row['strength']}:{row['mode']}"]
+-    # A later request may enable Spark even on a dense server.
+     a += ['--spark-min-rows', str(cfg['spark_min_rows']), '--spark-topk', str(cfg['spark_topk']),
+           '--spark-warmup', str(cfg['spark_warmup'])]
+     a += ['--cuda-graph', cfg['cuda_graph'], '--step-cache', cfg['step_cache'],
+@@ -237,8 +248,18 @@
+     return start(cfg)
+ 
+ 
++def generation_status(ready, cfg=None):
++    cfg = cfg or load()
++    spark = active_spark if ready else {k: cfg[k] for k in SPARK_KEYS}
++    return dict(spark=dict(source='startup', values=spark, pending=any(cfg[k] != spark[k] for k in SPARK_KEYS)),
++                ready=ready, default_steps=active_steps if ready else cfg['steps'])
++
++
+ def status():
+     h = health()
+-    return {'resolution': size(), 'port': PORT, 'pid': pid_on_port(), 'ready': bool(h and h.get('ready')), 'health': h,
+-            'config': load(), 'defaults': DEFAULTS, 'comfyui_paths': loras.suggestions(),
++    cfg = public_config(load())
++    ready = bool(h and h.get('ready'))
++    return {'resolution': size(), 'port': PORT, 'pid': pid_on_port(), 'health': h,
++            **generation_status(ready, cfg),
++            'config': cfg, 'defaults': DEFAULTS, 'comfyui_paths': loras.suggestions(),
+             'choices': {k: list(v) for k, v in CHOICES.items()}, 'log': str(LOG)}
+diff --git a/releases/latent-20261214-live/app/idle.py b/releases/latent-20261214-live/app/idle.py
+--- a/releases/latent-20261214-live/app/idle.py
++++ b/releases/latent-20261214-live/app/idle.py
+@@ -98,7 +98,7 @@
+   s.anchor_version=version
+ 
+ 
+-def idle_request(record, character, first, requested_beat):
++def idle_request(record, character, first, requested_beat, *, debug=None):
+     """Rebuild from the committed state, without one-shot actions or camera paths."""
+     held = director.describe(record['fields'], character)
+     continuing = bool(record.get('tail'))
+@@ -124,10 +124,10 @@
+         'prompt': f'The {subject} in <Picture 1>. {held} {visual}',
+         'refs': [str(first)], 'first_frame': str(first), 'audio': audio,
+         'size': engine.size(),
+-        'frames': 124, 'steps': int(os.getenv('H3_CONTINUATION_STEPS','3')) if continuing else 4,
++        'frames': 124, 'steps': engine.resolve_steps(debug),
+         'cfg': 1, 'seed': int.from_bytes(os.urandom(4),'big') % 2147483647, 'sampler': 'euler_ancestral',
+     }
+-    return beat, audible, payload
++    return beat, audible, engine.resolve_spark(payload)
+ 
+ 
+ def install(app,get_session,character,sessions,gpu_lock,tela):
+@@ -187,7 +187,7 @@
+   if not use_context and os.getenv('H3_IDLE_SOFTEN')=='1' and parent and latest_seq==record['version']:
+    from . import idle_soften
+    # Compare the effective idle description, including any held motion.
+-   _,_,preview=idle_request(record,record.get('guest') or character(cid),first,body.get('beat'))
++   _,_,preview=idle_request(record,record.get('guest') or character(cid),first,body.get('beat'),debug=s.debug)
+    try:
+     first,soften=await asyncio.to_thread(idle_soften.prepare,first,parent,record,preview,cached)
+    except (OSError,ValueError,cv2.error) as exc:
+@@ -200,7 +200,7 @@
+   source=parent['id'] if parent else body.get('parent')
+   if source and not parent and not str(source).startswith('speech:'):return Response(status_code=204)
+   continuing=bool(record.get('tail'))
+-  beat,audible,payload=idle_request(record,record.get('guest') or character(cid),first,body.get('beat'))
++  beat,audible,payload=idle_request(record,record.get('guest') or character(cid),first,body.get('beat'),debug=s.debug)
+   if use_context:
+    try:
+     continuity=await asyncio.to_thread(handoff.condition,payload,first,kind)
+@@ -215,8 +215,6 @@
+     if flow and continuity=='latent':
+      window=handoff.FIRST_WINDOW if str(source).startswith('speech:') else handoff.CONTINUOUS_WINDOW
+     payload['frames'],payload['_publish_frames'],payload['_publish_fps']=window
+-  # Idle clips inherit the running engine, as before. Session debug is dialogue-only.
+-  engine.resolve_spark(payload)
+   def with_prompt(item):
+    handoff.remember_anchor(s,payload,directory/(item['id']+'.tail.png'))
+    info=director.prompt_info(payload,record['fields'],item['id'],'continuation' if continuing else 'idle')
+diff --git a/releases/latent-20261214-live/app/latent.py b/releases/latent-20261214-live/app/latent.py
+--- a/releases/latent-20261214-live/app/latent.py
++++ b/releases/latent-20261214-live/app/latent.py
+@@ -95,7 +95,7 @@
+         raise OSError('Reference unavailable')
+     return dst
+ 
+-def request(texts, reference, visual='', persona='', seed=43, size=None, subject='person', directions=None, character=None):
++def request(texts, reference, visual='', persona='', seed=43, size=None, subject='person', directions=None, character=None, *, debug=None):
+     if not 1 <= len(texts) <= 3 or sum(map(len, texts)) > 100:
+         raise ValueError('台词必须在 100 字、三个窗口以内')
+     shots = directions or [{} for _ in texts]
+@@ -139,11 +139,11 @@
+     from . import engine
+     payload = {'prompt': ' || '.join(prompts), 'refs': [str(reference)] if reference else [],
+                'audio': 'none' if silent else 'generate', 'size': size or engine.size(), 'frames': WINDOW+STRIDE*(len(texts)-1),
+-               'steps': int(os.getenv('H3_STEPS','4')), 'cfg': 1, 'seed': seed, 'sampler': os.getenv('H3_SAMPLER','euler_ancestral')}
++               'steps': engine.resolve_steps(debug), 'cfg': 1, 'seed': seed, 'sampler': os.getenv('H3_SAMPLER','euler_ancestral')}
+     if len(texts)>1:
+         payload.update(window_frames=WINDOW, window_overlap=OVERLAP, window_blend='warmup:2:22')
+     validate(payload, texts, codes)
+-    return payload
++    return engine.resolve_spark(payload)
+ 
+ def validate(payload, texts, codes=None):
+     silent = not any(texts)
+diff --git a/releases/latent-20261214-live/app/media.py b/releases/latent-20261214-live/app/media.py
+--- a/releases/latent-20261214-live/app/media.py
++++ b/releases/latent-20261214-live/app/media.py
+@@ -276,7 +276,7 @@
+         from . import engine
+         spark_config={k:wire[k] for k in engine.SPARK_KEYS}
+         info=dict(attention=spark_config,job_id=job['id'], endpoint=tela+'/v1/videos',prompt=wire['prompt'],at=time.time(),
+-                  frames=wire['frames'],publish_frames=published,skip_frames=skip,
++                  steps=wire['steps'],frames=wire['frames'],publish_frames=published,skip_frames=skip,
+                   prefix_steps=handoff.PREFIX_STEPS if skip else 0,
+                   handoff=payload.get('_handoff','off'),tail_header=r.request.headers.get('X-H3-Tail'),
+                   canvas='canvas' in wire,binary_canvas=isinstance(wire.get('canvas'),bytes),refs=bool(wire.get('refs')),first_frame='first_frame' in wire,
+diff --git a/releases/latent-20261214-live/app/native_worker.py b/releases/latent-20261214-live/app/native_worker.py
+--- a/releases/latent-20261214-live/app/native_worker.py
++++ b/releases/latent-20261214-live/app/native_worker.py
+@@ -80,7 +80,6 @@
+         if not changing and (anchor or use_context) and s.idle_anchor and getattr(s,'anchor_version',None)==record['version']:
+             anchor=s.idle_anchor
+         version=record['version']
+-        turn_spark=getattr(s,'turn_spark',{})
+         overlap=(continuous_audio and kind=='latent' and not changing
+                  and os.getenv('H3_PUBLISH_OVERLAP','1')=='1'
+                  and any(pipeline.same_shot(x[0]['shot'],y[0]['shot'])
+@@ -120,24 +119,21 @@
+                                 f"Calm measured {language.SPOKEN[shot.get('language','zh')]}, same voice and tone, precise lip sync. "
+                                 'Speaking continuously from the opening frame through the very end, '
+                                 'with even syllable spacing and natural phrasing.')
++                dbg=getattr(s,'debug',{}) or {}
+                 payload=latent.request(texts,reference,subject=subject,visual=delivery,
+                     seed=s.seed if s.seed is not None else int.from_bytes(os.urandom(4),'big') % 2147483647,
+-                    directions=[shot],character=c)
+-                dbg=getattr(s,'debug',{}) or {}
+-                payload.update(turn_spark)
++                    directions=[shot],character=c,debug=dbg)
+                 for _k,_v in dbg.items():
+-                    if _k in engine.SPARK_KEYS:continue
+-                    if _k in ('steps','crf'):
++                    if _k not in engine.DEBUG_KEYS or _k=='steps':continue
++                    if _k=='crf':
+                         try: _v=int(float(_v))
+                         except Exception: continue
+                     payload[_k]=_v
+-                engine.resolve_spark(payload,dbg)
+                 if not directed and not silent:
+                     # The short head discards two fresh frames and provides
+                     # less playback time than the next render + publication.
+                     # Use the existing full window for a sustained answer.
+                     payload['frames']=latent.WINDOW if len(chunks)>1 else latent.head_frames()
+-                    payload['steps']=int(os.getenv('H3_DIALOGUE_STEPS','3'))
+                 transcript_hash=latent.validate(payload,texts,[shot.get('language','zh')])
+                 if not directed and anchor:
+                     payload['first_frame']=str(anchor)
+diff --git a/releases/latent-20261214-live/app/server.py b/releases/latent-20261214-live/app/server.py
+--- a/releases/latent-20261214-live/app/server.py
++++ b/releases/latent-20261214-live/app/server.py
+@@ -14,7 +14,6 @@
+ from .native_worker import worker
+ from .utterance import bounded_text,sentences
+ from pathlib import Path
+-from typing import Literal
+ 
+ import httpx
+ from fastapi import FastAPI, HTTPException, Request
+@@ -131,8 +130,7 @@
+         self.sockets = set()
+         self.verbatim = False
+         self.seed = None
+-        self.turn_spark = {}
+-        preferences = engine.load()
++        preferences = engine.public_config(engine.load())
+         self.debug = preferences['debug']
+         self.anchor = preferences['anchor']
+         self.anchor_refs = {}
+@@ -211,7 +209,6 @@
+             self.playout = Playout()
+         before = {'character':self.cid,'prompt':self.prompt}
+         self.revision += 1
+-        self.turn_spark = {}
+         self.trace = Trace(session=self.id,revision=self.revision)
+         self.remaining_frames=360
+         self.reply_audio_text=''
+@@ -236,11 +233,6 @@
+     character: str | None = None
+ 
+ class Message(BaseModel):
+-    # Optional overrides last for this revision only. Never persist to engine.json.
+-    spark: Literal['on','off'] | None = None
+-    spark_min_rows: int | None = Field(default=None,ge=0,le=2147483647)
+-    spark_topk: float | None = Field(default=None,gt=0,lt=1)
+-    spark_warmup: float | None = Field(default=None,ge=0,le=1)
+     idle_anchor: str | None = None
+     idle_fallback: str | None = None
+     text: str = Field(min_length=1,max_length=5000)
+@@ -440,6 +432,11 @@
+ def engine_status():
+     return engine.status()
+ 
++@app.get('/api/engine/generation')
++def generation_status():
++    return engine.generation_status(lifecycle.ready)
++
++
+ @app.get('/api/engine/loras')
+ def engine_loras(q:str='', offset:int=0, limit:int=40):
+     try:
+@@ -450,7 +447,7 @@
+ 
+ async def save_options(body):
+     try:
+-        cfg=await asyncio.to_thread(engine.save,body)
++        cfg=engine.public_config(await asyncio.to_thread(engine.save,body))
+     except (TypeError, ValueError, OverflowError) as exc:
+         raise HTTPException(422,str(exc)) from exc
+     for session in sessions.values():
+@@ -517,7 +514,7 @@
+         options={}
+         if 'anchor' in body:
+             options['anchor']=body['anchor']
+-        if 'anchor' not in body or body.get('replace_debug') or engine.DEBUG_KEYS.intersection(body):
++        if not body or body.get('replace_debug') or engine.DEBUG_KEYS.intersection(body):
+             options['debug']={k:v for k,v in body.items() if k in engine.DEBUG_KEYS}
+         await save_options(options)
+         s.emit('debug_settings',anchor=s.anchor,debug=s.debug)
+@@ -548,7 +545,6 @@
+     s.idle_hold_until=0
+     s.last_user,s.verbatim,s.request_at=body.text,body.verbatim,stamp()
+     s.seed=body.seed
+-    s.turn_spark={k:getattr(body,k) for k in engine.SPARK_KEYS if getattr(body,k,None) is not None}
+     s.emit('user',text=body.text,verbatim=body.verbatim)
+     s.reply_task=asyncio.create_task(reply(s,body.text,body.verbatim))
+     return {'revision':s.revision,**s.language_state()}

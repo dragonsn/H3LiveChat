@@ -1,0 +1,426 @@
+{
+  "chrome": "156.0.8078.35",
+  "trials": [
+    {
+      "build": "20261215-net2",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          547,
+          0
+        ],
+        [
+          2,
+          5817,
+          0
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          5807,
+          5184
+        ],
+        [
+          2,
+          6108,
+          263
+        ]
+      ],
+      "stalled": [],
+      "interruptions": [
+        [
+          "connection_retry",
+          6108
+        ],
+        [
+          "connection_restored",
+          6620
+        ]
+      ],
+      "error": [],
+      "queued": [],
+      "last": 2,
+      "mode": "fallback",
+      "cursors": [
+        0,
+        8
+      ],
+      "acks": [
+        1,
+        2
+      ],
+      "position": [
+        6106.39999961853,
+        0.261397
+      ],
+      "requests": [
+        [
+          1,
+          "native"
+        ],
+        [
+          2,
+          "native"
+        ],
+        [
+          3,
+          "native"
+        ],
+        [
+          4,
+          "native"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": []
+    },
+    {
+      "build": "20261215-net2",
+      "direct": false,
+      "starts": [
+        [
+          1,
+          840,
+          0
+        ],
+        [
+          2,
+          6026,
+          12
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          6025,
+          5179
+        ],
+        [
+          2,
+          6278,
+          263
+        ]
+      ],
+      "stalled": [],
+      "interruptions": [
+        [
+          "connection_retry",
+          6278
+        ],
+        [
+          "connection_restored",
+          6786
+        ]
+      ],
+      "error": [],
+      "queued": [],
+      "last": 2,
+      "mode": "web",
+      "cursors": [
+        0,
+        8
+      ],
+      "acks": [
+        1,
+        2
+      ],
+      "position": [
+        6276.300000190735,
+        0.2626663333333328
+      ],
+      "requests": [
+        [
+          1,
+          "fmp4"
+        ],
+        [
+          2,
+          "fmp4"
+        ],
+        [
+          3,
+          "fmp4"
+        ],
+        [
+          4,
+          "fmp4"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": []
+    },
+    {
+      "build": "20261215-net2",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          712,
+          0
+        ],
+        [
+          2,
+          5947,
+          4
+        ],
+        [
+          2,
+          7749,
+          256
+        ],
+        [
+          3,
+          12533,
+          0
+        ],
+        [
+          4,
+          17557,
+          0
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          5947,
+          5171
+        ],
+        [
+          2,
+          12496,
+          4959
+        ],
+        [
+          3,
+          17546,
+          4959
+        ],
+        [
+          4,
+          22563,
+          4959
+        ]
+      ],
+      "stalled": [
+        [
+          2,
+          "playback stalled after append",
+          7731
+        ]
+      ],
+      "interruptions": [],
+      "error": [],
+      "queued": [],
+      "last": 4,
+      "mode": "gap",
+      "cursors": [
+        0
+      ],
+      "acks": [
+        1,
+        2,
+        2,
+        3,
+        4
+      ],
+      "position": [
+        6199.099999427795,
+        0.25607333333333315
+      ],
+      "requests": [
+        [
+          1,
+          "fmp4"
+        ],
+        [
+          2,
+          "fmp4"
+        ],
+        [
+          3,
+          "fmp4"
+        ],
+        [
+          4,
+          "fmp4"
+        ],
+        [
+          2,
+          "native"
+        ],
+        [
+          3,
+          "native"
+        ],
+        [
+          4,
+          "native"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": [],
+      "resume_ms": 1550
+    },
+    {
+      "build": "20261215-net2",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          694,
+          0
+        ],
+        [
+          2,
+          5946,
+          15
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          5946,
+          5182
+        ],
+        [
+          2,
+          6199,
+          268
+        ]
+      ],
+      "stalled": [],
+      "interruptions": [
+        [
+          "connection_retry",
+          6199
+        ],
+        [
+          "connection_restored",
+          6703
+        ]
+      ],
+      "error": [],
+      "queued": [],
+      "last": 0,
+      "mode": "stale",
+      "cursors": [
+        0,
+        8
+      ],
+      "acks": [
+        1,
+        2
+      ],
+      "position": [
+        6197.5,
+        0.26715433333333305
+      ],
+      "requests": [
+        [
+          1,
+          "fmp4"
+        ],
+        [
+          2,
+          "fmp4"
+        ],
+        [
+          3,
+          "fmp4"
+        ],
+        [
+          4,
+          "fmp4"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": []
+    },
+    {
+      "build": "20261215-net2",
+      "direct": true,
+      "starts": [
+        [
+          1,
+          790,
+          0
+        ],
+        [
+          2,
+          6040,
+          14
+        ],
+        [
+          3,
+          10989,
+          5
+        ],
+        [
+          4,
+          15957,
+          14
+        ]
+      ],
+      "ends": [
+        [
+          1,
+          6040,
+          5180
+        ],
+        [
+          2,
+          10989,
+          4964
+        ],
+        [
+          3,
+          15957,
+          4972
+        ],
+        [
+          4,
+          20923,
+          4958
+        ]
+      ],
+      "stalled": [],
+      "interruptions": [],
+      "error": [],
+      "queued": [],
+      "last": 4,
+      "mode": "clean",
+      "cursors": [
+        0
+      ],
+      "acks": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "position": null,
+      "requests": [
+        [
+          1,
+          "fmp4"
+        ],
+        [
+          2,
+          "fmp4"
+        ],
+        [
+          3,
+          "fmp4"
+        ],
+        [
+          4,
+          "fmp4"
+        ]
+      ],
+      "page_errors": [],
+      "telemetry": []
+    }
+  ]
+}

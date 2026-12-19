@@ -1,0 +1,18 @@
+{
+  "checked_at": "2026-12-18T02:40:58+08:00",
+  "protected_matches_at_rollback_check": 63,
+  "unchanged_since_check": 62,
+  "rollback_check_finished": "2026-12-18T02:38:01+08:00",
+  "offline_tests_finished": "2026-12-18T02:38:40+08:00",
+  "session_resumed": "2026-12-18T02:39:21+08:00",
+  "engine_modified": "2026-12-18T02:39:46+08:00",
+  "changed": [
+    "runtime\\engine.json"
+  ],
+  "field": "debug.steps",
+  "before": 4,
+  "observed": 8,
+  "observed_sha256": "9284A75EDD2C0022056035FB053BDBD6949965F4D8CF02EC16D4BAD28905F35B",
+  "in_memory_reversion_sha256": "9BD2768B020ABE6F2B1BAD1597ECE662B0AE7B645B23B7F62F06F2768E93B986",
+  "deployment_sha256": "9BD2768B020ABE6F2B1BAD1597ECE662B0AE7B645B23B7F62F06F2768E93B986"
+}

@@ -1,0 +1,10 @@
+Fri Dec 18 08:30:44 2026 isolated renderer 102452 active_sessions=0 sleeping=true
+seated cut vid_00000009_91bd50f5 3.906
+riseOld cut vid_00000048_0fc50bd5 3.875
+rise continue vid_00000091_044ab820 4.484
+sitOld cut vid_00000151_da1668ea 3.906
+sit continue vid_00000195_be85aefc 4.454
+talk continue vid_00000255_934c51be 4.031
+skill continue vid_00000313_bad4f25d 4.469
+place cut vid_00000373_9206d4f2 3.938
+Fri Dec 18 08:31:37 2026 isolated renderer closed

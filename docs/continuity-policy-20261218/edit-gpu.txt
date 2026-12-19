@@ -1,0 +1,14 @@
+Fri Dec 18 08:34:15 2026 isolated renderer 96212 active_sessions=0 sleeping=true
+outfitOld cut vid_00000009_0af98612 4.672
+outfitLayout layout vid_00000063_1fd9922b 4.266
+outfitBridge bridge vid_00000118_3827c56f 4.453
+styleOld cut vid_00000177_67910cba 3.906
+styleLayout layout vid_00000222_69bb102a 4.187
+styleBridge bridge vid_00000275_b4c96f99 4.485
+lightOld cut vid_00000336_00f46e5f 3.89
+lightLayout layout vid_00000380_2c5b141b 4.422
+lightBridge bridge vid_00000441_a9e8f703 4.422
+morphOld cut vid_00000500_b67fbdf0 3.891
+morphLayout layout vid_00000545_7a7fe921 4.141
+morphBridge bridge vid_00000597_403335c9 4.5
+Fri Dec 18 08:35:26 2026 isolated renderer closed

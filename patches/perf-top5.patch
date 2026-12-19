@@ -1,0 +1,715 @@
+diff --git a/releases/latent-20261214-live/app/conversation.py b/releases/latent-20261214-live/app/conversation.py
+--- a/releases/latent-20261214-live/app/conversation.py
++++ b/releases/latent-20261214-live/app/conversation.py
+@@ -383,6 +383,8 @@
+                 break
+             except (ValueError,ValidationError) as exc:
+                 if direct is not None or attempt:raise
++                now=time.perf_counter()
++                trace.add('director_retry',now,now,reason=type(exc).__name__,attempt=attempt+1)
+                 messages.extend([{'role':'assistant','content':raw},
+                                  {'role':'user','content':'Regenerate the JSON and correct this error: '+str(exc)[:240]}])
+         if s.closed or s.revision!=revision:
+diff --git a/releases/latent-20261214-live/app/engine.py b/releases/latent-20261214-live/app/engine.py
+--- a/releases/latent-20261214-live/app/engine.py
++++ b/releases/latent-20261214-live/app/engine.py
+@@ -70,8 +70,24 @@
+ # Tela takes width x height on every request, not on the serve command.
+ # Keep a single immutable pair until the next successful engine start.
+ def activate(cfg):
+-    global resolution
++    global resolution, active_spark
+     resolution = dimensions(cfg)
++    active_spark = {k: cfg.get(k, DEFAULTS[k]) for k in SPARK_KEYS}
++
++
++SPARK_KEYS = ('spark', 'spark_min_rows', 'spark_topk', 'spark_warmup')
++
++
++def resolve_spark(payload, debug=None):
++    """Freeze engine -> session -> request precedence before hashing/logging.
++    Keep disabled jobs explicit and preserve valid zero values.
++    """
++    debug = debug or {}
++    for key in SPARK_KEYS:
++        if payload.get(key) in (None, ''):
++            value = debug.get(key)
++            payload[key] = active_spark[key] if value in (None, '') else value
++    return payload
+ 
+ 
+ def size():
+@@ -151,9 +167,9 @@
+          '--spark', cfg['spark']]
+     for row in cfg.get('loras', DEFAULTS['loras']):
+         a += ['--lora', f"{row['path']}:{row['strength']}:{row['mode']}"]
+-    if cfg['spark'] == 'on':
+-        a += ['--spark-min-rows', str(cfg['spark_min_rows']), '--spark-topk', str(cfg['spark_topk']),
+-              '--spark-warmup', str(cfg['spark_warmup'])]
++    # A later request may enable Spark even on a dense server.
++    a += ['--spark-min-rows', str(cfg['spark_min_rows']), '--spark-topk', str(cfg['spark_topk']),
++          '--spark-warmup', str(cfg['spark_warmup'])]
+     a += ['--cuda-graph', cfg['cuda_graph'], '--step-cache', cfg['step_cache'],
+           '--encode-cache', cfg['encode_cache'], '--ref-cache', cfg['ref_cache'],
+           '--vram-budget', '18gb', '--preview', 'off', '--ram-budget', '64gb']
+diff --git a/releases/latent-20261214-live/app/handoff.py b/releases/latent-20261214-live/app/handoff.py
+--- a/releases/latent-20261214-live/app/handoff.py
++++ b/releases/latent-20261214-live/app/handoff.py
+@@ -83,6 +83,9 @@
+ 
+ def request_log(payload):
+     """Keep full channel statistics out of the public runtime directory."""
++    if '_candidate' in payload:
++        payload = dict(payload)
++        del payload['_candidate']
+     anchor = payload.get('_anchor')
+     if not anchor:
+         return payload
+@@ -185,8 +188,21 @@
+         if 'first_frame' in payload:
+             payload['first_frame'] = ref
+         return 'bootstrap'
++    return _continue(payload, path, kind, saved['sha256'])
++
++
++def candidate(payload, anchor, data):
++    # Forward the immutable native tensor. The marker, PNG and postprocess
++    # history only become usable after the parent's publication succeeds.
++    read_tail(data, payload['size'])
++    payload['_handoff'] = 'latent'
++    payload['_candidate'] = data
++    return _continue(payload, context_path(anchor, 'latent'), 'latent', hashlib.sha256(data).hexdigest())
++
++
++def _continue(payload, path, kind, digest):
+     payload['_context'] = str(path)
+-    payload['_digest'] = saved['sha256']
++    payload['_digest'] = digest
+     payload.pop('first_frame', None)
+     if kind == 'video':
+         payload['refs'] = [str(path)]
+@@ -209,7 +225,9 @@
+             raise ValueError('invalid silent idle window')
+     if not path:
+         return
+-    data = Path(path).read_bytes()
++    data = wire.pop('_candidate', None)
++    if data is None:
++        data = Path(path).read_bytes()
+     if hashlib.sha256(data).hexdigest() != wire.pop('_digest'):
+         raise ValueError('parent changed')
+     if kind == 'latent':
+@@ -221,7 +239,7 @@
+         wire['refs'] = ['data:video/mp4;base64,' + base64.b64encode(data).decode()]
+ 
+ 
+-def save(anchor, kind, src, result, size):
++def save(anchor, kind, src, result, size, marker=None):
+     path = context_path(anchor, kind)
+     path.parent.mkdir(parents=True, exist_ok=True)
+     if kind == 'latent':
+@@ -230,5 +248,5 @@
+         storage.atomic_bytes(path, data)
+     else:
+         video_tail(src, path)
+-    storage.atomic_json(Path(anchor).with_suffix('.handoff'),
++    storage.atomic_json(marker or Path(anchor).with_suffix('.handoff'),
+                         dict(kind=kind, size=size, sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
+diff --git a/releases/latent-20261214-live/app/idle.py b/releases/latent-20261214-live/app/idle.py
+--- a/releases/latent-20261214-live/app/idle.py
++++ b/releases/latent-20261214-live/app/idle.py
+@@ -215,6 +215,8 @@
+     if flow and continuity=='latent':
+      window=handoff.FIRST_WINDOW if str(source).startswith('speech:') else handoff.CONTINUOUS_WINDOW
+     payload['frames'],payload['_publish_frames'],payload['_publish_fps']=window
++  # Idle clips inherit the running engine, as before. Session debug is dialogue-only.
++  engine.resolve_spark(payload)
+   def with_prompt(item):
+    handoff.remember_anchor(s,payload,directory/(item['id']+'.tail.png'))
+    info=director.prompt_info(payload,record['fields'],item['id'],'continuation' if continuing else 'idle')
+@@ -238,7 +240,7 @@
+       (flow.finish is owner or flow.planning==s.revision or getattr(s,'api_waiting',False)))
+   def stale():
+    if flow is None:return s.revision!=revision
+-   return flow is not s.playout or not flow.matches(latest_seq) or flow.preempt is owner
++   return flow is not s.playout or not flow.matches(latest_seq) or flow.preempt is owner or flow.pending is not owner
+   def busy():
+    # An unacknowledged published clip (including a disconnected tab's)
+    # has no GPU work left. Only pending inference takes priority here.
+@@ -267,6 +269,7 @@
+   try:
+    async with gpu_lock:
+     if cancelled():return Response(status_code=204)
++    if flow:flow.rendering(payload,source)
+     await guard.ensure();active=True
+     log('idle_render_start',id=key,character=cid,beat=beat,parent=source or 'fallback',audio=payload['audio'],seed=payload['seed'],vram_free_mb=health.get('vram_free_mb'))
+     result=await media.render(tela,payload,directory/(key+'.raw.mp4'),cancelled=cancelled,priority='idle',session_id=s.id)
+@@ -290,7 +293,7 @@
+    if soften and soften['applied']:item['idle_soften']=soften
+    (directory/(key+'.json')).write_text(json.dumps(item,ensure_ascii=False),'utf-8')
+    (directory/(key+'.request.json')).write_text(json.dumps(handoff.request_log(payload),ensure_ascii=False),'utf-8')
+-   log('idle_render_done',**item,health_before=result['health_before'],health_after=result['health_after'])
++   log('idle_render_done',**item,attention=result.get('job',{}).get('tela',{}).get('attention'),health_before=result['health_before'],health_after=result['health_after'])
+    return with_prompt(item)
+   except media.Superseded:
+    log('idle_yielded',id=key,elapsed_s=time.perf_counter()-start);return Response(status_code=204)
+diff --git a/releases/latent-20261214-live/app/media.py b/releases/latent-20261214-live/app/media.py
+--- a/releases/latent-20261214-live/app/media.py
++++ b/releases/latent-20261214-live/app/media.py
+@@ -197,7 +197,8 @@
+         stage_timestamps.append({'stage':name,'start_s':a-entry,'end_s':b-entry,'duration_s':b-a,
+             'start_epoch':entry_epoch+a-entry,'end_epoch':entry_epoch+b-entry})
+     def prepare_wire():
+-        wire=dict(payload)
++        from . import engine
++        wire=engine.resolve_spark(dict(payload))
+         if '_handoff' in wire:
+             from . import handoff
+             handoff.prepare(wire)
+@@ -260,7 +261,9 @@
+         job=r.json()
+         from . import handoff
+         published,skip=handoff.publication(payload)
+-        info=dict(job_id=job['id'], endpoint=tela+'/v1/videos',prompt=wire['prompt'],at=time.time(),
++        from . import engine
++        spark_config={k:wire[k] for k in engine.SPARK_KEYS}
++        info=dict(attention=spark_config,job_id=job['id'], endpoint=tela+'/v1/videos',prompt=wire['prompt'],at=time.time(),
+                   frames=wire['frames'],publish_frames=published,skip_frames=skip,
+                   prefix_steps=handoff.PREFIX_STEPS if skip else 0,
+                   handoff=payload.get('_handoff','off'),tail_header=r.request.headers.get('X-H3-Tail'),
+@@ -269,7 +272,8 @@
+         if anchor:
+             info['anchor']=dict(mode='capture' if capture else 'apply',strength=anchor['strength'])
+         try:
+-            await storage.run(storage.atomic_json,out.with_suffix('.submitted.json'),info)
++            from .pipeline import settle
++            await settle(storage.run(storage.atomic_json,out.with_suffix('.submitted.json'),info))
+             posted_at=time.perf_counter()
+             stage('submit_http',ready_at,posted_at)
+             queue_observation={'before_jobs_in_progress':health_before.get('jobs_in_progress'),
+@@ -300,11 +304,17 @@
+             timeline.emit('tela_cancel_request',cancel_at,time.time(),'net',job=job['id'],priority=priority,http_status=status,ack_is_not_gpu_completion=True)
+             raise
+         if job['status']!='completed':raise RuntimeError(json.dumps(job,ensure_ascii=False)[:1500])
++        native=job.setdefault('tela',{})
++        steps=native.get('attention_steps') or []
++        native['attention']=dict(**spark_config,source='native_block0' if steps else 'wire_only',
++                                 rows=steps[0]['rows'] if steps else None,
++                                 sparse_steps=[x['step'] for x in steps if x['sparse']] if steps else None)
++        logging.getLogger('uvicorn.error').info("job=%s attention=%s steps=%s", job['id'],native['attention'],steps)
+         done_at=time.perf_counter();timing['job_wait_s']=done_at-ready_at-timing['post_s']
+         stage('job_queue_and_execution_observed',posted_at,done_at)
+         r=await client.get(tela+'/v1/videos/'+job['id']+'/content');r.raise_for_status()
+         timing['download_s']=time.perf_counter()-done_at;disk_at=time.perf_counter()
+-        await storage.run(storage.atomic_bytes,out,r.content)
++        await settle(storage.run(storage.atomic_bytes,out,r.content))
+         timing['write_s']=time.perf_counter()-disk_at
+         stage('download',done_at,disk_at);stage('write_mp4',disk_at,time.perf_counter())
+         extra={}
+diff --git a/releases/latent-20261214-live/app/native_worker.py b/releases/latent-20261214-live/app/native_worker.py
+--- a/releases/latent-20261214-live/app/native_worker.py
++++ b/releases/latent-20261214-live/app/native_worker.py
+@@ -1,5 +1,6 @@
+ """Publish the short head first. Quality/ASR observe; never regenerate."""
+-import asyncio,time,os
++import asyncio,time,os,tempfile
++from pathlib import Path
+ from . import language,media,latent,native_asr,idle,director,storage,dialogue,postprocess
+ from .gpu_guard import guard
+ 
+@@ -72,18 +73,131 @@
+         s.pipeline_error=None
+         published=[]
+         anchor=director.tail(record)
+-        from . import handoff
++        from . import handoff,engine
+         kind=handoff.mode()
+         compact=dialogue.compact_windows(parts) if continuous_audio and kind=='latent' else set()
+         use_context=kind!='off'
+         if not changing and (anchor or use_context) and s.idle_anchor and getattr(s,'anchor_version',None)==record['version']:
+             anchor=s.idle_anchor
+         version=record['version']
++        turn_spark=getattr(s,'turn_spark',{})
++        overlap=(continuous_audio and kind=='latent' and not changing
++                 and os.getenv('H3_PUBLISH_OVERLAP','1')=='1'
++                 and any(pipeline.same_shot(x[0]['shot'],y[0]['shot'])
++                         for x,y in zip(chunks,chunks[1:])))
++        ahead=stage=uncommitted=None
++        promoted=[]
++        work=s.directory
++
++        async def render(index,seq,anchor,candidate=None):
++            # Child can start on the pending version. The only version
++            # transition accepted while it runs is our own synchronous commit.
++            chunk=chunks[index]
++            shot=chunk[0]['shot']
++            texts=[p['text'] for p in chunk]
++            silent=director.is_silent(shot,texts[0])
++            stem=work/f'{seq:04d}'
++            start=stamp()
++            continuity=None
++            deferred=[]
++            def report(name,**values):
++                if candidate is None:
++                    s.emit(name,**values)
++                else:
++                    deferred.append((name,values))
++            with trace.span('h3_prompt_assembly',sequence=seq):
++                moving=bool(shot['action'] or shot['camera'] or shot['action_mode'] != 'keep')
++                directed=moving or shot['changed']
++                reference=None if shot['reset'] else anchor
++                if not reference and c.get('image'):
++                    reference=latent.portrait_path(ROOT/'characters/images'/c['image'])
++                if 'scene' in shot['edits']:
++                    reference=None
++                subject=c.get('h3_subject','person')
++                delivery = ''
++                if len(chunks)>1 and not silent and shot.get('vocal','speech')=='speech':
++                    delivery = ('Continuous shot. Natural expressive gestures in time with speech. '
++                                f"Calm measured {language.SPOKEN[shot.get('language','zh')]}, same voice and tone, precise lip sync. "
++                                'Speaking continuously from the opening frame through the very end, '
++                                'with even syllable spacing and natural phrasing.')
++                payload=latent.request(texts,reference,subject=subject,visual=delivery,
++                    seed=s.seed if s.seed is not None else int.from_bytes(os.urandom(4),'big') % 2147483647,
++                    directions=[shot],character=c)
++                dbg=getattr(s,'debug',{}) or {}
++                payload.update(turn_spark)
++                for _k,_v in dbg.items():
++                    if _k in engine.SPARK_KEYS:continue
++                    if _k in ('steps','crf'):
++                        try: _v=int(float(_v))
++                        except Exception: continue
++                    payload[_k]=_v
++                engine.resolve_spark(payload,dbg)
++                if not directed and not silent:
++                    # The short head discards two fresh frames and provides
++                    # less playback time than the next render + publication.
++                    # Use the existing full window for a sustained answer.
++                    payload['frames']=latent.WINDOW if len(chunks)>1 else latent.head_frames()
++                    payload['steps']=int(os.getenv('H3_DIALOGUE_STEPS','3'))
++                transcript_hash=latent.validate(payload,texts,[shot.get('language','zh')])
++                if not directed and anchor:
++                    payload['first_frame']=str(anchor)
++                if not payload['refs']:
++                    payload.pop('refs')
++                if use_context:
++                    # Retain the original cut rules for changed appearance,
++                    # cast or scene. Do not lock a new shot to old geometry.
++                    parent=None if shot['reset'] or shot['changed'] or not reference else anchor
++                    if not parent and anchor and reference and str(reference)==str(anchor):
++                        # Explicit cut: do not sneak the old PNG back in as a ref.
++                        payload.pop('refs',None)
++                        payload['prompt']=handoff.without_picture(payload['prompt'], continuing=False)
++                        reference=None
++                    if candidate is None:
++                        continuity=await storage.run(handoff.condition,payload,parent,kind)
++                    else:
++                        data,ref=candidate
++                        continuity=handoff.candidate(payload,parent,data)
++                    if index in compact and continuity=='latent' and not directed:
++                        # A complete 124-frame render minus the handoff
++                        # prefix. Keep every new frame at its original fps.
++                        payload['frames'],payload['_publish_frames']=handoff.WINDOWS[102]
++                    handoff.plan_anchor(s,payload)
++                    if candidate is not None and '_anchor' in payload:
++                        payload['_anchor']['reference']=ref
++                    if continuity!='bootstrap':reference=None
++                report('speech_anchor',sequence=seq,first_frame=payload.get('first_frame'),
++                       portrait=str(reference) if reference else None)
++            out=stem.with_suffix('.attempt0.h3.mp4')
++            await pipeline.settle(storage.run(storage.atomic_json,out.with_suffix('.request.json'),handoff.request_log(payload)))
++            queued=time.perf_counter()
++            async with gpu_lock:
++                trace.add('app_gpu_queue',queued,time.perf_counter(),sequence=seq)
++                if s.closed or s.revision!=revision:raise media.Superseded()
++                if director.load(s)['version']!=version:
++                    raise ValueError('其他会话已更改画面。')
++                with trace.span('gpu_guard_preflight',sequence=seq):snapshot=await guard.ensure()
++                report('gpu_guard',**snapshot)
++                rendered=time.perf_counter()
++                result=await media.render(TELA,payload,out,lambda stage,h:report('render_health',sequence=seq,stage=stage,vram_free_mb=h.get('vram_free_mb'),degraded_reason=h.get('residency',{}).get('degraded_reason'),health=h),session_id=s.id,cancelled=lambda:s.closed or s.revision!=revision or director.load(s)['version']!=version)
++            trace.add('tela_http_total',rendered,time.perf_counter(),sequence=seq,device='net',tela=result['job'].get('tela'))
++            payload.pop('_candidate',None)
++            return start,payload,result,transcript_hash,reference,directed,continuity,deferred
++
+         try:
++            if overlap:
++                cache=ROOT/'handoff-cache'
++                try:
++                    cache.mkdir(exist_ok=True)
++                    stage=tempfile.TemporaryDirectory(prefix='render-',dir=cache)
++                    work=Path(stage.name)
++                except OSError as exc:
++                    # Still before the first submission. Never retry a render.
++                    overlap=False
++                    s.emit('publish_serial',reason=type(exc).__name__)
+             for index,chunk in enumerate(chunks):
+                 if not await pipeline.reserve(s,revision,capacity):break
+                 s.sequence+=1;seq=s.sequence;s.pipeline_outstanding.add(seq)
+-                stem=s.directory/f'{seq:04d}';start=stamp();texts=[p['text'] for p in chunk]
++                stem=s.directory/f'{seq:04d}';texts=[p['text'] for p in chunk]
+                 shot=chunk[0]['shot']
+                 silent=director.is_silent(shot, texts[0])
+                 audio='none' if silent else 'generate'
+@@ -91,75 +205,15 @@
+                     segment_index=index+1,segment_count=len(chunks),
+                     continuous_audio=continuous_audio,compact_count=len(compact),
+                     role='head' if index==0 else 'continuation',quality_policy='observe_only')
+-                with trace.span('h3_prompt_assembly',sequence=seq):
+-                    moving=bool(shot['action'] or shot['camera'] or shot['action_mode'] != 'keep')
+-                    directed=moving or shot['changed']
+-                    reference=None if shot['reset'] else anchor
+-                    if not reference and c.get('image'):
+-                        reference=latent.portrait_path(ROOT/'characters/images'/c['image'])
+-                    if 'scene' in shot['edits']:
+-                        reference=None
+-                    subject=c.get('h3_subject','person')
+-                    delivery = ''
+-                    if len(chunks)>1 and not silent and shot.get('vocal','speech')=='speech':
+-                        delivery = ('Continuous shot. Natural expressive gestures in time with speech. '
+-                                    f"Calm measured {language.SPOKEN[shot.get('language','zh')]}, same voice and tone, precise lip sync. "
+-                                    'Speaking continuously from the opening frame through the very end, '
+-                                    'with even syllable spacing and natural phrasing.')
+-                    payload=latent.request(texts,reference,subject=subject,visual=delivery,
+-                        seed=s.seed if s.seed is not None else int.from_bytes(os.urandom(4),'big') % 2147483647,
+-                        directions=[shot],character=c)
+-                    dbg=getattr(s,'debug',{}) or {}
+-                    for _k,_v in dbg.items():
+-                        if _k in ('steps','crf','spark_min_rows'):
+-                            try: _v=int(float(_v))
+-                            except Exception: continue
+-                        elif _k in ('spark_topk','spark_warmup'):
+-                            try: _v=float(_v)
+-                            except Exception: continue
+-                        payload[_k]=_v
+-                    if not directed and not silent:
+-                        # The short head discards two fresh frames and provides
+-                        # less playback time than the next render + publication.
+-                        # Use the existing full window for a sustained answer.
+-                        payload['frames']=latent.WINDOW if len(chunks)>1 else latent.head_frames()
+-                        payload['steps']=int(os.getenv('H3_DIALOGUE_STEPS','3'))
+-                    transcript_hash=latent.validate(payload,texts,[shot.get('language','zh')])
+-                    if not directed and anchor:
+-                        payload['first_frame']=str(anchor)
+-                    if not payload['refs']:
+-                        payload.pop('refs')
+-                    if use_context:
+-                        # Retain the original cut rules for changed appearance,
+-                        # cast or scene. Do not lock a new shot to old geometry.
+-                        parent=None if shot['reset'] or shot['changed'] or not reference else anchor
+-                        if not parent and anchor and reference and str(reference)==str(anchor):
+-                            # Explicit cut: do not sneak the old PNG back in as a ref.
+-                            payload.pop('refs',None)
+-                            payload['prompt']=handoff.without_picture(payload['prompt'], continuing=False)
+-                            reference=None
+-                        continuity=await storage.run(handoff.condition,payload,parent,kind)
+-                        if index in compact and continuity=='latent' and not directed:
+-                            # A complete 124-frame render minus the handoff
+-                            # prefix. Keep every new frame at its original fps.
+-                            payload['frames'],payload['_publish_frames']=handoff.WINDOWS[102]
+-                        handoff.plan_anchor(s,payload)
+-                        if continuity!='bootstrap':reference=None
+-                    s.emit('speech_anchor',sequence=seq,first_frame=payload.get('first_frame'),
+-                           portrait=str(reference) if reference else None)
+-                out=stem.with_suffix('.attempt0.h3.mp4');final=stem.with_suffix('.mp4')
+-                await storage.run(storage.atomic_json,out.with_suffix('.request.json'),handoff.request_log(payload))
+-                queued=time.perf_counter()
+-                async with gpu_lock:
+-                    trace.add('app_gpu_queue',queued,time.perf_counter(),sequence=seq)
+-                    if s.closed or s.revision!=revision:break
+-                    if director.load(s)['version']!=version:
+-                        raise ValueError('其他会话已更改画面。')
+-                    with trace.span('gpu_guard_preflight',sequence=seq):snapshot=await guard.ensure()
+-                    s.emit('gpu_guard',**snapshot)
+-                    rendered=time.perf_counter()
+-                    result=await media.render(TELA,payload,out,lambda stage,h:s.emit('render_health',sequence=seq,stage=stage,vram_free_mb=h.get('vram_free_mb'),degraded_reason=h.get('residency',{}).get('degraded_reason'),health=h),session_id=s.id,cancelled=lambda:s.closed or s.revision!=revision or director.load(s)['version']!=version)
+-                trace.add('tela_http_total',rendered,time.perf_counter(),sequence=seq,device='net',tela=result['job'].get('tela'))
++                prefetched=ahead is not None
++                start,payload,result,transcript_hash,reference,directed,continuity,deferred=await (
++                    ahead if prefetched else render(index,seq,anchor))
++                ahead=None
++                if s.closed or s.revision!=revision:break
++                for name,values in deferred:s.emit(name,**values)
++                raw=work/stem.name
++                out=raw.with_suffix('.attempt0.h3.mp4')
++                final=raw.with_suffix('.mp4')
+                 result['window_overlap']=payload.get('window_overlap',latent.OVERLAP)
+                 samples=result['queue_observation']['samples'];running=next((x['epoch'] for x in samples if x['status']=='in_progress'),samples[0]['epoch'])
+                 timeline.emit('tela_job_active',running,samples[-1]['epoch'],'gpu',session=s.id,revision=revision,sequence=seq,measurement='observed job window, includes host encode/decode; not CUDA kernel timestamps')
+@@ -167,19 +221,33 @@
+                 if s.closed or s.revision!=revision:break
+                 tail_path=stem.with_suffix('.tail.png')
+                 frames,skip=handoff.publication(payload)
+-                # Both operations only read the immutable render. Commit the
+-                # new anchor after publication and the audio check succeed.
+-                _,prepared=await asyncio.gather(
+-                    pipeline.cpu(trace,'anchor_decode',idle.tail,out,tail_path,sequence=seq),
++                if (overlap and index+1<len(chunks) and len(s.pipeline_outstanding)<capacity
++                        and pipeline.same_shot(shot,chunks[index+1][0]['shot'])):
++                    ref=result.get('anchor_reference',s.anchor_refs.get(payload.get('_context')))
++                    ahead=asyncio.create_task(render(index+1,seq+1,tail_path,(result['tail_bytes'],ref)))
++                if stage:
++                    uncommitted=tail_path
++                _,prepared=await pipeline.settle(
++                    pipeline.cpu(trace,'anchor_decode',idle.tail,out,raw.with_suffix('.tail.png'),sequence=seq),
+                     pipeline.publish(s,trace,seq,revision,out,final,target=frames,skip=skip,silent=silent,
+                                      post=postprocess.paths(payload,tail_path)))
+-                if prepared is None:break
++                if prepared is None or s.closed or s.revision!=revision:break
+                 if use_context:
+-                    await storage.run(handoff.save,tail_path,kind,out,result,payload['size'])
+-                    handoff.remember_anchor(s,payload,tail_path,result)
+-                    if s.closed or s.revision!=revision:break
++                    marker=raw.with_suffix('.tail.handoff')
++                    await pipeline.settle(storage.run(handoff.save,tail_path,kind,out,result,payload['size'],marker))
+                 if s.closed or s.revision!=revision:break
++                if director.load(s)['version']!=version:raise media.Superseded()
++                if s.pipeline_error:raise s.pipeline_error
++                if stage:
++                    # No await from promotion through version commit.
++                    for file in work.glob(stem.name+'.*'):
++                        promoted.append(file.rename(s.directory/file.name))
++                    out=s.directory/out.name
++                    final=s.directory/final.name
+                 saved=director.commit(s,version,cid,shot['fields'],tail_path,record.get('guest'))
++                uncommitted=None
++                promoted.clear()
++                if use_context:handoff.remember_anchor(s,payload,tail_path,result)
+                 if changing:
+                     previous=s.cid
+                     s.cid=cid
+@@ -215,7 +283,7 @@
+                     outfit_only=False,
+                     segment_index=index+1,segment_count=len(chunks),estimated_s=chunk[0].get('estimated_s'),
+                     final_segment=index+1==len(chunks),
+-                    shot_version=version,hold_visual=bool(shot['fields'].keys() - {'identity'}) or index+1<len(chunks),pipeline_depth=1)
++                    shot_version=version,hold_visual=bool(shot['fields'].keys() - {'identity'}) or index+1<len(chunks),pipeline_depth=2 if ahead else 1,prefetched=prefetched)
+                 if use_context:
+                     event['handoff']=kind
+                     event['handoff_input']=continuity
+@@ -244,6 +312,15 @@
+         except Exception as e:
+             if s.revision==revision:s.emit('error',stage='native_render',revision=revision,message=str(e),automatic_retry=False)
+         finally:
++            if ahead is not None:
++                ahead.cancel()
++                await asyncio.gather(ahead,return_exceptions=True)
++            if stage:
++                if uncommitted:
++                    ctx=handoff.context_path(uncommitted,'latent')
++                    for path in [ctx,ctx.with_suffix('.soft.npz'),*promoted]:
++                        path.unlink(missing_ok=True)
++                stage.cleanup()
+             if s.revision==revision:
+                 for seq in list(s.pipeline_outstanding):
+                     if seq not in s.pending:s.pipeline_outstanding.discard(seq)
+diff --git a/releases/latent-20261214-live/app/pipeline.py b/releases/latent-20261214-live/app/pipeline.py
+--- a/releases/latent-20261214-live/app/pipeline.py
++++ b/releases/latent-20261214-live/app/pipeline.py
+@@ -33,7 +33,7 @@
+         publication=await publication_task
+         prepared=await audio()
+     else:
+-        prepared,publication=await asyncio.gather(audio(),publication_task)
++        prepared,publication=await settle(audio(),publication_task)
+         if target==100:prepared['native_frames']=publication['native_frames']
+     if 'postprocess' in publication:prepared['postprocess']=publication['postprocess']
+     if 'subtitle_repair' in publication:
+@@ -42,3 +42,25 @@
+     if s.closed or s.revision!=revision:return None
+     if not silent and prepared['audio_empty']:raise EmptyAudio('这段没有声音，请再说一次。')
+     return prepared
++
++
++async def settle(*operations):
++    """Join file writers on error and cancellation, including to_thread work."""
++    group = asyncio.gather(*operations, return_exceptions=True)
++    try:
++        values = await asyncio.shield(group)
++    except asyncio.CancelledError:
++        await group
++        raise
++    for value in values:
++        if isinstance(value, BaseException):
++            raise value
++    return values
++
++
++def same_shot(current, following):
++    return (following['fields'] == current['fields']
++            and not any(following.get(k) for k in ('camera','action','edits','changed','reset'))
++            and following['action_mode'] == 'keep'
++            and current.get('vocal', 'speech') == following.get('vocal', 'speech') == 'speech'
++            and not following['fields'].get('active_action_silent'))
+diff --git a/releases/latent-20261214-live/app/playout.py b/releases/latent-20261214-live/app/playout.py
+--- a/releases/latent-20261214-live/app/playout.py
++++ b/releases/latent-20261214-live/app/playout.py
+@@ -1,7 +1,23 @@
+ """Per-session deadline and parent tracking for silent, versioned H3 playback."""
+ import asyncio
+ import time
++import os
++from statistics import median
+ from collections import deque
++
++
++def wait_policy(lead, budget, available, eta, uncertainty):
++    """Do not extend the original wait cap. Only skip a predicted miss
++    outside the error allowance. An unknown ETA may be a cache hit.
++    """
++    if not available:
++        return 'unavailable', 0.
++    if lead <= 0 or lead >= budget:
++        return ('expired' if lead <= 0 else 'covered'), 0.
++    cap = min(3.85, lead + .10)
++    if eta is not None and eta - uncertainty > cap:
++        return 'too_late', 0.
++    return 'bridge', cap
+ 
+ 
+ class Playout:
+@@ -11,6 +27,34 @@
+         self.ready = deque(maxlen=3)
+         self.warm = None
+         self.parent = self.deadline = None
++        self.samples = {}
++        self.candidate = None
++
++    def rendering(self, payload, parent):
++        if asyncio.current_task() is not self.pending:
++            return
++        key = (payload['size'], payload['frames'], payload['steps'], payload.get('spark'))
++        valid = (parent == self.parent and payload.get('audio') == 'none'
++                 and payload.get('_publish_fps') == 16 and bool(payload.get('_context')))
++        self.candidate = (key, time.monotonic(), valid)
++
++    def estimate(self, now):
++        if self.candidate is None:
++            return None, .0, True
++        key, started, valid = self.candidate
++        recent = self.samples.get(key, ())
++        if len(recent) >= 2:
++            expected = median(recent)
++            slack = max(.45, expected - min(recent) + .20)
++        else:
++            # Warm silent 85/16 priors. Leave more room for first clips,
++            # custom sizes, decoder changes and an unknown warmup state.
++            size, frames, steps, _ = key
++            expected = {'320x512':3.57, '384x640':4.78, '512x640':5.58}.get(size)
++            if not expected or steps != 4 or frames not in (90, 107):
++                return None, 0., valid
++            slack = 1.1 if frames == 90 else .80
++        return max(0., expected - (now - started)), slack, valid
+ 
+     def matches(self, version):
+         return bool(version and self.version == version)
+@@ -45,15 +89,21 @@
+         lead = body.get('lead', 0)
+         if not isinstance(lead, (int, float)) or not 0 <= lead <= 12:
+             lead = 0
++        self.candidate = None
+         self.parent = body.get('parent')
+         self.deadline = time.monotonic() + lead
+ 
+         async def run():
+             result = await generate(s, body, flow=self)
+             if (self is s.playout and not s.closed and self.pending is asyncio.current_task()
++                    and self.pending is not self.preempt
+                     and isinstance(result, dict) and result.get('audible') is False
+                     and result.get('parent') == self.parent and result.get('version') == self.version
+                     and result.get('session') == s.id):
++                if self.candidate:
++                    key, started, valid = self.candidate
++                    if valid:
++                        self.samples.setdefault(key, deque(maxlen=7)).append(time.monotonic() - started)
+                 end = max(time.monotonic(), self.deadline) + result['duration']
+                 self.ready.append((result['id'], end))
+             return result
+@@ -71,14 +121,27 @@
+         start = time.monotonic()
+         lead = (self.ready[-1][1] if self.ready else self.deadline or start) - start
+         task = self.pending
+-        if task and task is not self.preempt and not task.done() and 0 < lead < budget:
++        revision = getattr(s, 'revision', None)
++        eta, slack, valid = self.estimate(start)
++        current = bool(task and task is not self.preempt and not task.done())
++        same_branch = not self.ready or self.parent == self.ready[-1][0]
++        available = current and valid and same_branch and self is s.playout and not s.closed
++        if os.getenv('H3_IDLE_ETA', '1') == '0':
++            eta, available = None, current
++        decision, timeout = wait_policy(lead, budget, available, eta, slack)
++        old_anchor = self.ready[-1][0] if self.ready else None
++        if timeout:
+             self.finish = task
+             try:
+-                await asyncio.wait([task], timeout=min(3.85, lead + .10))
++                await asyncio.wait([task], timeout=timeout)
+             finally:
+-                self.finish = None
+-        if s.closed or self is not s.playout:
++                if self.finish is task:
++                    self.finish = None
++        if (s.closed or self is not s.playout or getattr(s, 'revision', None) != revision
++                or not self.matches(result['record']['version'])):
+             return
++        if current and self.pending is task and not task.done():
++            self.preempt = task
+         now = time.monotonic()
+         anchor = None
+         for token, end in self.ready:
+@@ -86,5 +149,7 @@
+             if end >= now + budget:
+                 break
+         s.emit('playout', lead_s=round(lead, 3), wait_s=round(now-start, 3),
+-               budget_s=budget, anchor=anchor)
++               budget_s=budget, anchor=anchor, decision=decision, available=available,
++               eta_s=round(eta, 3) if eta is not None else None, uncertainty_s=round(slack, 3),
++               cap_s=round(timeout, 3), hit=bool(timeout and anchor and anchor != old_anchor))
+         return anchor
+diff --git a/releases/latent-20261214-live/app/server.py b/releases/latent-20261214-live/app/server.py
+--- a/releases/latent-20261214-live/app/server.py
++++ b/releases/latent-20261214-live/app/server.py
+@@ -14,6 +14,7 @@
+ from .native_worker import worker
+ from .utterance import bounded_text,sentences
+ from pathlib import Path
++from typing import Literal
+ 
+ import httpx
+ from fastapi import FastAPI, HTTPException, Request
+@@ -130,6 +131,7 @@
+         self.sockets = set()
+         self.verbatim = False
+         self.seed = None
++        self.turn_spark = {}
+         preferences = engine.load()
+         self.debug = preferences['debug']
+         self.anchor = preferences['anchor']
+@@ -209,6 +211,7 @@
+             self.playout = Playout()
+         before = {'character':self.cid,'prompt':self.prompt}
+         self.revision += 1
++        self.turn_spark = {}
+         self.trace = Trace(session=self.id,revision=self.revision)
+         self.remaining_frames=360
+         self.reply_audio_text=''
+@@ -233,6 +236,11 @@
+     character: str | None = None
+ 
+ class Message(BaseModel):
++    # Optional overrides last for this revision only. Never persist to engine.json.
++    spark: Literal['on','off'] | None = None
++    spark_min_rows: int | None = Field(default=None,ge=0,le=2147483647)
++    spark_topk: float | None = Field(default=None,gt=0,lt=1)
++    spark_warmup: float | None = Field(default=None,ge=0,le=1)
+     idle_anchor: str | None = None
+     idle_fallback: str | None = None
+     text: str = Field(min_length=1,max_length=5000)
+@@ -540,6 +548,7 @@
+     s.idle_hold_until=0
+     s.last_user,s.verbatim,s.request_at=body.text,body.verbatim,stamp()
+     s.seed=body.seed
++    s.turn_spark={k:getattr(body,k) for k in engine.SPARK_KEYS if getattr(body,k,None) is not None}
+     s.emit('user',text=body.text,verbatim=body.verbatim)
+     s.reply_task=asyncio.create_task(reply(s,body.text,body.verbatim))
+     return {'revision':s.revision,**s.language_state()}

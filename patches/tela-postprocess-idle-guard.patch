@@ -1,0 +1,35 @@
+diff --git a/releases/latent-20261214-live/app/idle.py b/releases/latent-20261214-live/app/idle.py
+--- a/releases/latent-20261214-live/app/idle.py
++++ b/releases/latent-20261214-live/app/idle.py
+@@ -16,6 +16,22 @@
+ epoch=0
+ active=False
+ api_idle_runner=None
++
++async def wait_for_reply_plan(s, flow, parent, kind):
++ # A new idle job cannot yield immediately after DELETE. When the selected
++ # parent covers even the long reply budget in Playout.reserve, keep the
++ # GPU free until the director returns or another idle clip is needed.
++ if kind!='latent' or not postprocess.enabled() or not flow:return False
++ waited=False
++ while (not s.closed and s.playout is flow and flow.planning==s.revision
++        and flow.ready and flow.ready[-1][0]==parent):
++  surplus=flow.ready[-1][1]-time.monotonic()-5.68
++  if surplus<=0:break
++  if not waited:
++   log('idle_wait_for_plan',parent=parent,lead_s=round(surplus+5.68,3))
++   waited=True
++  await asyncio.sleep(min(.05,surplus))
++ return waited
+ 
+ def after_speech(s, event):
+  # Start as soon as the checked speech segment is published, overlapping
+@@ -231,6 +247,8 @@
+      (x.reply_task and not x.reply_task.done() and not may_finish(x)) or
+      (getattr(x,'idle_hold_until',0)>time.time() and not (x is s and api_window))) for x in sessions.values())
+   if gpu_lock.locked() or busy():return Response(status_code=204)
++  if await wait_for_reply_plan(s,flow,source,kind):
++   if s.closed or gpu_lock.locked() or busy() or stale():return Response(status_code=204)
+   async with httpx.AsyncClient(trust_env=False,timeout=2) as client:
+    health=(await client.get(tela+'/health')).json()
+   if health.get('jobs_in_progress') or health.get('jobs_queued') or not health.get('ready'):return Response(status_code=204)

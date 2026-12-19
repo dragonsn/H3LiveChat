@@ -1,0 +1,4 @@
+390 844 interims ['招招手。', '招招手，换个。'] final 招招手，换个衣服。 voice submits 1 keyboard locked
+PASS denial, cancelled permission, off during dictation, reconnect, hangup, typing after hangup, no stale submission
+844 390 interims ['招招手，换个衣。'] final 招招手，换个衣服。 voice submits 1 keyboard locked
+PASS v1 final only, original join control and editable field

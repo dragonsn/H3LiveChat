@@ -1,0 +1,263 @@
+{
+  "chrome": "156.0.8078.35",
+  "build": "20261215-net1",
+  "direct": true,
+  "latency_ms": 300,
+  "down_bps": 1000000,
+  "errors": [
+    {
+      "at": 1797298228332,
+      "message": "本轮回复或导演指令未能生成，请再说一次。",
+      "detail": "本轮回复或导演指令未能生成，请再说一次。"
+    }
+  ],
+  "voice_input": false,
+  "turns": [
+    {
+      "director": 2010,
+      "calls": 1,
+      "idle_wait": 0,
+      "requested_s": 20,
+      "reserve_extra_ms": 22,
+      "play_excess_ms": 8.5,
+      "first_voice": 7560.0,
+      "playing": 20050.2,
+      "segments": [
+        {
+          "seq": 1,
+          "text": "从前有颗小星星，贪玩时不小心迷了路，",
+          "recognized": "从前有颗小星星他玩时不小心迷了路",
+          "render": 4615,
+          "render_and_publish": 4924,
+          "request_to_publish": 7015,
+          "received": 7037.3,
+          "transfers": [
+            {
+              "start": 2105,
+              "headers": 7040,
+              "finish": 9925,
+              "bytes": 351017
+            }
+          ],
+          "play": 7444.8,
+          "frame": 7476.6,
+          "voice": 7560.0,
+          "last": 12593.1,
+          "end": 12610.6,
+          "frames": 124,
+          "prefix": 0,
+          "source_head": 130,
+          "source_tail": 0,
+          "source_gap": null,
+          "audio_match": 0.999,
+          "aligned_minus_expected": 6,
+          "audio_extra_ms": null,
+          "steps": 4,
+          "handoff": null,
+          "gap": null,
+          "wall_excess": -0.9,
+          "waits_after_start": []
+        },
+        {
+          "seq": 2,
+          "text": "它躲在云朵后面，急得一闪一闪直掉泪。",
+          "recognized": "他躲在云朵后面急得一闪一闪直掉泪",
+          "render": 4546,
+          "render_and_publish": 4813,
+          "request_to_publish": 11831,
+          "received": 11845.4,
+          "transfers": [
+            {
+              "start": 7042,
+              "headers": 11876,
+              "finish": 14316,
+              "bytes": 301336
+            }
+          ],
+          "play": 12610.6,
+          "frame": 12626.5,
+          "voice": 12609.8,
+          "last": 16759.6,
+          "end": 17577.3,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 240,
+          "source_tail": 798,
+          "source_gap": 240,
+          "audio_match": 0.988,
+          "aligned_minus_expected": 8,
+          "audio_extra_ms": 0.3,
+          "steps": 3,
+          "handoff": 0.0,
+          "gap": 16.7,
+          "wall_excess": 9.8,
+          "waits_after_start": []
+        },
+        {
+          "seq": 3,
+          "text": "萤火虫提着灯来带路，月亮也温柔地照着它，",
+          "recognized": "萤火虫提着灯来带路月亮也温柔的照着他",
+          "render": 4544,
+          "render_and_publish": 4812,
+          "request_to_publish": 16646,
+          "received": 16668.4,
+          "transfers": [
+            {
+              "start": 11847,
+              "headers": 16668,
+              "finish": 19277,
+              "bytes": 322151
+            }
+          ],
+          "play": 17577.4,
+          "frame": 17593.0,
+          "voice": 17659.6,
+          "last": 22526.0,
+          "end": 22543.3,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 80,
+          "source_tail": 0,
+          "source_gap": 878,
+          "audio_match": 0.999,
+          "aligned_minus_expected": 7,
+          "audio_extra_ms": 1.7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 900.0,
+          "wall_excess": 14.6,
+          "waits_after_start": []
+        },
+        {
+          "seq": 4,
+          "text": "小星星终于飞回家，安心地亮在妈妈身边。",
+          "recognized": "小星星终于飞回家安心的晾在妈妈身边",
+          "render": 4927,
+          "render_and_publish": 5199,
+          "request_to_publish": 21848,
+          "received": 21869.9,
+          "transfers": [
+            {
+              "start": 16669,
+              "headers": 21867,
+              "finish": 24517,
+              "bytes": 323107
+            }
+          ],
+          "play": 22543.4,
+          "frame": 22559.4,
+          "voice": 22676.1,
+          "last": 27125.9,
+          "end": 27495.0,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 130,
+          "source_tail": 358,
+          "source_gap": 130,
+          "audio_match": 0.974,
+          "aligned_minus_expected": 8,
+          "audio_extra_ms": 1.7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 150.1,
+          "wall_excess": 7.6,
+          "waits_after_start": []
+        }
+      ]
+    },
+    {
+      "director": 1387,
+      "calls": 1,
+      "idle_wait": 0,
+      "requested_s": 0,
+      "reserve_extra_ms": 242,
+      "play_excess_ms": 16.0,
+      "first_voice": 6869.4,
+      "playing": 9932.7,
+      "segments": [
+        {
+          "seq": 5,
+          "text": "它说：“妈妈，我再也不乱跑啦，",
+          "recognized": "他说妈妈我再也不乱跑啦",
+          "render": 4570,
+          "render_and_publish": 4821,
+          "request_to_publish": 6218,
+          "received": 6231.3,
+          "transfers": [
+            {
+              "start": 1410,
+              "headers": 6241,
+              "finish": 9027,
+              "bytes": 343615
+            }
+          ],
+          "play": 6837.9,
+          "frame": 6869.4,
+          "voice": 6869.4,
+          "last": 11769.2,
+          "end": 11803.8,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 10,
+          "source_tail": 18,
+          "source_gap": null,
+          "audio_match": 0.98,
+          "aligned_minus_expected": 4,
+          "audio_extra_ms": null,
+          "steps": 3,
+          "handoff": null,
+          "gap": null,
+          "wall_excess": 7.6,
+          "waits_after_start": []
+        },
+        {
+          "seq": 6,
+          "text": "谢谢你一直亮着等我。”",
+          "recognized": "谢谢你一直亮着等我",
+          "render": 4576,
+          "render_and_publish": 4848,
+          "request_to_publish": 11069,
+          "received": 11082.7,
+          "transfers": [
+            {
+              "start": 6242,
+              "headers": 11089,
+              "finish": 13836,
+              "bytes": 338397
+            }
+          ],
+          "play": 11803.9,
+          "frame": 11819.2,
+          "voice": 11802.6,
+          "last": 16752.4,
+          "end": 16770.6,
+          "frames": 119,
+          "prefix": 7,
+          "source_head": 90,
+          "source_tail": 8,
+          "source_gap": 108,
+          "audio_match": 0.993,
+          "aligned_minus_expected": 0,
+          "audio_extra_ms": 1.7,
+          "steps": 3,
+          "handoff": 0.1,
+          "gap": 33.4,
+          "wall_excess": 10.0,
+          "waits_after_start": []
+        }
+      ]
+    }
+  ],
+  "fallback_s": 0,
+  "max_static_s": 0.1,
+  "dropped": 2,
+  "issues": [
+    {
+      "stage": "reply",
+      "reason": "本轮回复或导演指令未能生成，请再说一次。",
+      "name": "backend_failure",
+      "at_ms": 73407.9000005722,
+      "at_iso": "2026-12-15T01:30:28.332Z"
+    }
+  ]
+}

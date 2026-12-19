@@ -1,0 +1,98 @@
+diff --git a/releases/latent-20261214-live/app/conversation.py b/releases/latent-20261214-live/app/conversation.py
+--- a/releases/latent-20261214-live/app/conversation.py
++++ b/releases/latent-20261214-live/app/conversation.py
+@@ -46,7 +46,7 @@
+ 2. On a change to a cast member without an explicit language or automatic mode request, set use_default_language=true, target to that member's default_language and pinned=true. Otherwise set use_default_language=false for cast members. Guests have no default and follow the normal language rules.
+ 3. A mere mention, negation, translation, quotation, verbatim repetition or name call preserves language and preference. Otherwise retain a pinned target regardless of input language. When unpinned, follow the dominant language of this user message independently each turn. Keep pinned=false. If unclear, retain the current target.
+ Always return the final target. Set switch_language=true whenever it changes. On a language change use the mapped UI locale below. All Chinese dialects use zh. For UI-only requests preserve speech and pinning. Keep the existing UI if unchanged.
+-switch_only=true only for language, accent or UI settings alone. Preserve role, scene, motion and silence. If speaking, give one short line about the scene or your abilities without announcing the language or repeating the command. For a combined request use false and perform all parts.
++Default switch_only=false. Set it true exclusively for a request to change language, accent or UI settings alone. Then preserve role, scene, motion and silence and leave camera empty. If speaking, give one short line about the scene or your abilities without announcing the language or repeating the command. Any camera direction or combined request requires switch_only=false, even when the input language changes.
+ Use target throughout dialogue, continuations and original lyrics regardless of prior persona or examples. Preserve specified lines and lyrics exactly. Speak in first person, without narration, speaking for the user or reporting execution.
+ 
+ Dialogue and music
+@@ -63,7 +63,16 @@
+ stop ends motion and returns to natural rest. For a replacement action choose its own mode.
+ conflicts_active is true only when a new action, including a one-off, cannot coexist with the active one. False for no prior action, keep or a simple stop.
+ Only once and ongoing fill action_name (faithful English name retaining proper names, style and numbering) and action (side, count, rhythm, body trajectory, full body and ground visible for lower body motion). Otherwise both are empty strings.
+-camera is empty unless requested. Translate camera movement faithfully with terms, axis, angle, direction, speed, path, initial, intermediate and final views and foreground/background parallax. For closed paths describe the return to the starting frame. Move the camera, preserving subject action unless instructed otherwise. For camera alone keep action and action_name empty and speak naturally without mentioning the camera. Limit action and camera to 60 English words each.
++Camera direction
++Use role.target=keep for camera work unless a role change is explicitly requested in this same message. Never recreate a current guest from recent history to move the camera.
++Decide by meaning in any language, independently of dialogue language. A request to change viewpoint or framing, even a short imperative without the word camera, MUST set switch_only=false and put the motion in camera in English. Start with the camera as subject and describe a visible continuous change from the current frame through intermediate views to the final framing. Examples:
++- 相机拉近 / zoom in: The camera zooms in steadily until the face fills the frame.
++- 相机拉远 / zoom out: The camera zooms out to a wide full-body shot, revealing more of the surroundings.
++- 相机旋转 / rotate the camera: The camera orbits from the front through a three-quarter view to a side view as the background sweeps past.
++Respect the requested operation (including roll, pan, orbit or dolly), axis, direction, angle, speed, path and foreground/background parallax. For closed paths return to the starting frame. Camera alone uses action_mode=keep, conflicts_active=false and empty action_name and action. Keep existing subject motion. Speak naturally in character without announcing camera work. For simultaneous performer movement, fill action separately. Limit action and camera to 60 English words each.
++Before filling camera, distinguish performing a shot now from talking about it. For "解释一下什么是相机拉远" / "What does zoom out mean?", answer the question with camera="". A negated move, translation, quotation, body turn or glance at the lens also leaves camera="" unless a separate camera move is requested.
++
++Persistent changes
+ changes lists only new persistent edits as field and value. Use each field once. Describe its visible final state only, never old values, transitions, motion or unrelated details. Empty value deletes. Allowed fields: eyewear, hat, outfit, accessories, scene, lighting, pose. Use pose only for an additional compatible static posture. Replace locations completely in scene. Use lighting only for light color, intensity and direction. reset=true only for an explicit full reset.
+ Immediately perform clothing changes. If the line promises an immediate change, even a requested quote, set outfit in the same shot with the new color and style, e.g. Wearing a bright red long-sleeved shirt. Mere discussion, negation or questions about earlier clothing do not change it.
+ 
+@@ -106,6 +115,15 @@
+             if isinstance(shot, dict):
+                 shot.setdefault('vocal', 'speech')
+     VALIDATOR.validate(data)
++
++
++def has_camera(data):
++    # Role selection runs before full shot validation. Leave malformed values
++    # to the schema validator and the existing model repair path.
++    shots = data.get('shots')
++    return isinstance(shots, list) and any(
++        isinstance(shot, dict) and isinstance(shot.get('camera'), str) and shot['camera'].strip()
++        for shot in shots)
+ 
+ 
+ def decode(raw, before, *, greeting=False, message='', code='zh', switch_only=False, previous=None):
+@@ -136,6 +154,10 @@
+                         and any(len(line)>dialogue.char_limit(code) for line in lines)):
+                     item['reply']=language.join(lines)
+     validate_plan(data, code)
++    # A concrete shot instruction contradicts the model's language-only flag.
++    # Resolve this before filtering shots, including mixed language + camera turns.
++    if switch_only and not greeting and has_camera(data):
++        data['language']['switch_only'] = switch_only = False
+     parts=[]
+     for item in data['shots']:
+         lines=item['reply'] if isinstance(item['reply'],list) else []
+@@ -322,12 +344,19 @@
+                 guest=director.guest_profile(data['role']) if target=='guest' else None
+                 if guest:
+                     target=guest['id']
++                # A guest id hashes the entire visual description. Rephrasing
++                # the same guest on a camera turn must not cut the latent chain.
++                current_guest=record.get('guest')
++                if (guest and current_guest
++                        and guest['prompt_name'].casefold()==current_guest['prompt_name'].casefold()
++                        and has_camera(data)):
++                    target='keep'
+                 changing=target not in ('keep',s.cid)
+                 if changing:
+                     selected=guest or director.CATALOG[target]
+                     lang=data['language']
+                     LANGUAGE_VALIDATOR.validate(lang)
+-                    if greeting or verbatim or lang['switch_only']:
++                    if greeting or verbatim:
+                         raise ValueError('问候、逐字复述或只换语言不能切换角色')
+                     default=selected.get('default_language')
+                     if default and data['role']['use_default_language'] and (
+@@ -335,6 +364,8 @@
+                         raise ValueError(f"新角色默认语言必须为 {default}，界面为 {language.LOCALES[default]}，pinned=true，请重写台词")
+                 parts=decode(data,{} if changing else record['fields'],greeting=greeting,message=message,previous=previous)
+                 decision=data['language']
++                if changing and decision['switch_only']:
++                    raise ValueError('只换语言不能切换角色')
+                 seconds=data['requested_seconds']
+                 break
+             except (ValueError,ValidationError) as exc:
+diff --git a/releases/latent-20261214-live/app/director.py b/releases/latent-20261214-live/app/director.py
+--- a/releases/latent-20261214-live/app/director.py
++++ b/releases/latent-20261214-live/app/director.py
+@@ -128,6 +128,7 @@
+     info = {k:payload.get(k) for k in ('prompt','size','steps','sampler','frames')}
+     mode = shot['action_mode'] if shot else 'keep'
+     return dict(info, sequence=sequence, role=role, state=dict(fields), action_mode=mode,
++                camera=(shot or {}).get('camera', ''), action=(shot or {}).get('action', ''),
+                 conflicts_active=shot['conflicts_active'] if shot else False,
+                 action_source=('new' if mode in ('ongoing','silence') else
+                                'inherited' if fields.get('active_action') else 'none'))

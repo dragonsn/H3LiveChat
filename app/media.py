@@ -1,0 +1,617 @@
+"""Media preparation and measurable continuity gates; no GPU allocations here."""
+import asyncio
+import base64
+import json
+import logging
+import os
+import re
+import subprocess
+import time
+import wave
+from pathlib import Path
+
+import cv2
+import httpx
+import numpy as np
+from . import storage
+
+cv2.setNumThreads(2)
+FPS = 24
+
+async def command(args):
+    p = await asyncio.create_subprocess_exec(*map(str,args),stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE)
+    out,err=await p.communicate()
+    if p.returncode:raise RuntimeError(err.decode(errors='replace')[-1800:])
+    return out
+
+def frames_from(path):
+    cap=cv2.VideoCapture(str(path));frames=[]
+    while True:
+        ok,frame=cap.read()
+        if not ok:break
+        frames.append(frame)
+    cap.release()
+    if not frames:raise ValueError('No video frames: '+str(path))
+    return np.stack(frames)
+
+def mae(a,b):
+    return float(np.abs(a.astype(np.float32)-b.astype(np.float32)).mean()/255)
+
+def image_at(path,w,h):
+    a=cv2.imread(str(path))
+    if a is None:raise ValueError('Cannot read image: '+str(path))
+    return cv2.resize(a,(w,h),interpolation=cv2.INTER_AREA)
+
+def gray(a):return cv2.cvtColor(a,cv2.COLOR_BGR2GRAY).astype(np.float32)/255
+
+def audio_metrics(path):
+    with wave.open(str(path),'rb') as w:
+        sr=w.getframerate();channels=w.getnchannels();samples=w.getnframes()
+        values=np.frombuffer(w.readframes(samples),np.int16).reshape(-1,channels).astype(np.float32)/32768
+    block=max(1,sr//100);mono=np.max(np.abs(values),axis=1)
+    hits=np.where(mono>.01)[0]
+    return {'audio_duration_s':samples/sr,'audio_onset_s':float(hits[0]/sr) if len(hits) else None,
+            'audio_end_s':float(hits[-1]/sr) if len(hits) else None,'peak':float(mono.max(initial=0))}
+
+def boundary(a,b):
+    ga,gb=gray(a),gray(b)
+    shift,response=cv2.phaseCorrelate(ga,gb)
+    return {'mae':mae(a,b),'luma_delta':float(abs(ga.mean()-gb.mean())),
+            'channel_delta':np.abs(a.mean(axis=(0,1))-b.mean(axis=(0,1))).tolist(),
+            'translation_px':float(np.hypot(*shift)),'phase_response':float(response)}
+
+def inspect(frames):
+    small=[cv2.resize(f,(128,80)) for f in frames]
+    differences=np.array([sum(cv2.mean(cv2.absdiff(a,b))[:3])/(3*255) for a,b in zip(small,small[1:])],dtype=np.float32)
+    longest=current=0
+    for d in differences:
+        current=current+1 if d<0.0004 else 0
+        longest=max(longest,current)
+    return {'frame_diff_peak':float(differences.max(initial=0)),
+            'frame_diff_median':float(np.median(differences)),
+            'max_near_static_s':(longest+1)/FPS,
+            'frame_differences':differences.tolist()}
+
+def face_region(anchor):
+    h,w=anchor.shape[:2]
+    # OpenCV 5 omits legacy Haar; our built-in portraits use a central face crop.
+    if not hasattr(cv2,'CascadeClassifier'):return w//4,h//8,3*w//4,7*h//8
+    detector=cv2.CascadeClassifier(cv2.data.haarcascades+'haarcascade_frontalface_default.xml')
+    faces=detector.detectMultiScale(cv2.cvtColor(anchor,cv2.COLOR_BGR2GRAY),1.1,4,minSize=(24,24))
+    if len(faces):
+        x,y,fw,fh=max(faces,key=lambda b:b[2]*b[3]);pad=int(fw*.15)
+        return max(0,x-pad),max(0,y-pad),min(w,x+fw+pad),min(h,y+fh+pad)
+    return w//4,h//8,3*w//4,7*h//8
+
+def prepare(raw,first,anchor,dest,kind='speech',audio=None):
+    """Reject gross jumps BEFORE endpoint blending; normalize WB, then ease endpoints.
+
+    The raw and delivered metrics are both retained. Thresholds are engineering
+    guards, not a claim that MAE proves perceptual identity or lip-sync.
+    """
+    prepare_start=time.perf_counter()
+    frames=frames_from(raw);n,h,w,_=frames.shape
+    start=image_at(first,w,h);end=frames[-1].copy() if kind=='action' else image_at(anchor,w,h)
+    before={'entry':boundary(start,frames[0]),'exit':boundary(frames[-1],end),**inspect(frames)}
+    x1,y1,x2,y2=face_region(start)
+    face=frames[:,y1:y2,x1:x2];face_stats=inspect(face)
+    before['face_region']=[int(x1),int(y1),int(x2),int(y2)]
+    before['face_entry_mae']=mae(start[y1:y2,x1:x2],face[0])
+    before['face_exit_mae']=mae(end[y1:y2,x1:x2],face[-1])
+    before['face_frame_diff_peak']=face_stats['frame_diff_peak']
+    anchor_hsv=cv2.cvtColor(start,cv2.COLOR_BGR2HSV)
+    histogram=np.bincount((anchor_hsv[:,:,0][anchor_hsv[:,:,1]>100]//10).flatten(),minlength=18)
+    present=np.where(histogram>h*w*.002)[0]
+    allowed=np.unique(np.concatenate([(present+i)%18 for i in (-1,0,1)]))
+    hue_allowed=np.zeros(18,dtype=bool);hue_allowed[allowed]=True
+    novelty=[]
+    for f in frames:
+        hsv=cv2.cvtColor(f,cv2.COLOR_BGR2HSV)
+        novelty.append(float(((hsv[:,:,1]>180)&~hue_allowed[hsv[:,:,0]//10]).mean()))
+    before['novel_saturated_area_peak']=max(novelty)
+    # A forced keyframe should already be close; large mismatches are regenerated.
+    reasons=[]
+    if min(w,h)<320 or max(w,h)<512:reasons.append('below face floor (short side 320, long side 512)')
+    if before['entry']['mae']>.115:reasons.append('entry appearance mismatch')
+    if before['exit']['mae']>.115:reasons.append('exit appearance mismatch')
+    if before['frame_diff_peak']>.15:reasons.append('internal cut / abrupt pose change')
+    if max(before['face_entry_mae'],before['face_exit_mae'])>.14:reasons.append('face pose / identity endpoint mismatch')
+    if before['face_frame_diff_peak']>.18:reasons.append('abrupt face motion')
+    if before['novel_saturated_area_peak']>.008:reasons.append('unrequested colored light / overlay artifact')
+    for edge in ('entry','exit'):
+        b=before[edge]
+        if b['phase_response']>.25 and b['translation_px']>max(w,h)*.035:
+            reasons.append(edge+' framing shift')
+    if before['max_near_static_s']>=2:reasons.append('static interval >= 2 seconds')
+    report={'raw':before,'reasons':reasons,'accepted':not reasons,'thresholds':{
+        'endpoint_mae':.115,'frame_diff_peak':.15,'framing_fraction':.035,'static_s':2}}
+    if reasons:return report
+    # Use the border (mostly background) to remove exposure / WB pumping.
+    mask=np.zeros((h,w),bool);mask[:max(2,h//12)]=True;mask[-max(2,h//12):]=True
+    mask[:,:max(2,w//12)]=True;mask[:,-max(2,w//12):]=True
+    mask8=mask.astype(np.uint8)
+    target=np.array(cv2.mean(start,mask8)[:3]);gain=np.ones(3,np.float32)
+    adjusted=[]
+    for i,f in enumerate(frames):
+        current=np.array(cv2.mean(f,mask8)[:3])
+        desired=np.clip((target+8)/(current+8),.90,1.10)
+        gain=.8*gain+.2*desired
+        lut=np.clip(np.arange(256)[:,None]*gain[None,:],0,255).astype(np.uint8).reshape(256,1,3)
+        adjusted.append(cv2.LUT(f,lut))
+    frames=np.stack(adjusted)
+    overlap=8
+    for i in range(overlap):
+        t=i/(overlap-1);weight=t*t*(3-2*t)
+        frames[i]=cv2.addWeighted(start,1-weight,frames[i],weight,0)
+        frames[-1-i]=cv2.addWeighted(end,1-weight,frames[-1-i],weight,0)
+    # First/last pixels are actual anchors; transitions remain moving between them.
+    report['delivered']={'entry':boundary(start,frames[0]),'exit':boundary(frames[-1],end),**inspect(frames)}
+    report['transition_frames']=overlap
+    report['delivered']['boundary_window_peak']=max(
+        report['delivered']['frame_differences'][:overlap*2]+
+        report['delivered']['frame_differences'][-overlap*2:])
+    face_edges=[inspect(frames[:overlap*2+1,y1:y2,x1:x2]),inspect(frames[-overlap*2-1:,y1:y2,x1:x2])]
+    report['delivered']['face_boundary_peak']=max(x['frame_diff_peak'] for x in face_edges)
+    if report['delivered']['boundary_window_peak']>.055:
+        report['accepted']=False;report['reasons'].append('post-correction boundary motion too large')
+        return report
+    if report['delivered']['face_boundary_peak']>.09:
+        report['accepted']=False;report['reasons'].append('post-correction face motion too large')
+        return report
+    # No hidden fake audio: mux the exact input PCM later in finish_video.
+    transcode_start=time.perf_counter();report['qc_compute_s']=transcode_start-prepare_start
+    args=['ffmpeg','-hide_banner','-loglevel','error','-y','-f','rawvideo',
+        '-pix_fmt','bgr24','-s',f'{w}x{h}','-r',str(FPS),'-i','pipe:0']
+    if audio:args+=['-i',str(audio),'-map','0:v:0','-map','1:a:0','-c:a','aac','-b:a','128k','-ar','44100','-ac','2','-t',str(n/FPS)]
+    else:args+=['-an']
+    args += [
+        '-c:v','libx264','-threads','2','-preset','veryfast','-crf','18','-pix_fmt','yuv420p',
+        '-profile:v','baseline','-level:v','3.0','-movflags','+faststart',str(dest)]
+    proc=subprocess.Popen(args,
+        stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+    _,err=proc.communicate(frames.tobytes())
+    if proc.returncode:raise RuntimeError(err.decode(errors='replace'))
+    report['video_transcode_s']=time.perf_counter()-transcode_start
+    report['mux_mode']='combined' if audio else 'separate'
+    cv2.imwrite(str(dest.with_suffix('.tail.png')),frames[-1])
+    cv2.imwrite(str(dest.with_suffix('.head.png')),frames[0])
+    report['frames']=n;report['duration']=n/FPS
+    return report
+
+class Superseded(Exception):pass
+
+async def render(tela,payload,out,on_health=None,cancelled=None,timeout_s=100,priority='dialogue',session_id=None,*,early=False):
+    prompt=payload['prompt']
+    visual=re.sub(r'<d>[^<>]*</d>','',prompt)
+    if not visual.isascii() or re.search(r'subtitle|quoted',prompt,re.I):
+        raise ValueError('Invalid video prompt')
+    try:
+        async with asyncio.timeout(timeout_s):
+            return await _render(tela,payload,out,on_health,cancelled,priority,session_id,early=early)
+    except TimeoutError as e:
+        raise TimeoutError('Tela 请求超过 100 秒，已放弃等待；可以重说或直接发送下一句。') from e
+
+async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialogue',session_id=None,*,early=False):
+    timing={};entry=time.perf_counter()
+    entry_epoch=time.time();stage_timestamps=[]
+    def stage(name,a,b):
+        stage_timestamps.append({'stage':name,'start_s':a-entry,'end_s':b-entry,'duration_s':b-a,
+            'start_epoch':entry_epoch+a-entry,'end_epoch':entry_epoch+b-entry})
+    def prepare_wire():
+        from . import engine
+        wire=engine.resolve_spark(dict(payload))
+        if '_handoff' in wire:
+            from . import handoff
+            if (os.getenv('H3_BINARY_CANVAS')=='1' and wire.get('_context')
+                    and wire['_handoff']=='latent' and wire.get('audio')=='generate'
+                    and not any(wire.get(k) for k in ('refs','first_frame','last_frame','audio_file'))
+                    and all(type(v) in (str,int,float) for k,v in wire.items() if not k.startswith('_'))):
+                handoff.prepare(wire,binary=True)
+            else:
+                handoff.prepare(wire)
+        if wire.get('refs'):
+            wire['refs']=[('data:image/png;base64,'+base64.b64encode(Path(ref).read_bytes()).decode()) if not ref.startswith(('data:','http:','https:')) else ref for ref in wire['refs']]
+        for name in ('first_frame','last_frame'):
+            if wire.get(name):wire[name]='data:image/png;base64,'+base64.b64encode(Path(wire[name]).read_bytes()).decode()
+        audio=wire.pop('audio_file',None)
+        if audio:
+            wire['refs']=['data:audio/wav;base64,'+base64.b64encode(Path(audio).read_bytes()).decode()]
+            wire['audio']='forced'
+        else:wire['audio']=wire.get('audio','generate')
+        return wire
+    wire=await storage.run(prepare_wire)
+    started=time.perf_counter()
+    timing['request_prepare_s']=started-entry
+    stage('wire_prepare',entry,started)
+    async with httpx.AsyncClient(timeout=httpx.Timeout(5,connect=2),trust_env=False) as client:
+        while True:
+            if cancelled and cancelled():raise Superseded('newer revision')
+            try:
+                health=await client.get(tela+'/health')
+                if health.is_success and health.json().get('ready') and not health.json().get('jobs_in_progress') and not health.json().get('jobs_queued'):
+                    health_before=health.json();break
+            except httpx.ConnectError as e:raise RuntimeError('Tela 连接中断，本段未完成；服务恢复后可继续说话。') from e
+            await asyncio.sleep(.1)
+        ready_at=time.perf_counter();timing['ready_wait_s']=ready_at-started
+        stage('http_client_health_ready',started,ready_at)
+        if on_health:on_health('before',health_before)
+        degraded=health_before.get('residency',{}).get('degraded_reason','')
+        if degraded:
+            raise RuntimeError(f'Tela 已降级（{degraded}），空闲显存 {health_before.get("vram_free_mb","未测")} MiB；本段未提交，请检查其它进程占用。')
+        export_tail=payload.get('_handoff')=='latent'
+        anchor=payload.get('_anchor')
+        capture=export_tail and anchor is not None and anchor['reference'] is None
+        from . import lifecycle
+        async def submit():
+            if cancelled and cancelled():raise Superseded('session closed before submit')
+            lifecycle.log('submit',sid=session_id,priority=priority)
+            headers={'X-H3-Tail':'7'} if export_tail else {}
+            if early and export_tail:headers['X-H3-Early-Tail']='1'
+            if capture:headers['X-H3-Anchor']='capture'
+            if isinstance(wire.get('canvas'),bytes):
+                fields={k:str(v) for k,v in wire.items() if k!='canvas'}
+                files={'canvas':('canvas.safetensors',wire['canvas'],'application/x-safetensors')}
+                return await client.post(tela+'/v1/videos',data=fields,files=files,headers=headers)
+            return await client.post(tela+'/v1/videos',json=wire,headers=headers)
+
+        # Keep the acknowledgement alive long enough to DELETE our own job,
+        # even when hangup arrives between POST and receipt of its id.
+        submission=asyncio.create_task(submit())
+        try:
+            r=await asyncio.shield(submission)
+        except asyncio.CancelledError:
+            try:
+                response=await submission
+                if response.is_success:
+                    jid=response.json()['id']
+                    ack=await client.delete(tela+'/v1/videos/'+jid,timeout=1)
+                    lifecycle.log('cancel',sid=session_id,job=jid,status=ack.status_code)
+            except Exception:pass
+            raise
+        timing['post_s']=time.perf_counter()-ready_at
+        if not r.is_success:raise RuntimeError(f'Tela {r.status_code}: '+r.text[:1200])
+        job=r.json()
+        from . import handoff
+        published,skip=handoff.publication(payload)
+        from . import engine
+        spark_config={k:wire[k] for k in engine.SPARK_KEYS}
+        info=dict(attention=spark_config,job_id=job['id'], endpoint=tela+'/v1/videos',prompt=wire['prompt'],at=time.time(),
+                  steps=wire['steps'],frames=wire['frames'],publish_frames=published,skip_frames=skip,
+                  prefix_steps=handoff.PREFIX_STEPS if skip else 0,
+                  handoff=payload.get('_handoff','off'),tail_header=r.request.headers.get('X-H3-Tail'),
+                  canvas='canvas' in wire,binary_canvas=isinstance(wire.get('canvas'),bytes),refs=bool(wire.get('refs')),first_frame='first_frame' in wire,
+                  parent_sha256=payload.get('_digest'))
+        info['generation']={k:wire[k] for k in sorted(engine.DEBUG_KEYS) if k in wire}
+        if anchor:
+            info['anchor']=dict(mode='capture' if capture else 'apply',strength=anchor['strength'])
+        try:
+            from .pipeline import settle
+            await settle(storage.run(storage.atomic_json,out.with_suffix('.submitted.json'),info))
+            posted_at=time.perf_counter()
+            stage('submit_http',ready_at,posted_at)
+            queue_observation={'before_jobs_in_progress':health_before.get('jobs_in_progress'),
+                'before_jobs_queued':health_before.get('jobs_queued'),'samples':[],
+                'lower_bound_s':0.,'upper_bound_s':None}
+            def observe(job):
+                now=time.perf_counter();status=job['status']
+                if not queue_observation['samples'] or queue_observation['samples'][-1]['status']!=status:
+                    queue_observation['samples'].append({'offset_s':now-ready_at,'epoch':entry_epoch+now-entry,'status':status})
+                if status=='queued':queue_observation['lower_bound_s']=max(0,now-posted_at)
+                elif queue_observation['upper_bound_s'] is None:queue_observation['upper_bound_s']=now-ready_at
+            observe(job)
+            while job['status'] not in ('completed','failed','cancelled'):
+                if cancelled and cancelled():raise Superseded('newer revision or foreground ready')
+                if early and job['status']=='encoding':break
+                # Poll more closely near the end of a warm short dialogue render.
+                fast_after=3.0 if skip and published==100 else 3.5
+                await asyncio.sleep(.02 if priority=='idle' else (.005 if job['status']=='queued' else (.1 if time.perf_counter()-ready_at<fast_after else .02)))
+                r=await client.get(tela+'/v1/videos/'+job['id']);r.raise_for_status();job=r.json()
+                observe(job)
+        except BaseException:
+            # Delete only the job created by this call, including task timeout.
+            # DELETE erases its health counter before CUDA actually stops.
+            from . import timeline
+            cancel_at=time.time();status=None
+            try:status=(await client.delete(tela+'/v1/videos/'+job['id'],timeout=1)).status_code
+            except httpx.HTTPError:pass
+            lifecycle.log('cancel',sid=session_id,job=job['id'],status=status)
+            timeline.emit('tela_cancel_request',cancel_at,time.time(),'net',job=job['id'],priority=priority,http_status=status,ack_is_not_gpu_completion=True)
+            raise
+        encoding=early and job['status']=='encoding'
+        if not encoding and job['status']!='completed':raise RuntimeError(json.dumps(job,ensure_ascii=False)[:1500])
+        native=job.setdefault('tela',{})
+        steps=native.get('attention_steps') or []
+        native['attention']=dict(**spark_config,source='native_block0' if steps else 'wire_only',
+                                 rows=steps[0]['rows'] if steps else None,
+                                 sparse_steps=[x['step'] for x in steps if x['sparse']] if steps else None)
+        logging.getLogger('uvicorn.error').info("job=%s attention=%s steps=%s", job['id'],native['attention'],steps)
+        done_at=time.perf_counter();timing['job_wait_s']=done_at-ready_at-timing['post_s']
+        stage('job_queue_and_execution_observed',posted_at,done_at)
+        extra={}
+        if encoding:
+            extra['pending_media']=True
+            native['early_io_ms']=native['io_ms']
+        else:
+            r=await client.get(tela+'/v1/videos/'+job['id']+'/content');r.raise_for_status()
+            timing['download_s']=time.perf_counter()-done_at;disk_at=time.perf_counter()
+            await settle(storage.run(storage.atomic_bytes,out,r.content))
+            timing['write_s']=time.perf_counter()-disk_at
+            stage('download',done_at,disk_at);stage('write_mp4',disk_at,time.perf_counter())
+        if export_tail:
+            tail_at=time.perf_counter()
+            tail=await client.get(tela+'/v1/videos/'+job['id']+'/content?variant=h3-tail')
+            tail.raise_for_status()
+            extra['tail_bytes']=tail.content
+            if capture:extra['anchor_reference']=handoff.anchor_reference(tail.content)
+            logging.getLogger('uvicorn.error').info(
+                "job=%s handoff=latent X-H3-Tail=%s canvas=%s refs=%s first_frame=%s parent=%s h3-tail=%d prefix_steps=%d frames=%d skip=%d publish=%d",
+                job['id'],info['tail_header'],info['canvas'],info['refs'],info['first_frame'],
+                info['parent_sha256'],len(tail.content),info['prefix_steps'],wire['frames'],skip,published)
+            timing['tail_s']=time.perf_counter()-tail_at
+            stage('download_tail',tail_at,time.perf_counter())
+        after_at=time.perf_counter()
+        try:health_after=(await client.get(tela+'/health')).json()
+        except httpx.HTTPError as e:health_after={'measurement_error':str(e)}
+        if on_health:on_health('after',health_after)
+        stage('health_after',after_at,time.perf_counter())
+    return {**extra,'http_wall_s':time.perf_counter()-started,'job':job,'timing':timing,'health_before':health_before,'health_after':health_after,
+            'queue_observation':queue_observation,'stage_timestamps':stage_timestamps}
+
+async def finish_native_media(tela, result, out):
+    """Called only on the owning worker, before any publication or commit."""
+    from .pipeline import settle
+    job = result['job']
+    url = tela + '/v1/videos/' + job['id']
+    start = time.perf_counter()
+    async with asyncio.timeout(30), httpx.AsyncClient(timeout=5, trust_env=False) as client:
+        while True:
+            response = await client.get(url)
+            response.raise_for_status()
+            final = response.json()
+            if final['status'] != 'encoding':
+                break
+            await asyncio.sleep(.01)
+        if final['status'] != 'completed' or final['id'] != job['id']:
+            raise RuntimeError(f"Native writer failed: {final.get('error')}")
+        response = await client.get(url+'/content')
+        response.raise_for_status()
+        await settle(storage.run(storage.atomic_bytes, out, response.content))
+    job['tela'].update(final.pop('tela'))
+    job.update(final)
+    result['timing']['writer_wait_s'] = time.perf_counter()-start
+    result['pending_media'] = False
+
+
+async def finish_video(silent,audio,dest,duration):
+    args=['ffmpeg','-hide_banner','-loglevel','error','-y','-i',silent]
+    if audio:
+        args+=['-i',audio,'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','128k','-ar','44100','-ac','2']
+    else:args+=['-c:v','copy','-an']
+    args+=['-t',str(duration),'-movflags','+faststart',dest]
+    await command(args)
+
+def fragment_mp4(path, keyframes=False):
+    """Repackage a checked speech MP4 for MediaSource. Do not decode or encode."""
+    import av
+    import io
+    data = io.BytesIO()
+    # Preserve MP4 edit lists for B-frame reordering and AAC priming. The
+    # normal faststart file remains available to native Range clients.
+    options = {'movflags': '+frag_keyframe+delay_moov+default_base_moof',
+               'use_editlist': '1'}
+    # A 250 ms cap splits a one-second GOP into dependent fragments. Keep
+    # complete GOPs for ManagedMediaSource without changing a single packet.
+    if not keyframes:
+        options['frag_duration'] = '250000'
+    with av.open(str(path)) as src, av.open(data, 'w', format='mp4', options=options) as dst:
+        if [s.codec_context.name for s in src.streams] != ['h264','aac']:
+            raise ValueError('Expected AVC and AAC')
+        tracks = [dst.add_stream_from_template(s) for s in src.streams]
+        for packet in src.demux():
+            if packet.dts is not None:
+                packet.stream = tracks[packet.stream.index]
+                dst.mux(packet)
+    return data.getvalue()
+
+
+def publish_video(src, dst, target=None, *, plate=None, skip=0, fps=FPS, post=None, crf=None, entry=False):
+    """Preserve native frame geometry; cap bitrate and put MP4 metadata first."""
+    import os
+    temp=storage.temporary(dst)
+    try:
+        options={}
+        if crf is not None:options['crf']=crf
+        if post:options['post']=post
+        if entry:options['entry']=True
+        if target is not None:options['target']=target
+        if skip:options['skip']=skip
+        if fps!=FPS:options['fps']=fps
+        if plate is not None:options['plate']=plate
+        result=_publish_video(src,temp,**options)
+        os.replace(temp,dst)
+        return result
+    finally:temp.unlink(missing_ok=True)
+
+def _publish_video(src,dst,target=None,plate=None,skip=0,fps=FPS,post=None,crf=None,entry=False):
+    import os, shutil, subprocess
+    if (skip or fps!=FPS) and not target:raise ValueError('missing publication window')
+    if not target and os.getenv('H3_TRANSCODE', '1') != '1':
+        shutil.copyfile(src, dst)
+        return {'transcoded': False}
+    # Publish at the decoded size even if settings change during a render.
+    import av
+    with av.open(str(src)) as source:
+        stream = source.streams.video[0]
+        w, h = stream.width, stream.height
+    crf = os.getenv('H3_PUBLISH_CRF', '27') if crf is None else str(crf)
+    br = os.getenv('H3_PUBLISH_AUDIO_KBPS', '48')
+    vf='';audio=[];info={};drop=[]
+    if target:
+        cap=cv2.VideoCapture(str(src))
+        n=int(cap.get(cv2.CAP_PROP_FRAME_COUNT));cap.release()
+        if fps!=FPS:
+            from .handoff import IDLE_WINDOW, CONTINUOUS_WINDOW, FIRST_WINDOW, OVERLAP
+            allowed=(IDLE_WINDOW,CONTINUOUS_WINDOW,FIRST_WINDOW) if skip else (IDLE_WINDOW,)
+            if (n,target,fps) not in allowed or skip not in (0,OVERLAP):
+                raise ValueError('unexpected silent idle geometry')
+        elif entry:
+            from .handoff import OVERLAP, WINDOWS
+            # One complete native window, then the existing synchronized
+            # interior-frame / audio retime. Preserve both handoff endpoints.
+            if (n,skip) not in ((124,0),(WINDOWS[124][0],OVERLAP)) or not 72 <= target <= WINDOWS[124][1]:
+                raise ValueError(f'unexpected world entry geometry {n} - {skip} -> {target}')
+        elif skip:
+            from .handoff import OVERLAP, WINDOWS
+            if skip!=OVERLAP or (n,target) not in WINDOWS.values():
+                raise ValueError(f'unexpected continuation geometry {n} - {skip} -> {target}')
+        elif target!=100 or n not in (100,107):raise ValueError(f'unexpected head geometry {n} -> {target}')
+        info['native_frames']=n
+        if n!=target:
+            # Remove the frozen prefix once, then retime only the new region.
+            # A short head drops two interior frames (102 -> 100).
+            fresh=n-skip
+            interior=[round((i+.5)*fresh/(fresh-target)) for i in range(fresh-target)]
+            if entry and interior:
+                # For 6 s split over two shots, rounding can select the
+                # last frame. Keep it aligned with the next latent anchor.
+                interior[-1] = min(interior[-1], fresh-2)
+            drop=list(range(skip))+[skip+i for i in interior]
+            filters=[]
+            if skip:
+                vf=f'trim=start_frame={skip},'
+                filters.extend([f'atrim=start={skip/FPS}', 'asetpts=PTS-STARTPTS'])
+            if interior:
+                vf+="select='not("+'+'.join(f'eq(n,{i})' for i in interior)+")',"
+                filters.append(f'atempo={fresh/target}')
+            if fps!=FPS:
+                vf+=f'settb=expr=1/{fps},setpts=N,'
+                audio=['-an','-r',str(fps)]
+            else:
+                vf+='setpts=N/(24*TB),'
+                audio=['-af',','.join([*filters,'apad',f'atrim=duration={target/FPS}'])]
+    maxrate = os.getenv('H3_PUBLISH_MAXRATE', '480k')
+    info.update(transcoded=True, width=int(w), height=int(h), crf=int(crf))
+    repair = fps==FPS and os.getenv('H3_SUBTITLE_REPAIR', '1') == '1'
+    if fps==FPS and not repair and (w,h)!=(320,512):
+        info['subtitle_repair'] = {'skipped': 'disabled', 'size': f'{w}x{h}'}
+    if repair and (w,h) != (512,320):
+        info['subtitle_repair'] = {'skipped': 'calibrated for landscape 512x320 only', 'size': f'{w}x{h}'}
+        logging.getLogger(__name__).info('subtitle_repair_skip %s %sx%s', src, w, h)
+    elif repair:
+        started = time.perf_counter()
+        try:
+            from . import adaptive
+            frames = adaptive.decode(src, short_head=bool(audio))
+            decoded = time.perf_counter()
+            ref = None
+            if plate:
+                img = cv2.imread(str(plate))
+                if img is not None:
+                    img = cv2.resize(img, (512, 320), interpolation=cv2.INTER_LANCZOS4)
+                    ref = cv2.cvtColor(img, cv2.COLOR_BGR2YUV_I420)
+            changed, wide = adaptive.apply(frames, ref)
+        except Exception as exc:
+            # The original source is still intact, even if a late patch failed.
+            reason = f'{type(exc).__name__}: {exc}'
+            logging.getLogger(__name__).warning('subtitle_repair_fallback %s: %s', src, reason)
+            info['subtitle_repair'] = {'fallback': reason}
+        else:
+            info['subtitle_repair'] = {
+                'frames': changed, 'wide_frames': wide, 'decode_ms': (decoded-started)*1000,
+                'repair_ms': (time.perf_counter()-decoded)*1000,
+            }
+            _encode_native(src, dst, frames, drop, audio, info, maxrate, br)
+            return info
+
+    scale = f'scale={w}:{h}:flags=lanczos+accurate_rnd+full_chroma_int'
+    # x264 lossless requires High 4:4:4 Predictive and cannot use VBV.
+    limits = [] if crf == '0' else ['-maxrate', maxrate, '-bufsize', maxrate, '-profile:v', 'main']
+    output = ['-c:v', 'libx264', '-preset', 'veryfast',
+            '-crf', crf, *limits, '-pix_fmt', 'yuv420p', '-g', '24',
+            '-c:a', 'aac', '-b:a', f'{br}k', '-ac', '1', '-movflags', '+faststart', str(dst)]
+    if post:
+        from . import postprocess
+        try:
+            info['postprocess'] = postprocess.encode(src, post, set(drop), fps, target, audio,
+                                                     ['-vf', scale, *output])
+            return info
+        except Exception as exc:
+            logging.getLogger('uvicorn.error').exception('postprocess_fallback %s', src)
+            info['postprocess'] = {'fallback': type(exc).__name__}
+    args = ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', str(src), *audio,
+            '-vf', vf + scale, *output]
+    subprocess.run(args, check=True)
+    return info
+
+
+def _head_audio(source, stream, output, filters):
+    """Run the existing 107->100 FFmpeg audio filter and AAC encode once."""
+    import av
+    graph = av.filter.Graph()
+    nodes = [graph.add_abuffer(template=stream)]
+    for spec in filters.split(','):
+        name, _, args = spec.partition('=')
+        nodes.append(graph.add(name, args or None))
+    nodes.extend([graph.add('aformat', 'sample_fmts=fltp:channel_layouts=mono'),
+                  graph.add('abuffersink')])
+    graph.link_nodes(*nodes)
+    graph.configure()
+    for frame in source.decode(stream):
+        graph.push(frame)
+    graph.push(None)
+    packets = []
+    while True:
+        try:
+            frame = graph.pull()
+        except av.error.EOFError:
+            break
+        packets.extend(output.encode(frame))
+    packets.extend(output.encode())
+    return packets
+
+
+def _encode_native(src, dst, frames, drop, audio, info, maxrate, br):
+    """Feed the decoded frames directly to FFmpeg's libx264 via PyAV."""
+    import av
+    from fractions import Fraction
+    from concurrent.futures import ThreadPoolExecutor
+
+    options = {'movflags': '+faststart'}
+    if not drop:
+        # Avoid rounding the final native frame in the MP4 edit list.
+        options['movie_timescale'] = '7056000'
+    with av.open(str(src)) as source, av.open(str(dst), 'w', options=options) as out:
+        video = out.add_stream('libx264', rate=FPS)
+        video.thread_type = 'FRAME'
+        video.width, video.height = info['width'], info['height']
+        video.pix_fmt = 'yuv420p'
+        options = {'preset': 'veryfast', 'crf': str(info['crf']), 'g': '24'}
+        if info['crf'] != 0:
+            options.update(maxrate=maxrate, bufsize=maxrate, profile='main')
+        video.options = options
+        track = next(iter(source.streams.audio), None)
+        if track and drop:
+            sound = out.add_stream('aac', rate=track.rate)
+            sound.layout = 'mono'
+            sound.bit_rate = int(br)*1000
+        elif track:
+            sound = out.add_stream_from_template(track)
+        out.start_encoding()
+        # Each codec has a single owner. Only this thread touches the muxer.
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            task = pool.submit(_head_audio, source, track, sound, audio[1]) if track and drop else None
+            kept = (row for i, row in enumerate(frames) if i not in drop)
+            for i, row in enumerate(kept):
+                frame = av.VideoFrame.from_numpy_buffer(row, format='yuv420p')
+                if (video.width, video.height) != (frame.width, frame.height):
+                    frame = frame.reformat(video.width, video.height, interpolation='LANCZOS')
+                frame.pts, frame.time_base = i, Fraction(1, FPS)
+                out.mux(video.encode(frame))
+            out.mux(video.encode())
+            if task:
+                out.mux(task.result())
+            elif track:
+                for packet in source.demux(track):
+                    if packet.dts is not None:
+                        packet.stream = sound
+                        out.mux(packet)

@@ -1,0 +1,129 @@
+1
+00:00:03,800 --> 00:00:06,000
+Switch to Tifa.
+
+2
+00:00:06,000 --> 00:00:10,200
+Hey. I'm Tifa. What's on your mind?
+
+3
+00:00:10,200 --> 00:00:16,280
+As Tifa, enter a side scrolling platform
+game and describe the floating islands in
+English.
+
+4
+00:00:16,280 --> 00:00:21,240
+So this is the Floating Isles.
+
+5
+00:00:21,240 --> 00:00:26,200
+The islands drift like slow clouds.
+
+6
+00:00:26,200 --> 00:00:31,160
+That bridge is out. I'll jump it.
+
+7
+00:00:31,160 --> 00:00:36,920
+As Tifa on the floating islands, jump
+across the gap and shout “Here we go!” in
+English.
+
+8
+00:00:36,920 --> 00:00:41,880
+Here we go!
+
+9
+00:00:41,880 --> 00:00:46,840
+As Tifa, on the next island collect a gold
+coin and cheer in English.
+
+10
+00:00:46,840 --> 00:00:51,800
+Got it! That's one more for the climb!
+
+11
+00:00:51,800 --> 00:00:58,000
+As Tifa, enter a side view fighting game
+in a lava arena and challenge your rival
+in English.
+
+12
+00:01:08,160 --> 00:01:13,120
+Stay down. I'm not done climbing yet.
+
+13
+00:01:13,120 --> 00:01:18,520
+As Tifa, in the lava arena spin and kick
+your rival while shouting in English.
+
+14
+00:01:18,520 --> 00:01:23,480
+Take this!
+
+15
+00:01:23,480 --> 00:01:29,080
+In the lava arena keep firing blue energy
+blasts and count to three in English.
+
+16
+00:01:29,080 --> 00:01:34,040
+One! Two! Three! Keep your guard up! Stay
+with
+
+17
+00:01:34,040 --> 00:01:39,000
+me! Don't give up now! We finish this
+together!
+
+18
+00:01:41,240 --> 00:01:45,920
+Switch to Tifa Lockhart in silver armor
+and greet me in English.
+
+19
+00:01:45,920 --> 00:01:51,120
+Hey there. I'm Tifa. Ready to talk, or
+maybe spar a little?
+
+20
+00:01:51,120 --> 00:01:56,360
+Enter the movie Orbital Dawn as Tifa on a
+space station and speak English.
+
+21
+00:02:11,240 --> 00:02:15,960
+On the space station point at Earth and
+say blue planet in English.
+
+22
+00:02:15,960 --> 00:02:20,920
+Blue planet.
+
+23
+00:02:20,920 --> 00:02:26,200
+As Tifa, on the station look at the camera
+and say good morning in Japanese.
+
+24
+00:02:26,200 --> 00:02:31,160
+Good morning.
+
+25
+00:02:31,160 --> 00:02:36,080
+On the space station bow to the camera and
+say thank you in Japanese.
+
+26
+00:02:36,080 --> 00:02:41,040
+Thank you.
+
+27
+00:02:41,040 --> 00:02:46,640
+As Tifa, on the station wave to the camera
+and switch back to English to say goodbye.
+
+28
+00:02:46,640 --> 00:02:51,600
+Take care out there. Goodbye.

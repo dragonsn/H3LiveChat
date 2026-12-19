@@ -1,0 +1,179 @@
+--- a/app/conversation.py
++++ b/app/conversation.py
+@@ -3,7 +3,7 @@
+ from urllib.parse import urlsplit
+ import httpx
+ from jsonschema import Draft202012Validator
+-from . import director, latent, providers, dialogue, language, identity, engine, handoff
++from . import director, latent, providers, dialogue, language, identity, engine, handoff, timeline
+ 
+ 
+ def obj(**props):
+@@ -16,8 +16,13 @@
+ 
+ CHANGE = obj(field={'enum':list(director.FIELDS)}, value=string(220))
+ REPLY = dict(anyOf=[string(1200),dict(type='array',minItems=1,maxItems=80,items=string(dialogue.char_limit('en')))])
+-SHOT = obj(vocal={'enum':['speech', *latent.SONGS]}, reply=REPLY, action_mode={'enum':list(director.ACTION_MODES)},
+-           conflicts_active={'type':'boolean'}, action_name=string(120), action=string(500), camera=string(500),
++SHOT = obj(vocal={'enum':['speech', *latent.SONGS]}, reply=REPLY,
++           action_mode={'enum':list(director.ACTION_MODES), 'description':
++                        'ongoing for sustained motion, once for a single gesture. keep inherits motion and cannot conflict.'},
++           conflicts_active={'type':'boolean'},
++           action_name=dict(string(120), description='ASCII English label for ongoing or once, otherwise empty. Never copy a non-English command.'),
++           action=dict(string(500), description='Nonempty ASCII English movement for ongoing or once, otherwise empty.'),
++           camera=string(500),
+            reset={'type':'boolean'}, changes=dict(type='array',maxItems=len(director.FIELDS),items=CHANGE))
+ SHOT['properties']['sound'] = string(150)
+ WORLD = dict(anyOf=[
+@@ -50,6 +55,8 @@
+ SCHEMA['required'].remove('world')
+ LANGUAGE_VALIDATOR = Draft202012Validator(LANGUAGE)
+ VALIDATOR = Draft202012Validator(SCHEMA)
++# The server mounts the entire runtime tree at /media.
++REJECTION_DIR = director.ROOT / 'diagnostics' / 'director'
+ 
+ 
+ def entry_schema(schema):
+@@ -101,11 +108,12 @@
+ Use plain printable ASCII English for all visual fields, without angle brackets or vertical bars. For chat use empty action_name, action and camera strings and an empty changes array. Judge each shot against current.active_action or the preceding shot's result. Pick one action_mode:
+ keep inherits motion for chat, clothing, camera or compatible extra poses. Do not restate inherited motion.
+ once adds a single completed gesture, such as one wave, nod or glance.
+-ongoing starts sustained activity, movement while speaking, or a held posture. Describe only repeatable movement or the held state, preserving framing.
++ongoing starts sustained activity, movement while speaking, or a held posture. Describe only repeatable movement or the held state, preserving framing. Even inside a world, open-ended repetition without a mission uses world.op=keep and one ongoing shot. Unless more dialogue is requested, give a single brief spoken line as a string. The movement continues after the line.
+ silence starts persistent silence. Use empty reply during silence. While current.active_action_silent is true, ordinary chat, greetings and language changes keep silence with keep, conflicts_active=false and empty reply. An explicit request to resume speaking uses stop. A role change overrides prior silence.
+ stop ends motion and returns to natural rest. For a replacement action choose its own mode.
+ conflicts_active is true only when a new action, including a one-off, cannot coexist with the active one. False for no prior action, keep or a simple stop.
+-Only once and ongoing fill action_name (faithful English name retaining proper names, style and numbering) and action (side, count, rhythm, body trajectory, full body and ground visible for lower body motion). Otherwise both are empty strings.
++Only once and ongoing fill action_name and action. Translate BOTH into printable ASCII English even when reply is in another language. Keep proper names, style and numbering in the label. Give a nonempty action with side, count, rhythm, body trajectory, full body and ground visible for lower body motion. For keep, silence and stop both strings must be empty.
++Example for repeated movement with no current.active_action: "action_mode":"ongoing","conflicts_active":false,"action_name":"Continuous drumming","action":"The player alternates left and right drum strikes in a steady rhythm."
+ Camera direction
+ Use role.target=keep for camera work unless a role change is explicitly requested in this same message. Never recreate a current guest from recent history to move the camera.
+ Decide by meaning in any language, independently of dialogue language. A request to change viewpoint or framing, even a short imperative without the word camera, MUST set switch_only=false and put the motion in camera in English. Start with the camera as subject and describe a visible continuous change from the current frame through intermediate views to the final framing. Examples:
+@@ -296,7 +304,7 @@
+             edit['field'] == 'style' for shot in data['shots'] for edit in shot['changes'])):
+         data['language']['switch_only'] = switch_only = False
+     parts=[]
+-    for item in data['shots']:
++    for shot_index, item in enumerate(data['shots']):
+         lines=item['reply'] if isinstance(item['reply'],list) else []
+         if lines:
+             item['reply']=language.join(lines)
+@@ -315,7 +323,10 @@
+                     item['reply'], lines = lyric, []
+         if greeting or switch_only:
+             item.update(vocal='speech',reset=False,action_mode='keep',conflicts_active=False,action_name='',action='',camera='',changes=[])
+-        shot=director.plan(before,item,world=transition)
++        try:
++            shot=director.plan(before,item,world=transition)
++        except ValueError as exc:
++            raise ValueError(f'shots[{shot_index}]: {exc}') from exc
+         transition = None
+         if cutscene:
+             shot['cutscene'] = True
+@@ -324,7 +335,7 @@
+                 # too, leaving room for AAC rounding even at twelve cuts.
+                 shot['entry_frames'] = min(handoff.WINDOWS[latent.WINDOW][1],
+                                            budget['seconds'] * 24 // budget['shots'])
+-            shot['sound'] = director.english(item.get('sound', '')) or 'Ambient sounds and synchronized movement effects'
++            shot['sound'] = director.english(item.get('sound', ''), f'shots[{shot_index}].sound') or 'Ambient sounds and synchronized movement effects'
+         if not greeting and not shot['edits'].get('outfit') and re.search(
+                 r"我(?:这就|马上|现在就|立刻|这哈就)换[^，。！？]{0,10}(?:衣|裙|衫|外套|裤)|"
+                 r"\bI(?:['’]ll| will|['’]m going to) (?:change into|put on) [^.!?]{0,36}"
+@@ -565,12 +576,26 @@
+                 seconds=entry_seconds if 'entry_frames' in parts[0]['shot'] else data['requested_seconds']
+                 break
+             except (ValueError,ValidationError) as exc:
+-                if direct is not None or attempt:raise
++                retry = direct is None and attempt == 0
++                if isinstance(exc, ValidationError):
++                    detail = f'{exc.json_path}: failed {exc.validator}'
++                    feedback = f'{exc.json_path}: {exc.message}'[:240]
++                else:
++                    detail = feedback = str(exc)[:240]
+                 now=time.perf_counter()
+-                trace.add('director_retry',now,now,reason=type(exc).__name__,attempt=attempt+1)
++                stage = 'director_retry' if retry else 'director_rejected'
++                if trace is not None:
++                    trace.add(stage,now,now,reason=type(exc).__name__,attempt=attempt+1,detail=detail)
++                # Never put raw model responses in browser-visible segment profiles.
++                if direct is None and getattr(s, 'id', None):
++                    timeline.append(REJECTION_DIR/f'{s.id}.jsonl',
++                                    dict(at=time.time(),revision=revision,attempt=attempt+1,stage=stage,
++                                         reason=type(exc).__name__,detail=detail,raw=raw))
++                if not retry:
++                    raise
+                 preserve = f" Keep world.op={travel['op']}." if travel else ''
+                 messages.extend([{'role':'assistant','content':raw},
+-                                 {'role':'user','content':'Regenerate the JSON.'+preserve+' Correct this error: '+str(exc)[:240]}])
++                                 {'role':'user','content':'Regenerate the JSON.'+preserve+' Correct this error: '+feedback}])
+         if s.closed or s.revision!=revision:
+             raise asyncio.CancelledError()
+     finally:
+--- a/app/director.py
++++ b/app/director.py
+@@ -57,8 +57,8 @@
+     """A guest has no filesystem path or shared catalogue entry from the model."""
+     name = role['name'].strip()
+     persona = role['persona'].strip()
+-    visual = english(role['visual'])
+-    identity = english(role['identity']) if 'identity' in role else legacy_name(name)
++    visual = english(role['visual'], 'role.visual')
++    identity = english(role['identity'], 'role.identity') if 'identity' in role else legacy_name(name)
+     if 'identity' in role and not identity:
+         raise ValueError('Guest identity must describe the named role or actual form')
+     if not all((name, persona, visual)):
+@@ -102,9 +102,10 @@
+     return dict(version=0, preset=PRESET, fields=initial_fields(CATALOG[PRESET]), tail=None)
+ 
+ 
+-def english(value):
++def english(value, field='Visual instruction'):
+     if not value.isascii() or not value.isprintable() or any(c in value for c in '<>|'):
+-        raise ValueError('Visual instruction must be plain English')
++        raise ValueError(f'{field} must be printable ASCII English without < > |. '
++                         'Translate all visual fields, including action_name. Keep reply in the requested language.')
+     return value.strip()
+ 
+ 
+@@ -123,7 +124,8 @@
+     mode, conflict = shot['action_mode'], shot['conflicts_active']
+     if mode not in ACTION_MODES or type(conflict) is not bool:
+         raise ValueError('Invalid action decision')
+-    action, name = english(shot['action']), english(shot['action_name'])
++    action = english(shot['action'], 'action')
++    name = english(shot['action_name'], 'action_name')
+     if mode in ('ongoing', 'once'):
+         if not action:
+             raise ValueError('Describe the action for ongoing or once')
+@@ -163,7 +165,7 @@
+         fields.update(home)
+         return
+     for key in ('world', 'world_rules', 'camera_mode', *ENVIRONMENT):
+-        value = english(world[key])
++        value = english(world[key], f'world.{key}')
+         if value:
+             fields[key] = value
+         elif key not in ('lighting', 'color_grade'):
+@@ -173,11 +175,11 @@
+ 
+ def plan(before, shot, *, world=None):
+     edits = {}
+-    for change in shot['changes']:
++    for index, change in enumerate(shot['changes']):
+         key = change['field']
+         if key in edits or key not in FIELDS:
+             raise ValueError('Duplicate or unknown visual field')
+-        edits[key] = english(change['value'])
++        edits[key] = english(change['value'], f'changes[{index}].value')
+     fields = dict(before)
+     if world:
+         transition(fields, world)
+@@ -189,7 +191,7 @@
+     if 'scene' in edits and edits['scene'] != fields.get('scene'):
+         fields.pop('lighting', None)
+     action = apply_action(fields, shot)
+-    camera = english(shot['camera'])
++    camera = english(shot['camera'], 'camera')
+     for key, value in edits.items():
+         if value:
+             fields[key] = value
