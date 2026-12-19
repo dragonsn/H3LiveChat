@@ -6,15 +6,18 @@ from pathlib import Path
 
 import yaml
 
-DEFAULT_COMFYUI = 'C:/AI/ComfyUI_41/ComfyUI-Easy-Install/ComfyUI'
-BASELINE = 'D:/AI/models/loras/h3/minimax_h3_fl2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors'
+MODELS = Path(os.getenv('COMFYUI_MODELS') or Path(__file__).resolve().parents[1]/'runtime/models').resolve()
+DEFAULT_COMFYUI = MODELS.parent.as_posix()
+BASELINE = (MODELS/'loras/h3/minimax_h3_fl2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors').as_posix()
 _lock = threading.Lock()
 _cache = None
 
 
 def suggestions():
     paths = {Path(DEFAULT_COMFYUI): None}
-    for parent in (Path('C:/AI'), Path('D:/AI'), Path('D:/COMFY')):
+    if os.getenv('H3_PORTABLE') == '1':
+        return [DEFAULT_COMFYUI]
+    for parent in (Path(DEFAULT_COMFYUI).parent,):
         try:
             for pattern in ('ComfyUI', 'ComfyUI*/ComfyUI', 'ComfyUI*/ComfyUI*/ComfyUI'):
                 for root in sorted(parent.glob(pattern)):
@@ -28,7 +31,7 @@ def suggestions():
 def discover(root):
     roots = {}
     file = root / 'extra_model_paths.yaml'
-    fallback = root / 'models' / 'loras'
+    fallback = (MODELS if root == Path(DEFAULT_COMFYUI) else root / 'models') / 'loras'
     if not file.exists():
         if not (root / 'main.py').is_file() and not fallback.is_dir():
             raise ValueError(f'请选择 ComfyUI 根目录，未找到 extra_model_paths.yaml 或 models/loras（{root}）')

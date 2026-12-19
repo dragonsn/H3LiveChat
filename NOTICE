@@ -11,9 +11,14 @@ Third-party components that are NOT covered by this repository's license:
 
 - Tela (https://github.com/sfumato-ai/tela), including the H3LiveChat fork
   used to render video. Tela is licensed under the Business Source License
-  1.1. The current tree excludes its binaries and native patches, maintained
-  in the private repository dragonsn/tela. Native patches present in older
-  revisions remain subject to Tela's license.
+  1.1. The portable distribution ships stock Tela and can install binaries
+  from https://github.com/dragonsn/tela. See bin/stock/LICENSE, bin/LICENSE
+  and bin/stock/THIRD_PARTY_NOTICES.txt in the ZIP.
+- CUDA runtime and cuBLASLt (NVIDIA Corporation) are subject to the CUDA
+  Toolkit EULA. See bin/NVIDIA-EULA.html in the portable distribution.
+- SenseVoiceSmall (Alibaba Group / FunASR, ONNX export by csukuangfj)
+  and Silero VAD retain their own terms. See runtime/asr/MODEL_LICENSE,
+  runtime/asr/model-source.json and app/data/LICENSE.txt in the ZIP.
 - MiniMax H3 model weights, LoRA adapters and other model assets. These are
   not included; obtain them under their own licenses.
 - Python dependencies and third-party sources, including copies of ComfyUI

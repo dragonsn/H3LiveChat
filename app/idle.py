@@ -63,7 +63,7 @@ def tail(video,dest):
  ok,frame=cap.read();cap.release()
  if not ok:raise ValueError('无法读取待机尾帧')
  frame=latent.fit_reference(frame,engine.resolution)
- if not cv2.imwrite(str(dest),frame):raise OSError('写入视频尾帧失败')
+ media.write_png(dest,frame)
 
 def cached(token,cid):
  if not token or len(token)!=24 or any(c not in '0123456789abcdef' for c in token):return None

@@ -37,8 +37,22 @@ def frames_from(path):
 def mae(a,b):
     return float(np.abs(a.astype(np.float32)-b.astype(np.float32)).mean()/255)
 
+def read_image(path):
+    # OpenCV's Windows image file APIs may use the system ANSI code page.
+    try:
+        data = Path(path).read_bytes()
+    except OSError:
+        return None
+    return cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR) if data else None
+
+def write_png(path, frame):
+    ok, data = cv2.imencode('.png', frame)
+    if not ok:
+        raise OSError('PNG encoding failed')
+    storage.atomic_bytes(path, data.tobytes())
+
 def image_at(path,w,h):
-    a=cv2.imread(str(path))
+    a=read_image(path)
     if a is None:raise ValueError('Cannot read image: '+str(path))
     return cv2.resize(a,(w,h),interpolation=cv2.INTER_AREA)
 
@@ -173,8 +187,8 @@ def prepare(raw,first,anchor,dest,kind='speech',audio=None):
     if proc.returncode:raise RuntimeError(err.decode(errors='replace'))
     report['video_transcode_s']=time.perf_counter()-transcode_start
     report['mux_mode']='combined' if audio else 'separate'
-    cv2.imwrite(str(dest.with_suffix('.tail.png')),frames[-1])
-    cv2.imwrite(str(dest.with_suffix('.head.png')),frames[0])
+    write_png(dest.with_suffix('.tail.png'),frames[-1])
+    write_png(dest.with_suffix('.head.png'),frames[0])
     report['frames']=n;report['duration']=n/FPS
     return report
 
@@ -510,7 +524,7 @@ def _publish_video(src,dst,target=None,plate=None,skip=0,fps=FPS,post=None,crf=N
             decoded = time.perf_counter()
             ref = None
             if plate:
-                img = cv2.imread(str(plate))
+                img = read_image(plate)
                 if img is not None:
                     img = cv2.resize(img, (512, 320), interpolation=cv2.INTER_LANCZOS4)
                     ref = cv2.cvtColor(img, cv2.COLOR_BGR2YUV_I420)

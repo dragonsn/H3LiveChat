@@ -22,7 +22,7 @@ from . import handoff, loras, storage
 ROOT = Path(__file__).resolve().parent.parent
 CONF = ROOT / 'runtime' / ('engine-dwd.json' if handoff.DWD else 'engine.json')
 LOG = ROOT / 'runtime' / ('tela-dwd.log' if handoff.DWD else 'tela-current.log')
-PORT = 8767 if handoff.DWD else 8766
+PORT = int(os.getenv('H3_TELA_PORT') or (8767 if handoff.DWD else 8766))
 LOCAL_URL = f'http://127.0.0.1:{PORT}'
 URL = os.getenv('H3_TELA_URL', LOCAL_URL)
 if handoff.DWD:
@@ -31,9 +31,9 @@ elif handoff.mode() == 'latent':
     binary = 'tela-live7-split.exe' if os.getenv('H3_SPLIT_HISTORY') == '1' else 'tela-live7-anchor.exe'
     TELA = Path(os.getenv('H3_HANDOFF_TELA') or ROOT / 'bin' / binary)
 else:
-    TELA = Path(os.getenv('H3_TELA_EXE') or 'C:/AI/ComfyUI_41/ComfyUI-Easy-Install/ComfyUI/custom_nodes/ComfyUI-Mie-Tela/.runtime/tela-v0.5.19/bin/tela.exe')
+    TELA = Path(os.getenv('H3_TELA_EXE') or ROOT / 'bin' / 'tela.exe')
 TELA = TELA.resolve()
-CHECKPOINT = os.getenv('H3_CHECKPOINT') or 'D:/AI/models/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors'
+CHECKPOINT = os.getenv('H3_CHECKPOINT') or str(loras.MODELS/'diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors')
 TEXT_ENCODER = str(Path(os.getenv('H3_TEXT_ENCODER') or ROOT/'runtime/models/qwen32-int4.safetensors').resolve())
 START_TIMEOUT = max(1, int(os.getenv('H3_ENGINE_START_TIMEOUT_S','120')))
 _write_lock = threading.Lock()
@@ -85,6 +85,15 @@ def load():
         cfg.update(width=DEFAULTS['width'], height=DEFAULTS['height'])
     if os.getenv('H3_DIT_QUANT'):
         cfg['dit_quant'] = os.environ['H3_DIT_QUANT']
+    if os.getenv('H3_PORTABLE') == '1':
+        if os.getenv('H3_VAE_ENCODER') in CHOICES['vae_enc']:
+            cfg['vae_enc'] = os.environ['H3_VAE_ENCODER']
+        # A saved settings file may predate a move of the whole portable folder.
+        for row in cfg['loras']:
+            if Path(row['path']).name == Path(loras.BASELINE).name:
+                row['path'] = loras.BASELINE
+        if not Path(cfg['comfyui_path']).is_dir():
+            cfg['comfyui_path'] = loras.DEFAULT_COMFYUI
     return profile(cfg)
 
 
@@ -334,9 +343,11 @@ def stop():
 
 
 def launch(cfg=None):
+    if os.getenv('H3_WEB_ONLY') == '1':
+        raise RuntimeError('Tela is disabled in web-only mode')
     cfg = cfg or load()
     env = dict(os.environ)
-    env.setdefault('COMFYUI_MODELS', 'D:/AI/models')
+    env.setdefault('COMFYUI_MODELS', str(loras.MODELS))
     env.setdefault('TELA_MODELS', str(ROOT/'runtime/models'))
     LOG.parent.mkdir(exist_ok=True)
     with LOG.open('ab') as f:

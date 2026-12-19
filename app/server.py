@@ -254,6 +254,8 @@ class Message(BaseModel):
     seed: int | None = Field(default=None,ge=0,le=2147483647)
 
 async def warm_engine(s):
+    if os.getenv('H3_WEB_ONLY') == '1':
+        return
     try:await lifecycle.ensure(s)
     except Exception:lifecycle.logger.exception('Tela startup failed for %s',s.id)
 
@@ -382,7 +384,7 @@ async def health():
         result.update(session_timeout_s=lifecycle.TIMEOUT,
                       engine_keep_s=lifecycle.keep_seconds(),
                       active_sessions=sum(not s.closed for s in sessions.values()))
-        result.update(release='latent-20261214-live',handoff=mode,selftest=director.SELFTEST,
+        result.update(release='0.6.0-portable' if os.getenv('H3_PORTABLE') == '1' else 'latent-20261214-live',handoff=mode,selftest=director.SELFTEST,
                       cross_chunk_continuity='raw_tail_anchor' if mode=='off' else mode)
         if handoff.DWD:
             result.update(dwd=True, continuity='single_pass', release='experimental-dwd')

@@ -1,5 +1,9 @@
 # H3LiveChat
 
+**Windows x64 portable edition** — Download the [0.6.0 ZIP](https://github.com/dragonsn/H3LiveChat/releases/tag/v0.6.0-portable-20261220)
+and follow [PORTABLE.md](PORTABLE.md). Use the ZIP's own configuration template and root launchers.
+The checkout instructions below assume a development installation.
+
 Type a message or speak into your microphone to talk to a video avatar. An LLM writes the dialogue and scene directions. MiniMax H3 generates video and speech locally through Tela.
 
 This [research project](PROJECT_PURPOSE.md) explores real-time video avatars through fictional, AI-generated performances.

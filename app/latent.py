@@ -82,23 +82,21 @@ def fit_reference(img, size):
 
 
 def portrait_path(reference, size=None):
-    from . import engine
+    from . import engine, media
     from pathlib import Path
-    import cv2
     src = Path(reference)
     original = size is None
     size = size or engine.resolution
     dst = src.with_name(f'cover_{size[0]}x{size[1]}_{src.stem}.png')
     if dst.exists() and dst.stat().st_mtime >= src.stat().st_mtime:
         return dst
-    img = cv2.imread(str(src))
+    img = media.read_image(src)
     if img is None or img.shape[1::-1] == size:
         return reference
     # Preserve full reference detail for the original portrait path.
     if original and size == (320, 512) and round(img.shape[0]*size[0]/size[1]) >= img.shape[1]:
         return reference
-    if not cv2.imwrite(str(dst), fit_reference(img, size)):
-        raise OSError('Reference unavailable')
+    media.write_png(dst, fit_reference(img, size))
     return dst
 
 def request(texts, reference, visual='', persona='', seed=43, size=None, subject='person', directions=None, character=None, *, debug=None):
