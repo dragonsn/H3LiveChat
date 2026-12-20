@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" data-speech="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261218-reserve1"><script type="module" src="/static/app.js?v=20261220-stream1"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261218-reserve1"><script type="module" src="/static/app.js?v=20261221-volume1"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
 <body>
 <main>
   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">
@@ -63,7 +63,7 @@
       <label id="outputLabel" hidden>对白输出<select id="audioOutput"></select></label>
       <label style="display:flex;align-items:center;gap:6px">
         <input type="checkbox" id="mediaPlayback" autocomplete="off" style="flex:none;width:18px;height:18px;accent-color:#35634f">
-        声音偏轻？试用媒体播放
+        回复时使用媒体播放
       </label>
       <div style="color:#53665c">回复时关麦，播完自动恢复，浏览器可能再次请求授权。</div>
       <div id="audioNotice" role="status"></div>
@@ -178,7 +178,7 @@
 <button id="lpRefresh" type="button">刷新</button> <span id="lpStatus"></span>
 </div>
 </details>
-<script src="/static/i18n.js?v=20261218-reserve1"></script>
+<script src="/static/i18n.js?v=20261221-volume1"></script>
 <script>
 (function(){
   const {label,translate}=window.callUI;

@@ -120,6 +120,11 @@ async def worker(s):
                 if world_scope:
                     if changing or (candidate is None and not worldcam.trusted(reference, world_scope, engine.size())):
                         reference = None
+                elif (kind=='latent' and cut and anchor and not changing and not shot['reset']
+                      and not shot['camera'] and shot['fields'].get('framing')):
+                    # A fresh cut still needs the current crop. Use the displayed
+                    # image as a reference only, never carry the old latent history.
+                    reference=anchor
                 elif not reference and c.get('image'):
                     reference=latent.portrait_path(ROOT/'characters/images'/c['image'])
                 subject=c.get('h3_subject','person')
@@ -157,8 +162,6 @@ async def worker(s):
                         # A complete 124-frame render minus the handoff
                         # prefix. Keep every new frame at its original fps.
                         payload['frames'],payload['_publish_frames']=handoff.WINDOWS[102]
-                    if continuity=='latent':
-                        payload['prompt']=director.pose_framing(shot)+payload['prompt']
                     handoff.plan_anchor(s,payload)
                     if refresh.active(payload):
                         await asyncio.to_thread(refresh.plan, s, payload,

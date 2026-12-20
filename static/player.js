@@ -1,4 +1,5 @@
 import {SpeechStream} from './speech-stream.js?v=20261218-net2';
+const silentIdle=item=>item?.kind==='h3idle'&&item.audible===false;
 // Keep the last presented image on the scene canvas until a successor decodes.
 export class CharacterPlayer {
   constructor(canvas,onEvent){
@@ -508,6 +509,12 @@ export class CharacterPlayer {
       final_segment:current.item.final_segment,media_time:this.mediaTime(current),
       last_sound_ms:current.lastSoundAt});
   }
+  canReplay(current){
+    const entry=current.entry;
+    return (this.listen||this.thinking||this.worldWaiting)&&silentIdle(entry.item)&&
+      entry.item.id===this.lastEndpoint&&entry.item.character===this.character&&
+      !entry.mediaError&&!entry.replayFailed;
+  }
   async playIdle(){
     if(this.stopped)return;
     if(this.disconnected||this.switching||this.queue.length)return;
@@ -515,20 +522,41 @@ export class CharacterPlayer {
     if(current?.state==='speech'&&!current.held)return;
     // A voice acknowledgement can arrive with a decoded successor in hand.
     // Leave the current silent clip on the clock until natural end or speech.
-    if(current?.item.continuous&&!current.held&&!current.breath)return;
-    let item;
-    if((!this.thinking&&!this.listen)||this.dynamicIdle?.continuous){
-      item=current?.item.afterIdle||this.dynamicIdle;
-      if(item&&(item.parent!==this.lastEndpoint||item.character!==this.character||
-          (item.shot_version&&item.shot_version!==current?.item.shot_version))){
-        this.discardIdle(item);item=null;
-      }
+    if(current?.item.continuous&&!current.held&&!current.breath&&!current.replay)return;
+    const waiting=this.listen||this.thinking||this.worldWaiting;
+    let item=current?.item.afterIdle;
+    if(!item||(waiting&&!silentIdle(item)))item=this.dynamicIdle;
+    if(waiting&&!silentIdle(item))item=null;
+    if(item&&(item.parent!==this.lastEndpoint||item.character!==this.character||
+        (item.shot_version&&item.shot_version!==current?.item.shot_version))){
+      this.discardIdle(item);item=null;
     }
     // A missing, late or cancelled GPU beat never owns the playback clock.
     // Stock loops are only for the initial scene.
     if(item)this.dynamicIdle=null;
     else if(current?.item.sequence||current?.item.id||current?.breath){
       // Never cross back to the library once a live shot owns the scene.
+      const {entry}=current;
+      // Replay only the displayed silent beat. It is still the same endpoint,
+      // so don't acknowledge another child or restart the speech-parent clock.
+      if((current.held||current.breath)&&this.canReplay(current)){
+        const v=entry.video;
+        const replay=this.current={entry,item:entry.item,state:'idle',started:current.started,replay:true};
+        this.state=this.listen?'listening':'thinking';
+        try{
+          const rewind=v.ended||current.ended||v.currentTime>=v.duration-.02;
+          if(rewind){
+            this.outCtx.drawImage(this.scene,0,0);
+            replay.fadeMs=340;
+            v.currentTime=0;
+          }
+          await v.play();
+          if(rewind&&this.current===replay)this.emit('idle_rewind',{id:entry.item.id});
+        }catch{
+          if(this.current===replay){entry.replayFailed=true;this.hold()}
+        }
+        return;
+      }
       if(!current.held)return;
       const breath=this.captureBreath(current);
       const item={kind:'tail-breathe',character:this.character,id:current.item.id,shot_version:current.item.shot_version,world_shot:current.item.world_shot,scene_shot:current.item.scene_shot};
@@ -668,7 +696,7 @@ export class CharacterPlayer {
     const parent=this.current;
     if(state==='speech'&&item.idle_parent&&parent){
       const v=parent.entry.video;
-      const playing=!parent.held&&!parent.breath&&!v.ended&&!v.error&&!v.paused&&
+      const playing=!parent.replay&&!parent.held&&!parent.breath&&!v.ended&&!v.error&&!v.paused&&
         performance.now()-parent.started<(parent.item.duration+.5)*1000;
       if(this.dynamicIdle?.waitBridge&&this.dynamicIdle.id===item.idle_parent){
         if(playing)return;
@@ -796,7 +824,8 @@ export class CharacterPlayer {
         from_character:from?.item.character,to_character:item.character,state,at_ms:now,
         peak_mae:0,peak_pixel:0,luma_peak:0,samples:0};
       this.emit('clip_start',{kind:state,motion:item.kind,sequence:item.sequence,character:item.character,
-        revision:item.revision,duration:item.duration,media_time:entry.video.currentTime,id:item.id,beat:item.beat,audible:!!item.audible});
+        revision:item.revision,duration:item.duration,media_time:entry.video.currentTime,id:item.id,beat:item.beat,audible:!!item.audible,
+        parent:item.parent,idle_source:silentIdle(item)&&item.continuous?'fresh':undefined});
       if(state==='speech'){this.caption=item.text;this.startedReply=true;this.thinking=true}
       else if(state!=='ack')this.caption=this.listen?'我在听，你慢慢说。':this.thinking?'让我想一想…':'想聊些什么？';
     }catch(e){
@@ -884,7 +913,7 @@ export class CharacterPlayer {
     let presented=false;
     const shouldAdvance=current&&!current.breath&&!current.held&&!this.switching&&
       (current.ended||current.entry.video.ended);
-    const frozen=(current?.breath||current?.held)&&this.drawWait(current);
+    const frozen=(current?.breath||current?.held)&&!this.canReplay(current)&&this.drawWait(current);
     if(current?.breath&&!current.held){
       if(!frozen)this.drawBreath(current.breath,now);
     }else if(current&&!current.held){
@@ -919,7 +948,8 @@ export class CharacterPlayer {
       if(this.queue.length&&!this.disconnected)this.play(this.queue[0],'speech');
     }
     if(current&&!this.switching&&!this.disconnected&&!this.queue.length&&
-       (current.held||((current.breath||current.entry.video.loop)&&this.dynamicIdle&&(this.dynamicIdle.continuous||!this.thinking&&!this.listen))))this.playIdle();
+       (current.held||(current.breath&&this.canReplay(current))||
+        ((current.breath||current.replay||current.entry.video.loop)&&this.dynamicIdle)))this.playIdle();
     if(now-this.lastHeartbeat>1000){
       this.emit('heartbeat',{state:this.state,sequence:current?.item.sequence,character:current?.item.character,
         buffer_s:this.queue.reduce((a,c)=>a+c.duration,0),max_static_s:this.maxStatic,

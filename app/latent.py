@@ -167,7 +167,8 @@ def request(texts, reference, visual='', persona='', seed=43, size=None, subject
                 scene.insert(1, f'Full frame in {medium}.')
                 scene.append(f'Entire environment and all characters rendered in {medium}.')
         else:
-            scene = [*motion, subject_text, context]
+            view = '' if camera else director.framing(fields, cut=shot.get('changed'))
+            scene = [view, *motion, subject_text, context]
         if fields.get('world'):
             from . import worldcam
             scene.append(worldcam.framing(fields))

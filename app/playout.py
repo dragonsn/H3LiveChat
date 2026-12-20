@@ -26,7 +26,7 @@ class Playout:
         self.version = self.planning = None
         self.pending = self.finish = self.preempt = None
         self.captures = set()
-        self.ready = deque(maxlen=3)
+        self.ready = deque(maxlen=4)  # Displayed clip plus three published successors.
         self.warm = None
         self.parent = self.deadline = None
         self.samples = {}
@@ -79,7 +79,7 @@ class Playout:
         for item, end in self.ready:
             if item == token:
                 delta = time.monotonic() + remaining - end
-                self.ready = deque(((key, t + delta) for key, t in self.ready if t >= end), maxlen=3)
+                self.ready = deque(((key, t + delta) for key, t in self.ready if t >= end), maxlen=self.ready.maxlen)
                 if self.parent and any(key == self.parent for key, _ in self.ready):
                     self.deadline += delta
                 return
@@ -91,7 +91,7 @@ class Playout:
             self.version = version
             self.ready.clear()
         lead = body.get('lead', 0)
-        if not isinstance(lead, (int, float)) or not 0 <= lead <= 12:
+        if not isinstance(lead, (int, float)) or not 0 <= lead <= 18:
             lead = 0
         self.candidate = None
         self.parent = body.get('parent')

@@ -235,7 +235,7 @@ summary label {pointer-events:none}
 }
 
 </style><script type="module">
-import {CharacterPlayer} from '/static/player.js?v=20261220-stream1';
+import {CharacterPlayer} from '/static/player.js?v=20261221-idlechain1';
 import {ConnectionState} from '/static/connection.js?v=20261215-close1';
 const {label,translate,setLanguage}=window.callUI;
 const $=id=>document.getElementById(id);
@@ -419,8 +419,12 @@ const connection=new ConnectionState({recover:recoverConnection,mark,changed:(s,
 redrawLabel();
 window.h3={get language(){return window.callUI.code},idlePrefetch,build:'20261217-reanchor',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
 mark('app_build',{build:window.h3.build,direct_audio:player.directAudio});
-audioMark('load',{platform:/Android/.test(navigator.userAgent)?'android':
- /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':'other'});
+const audioPlatform=/Android/.test(navigator.userAgent)?'android':
+ /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':'other';
+// Native iOS playback still shares the audio session with a live mic.
+// Use the existing release/reopen path by default and allow opting out.
+if(audioPlatform==='ios')$('mediaPlayback').checked=true;
+audioMark('load',{platform:audioPlatform});
 // All server revisions pass through this one monotonic update. Local text
 // history is not a session revision; a restored player must adopt the snapshot.
 // HTTP and microphone acknowledgements can arrive after the director's SSE event.
@@ -1401,7 +1405,7 @@ connection.connect();
       <label id="outputLabel" hidden>对白输出<select id="audioOutput"></select></label>
       <label style="display:flex;align-items:center;gap:6px">
         <input type="checkbox" id="mediaPlayback" autocomplete="off" style="flex:none;width:18px;height:18px;accent-color:#35634f">
-        声音偏轻？试用媒体播放
+        回复时使用媒体播放
       </label>
       <div style="color:#53665c">回复时关麦，播完自动恢复，浏览器可能再次请求授权。</div>
       <div id="audioNotice" role="status"></div>
@@ -1516,7 +1520,7 @@ connection.connect();
 <button id="lpRefresh" type="button">刷新</button> <span id="lpStatus"></span>
 </div>
 </details>
-<script src="/static/i18n.js?v=20261218-reserve1"></script>
+<script src="/static/i18n.js?v=20261221-volume1"></script>
 <script>
 (function(){
   const {label,translate}=window.callUI;

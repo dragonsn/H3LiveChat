@@ -168,6 +168,16 @@ def idle_request(record, character, first, requested_beat, *, debug=None):
         if subject == 'character' and not action:
             motion = 'Subtle natural movement. Maintain the same form and remain silent.'
         visual = 'Same framing. ' + motion
+        if continuing and not action and subject == 'person' and record['fields'].get('framing'):
+            visual = (
+                'The camera has already stopped. One continuous take, no cuts. '
+                'A completely static tripod camera with a fixed focal length. '
+                'No zoom, dolly, pan, tilt or reframing. '
+                'Hold the first frame as a still photograph for the entire shot. '
+                'The background is motionless. The face stays identical in screen size and position. '
+                'Only a soft blink and barely visible breathing, lips closed. '
+                'The final frame has exactly the same composition as the first.'
+            )
     else:
         beats = json.loads((ROOT/'characters/idle-beats.json').read_text('utf-8'))[character['id']]
         initial = next((b for b in beats if b['id'] == requested_beat), None)
@@ -184,11 +194,59 @@ def idle_request(record, character, first, requested_beat, *, debug=None):
         'frames': 124, 'seed': int.from_bytes(os.urandom(4),'big') % 2147483647,
         **engine.generation_options(debug),
     }
+    view = director.framing(record['fields'])
+    if view:
+        payload['prompt'] = f"{view} {payload['prompt']}"
     if record['fields'].get('world'):
         payload['prompt'] = f'{held} {visual}'
         payload.pop('refs')
         payload.pop('first_frame')
     return beat, audible, engine.resolve_spark(payload)
+
+
+def condition_idle(handoff, payload, first, kind, record, parent):
+    # The playback parent stays in the queue and cache key. For a locked
+    # view, bound visual history to one idle hop from this shot's tail.
+    if kind == 'latent' and parent and director.framing(record['fields']):
+        anchor = director.tail(record)
+        if anchor and anchor != first:
+            trial = payload.copy()
+            try:
+                if handoff.condition(trial, anchor, kind) == 'latent':
+                    return 'latent', trial
+            except (OSError, ValueError, KeyError):
+                pass  # A missing shot sidecar need not break a valid idle chain.
+    return handoff.condition(payload, first, kind), payload
+
+
+def published_child(s, record, parent):
+ # A new render chooses a random seed. Look up the actual published IDs
+ # in this session's bounded playout queue before building any new request.
+ from . import handoff
+ cid=record['preset']
+ if not parent or not s.playout.matches(record['version']):return
+ if s.closed or cid!=s.cid or getattr(s,'redraw_pending',None):return
+ scope=worldcam.scope(cid,record['fields'])
+ for token,_ in reversed(s.playout.ready):
+  try:
+   item=cached(token,cid)
+   if not item or token==parent or item.get('parent')!=parent or item.get('id')!=token:continue
+   if (item.get('kind')!='h3idle' or item.get('audible') is not False
+       or item.get('session')!=s.id or item.get('character')!=cid
+       or item.get('version')!=record['version'] or item.get('size')!=engine.size()):continue
+   if item.get('handoff')!='latent' or item.get('url')!=f'/media/einstein-idle/{cid}/{token}.mp4':continue
+   png=CACHE/cid/(token+'.tail.png')
+   if not png.is_file() or not png.with_suffix('.handoff').is_file():continue
+   context=handoff.context_path(png,'latent')
+   if not context.is_file() or (postprocess.enabled() and not context.with_suffix('.soft.npz').is_file()):continue
+   marker=json.loads(png.with_suffix('.handoff').read_bytes())
+   if marker.get('kind')!='latent' or marker.get('size')!=engine.size() or marker.get('world_scope')!=scope:continue
+   if scope and not worldcam.trusted(png,scope,engine.size()):continue
+   payload=json.loads((CACHE/cid/(token+'.request.json')).read_bytes())
+  except (OSError,ValueError,KeyError,AttributeError):
+   continue
+  info=director.prompt_info(payload,record['fields'],token,'continuation')
+  return dict(item,director_prompt=info,scene_shot=director.staged(record['fields'],cid))
 
 
 def install(app,get_session,character,sessions,gpu_lock,tela):
@@ -201,7 +259,9 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
     # The client discarded this branch (hidden page, stale download,
     # settings). It is not a new utterance and needs no 15 s input hold.
     from .playout import Playout
+    captures=s.playout.captures
     s.playout=Playout()
+    s.playout.captures=captures
    else:
     interrupt('browser_input');s.idle_hold_until=time.time()+15
   if body.get('revision',s.revision)==s.revision and not s.active_render and not s.texts:
@@ -215,14 +275,22 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
  async def next_idle(sid:str,request:Request):
   body=await request.json()
   s=get_session(sid,activity=request.headers.get('X-H3-Background')!='1')
-  # A late prefetch can arrive after confirmed VAD onset or text submit.
-  # Do not replace the preempted task while recognition or direction runs.
-  if s.playout.captures or (s.reply_task and not s.reply_task.done()):
-   return Response(status_code=204)
   from . import handoff
-  record=director.load(s)
-  if (body.get('continuous') is True and record.get('tail') and record['version']
-      and body.get('version')==record['version'] and handoff.mode()=='latent'):
+  record=director.load(s) if body.get('continuous') is True else None
+  continuous=(record and record.get('tail') and record['version']
+              and body.get('version')==record['version'] and handoff.mode()=='latent')
+  if continuous:
+   item=published_child(s,record,body.get('parent'))
+   if item:
+    if s.playout.warm and s.playout.warm[:2]==(item['parent'],item['version']):s.playout.warm=None
+    log('idle_published_hit',id=item['id'],parent=item['parent'],version=item['version'])
+    return item
+  # A cache miss during input must not even launch a task. This also
+  # covers a browser that enters capture before the VAD notification.
+  if (body.get('cache_only') or s.playout.captures or s.active_render or s.texts
+      or (s.reply_task and not s.reply_task.done())):
+   return Response(status_code=204)
+  if continuous:
    warm=s.playout.warm
    if warm and warm[:2]==(body.get('parent'),record['version']):
     s.playout.warm=None
@@ -273,7 +341,7 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
   beat,audible,payload=idle_request(record,record.get('guest') or character(cid),first,body.get('beat'),debug=s.debug)
   if use_context:
    try:
-    continuity=await asyncio.to_thread(handoff.condition,payload,first,kind)
+    continuity,payload=await asyncio.to_thread(condition_idle,handoff,payload,first,kind,record,parent)
    except (OSError,ValueError,KeyError) as exc:
     log('handoff_failed',parent=source,error=str(exc))
     return Response(status_code=204)

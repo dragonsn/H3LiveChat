@@ -14,7 +14,7 @@ PRESET = 'einstein'
 CATALOG = {c['id']: c for c in json.loads((ROOT/'characters/characters.json').read_text('utf8'))}
 # Storage columns, never matched against a user's words or the model's prose.
 STYLING_FIELDS = ('eyewear', 'hat', 'outfit', 'accessories', 'scene', 'lighting', 'style', 'color_grade')
-FIELDS = (*STYLING_FIELDS, 'pose')
+FIELDS = (*STYLING_FIELDS, 'pose', 'framing')
 # The role owns identity. Shot edits cannot silently replace it.
 WORLD_FIELDS = ('world', 'world_rules', 'camera_mode', 'world_return')
 ENVIRONMENT = ('scene', 'lighting', 'style', 'color_grade')
@@ -50,7 +50,7 @@ def initial_fields(character):
 
 def recast_fields(before, character):
     """Carry the set and wardrobe across a cut, leaving pose and motion behind."""
-    fields = {key: before[key] for key in (*STYLING_FIELDS, *WORLD_FIELDS) if key in before}
+    fields = {key: before[key] for key in (*STYLING_FIELDS, 'framing', *WORLD_FIELDS) if key in before}
     fields['identity'] = cast_identity(character)
     return fields
 
@@ -278,15 +278,15 @@ def motion(shot):
                 or 'pose' in shot.get('edits', {}))
 
 
-def pose_framing(shot):
-    # A seated composition may crop the head during a rise. Never steer a
-    # world rig or override explicit camera direction. This cue lasts one shot.
-    fields = shot['fields']
-    if (not fields.get('world') and fields.get('scene') and not shot.get('camera')
-            and shot.get('action_mode') == 'once' and shot.get('edits', {}).get('pose')
-            and not shot['changed']):
-        return 'The camera tracks the face in a smooth vertical tilt. Keep the eyes in the upper third of the frame. '
-    return ''
+def framing(fields, *, cut=False):
+    # The movement belongs to one shot. Subsequent cuts need an absolute view.
+    view = fields.get('framing')
+    if not view or fields.get('world'):
+        return ''
+    if cut:
+        return f"Locked camera. {view.rstrip(' .')}. Maintain this framing."
+    return ("Static shot, fixed focal length. Keep the exact same face size and position "
+            "as the first frame throughout. " + view.rstrip(' .') + '.')
 
 
 def intent(shot, changing=False):
@@ -326,6 +326,8 @@ def plan(before, shot, *, world=None):
         fields.pop('lighting', None)
     action = apply_action(fields, shot)
     camera = english(shot['camera'], 'camera')
+    if not camera or fields.get('world'):
+        edits.pop('framing', None)
     for key, value in edits.items():
         if value:
             fields[key] = value
@@ -339,7 +341,7 @@ def plan(before, shot, *, world=None):
     edits = {k: v for k, v in edits.items() if fields.get(k) != before.get(k)}
     return dict(fields=fields, action=action, camera=camera,
                 action_mode=shot['action_mode'], conflicts_active=shot['conflicts_active'],
-                changed=reset or bool(edits.keys() - {'pose'}), reset=reset,
+                changed=reset or bool(edits.keys() - {'pose', 'framing'}), reset=reset,
                 edits=edits)
 
 
@@ -372,11 +374,11 @@ def describe(fields, character=None):
                    'Keep distinctive features readable at player scale, simplifying freely',
                    'Track this body throughout as the surroundings react to its movements',
                    'Clean full-bleed view without HUD or overlays. Scenery alone fills the background']
-        details.extend(fields[k] for k in FIELDS if k != 'style' and fields.get(k))
+        details.extend(fields[k] for k in FIELDS if k not in ('style', 'framing') and fields.get(k))
         details += [f"World rules: {fields['world_rules']}", f"Setting: {fields['world']}"]
     else:
         setting = []
-        details = [fields[k] for k in FIELDS if fields.get(k)]
+        details = [fields[k] for k in FIELDS if k != 'framing' and fields.get(k)]
     return ' '.join(v.rstrip(' .') + '.' for v in [*setting, cast, visual, *details] if v)
 
 

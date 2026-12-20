@@ -76,16 +76,43 @@ class Direction(unittest.TestCase):
             self.assertEqual(director.intent(item), expected)
             self.assertEqual(item['reset'], op=='exit')
 
-    def test_framing_only_in_undirected_ordinary_pose_shots(self):
-        cmd = shot(action_mode='once',action='Rise.',changes=edits(pose='Standing.'))
-        item = director.plan(HOME, cmd)
-        self.assertIn('vertical tilt',director.pose_framing(item))
-        world = dict(HOME)
-        director.transition(world,GAME)
-        for fields,opts in [(HOME,dict(camera='Stationary view.')), (world,{}), ({},{}),
-                            (HOME,dict(changes=edits(scene='Balcony.',pose='Standing.'))),
-                            (HOME,dict(changes=edits(pose=''))), (HOME,dict(changes=[]))]:
-            self.assertFalse(director.pose_framing(director.plan(fields,cmd|opts)))
+    def test_camera_endpoint_survives_motion_cuts_and_idle(self):
+        view = 'Tight frontal close-up, face fills the frame.'
+        path = 'The camera pushes in.'
+        move = shot(camera=path, changes=edits(framing=view))
+        result = conversation.decode(plan(dict(op='keep'), move), HOME)[0]['shot']
+        self.assertEqual(director.intent(result), 'camera')
+        self.assertFalse(result['changed'])
+        self.assertEqual(result['fields']['framing'], view)
+        held = result['fields']
+        for cmd in [shot(action_mode='once', action='Rise.', changes=edits(pose='Standing.')),
+                    shot(action_mode='ongoing', action='Dance.'), shot(action_mode='stop'),
+                    shot(changes=edits(outfit='Blue sweater.')), shot(changes=edits(scene='Garden.')),
+                    shot(changes=edits(style='Watercolor painting.')), shot(),
+                    shot(changes=edits(framing='Wide shot.'))]:
+            result = director.plan(held, cmd)
+            held = result['fields']
+            self.assertEqual(held['framing'], view)
+            self.assertFalse(result['camera'])
+            prompt = conversation.latent.request(['看看这里。'], 'ref.png', directions=[result])['prompt']
+            self.assertIn(view, prompt)
+            self.assertNotIn(path, prompt)
+        _, _, req = idle.idle_request(dict(fields=held, tail='x'), {}, 'x', 'breathe')
+        self.assertIn(view, req['prompt'])
+        wide = director.plan(held, shot(camera='Pull back.', changes=edits(framing='Wide view.')))
+        self.assertEqual(wide['fields']['framing'], 'Wide view.')
+        reset = director.plan(wide['fields'], shot(camera='Return to default.', changes=edits(framing='')))
+        self.assertNotIn('framing', reset['fields'])
+        self.assertFalse(reset['changed'])
+
+    def test_world_uses_own_view_and_restores_call_framing(self):
+        fields = dict(HOME, framing='Close-up.')
+        world = director.plan(fields, shot(), world=GAME)['fields']
+        self.assertNotIn('Close-up.', director.describe(world))
+        self.assertFalse(director.framing(world))
+        result = conversation.decode(plan(dict(op='exit'), shot()), world)[0]['shot']
+        self.assertEqual(result['fields']['framing'], 'Close-up.')
+        self.assertFalse(result['camera'])
 
     def test_unstaged_chat_does_not_opt_in(self):
         self.assertFalse(director.staged(dict(identity='Miro'),'guest-test'))
@@ -119,11 +146,11 @@ class Staged(base.WorldContinuity):
         self.assertEqual(director.load(self.s)['fields'],dict(self.fields,pose='Standing.'))
         self.assertEqual(self.calls[0][1]['frames'], 141)
 
-    async def test_framing_is_one_shot(self):
+    async def test_pose_never_tilts_camera(self):
         self.classroom()
         await self.submit(self.token)
         await self.play(shot(action_mode='once',action='Stand up.',changes=edits(pose='Standing.')),2)
-        self.assertIn('vertical tilt',self.calls[0][1]['prompt'])
+        self.assertNotIn('vertical tilt',self.calls[0][1]['prompt'])
         self.assertNotIn('vertical tilt',self.calls[1][1]['prompt'])
 
     async def test_pose_keeps_actual_prefix_at_auto_refresh(self):
@@ -152,6 +179,24 @@ class Staged(base.WorldContinuity):
         await self.play(shot(changes=edits(pose='Standing.')))
         await self.submit(self.token)
         self.assertEqual(self.s.reply_parent,str(self.visible))
+
+    async def test_camera_persists_across_commit_and_wardrobe_cut(self):
+        self.classroom()
+        view = 'Close-up, forehead to chin.'
+        await self.submit(self.token)
+        await self.play(shot(camera='Push in.', changes=edits(framing=view)), 2)
+        self.assertEqual(self.calls[0][0], (2, False))
+        self.assertIn('Push in.', self.calls[0][1]['prompt'])
+        self.assertNotIn('Push in.', self.calls[1][1]['prompt'])
+        self.assertIn(view, self.calls[1][1]['prompt'])
+        self.assertEqual(director.load(self.s)['fields']['framing'], view)
+        await self.submit('speech:3')
+        await self.play(shot(changes=edits(outfit='Blue coat.')))
+        context, payload = self.calls[-1]
+        self.assertIsNone(context)
+        self.assertEqual(payload['refs'], [str(self.s.directory/'0003.tail.png')])
+        self.assertIn(view, payload['prompt'])
+        self.assertEqual(director.load(self.s)['fields']['framing'], view)
 
     async def test_major_change_only_new_history(self):
         self.classroom()

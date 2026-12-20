@@ -1,4 +1,4 @@
-import {CharacterPlayer} from './player.js?v=20261220-stream1';
+import {CharacterPlayer} from './player.js?v=20261221-idlechain1';
 import {ConnectionState} from './connection.js?v=20261215-close1';
 const {label,translate,setLanguage}=window.callUI;
 const $=id=>document.getElementById(id);
@@ -68,7 +68,7 @@ const voiceStats={sent:0,discarded:0};
 const observations={devices:[],errors:[],states:[],marks:[]};window.callDiagnostics=observations;
 const mediaTelemetry=[];let telemetryBusy=false;
 const rejectedRevisions=new Set();
-function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','world_wait_loop','world_wait_child','cutscene_release','audio_session','input_submit','snapshot_failed','media_grace','played_retry','connection_retry','connection_restored','media','clip_start','speech_end','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','speech_retry','speech_resume','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
+function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','world_wait_loop','idle_rewind','idle_stock','idle_cache_miss','world_wait_child','cutscene_release','audio_session','input_submit','snapshot_failed','media_grace','played_retry','connection_retry','connection_restored','media','clip_start','speech_end','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','speech_retry','speech_resume','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
 // Diagnostic delivery cannot change the call's connection state or block media.
 setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261217-reanchor',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
 const noticeBar=document.createElement('aside');noticeBar.id='connectionNotice';noticeBar.append($('error'));document.querySelector('main').prepend(noticeBar);$('error').setAttribute('role','status');
@@ -92,7 +92,7 @@ function syncBlocked(force=false){
 function lock(value){locked=value;syncBlocked();$('stop').disabled=!value&&!cutscene&&player.state!=='speech'}
 const player=new CharacterPlayer($('scene'),(type,d)=>{
  if(ended)return;
- if(['boundary','clip_start','first_frame','first_sound','buffered','heartbeat','world_wait_loop','player_error','media','speech_end','buffer_slow','preparing','audio_route','enqueue_received','enqueue_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','speech_retry','speech_resume','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync','recording_start','held_visual_fallback'].includes(type))mark(type,d);
+ if(['boundary','clip_start','first_frame','first_sound','buffered','heartbeat','world_wait_loop','idle_rewind','idle_stock','idle_cache_miss','player_error','media','speech_end','buffer_slow','preparing','audio_route','enqueue_received','enqueue_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','speech_retry','speech_resume','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync','recording_start','held_visual_fallback'].includes(type))mark(type,d);
 
  if(type==='preparing'){phase('buffering');lock(true)}
  if(type==='speech_reserve'&&player.buffering?.item.sequence===d.sequence){
@@ -179,8 +179,12 @@ const connection=new ConnectionState({recover:recoverConnection,mark,changed:(s,
 redrawLabel();
 window.h3={get language(){return window.callUI.code},idlePrefetch,build:'20261217-reanchor',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
 mark('app_build',{build:window.h3.build,direct_audio:player.directAudio});
-audioMark('load',{platform:/Android/.test(navigator.userAgent)?'android':
- /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':'other'});
+const audioPlatform=/Android/.test(navigator.userAgent)?'android':
+ /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':'other';
+// Native iOS playback still shares the audio session with a live mic.
+// Use the existing release/reopen path by default and allow opting out.
+if(audioPlatform==='ios')$('mediaPlayback').checked=true;
+audioMark('load',{platform:audioPlatform});
 // All server revisions pass through this one monotonic update. Local text
 // history is not a session revision; a restored player must adopt the snapshot.
 // HTTP and microphone acknowledgements can arrive after the director's SSE event.
@@ -303,15 +307,13 @@ function takeWaitChild(){
  const remaining=current.item.duration-player.mediaTime(current);
  if(!(remaining>0&&remaining+item.duration<=8.5)||!v||v.error||v.readyState<3||
     v.buffered.length!==1||v.buffered.start(0)>.05||v.buffered.end(0)<item.duration-.08)return;
- idlePool.shift();
- player.dynamicIdle=null;
  item.waitBridge=true;
  return item;
 }
 function startWait(typed=false){clearWait();
  const screen=screenEndpoint(), child=typed&&screen&&takeWaitChild();
  player.worldWaiting=true;
- if(screen)cancelIdle('world_input');
+ if(screen&&!rolling())cancelIdle('world_input');
  if(child){
   player.dynamicIdle=child;
   mark('world_wait_child',{parent:screen,id:child.id});
@@ -473,7 +475,7 @@ async function recoverConnection(){
  try{await initialize();if(epoch!==callEpoch)return;await ensure();if(epoch!==callEpoch||ended||!sid)return;connection.update({service:'up'});await openEvents();if(epoch!==callEpoch)return;if(active)await openVoice();else connection.update({voice:'off'});}
  catch(e){if(e.network)failConnection('http');throw e}
 }
-async function submit(text){if(!text?.trim())return;if(cutscene){rejectedRevisions.add(revision);finishStop()}const epoch=callEpoch;player.interrupted=null;const restarting=resumeCall();idleInput(true);player.inputAt=mark('input_submit',{source:'typed'}).at_ms;await player.unlock();await restarting;await initialize();if(epoch!==callEpoch)return;if(!sid||connection.state.service!=='up')await ensure();await openEvents();if(epoch!==callEpoch||!sid)return;clearWait();player.queue=[];player.thinking=true;showTurn(text);lock(true);phase('thinking');const screen=startWait(true);
+async function submit(text){if(!text?.trim())return;if(cutscene){rejectedRevisions.add(revision);finishStop()}const epoch=callEpoch;player.interrupted=null;const restarting=resumeCall();idleStock();idleInput(true);player.inputAt=mark('input_submit',{source:'typed'}).at_ms;await player.unlock();await restarting;await initialize();if(epoch!==callEpoch)return;if(!sid||connection.state.service!=='up')await ensure();await openEvents();if(epoch!==callEpoch||!sid)return;clearWait();player.queue=[];player.thinking=true;showTurn(text);lock(true);phase('thinking');const screen=startWait(true);
  try{const r=await api(`/api/sessions/${sid}/messages`,{text,screen,idle_anchor:player.current?.item.id,idle_fallback:player.current?.item.kind});
  if(epoch!==callEpoch)return;
  if(r.control==='hangup')return hangup('server');
@@ -492,7 +494,7 @@ function voiceMessage(e){
   clearWait();capturing=false;player.thinking=false;lock(false);
   phase('listening');mark('voice_ignored');return;
  }
- if(d.phase==='capturing')idleInput(true);
+ if(d.phase==='capturing'){idleStock();idleInput(true)}
  if(d.phase==='transcribing'){player.inputAt=mark('input_submit',{source:'microphone',at_ms:lastCaptureSound??performance.now(),method:'last voiced captured block; includes VAD and ASR wait'}).at_ms;mark('vad_end_received');if(lastCaptureSound!==null)mark('speech_end',{at_ms:lastCaptureSound,method:'last captured 100ms block RMS > 0.008 before server VAD end'});lock(true);startWait()}
  if(d.error){clearWait();report(Error(d.error));lock(false);syncBlocked(true);return}
  if(d.control==='playback'){
@@ -841,7 +843,7 @@ async function initialize(){
   label($('joinHint'),'加入通话后可使用麦克风，也可直接在下方输入文字。');initialized=true;
  })();try{await initPromise}finally{initPromise=null}
 }
-// One direct child and at most one metadata-only successor. A slot stays
+// Buffer two continuous children and reserve a third slot for render. A slot stays
 // occupied through POST, preload and play(), until clip_start confirms it.
 const idlePool=[];
 const idleBeats=['breathe','glance','hum','collar','hair','stretch','cup','smile'];
@@ -856,12 +858,13 @@ function notifyIdle(interrupt,anchor,background=!interrupt){
    remaining:rolling()&&!player.current.breath?player.current.item.duration-player.mediaTime(player.current):null})}).catch(()=>{});
 }
 function cancelIdle(reason,yieldServer=false){
- idleEpoch++;
+ idleEpoch++;idleProbeParent=null;
  const pending=idlePool.splice(0);
  // A published head may arrive before the committed child starts.
  if(reason!=='foreground'||!(player.dynamicIdle?.waitBridge||player.startingIdle?.waitBridge))
   player.interruptIdle(reason==='input'||reason==='settings');
  for(const ticket of pending){
+  if(reason==='foreground'&&ticket.item?.waitBridge)continue;
   ticket.controller.abort();
   if(ticket.item)player.discardIdle(ticket.item);
  }
@@ -880,7 +883,6 @@ function idleInput(force=false){
  if(notify){idleInputAt=now;notifyIdle(!keep,null,false)}
 }
 function idleAllowed(){
- if(waiting&&screenEndpoint())return false;
  const current=player.current?.item;
  if(redrawBusy||ended||!current||!sid||changingSettings||connection.stopped||player.disconnected||player.buffering||player.queue.length||
     connection.state.status!=='online'||document.hidden||navigator.onLine===false)return false;
@@ -893,12 +895,13 @@ function validTicket(t){
  const index=idlePool.indexOf(t);
  return index>=0&&t.epoch===idleEpoch&&t.session===sid&&t.rev===revision&&t.rev===player.revision&&
   t.cid===player.character&&t.version===player.current?.item.shot_version&&
-  t.parent===(index===0?player.lastEndpoint:idlePool[0].item.id)&&idleAllowed();
+  t.parent===(index===0?player.lastEndpoint:idlePool[index-1]?.item?.id)&&idleAllowed();
 }
 function validChild(t,item,parent){
  return item?.kind==='h3idle'&&!!item.id&&!!item.url&&item.id!==parent&&item.id!==player.lastEndpoint&&
   item.parent===parent&&item.character===t.cid&&
-  (!t.version||(item.version===t.version&&item.audible===false));
+  !idlePool.some(other=>other!==t&&other.item?.id===item.id)&&
+  (!t.version||(item.version===t.version&&item.audible===false&&item.session===t.session));
 }
 function dropIdle(t,reason){
  const index=idlePool.indexOf(t);
@@ -906,7 +909,10 @@ function dropIdle(t,reason){
  idleRetryAt=performance.now()+250;
  if(index===0)cancelIdle(reason,true);
  else{
-  idlePool.pop();
+  for(const child of idlePool.splice(index)){
+   child.controller.abort();
+   if(child.item)player.discardIdle(child.item);
+  }
   mark('idle_discarded',{reason,parent:t.parent});
  }
 }
@@ -921,21 +927,36 @@ async function postIdle(t,body){
   return await r.json();
  }finally{t.requesting=false}
 }
+let idleProbeParent=null;
+function idleStock(){
+ const ids=[];let buffered=0;
+ for(const t of idlePool){
+  if(!t.item?.continuous||!validTicket(t)||!validChild(t,t.item,t.parent))break;
+  ids.push(t.item.id);
+  if(player.pool.get(t.item.url)?.video.readyState>=3)buffered++;
+ }
+ mark('idle_stock',{parent:player.lastEndpoint,ids,ready:ids.length,buffered});
+}
 async function requestIdle(parent,version,fallback){
- // A published child may still preload, but don't request new GPU work during input.
- if(capturing||waiting)return;
+ const cacheOnly=!!(capturing||waiting||player.listen||rendering);
+ if(cacheOnly&&(!rolling()||idleProbeParent===parent))return;
+ idleProbeParent=cacheOnly?parent:null;
  const egg=!version&&!idleEgg&&performance.now()-idleSilence>=30000;
  const beat=version?'breathe':egg?'egg':idleBeats[idleIndex%idleBeats.length];
  const t={parent,version,egg,session:sid,rev:revision,cid:player.character,epoch:idleEpoch,
   controller:new AbortController()};
  idlePool.push(t);
- mark('idle_request',{parent,version,lookahead:idlePool.length===2});
+ mark('idle_request',{parent,version,lookahead:idlePool.length>1,depth:idlePool.length,cacheOnly});
  try{
   const current=player.current,v=current.entry.video;
   const remaining=current.held||current.breath?0:Math.max(0,(current.item.duration||0)-player.mediaTime(current));
-  const lead=remaining+(t===idlePool[0]?0:idlePool[0].item.duration);
-  if(waiting&&rolling()&&lead>6.5)return dropIdle(t,'covered');
-  const item=await postIdle(t,{beat,parent,version,fallback,continuous:rolling(),lead});
+  const lead=remaining+idlePool.slice(0,-1).reduce((sum,x)=>sum+x.item.duration,0);
+  const item=await postIdle(t,{beat,parent,version,fallback,continuous:rolling(),lead,cache_only:cacheOnly});
+  if(!item&&cacheOnly&&idlePool.at(-1)===t){
+   idlePool.pop();
+   mark('idle_cache_miss',{parent});
+   return;
+  }
   if(!item)return dropIdle(t,'deferred');
   if(!validTicket(t)||!validChild(t,item,parent))return dropIdle(t,'chain');
   onIdleJSON(t,item);
@@ -949,8 +970,7 @@ function onIdleJSON(t,item){
  if(t.version){item.shot_version=t.version;item.continuous=rolling();item.world_shot=!!item.director_prompt?.state?.world}
  t.item=item;
  mark('idle_json',{id:item.id,parent:t.parent});
- // An early grandchild stays JSON-only, even on an immediate cache hit.
- if(t===idlePool[0])prefetchIdle();
+ prefetchIdle();
 }
 async function pumpPlayback(t){
  if(t.loading||!validTicket(t)||t!==idlePool[0])return;
@@ -982,7 +1002,7 @@ function prefetchIdle(){
  if(!idleAllowed()||player.switching)return;
  const current=player.current.item,version=current.shot_version;
  if(!head){
-  if(rendering||player.dynamicIdle||performance.now()<idleRetryAt)return;
+  if(player.dynamicIdle||performance.now()<idleRetryAt)return;
   if(!version&&(current.kind==='h3idle'||performance.now()-idleSilence<10000))return;
   return requestIdle(player.lastEndpoint,version,current.kind);
  }
@@ -991,9 +1011,15 @@ function prefetchIdle(){
  pumpPlayback(head);
  // A cache hit can arrive even before the final speech frame reaches canvas.
  if(player.state==='speech'&&!player.current.firstFrame)return;
- if(!rendering&&idlePrefetch&&version&&idlePool.length===1&&performance.now()>=idleRetryAt&&
-    head.item.parent===player.lastEndpoint&&head.item.audible===false){
-  requestIdle(head.item.id,version,head.item.kind);
+ const second=idlePool[1];
+ if(second?.item?.continuous&&!second.preloaded&&validTicket(second)){
+  second.preloaded=true;
+  player.preload(second.item).catch(()=>dropIdle(second,'preload_error'));
+ }
+ const last=idlePool.at(-1);
+ if(idlePrefetch&&version&&idlePool.length<(rolling()?3:2)&&performance.now()>=idleRetryAt&&
+    last.item?.audible===false&&validTicket(last)){
+  requestIdle(last.item.id,version,last.item.kind);
  }
 }
 setInterval(prefetchIdle,250);

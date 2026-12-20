@@ -28,22 +28,6 @@ PROBE = """()=>{
  const p=h3.player, c=document.createElement('canvas');c.width=c.height=96;
  const ctx=c.getContext('2d',{willReadFrequently:true});
  const start=performance.now(), rows=window.samples=[];
- window.tail=null;
- function read(source){
-   const full=document.createElement('canvas');
-   full.width=p.scene.width;full.height=p.scene.height;
-   const pixels=full.getContext('2d',{alpha:false});
-   pixels.drawImage(source,0,0);
-   return pixels.getImageData(0,0,full.width,full.height).data;
- }
- const pending=p.dynamicIdle&&p.pool.get(p.dynamicIdle.url)?.video;
- const v=pending?.readyState>=3?pending:p.current.entry.video;
- v.addEventListener('ended',()=>window.tail=read(v),{once:true});
- window.tailError=()=>{
-   if(!window.tail)return null;
-   const end=read(p.outgoing);
-   return end.reduce((sum,x,i)=>sum+Math.abs(x-tail[i]),0)/(p.scene.width*p.scene.height*3*255);
- };
  let prev;
  function watch(t){
    if(rows!==window.samples)return;
@@ -205,7 +189,6 @@ async def run(browser,server,base,args):
         row=dict(rev=rev,seq=seq,intent=intent,phone_s=phone,parent=token,sha256=payload['_digest'],**measure(samples,marks,seq))
         clips=[i.get('id') for i in marks if i['name']=='clip_start' and i.get('id')]
         assert clips[-1]==token,clips
-        row['tail_error']=await page.evaluate('tailError()')
         row['bridge']=bridge
         if args.stress:
             row['scenario']={404:'head ready at 0.4s',405:'12.35s enqueue + 2.1s transfer',407:'cold direct child'}[rev]
@@ -215,9 +198,6 @@ async def run(browser,server,base,args):
         if bridge:
             assert clips[-2]==item['id']
             assert any(i['name']=='world_wait_child' and i['id']==token for i in marks)
-        elif not args.baseline:
-            assert row['loop'] and row['frozen_samples']>0
-            assert sum(i['name']=='world_wait_loop' and i.get('parent')==token for i in marks)==1
         print(row,flush=True)
         results.append(row)
         if seq==709:
@@ -239,7 +219,8 @@ async def run(browser,server,base,args):
     else:
         for row in results:
             assert row['frozen_peak']==0 and row['first_s']<=row['phone_s']+.55 and row['media_s']<.2,row
-            assert row['tail_error'] is not None and row['tail_error']<.002,row
+            # The speech parent is unchanged, but its video can wrap during the wait.
+            assert not row['loop'] and row['stopped_s'] < .5, row
             assert row['peak_mae']<.14,row
     await page.close()
 

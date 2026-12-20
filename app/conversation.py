@@ -22,7 +22,7 @@ SHOT = obj(vocal={'enum':['speech', *latent.SONGS]}, reply=REPLY,
            conflicts_active={'type':'boolean'},
            action_name=dict(string(120), description='ASCII English label for ongoing or once, otherwise empty. Never copy a non-English command.'),
            action=dict(string(500), description='Nonempty ASCII English movement for ongoing or once, otherwise empty.'),
-           camera=string(500),
+           camera=dict(string(500), description='One-shot camera path. For a new ordinary view also set framing in changes.'),
            reset={'type':'boolean'}, changes=dict(type='array',maxItems=len(director.FIELDS),items=CHANGE))
 SHOT['properties']['sound'] = string(150)
 WORLD = dict(anyOf=[
@@ -112,19 +112,19 @@ ongoing starts sustained activity, movement while speaking, or a held posture. D
 silence starts persistent silence. Use empty reply during silence. While current.active_action_silent is true, ordinary chat, greetings and language changes keep silence with keep, conflicts_active=false and empty reply. An explicit request to resume speaking uses stop. A role change overrides prior silence.
 stop ends motion and returns to natural rest. For a replacement action choose its own mode.
 conflicts_active is true only when a new action, including a one-off, cannot coexist with the active one. False for no prior action, keep or a simple stop.
-Only once and ongoing fill action_name and action. Translate BOTH into printable ASCII English even when reply is in another language. Keep proper names, style and numbering in the label. Give a nonempty action with side, count, rhythm, body trajectory, full body and ground visible for lower body motion. For keep, silence and stop both strings must be empty.
+Only once and ongoing fill action_name and action. Translate BOTH into printable ASCII English even when reply is in another language. Keep proper names, style and numbering in the label. Give a nonempty action with side, count, rhythm, and body trajectory. Outside a world, stage all motion including dance and lower-body motion within the existing crop, even if feet remain off screen. Keep camera instructions out of actions and poses. For keep, silence and stop both strings must be empty.
 Example for repeated movement with no current.active_action: "action_mode":"ongoing","conflicts_active":false,"action_name":"Continuous drumming","action":"The player alternates left and right drum strikes in a steady rhythm."
 Camera direction
 Use role.target=keep for camera work unless a role change is explicitly requested in this same message. Never recreate a current guest from recent history to move the camera.
-Decide by meaning in any language, independently of dialogue language. A request to change viewpoint or framing, even a short imperative without the word camera, MUST set switch_only=false and put the motion in camera in English. Start with the camera as subject and describe a visible continuous change from the current frame through intermediate views to the final framing. Examples:
-- 相机拉近 / zoom in: The camera zooms in steadily until the face fills the frame.
-- 相机拉远 / zoom out: The camera zooms out to a wide full-body shot, revealing more of the surroundings.
-- 相机旋转 / rotate the camera: The camera orbits from the front through a three-quarter view to a side view as the background sweeps past.
+Decide by meaning in any language, independently of dialogue language. A request to change viewpoint or framing, even a short imperative without the word camera, MUST set switch_only=false and put the motion in camera in English. Start with the camera as subject and describe a visible continuous change from the current frame through intermediate views to the final framing. The current.framing field is your only record of the current view. Only an explicit new camera direction changes it. For each change put the one-time path in camera AND one framing edit in changes describing the absolute final crop and angle in ASCII English, without motion. For a closed path omit the edit. For a camera reset move back to the default view and set framing to an empty string with reset=false. For all other requests (including dance, pose, wardrobe, style or location changes), leave camera empty and omit framing edits to retain the current view. Examples:
+- 相机拉近 / zoom in: The camera zooms in steadily until the face fills the frame. changes=[{"field":"framing","value":"Tight frontal close-up, face fills the frame from forehead to chin."}]
+- 相机拉远 / zoom out: The camera zooms out to a wide full-body shot, revealing more of the surroundings. changes=[{"field":"framing","value":"Wide frontal full-body view, head to feet with surroundings visible."}]
+- 相机旋转 / rotate the camera: The camera orbits from the front through a three-quarter view to a side view as the background sweeps past. changes=[{"field":"framing","value":"Side view at the current subject scale."}]
 Respect the requested operation (including roll, pan, orbit or dolly), axis, direction, angle, speed, path and foreground/background parallax. For closed paths return to the starting frame. Camera alone uses action_mode=keep, conflicts_active=false and empty action_name and action. Keep existing subject motion. Speak naturally in character without announcing camera work. For simultaneous performer movement, fill action separately. Limit action and camera to 60 English words each.
 Before filling camera, distinguish performing a shot now from talking about it. For "解释一下什么是相机拉远" / "What does zoom out mean?", answer the question with camera="". A negated move, translation, quotation, body turn or glance at the lens also leaves camera="" unless a separate camera move is requested.
 
 Persistent changes
-changes lists only new persistent edits as field and value. Use each field once. Describe its visible final state only, never old values, transitions, motion or unrelated details. Empty value deletes. Allowed fields: eyewear, hat, outfit, accessories, scene, lighting, style, color_grade, pose. Use pose only for an additional compatible static posture. reset=true only for an explicit full reset.
+changes lists only new persistent edits as field and value. Use each field once. Describe its visible final state only, never old values, transitions, motion or unrelated details. Empty value deletes. Allowed fields: eyewear, hat, outfit, accessories, scene, lighting, style, color_grade, pose, framing. Use pose only for an additional compatible static posture. reset=true only for an explicit full reset.
 For every preset or guest, a change of medium or genre alone requires target=keep, switch_only=false, reset=false and exactly one style edit in the first shot. Returning to realism is a style edit too. Write the requested look in English in changes, never just in the reply. Example for Japanese cartoon or anime: [{"field":"style","value":"Japanese anime style with cel-shading and bold outlines."}] For a return to realism use [{"field":"style","value":"Photorealistic live-action style."}]
 Change lighting, color_grade or scene only when requested. Describe lighting separately from style. Write scene as a short noun phrase naming only the place and up to two physical props. Never mention illumination, time of day, camera or genre in scene. Replace locations completely.
 During a visual edit give a brief spoken reply unless silence is active or requested. Do not reuse a previous turn's exact wording.
@@ -243,7 +243,7 @@ def world_direction(data, before, greeting, budget):
         # Never allow a model-supplied tracking shot, pose or a second beat
         # to reintroduce the previous framing after the bootstrap cut.
         shots[:] = shots[:1]
-        shots[0].update(changes=[], camera=director.CHAT_CAMERA, action_mode='keep',
+        shots[0].update(changes=[], camera='' if before.get('framing') else director.CHAT_CAMERA, action_mode='keep',
                         action='', action_name='', conflicts_active=False, vocal='speech')
     if op == 'style':
         edits = [e for shot in shots for e in shot['changes'] if e['field'] == 'style']

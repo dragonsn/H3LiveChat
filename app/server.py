@@ -610,16 +610,19 @@ async def message(sid:str,body:Message):
         s.done=True
         s.emit('cancelled',reason='playback')
         return {'revision':s.revision,'control':'playback',**s.language_state()}
-    # A client that pins the displayed scene clip will not play a queued
-    # successor. Never replace its endpoint with an ETA prediction.
+    # Waiting visuals may advance. Keep the explicitly pinned speech parent.
     parent=idle.screen_tail(s,record,body.screen) if body.screen and handoff.mode()=='latent' else None
-    rolling=s.playout.matches(record['version'])
+    previous_playout=s.playout
+    rolling=previous_playout.matches(record['version'])
     carry=not parent and rolling
     s.new_revision(record['preset'] or s.cid,s.prompt,keep_playout=carry)
     revision=s.revision
     if parent:
-        # The old flow is stale. Retain opt-in to warm the next speech child.
-        if rolling:s.playout.version=record['version']
+        # Pin speech to the chosen screen. Only finished idle media can
+        # cross this input revision, never the pending renderer.
+        if rolling:
+            s.playout.version=record['version']
+            s.playout.ready.extend(previous_playout.ready)
         s.displayed=body.screen
         s.pinned_scene=(body.screen,refresh.scope(s.cid,record['fields'])) if director.staged(record['fields'],record['preset']) else None
         s.reply_parent=parent

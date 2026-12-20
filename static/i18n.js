@@ -55,7 +55,7 @@ window.callUI = (() => {
     "停止朗读": ["Stop", "再生停止", "재생 중지"],
     "挂断": ["Hang up", "通話終了", "통화 종료"],
     "对白输出": ["Audio output", "音声出力", "오디오 출력"],
-    "声音偏轻？试用媒体播放": ["Too quiet? Try media playback", "音が小さい場合はメディア再生を試す", "소리가 작으면 미디어 재생 사용"],
+    "回复时使用媒体播放": ["Use media playback for replies", "応答時にメディア再生を使う", "답변 시 미디어 재생 사용"],
     "回复时关麦，播完自动恢复，浏览器可能再次请求授权。": ["The mic turns off during replies. Your browser may ask for permission again.", "返答中はマイクを切り、再生後に自動で戻します。再度許可を求められることがあります。", "답변 중 마이크가 꺼지고 재생 후 다시 켜집니다. 권한을 다시 요청할 수 있습니다."],
     "搜索结果链接": ["Search results", "検索結果のリンク", "검색 결과 링크"],
     "网络路径：正在检测…": ["Checking network…", "通信経路を確認中…", "네트워크 경로 확인 중…"],
