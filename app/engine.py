@@ -51,6 +51,7 @@ DEFAULTS = {
     'loras': [dict(path=loras.BASELINE, strength=1, mode='fold')],
     'debug': {}, 'anchor': dict(enabled=False, strength=0.25),
     'vae_dec': 'int8', 'vae_enc': 'int8', 'dit_quant': os.getenv('H3_DIT_QUANT') or 'w4a4', 'text_quant': 'w4a8',
+    'attn_quant': '',
     'cuda_graph': 'off', 'spark': 'on', 'spark_min_rows': 4096, 'spark_topk': 0.2, 'spark_warmup': 0.2,
     'step_cache': 'off', 'ref_cache': 'off', 'encode_cache': 'on',
     'sampler': 'euler',
@@ -63,6 +64,7 @@ CHOICES = {
     'cuda_graph': ('off', 'on', 'auto'), 'spark': ('off', 'on'),
     'step_cache': ('off', 'reuse', 'tea'), 'ref_cache': ('off', 'on'),
     'encode_cache': ('on', 'off'), 'sampler': ('euler', 'euler_ancestral', 'piflow'),
+    'attn_quant': ('', 'fp4'),
 }
 
 
@@ -85,6 +87,8 @@ def _stored():
         cfg.update(width=DEFAULTS['width'], height=DEFAULTS['height'])
     if os.getenv('H3_DIT_QUANT'):
         cfg['dit_quant'] = os.environ['H3_DIT_QUANT']
+    if os.getenv('H3_ATTN_QUANT'):
+        cfg['attn_quant'] = os.environ['H3_ATTN_QUANT']
     if os.getenv('H3_PORTABLE') == '1':
         if os.getenv('H3_VAE_ENCODER') in CHOICES['vae_enc']:
             cfg['vae_enc'] = os.environ['H3_VAE_ENCODER']
@@ -297,14 +301,17 @@ def args(cfg):
          '--quant', f"vae-video-dec={cfg['vae_dec']}", '--quant', f"vae-video-enc={cfg['vae_enc']}",
          '--steps', str(cfg['steps']), '--cfg', '1', '--sampler', cfg['sampler'], '--shift', shift,
          '--spark', cfg['spark']]
+    if cfg.get('attn_quant'):
+        a += ['--quant', f"attn={cfg['attn_quant']}"]
     if handoff.DWD:
         adapter = Path(os.getenv('H3_DWD_ADAPTER') or '').expanduser()
         if not adapter.is_file():
             raise ValueError('H3_DWD=1 需要设置 H3_DWD_ADAPTER 指向 pi-H3 1.5 两步 DWD 适配器文件')
         a += ['--lora', 'none', '--dwd-adapter', str(adapter.resolve())]
     else:
+        lora_mode = os.getenv('H3_LORA_MODE')
         for row in cfg.get('loras', DEFAULTS['loras']):
-            a += ['--lora', f"{row['path']}:{row['strength']}:{row['mode']}"]
+            a += ['--lora', f"{row['path']}:{row['strength']}:{lora_mode or row['mode']}"]
     a += ['--spark-min-rows', str(cfg['spark_min_rows']), '--spark-topk', str(cfg['spark_topk']),
           '--spark-warmup', str(cfg['spark_warmup'])]
     vram_budget, ram_budget = default_budgets()
