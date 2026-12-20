@@ -30,7 +30,7 @@ The checkout includes both the original interface at `/` and the [v2 interface](
 - Windows x64, PowerShell, 64-bit Python 3.11, and a browser such as Chrome.
 - An NVIDIA GPU with a compatible driver. Put `nvidia-smi`, `curl.exe` and FFmpeg with `libx264` and AAC on `PATH`.
 - Before starting Tela, the [VRAM check](scripts/vram-guard.ps1) requires 10,240 MiB free on GPU 0. Actual usage depends on the models.
-  The launcher's default budgets are `-VramBudget 18gb` and `-RamBudget 64gb`. Local llama.cpp needs additional memory.
+  When `-VramBudget` / `-RamBudget` and their environment variables are unset, the launcher sizes them from the machine: GPU total minus 4 GB of VRAM and 75% of installed host RAM (for example `20gb` / `94gb` on a 24 GB card with 128 GB RAM, `12gb` / `24gb` on a 16 GB card with 32 GB RAM). Never copy a small card's budgets onto a bigger card: `12gb` / `24gb` on a 32 GB card makes Tela evict and stream the weights every segment, which can slow a segment down about 6x. Local llama.cpp needs additional memory.
   For an [RTX 5070 Ti with 16 GB](docs/rtx-5070-ti.md), start with `12gb` VRAM, `24gb` RAM, `w4a8` DiT and a locally built `sm_120` anchor for latent handoff. Keep every clip at 512×320 landscape or 320×512 portrait or larger, with exactly four steps. Evaluate Spark, quantization, caches and Anchor against the same quality and playback checks.
 - Default CPU affinity requires eight physical cores and a Tela process registered by the launcher.
   Set `H3_CPU_PARTITION=0` in `.env` to disable affinity on smaller systems or with independently started Tela.

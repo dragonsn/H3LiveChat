@@ -15,7 +15,7 @@
 
 生成选项存于 debug。对白、沉默与待机统一调用 generation_options。
 """
-import json, os, threading, math, subprocess, time, urllib.request
+import functools, json, os, threading, math, subprocess, time, urllib.request
 from pathlib import Path
 from . import config, handoff, loras, storage
 
@@ -255,6 +255,39 @@ def save(cfg):
     return _effective(cfg)
 
 
+@functools.lru_cache(maxsize=1)
+def default_budgets():
+    """Size Tela budgets to this machine when H3_VRAM_BUDGET / H3_RAM_BUDGET are unset.
+
+    Fixed budgets written for a 16 GB card (12gb/24gb) make Tela evict the text
+    encoder on bigger cards (heap_parks, mmap streaming) and VAE encode grows from
+    ~1 s to ~25 s per segment. Reserve 4 GB of VRAM for the desktop and hand Tela
+    75% of installed host RAM.
+    """
+    vram, ram = 18, 64
+    try:
+        out = subprocess.run(
+            ['nvidia-smi', '--query-gpu=memory.total', '--format=csv,noheader,nounits'],
+            capture_output=True, text=True, timeout=5).stdout
+        vram = max(8, round(int(out.split()[0]) / 1024) - 4)
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        pass
+    try:
+        if os.name == 'nt':
+            import ctypes
+            kb = ctypes.c_ulonglong()
+            if not ctypes.windll.kernel32.GetPhysicallyInstalledSystemMemory(ctypes.byref(kb)):
+                raise OSError('GetPhysicallyInstalledSystemMemory failed')
+            total = kb.value * 1024
+        else:
+            with open('/proc/meminfo', encoding='ascii') as f:
+                total = int(next(l for l in f if l.startswith('MemTotal:')).split()[1]) * 1024
+        ram = max(16, int(round(total / 2**30 * 0.75)))
+    except (OSError, ValueError, StopIteration):
+        pass
+    return f'{vram}gb', f'{ram}gb'
+
+
 def args(cfg):
     cfg = profile(cfg)
     shift = DWD_OPTIONS['shift'] if handoff.DWD else '6/3'
@@ -274,10 +307,11 @@ def args(cfg):
             a += ['--lora', f"{row['path']}:{row['strength']}:{row['mode']}"]
     a += ['--spark-min-rows', str(cfg['spark_min_rows']), '--spark-topk', str(cfg['spark_topk']),
           '--spark-warmup', str(cfg['spark_warmup'])]
+    vram_budget, ram_budget = default_budgets()
     a += ['--cuda-graph', cfg['cuda_graph'], '--step-cache', cfg['step_cache'],
           '--encode-cache', cfg['encode_cache'], '--ref-cache', cfg['ref_cache'],
-          '--vram-budget', os.getenv('H3_VRAM_BUDGET') or '18gb', '--preview', 'off',
-          '--ram-budget', os.getenv('H3_RAM_BUDGET') or '64gb']
+          '--vram-budget', os.getenv('H3_VRAM_BUDGET') or vram_budget, '--preview', 'off',
+          '--ram-budget', os.getenv('H3_RAM_BUDGET') or ram_budget]
     return a
 
 

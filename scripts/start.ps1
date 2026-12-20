@@ -37,6 +37,16 @@ $engine='C:/AI/ComfyUI_41/ComfyUI-Easy-Install/ComfyUI/custom_nodes/ComfyUI-Mie-
 # effective values on to Web for cold starts and settings-driven restarts.
 if (!$PSBoundParameters.ContainsKey('VramBudget') -and $env:H3_VRAM_BUDGET) { $VramBudget=$env:H3_VRAM_BUDGET }
 if (!$PSBoundParameters.ContainsKey('RamBudget') -and $env:H3_RAM_BUDGET) { $RamBudget=$env:H3_RAM_BUDGET }
+if (!$PSBoundParameters.ContainsKey('VramBudget') -and !$env:H3_VRAM_BUDGET) {
+  # Auto-size to this GPU (total - 4 GB); keep the default only if detection fails.
+  $vramTotal = 0
+  try { $vramTotal = [int]((& nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits | Select-Object -First 1).Trim()) } catch {}
+  if ($vramTotal -gt 0) { $VramBudget = '{0}gb' -f [math]::Max(8, [int][math]::Round($vramTotal / 1024) - 4) }
+}
+if (!$PSBoundParameters.ContainsKey('RamBudget') -and !$env:H3_RAM_BUDGET) {
+  # 75% of installed host RAM.
+  try { $ramGb = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB; if ($ramGb -gt 0) { $RamBudget = '{0}gb' -f [math]::Max(16, [int][math]::Floor($ramGb * 0.75)) } } catch {}
+}
 $dwd = $env:H3_DWD -eq '1'
 if (!$PSBoundParameters.ContainsKey('DitQuant') -and $env:H3_DIT_QUANT) { $DitQuant=$env:H3_DIT_QUANT }
 elseif ($dwd -and !$PSBoundParameters.ContainsKey('DitQuant')) { $DitQuant='w4a8' }
