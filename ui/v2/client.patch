@@ -17,9 +17,9 @@
 --- a/static/app.js
 +++ b/static/app.js
 @@ -1,4 +1,4 @@
--import {CharacterPlayer} from './player.js?v=20261219-smooth1';
+-import {CharacterPlayer} from './player.js?v=20261220-stream1';
 -import {ConnectionState} from './connection.js?v=20261215-close1';
-+import {CharacterPlayer} from '/static/player.js?v=20261219-smooth1';
++import {CharacterPlayer} from '/static/player.js?v=20261220-stream1';
 +import {ConnectionState} from '/static/connection.js?v=20261215-close1';
  const {label,translate,setLanguage}=window.callUI;
  const $=id=>document.getElementById(id);

@@ -74,6 +74,12 @@ def install(app,get_session,message,Message):
   dictation=ws.query_params.get('dictation')=='1'
   preview=None
   screen=None
+  capture_flow=None
+  def release_idle():
+   nonlocal capture_flow
+   if capture_flow is not None:
+    capture_flow.captures.discard(ws)
+    capture_flow=None
   async def show_partial(parts,gate,revision):
    try:
     text=await transcribe(np.concatenate(parts))
@@ -102,7 +108,9 @@ def install(app,get_session,message,Message):
    except Exception as e:
     s.emit('voice_error',error=type(e).__name__,detail=str(e))
     await ws.send_json({'error':'语音识别暂时未完成，请再说一次；也可输入文字。'})
-   finally:busy=False
+   finally:
+    busy=False
+    release_idle()
   try:
    while not s.closed:
     data=await ws.receive()
@@ -115,7 +123,9 @@ def install(app,get_session,message,Message):
       new_epoch=control.get('epoch')
       if type(new_epoch) is not int or not 0<=new_epoch<=0xffffffff:raise ValueError()
       if new_epoch<epoch:continue
-      if control['blocked']!=blocked or new_epoch!=epoch:vad.reset()
+      if control['blocked']!=blocked or new_epoch!=epoch:
+       vad.reset()
+       if not busy:release_idle()
       blocked=control['blocked'];epoch=new_epoch
       if blocked and busy and control.get('reason')=='waiting' and isinstance(control.get('screen'),str):
        screen=control['screen']
@@ -141,7 +151,11 @@ def install(app,get_session,message,Message):
      from . import idle
      import time
      s.last_seen=time.monotonic()
-     if not getattr(getattr(s,'playout',None),'version',None):
+     if getattr(getattr(s,'playout',None),'version',None):
+      capture_flow=s.playout
+      capture_flow.captures.add(ws)
+      capture_flow.yield_pending()
+     else:
       idle.interrupt('voice_onset');s.idle_hold_until=time.time()+25
      await ws.send_json({'phase':'capturing'})
     if samples is None:
@@ -154,6 +168,7 @@ def install(app,get_session,message,Message):
     pending=s.track(recognize_utterance(samples,cancel_generation,getattr(s,'revision',0)))
   except WebSocketDisconnect:pass
   finally:
+   release_idle()
    if preview is not None and not preview.done():
     preview.cancel()
     await asyncio.gather(preview,return_exceptions=True)

@@ -61,12 +61,14 @@ class Timing(unittest.IsolatedAsyncioTestCase):
         task.cancel()
         await asyncio.gather(task,return_exceptions=True)
 
-    async def test_preempt_only_surplus(self):
+    async def test_preempt_even_without_surplus(self):
         self.flow.version=1
-        self.flow.ready.append(('old',time.monotonic()+8))
+        self.flow.ready.append(('old',time.monotonic()+1))
         task=self.flow.launch(self.session,self.body,self.child)
         self.flow.on_input(1)
         self.assertIs(self.flow.preempt,task)
+        self.assertEqual(await self.flow.reserve(self.session,self.result),'old')
+        self.assertFalse(task.done())
         self.flow.confirm('old',2)
         self.assertAlmostEqual(self.flow.ready[-1][1]-time.monotonic(),2,places=1)
         task.cancel()

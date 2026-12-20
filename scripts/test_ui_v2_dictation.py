@@ -24,14 +24,15 @@ from test_ui_v2 import PORTRAIT, LANDSCAPE
 async def run(src, out, sample):
     os.environ.update(H3_MIC_ENABLED='1',H3_TELA_URL='http://127.0.0.1:1',H3_CPU_PARTITION='0')
     sys.path.insert(0,str(src))
-    from app import engine, native_asr, server, voice
+    from app import engine, native_asr, server, voice, playout
     native_asr.ROOT = LIVE  # read the installed model without copying 239 MB
     app=fixture(src)
     app.add_api_route('/v2/',server.index_v2,methods=['GET'])
     app.router.routes[:]=[r for r in app.router.routes if r.path!=VOICE+'/voice']
     spoken,typed,errors=[],[],[]
     state=SimpleNamespace(sockets=set(),track=asyncio.create_task,closed=False,history=[],
-                          emit=lambda *a,**k:None,playout=SimpleNamespace(version=1),language='zh',revision=0)
+                          emit=lambda *a,**k:None,playout=playout.Playout(),language='zh',revision=0)
+    state.playout.version=1
 
     async def accept(sid, msg):
         assert sid==SID

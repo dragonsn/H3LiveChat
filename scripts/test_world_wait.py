@@ -52,7 +52,7 @@ PROBE = """()=>{
    const rgb=ctx.getImageData(0,0,96,96).data;
    let d=0;
    if(prev)for(let j=0;j<rgb.length;j++)d+=Math.abs(rgb[j]-prev[j]);
-   rows.push([t,d/(96*96*3*255),!!q?.breath&&!q?.motion,q?.item.id,q?.item.sequence]);
+   rows.push([t,d/(96*96*3*255),!!q?.breath?.waiting,q?.item.id,q?.item.sequence]);
    prev=rgb;
    if(t-start<17000)requestAnimationFrame(watch);
  }
@@ -84,7 +84,11 @@ def measure(samples,marks,seq):
     end=first['at_ms']
     changes=[start]+[t for t,d,still,*_ in samples if start<t<end and not still and d>.0004]+[end]
     gaps=[(b-a)/1000 for a,b in zip(changes,changes[1:])]
-    return dict(first_s=round((end-start)/1000,3),media_s=round(first['media_time'],3),
+    # Ignore the one draw that restores the exact endpoint on entering a hold.
+    frozen=[b[1] for a,b in zip(samples,samples[1:]) if start<a[0]<b[0]<end
+            and a[2] and b[2] and a[3:]==b[3:]]
+    return dict(frozen_samples=len(frozen),frozen_peak=max(frozen,default=0),
+                first_s=round((end-start)/1000,3),media_s=round(first['media_time'],3),
                 max_gap_s=round(max(gaps),3),stopped_s=round(sum(g for g in gaps if g>.300),3),
                 changes=len(changes)-2,peak_mae=round(max(d for t,d,*_ in samples if end<=t<end+300),5),
                 pre_peak=round(max(d for t,d,*_ in samples if end-100<t<end),5))
@@ -211,7 +215,9 @@ async def run(browser,server,base,args):
         if bridge:
             assert clips[-2]==item['id']
             assert any(i['name']=='world_wait_child' and i['id']==token for i in marks)
-        elif not args.baseline:assert row['loop']
+        elif not args.baseline:
+            assert row['loop'] and row['frozen_samples']>0
+            assert sum(i['name']=='world_wait_loop' and i.get('parent')==token for i in marks)==1
         print(row,flush=True)
         results.append(row)
         if seq==709:
@@ -232,7 +238,7 @@ async def run(browser,server,base,args):
         assert all(row['stopped_s']>4 for row in results)
     else:
         for row in results:
-            assert row['stopped_s']==0 and row['first_s']<=row['phone_s']+.55 and row['media_s']<.2,row
+            assert row['frozen_peak']==0 and row['first_s']<=row['phone_s']+.55 and row['media_s']<.2,row
             assert row['tail_error'] is not None and row['tail_error']<.002,row
             assert row['peak_mae']<.14,row
     await page.close()
@@ -241,6 +247,11 @@ async def run(browser,server,base,args):
 async def main(args):
     with tempfile.TemporaryDirectory() as tmp,socket.socket() as sock:
         sandbox(Path(tmp),False)
+        # The archived session may use a preset absent from the public checkout.
+        if hasattr(args,'session'):
+            catalog=args.session.resolve().parents[1]/'characters/characters.json'
+            if catalog.is_file():
+                shutil.copyfile(catalog,Path(tmp)/'release/characters/characters.json')
         from app import server,engine,timeline
         shutil.copytree(LIVE/'static',server.ROOT/'static')
         shutil.copytree(LIVE/'characters/motion',server.ROOT/'characters/motion',dirs_exist_ok=True)

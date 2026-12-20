@@ -85,36 +85,41 @@ async def exercise(browser, base, server, folder, case, cursors):
     try:
         if scenario in ('one','two'):
             count = 1 if scenario=='one' else 2
-            for i in range(1,count+1):
-                send(i,i,count)
+            send(1,1,count)
             await mark('first_frame',1)
-            assert await page.evaluate("callDiagnostics.marks.find(m=>m.name==='cutscene_release').approved")==count
+            assert await page.evaluate("callDiagnostics.marks.find(m=>m.name==='cutscene_release').approved")==1
+            if count==2:
+                send(2,2,count)
             await page.wait_for_function("callDiagnostics.marks.some(m=>m.name==='speech_end'&&m.final_segment)", timeout=18000)
             started=await page.evaluate("callDiagnostics.marks.filter(m=>m.name==='clip_start'&&m.sequence).map(m=>m.sequence)")
             assert started==list(range(1,count+1)) and not errors
             await until(lambda:not s.pending)
             print('PASS',case,'starts',started,flush=True)
             return
-        send(1,1)
-        send(2,2)
-        await mark('segment_received',2)
+        before = scenario in ('failure-before','stop-before','reconnect-before')
+        if before:
+            send(1,1,prepare_only=True)
+            await mark('media_prefetch',1)
+            assert not await page.evaluate("callDiagnostics.marks.some(m=>m.name==='enqueue_received')")
         if scenario=='reconnect-before':
             await disconnect()
-        assert not await page.evaluate("callDiagnostics.marks.some(m=>m.name==='enqueue_received')")
+        if scenario not in ('failure-before','stop-before'):
+            send(1,1)
+            await mark('first_frame',1)
+            assert await page.evaluate("callDiagnostics.marks.filter(m=>m.name==='cutscene_release').map(m=>m.approved)")==[1]
+            send(2,2)
+            await mark('enqueue_received',2)
         if scenario in ('failure-before','gap','slow','stop-before'):
-            expected=[]
+            expected=[] if before else [1]
             if scenario=='gap':
                 send(4,4)
                 await mark('event_dropped',4)
             elif scenario=='slow':
                 send(3,3)
                 send(4,4)
-                await mark('segment_received',4)
-                assert not await page.evaluate("callDiagnostics.marks.some(m=>m.name==='enqueue_received')")
                 send(5,5)
-                await mark('first_frame',1)
-                assert await page.evaluate("callDiagnostics.marks.find(m=>m.name==='cutscene_release').approved")==5
-                expected.append(1)
+                await mark('enqueue_received',5)
+                assert await page.evaluate("h3.player.queue.map(i=>i.sequence)")==[2,3,4,5]
                 await page.click('#stop')
             elif scenario=='stop-before':
                 await page.click('#stop')
@@ -125,7 +130,7 @@ async def exercise(browser, base, server, folder, case, cursors):
             await assert_stopped()
         else:
             send(3,3)
-            await mark('first_frame',1)
+            await mark('enqueue_received',3)
             assert await page.evaluate("h3.player.queue.map(i=>i.sequence)") == [2,3]
             assert await page.evaluate("h3.player.current.item.text") == '测试第1段。'
             await page.wait_for_function("document.querySelector('#dialogue').innerText.includes('第1段')")
@@ -192,6 +197,7 @@ async def exercise(browser, base, server, folder, case, cursors):
             for i in range(1,4):
                 send(i+6,i,3)
             await mark('first_frame',7)
+            await mark('enqueue_received',9)
             expected.append(7)
             assert await page.evaluate("h3.player.queue.map(i=>i.sequence)")==[8,9]
         await asyncio.sleep(.25)

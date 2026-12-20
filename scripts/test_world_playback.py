@@ -30,16 +30,11 @@ async def replay(base, source, stream, out, paced):
         s = server.sessions[sid]
         await page.evaluate('h3.player.unlock()')
         try:
-            # Interrupt a plan after the first buffered window. The next
-            # revision must discard the incomplete clip, including prefetch.
+            # Interrupt before approval. The next revision must discard prefetch.
             s.sequence = 1
             s.emit('generating', sequence=1, segment_index=1, segment_count=2, role='head',
                    cutscene=True, continuous_audio=True, text='', character=clips[0]['guest']['id'])
-            shutil.copyfile(source/clips[0]['file'], s.directory/'0001.mp4')
-            s.emit('segment', sequence=1, segment_index=1, segment_count=2, role='head',
-                   text='', character=clips[0]['guest']['id'], duration=clips[0]['duration'],
-                   frames=clips[0]['frames'], shot_version=1, hold_visual=True, final_segment=False)
-            await page.wait_for_function("callDiagnostics.marks.some(m=>m.name==='segment_received'&&m.sequence===1)")
+            await page.wait_for_function("callDiagnostics.marks.some(m=>m.name==='media_prefetch'&&m.sequence===1)")
             s.new_revision(s.cid, '')
             s.emit('cancelled', reason='playback')
             s.new_revision(s.cid, '')
@@ -56,11 +51,7 @@ async def replay(base, source, stream, out, paced):
                 if index < len(clips):
                     await page.wait_for_function("n=>callDiagnostics.marks.some(m=>m.name==='segment_received' && m.sequence===n)", arg=s.sequence)
                     enqueued = await page.evaluate("callDiagnostics.marks.filter(m=>m.name==='enqueue_received').map(m=>m.sequence)")
-                    # Never release an incomplete head or data from the interrupted revision.
-                    if index<3:
-                        assert not enqueued, enqueued
-                    elif not paced:
-                        assert enqueued==list(range(2,index+2)), enqueued
+                    assert enqueued==list(range(2,index+2)), enqueued
             await page.wait_for_function("n=>callDiagnostics.marks.some(m=>m.name==='speech_end'&&m.sequence===n)",
                                          arg=s.sequence, timeout=70000)
         finally:
@@ -75,12 +66,13 @@ async def replay(base, source, stream, out, paced):
         approvals = [m for m in marks if m['name']=='segment_received' and m['sequence']>=2]
         enqueued = [m for m in marks if m['name']=='enqueue_received']
         assert [m['sequence'] for m in enqueued]==list(range(2,len(clips)+2)), enqueued
-        assert enqueued[0]['at_ms']>=approvals[min(len(clips),3)-1]['at_ms']
-        if len(clips)>3 and not paced:
-            assert enqueued[0]['at_ms']<approvals[-1]['at_ms']
+        assert enqueued[0]['at_ms']>=approvals[0]['at_ms']
+        if len(clips)>1:
+            assert enqueued[0]['at_ms']<approvals[1]['at_ms']
         elapsed = (max(m['at_ms'] for m in marks if m['name']=='speech_end')-starts[0]['at_ms'])/1000
         print(out, 'starts', len(starts), 'elapsed', round(elapsed, 3), 's', flush=True)
-        assert abs(elapsed-sum(c['duration'] for c in clips)) < 1.0
+        late = sum(max(0,c['render_s']-p['duration']) for p,c in zip(clips,clips[1:])) if paced else 0
+        assert -1.0 < elapsed-sum(c['duration'] for c in clips) < 1.0+late
 
 
 async def main(args):

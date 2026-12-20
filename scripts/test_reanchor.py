@@ -200,6 +200,38 @@ class Redraw(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError,'parent changed'):
             wire(p)
 
+    async def test_input_deletes_running_idle_and_releases_gpu(self):
+        from fastapi import FastAPI
+        s = self.s
+        director.commit(s,0,s.cid,self.fields,self.tail(1))
+        lock = asyncio.Lock()
+        self.addCleanup(setattr,idle,'api_idle_runner',idle.api_idle_runner)
+        idle.install(FastAPI(),server.get_session,server.character,server.sessions,lock,'http://tela.test')
+        running = asyncio.Event()
+        deleted = []
+        def tela(request):
+            if request.url.path=='/health':
+                return httpx.Response(200,json={'ready':True})
+            if request.method=='DELETE':
+                deleted.append(request.url.path)
+            elif request.method=='GET':
+                running.set()
+            return httpx.Response(200,json=dict(id='idle1',status='in_progress'))
+        client = httpx.AsyncClient
+        transport = httpx.MockTransport(tela)
+        with (patch.object(idle.guard,'ensure',AsyncMock(return_value={})),
+              patch.object(idle,'nvml_sample',AsyncMock(return_value=0)),
+              patch.object(idle,'log'), patch.object(lifecycle,'log'),
+              patch.object(httpx,'AsyncClient',lambda **kw:client(transport=transport))):
+            task = s.playout.launch(s,dict(version=1,parent='speech:1'),idle.api_idle_runner)
+            await asyncio.wait_for(running.wait(),2)
+            self.assertTrue(lock.locked())
+            s.playout.yield_pending()
+            self.assertEqual((await asyncio.wait_for(task,1)).status_code,204)
+            self.assertFalse(lock.locked())
+            self.assertEqual(deleted,['/v1/videos/idle1'])
+            self.assertFalse(s.playout.ready)
+
     async def test_idle_prefetch_cancel_retry_and_age(self):
         from fastapi import FastAPI
         s=self.s
@@ -240,7 +272,7 @@ class Redraw(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await old).status_code,204)
                 retry=asyncio.create_task(next_clip())
                 await asyncio.wait_for(started.wait(),2)
-                s.playout.preempt=s.playout.pending
+                s.playout.on_input(s.revision)
                 self.assertEqual((await retry).status_code,204)
                 self.assertEqual(s.redraw_count,0)
                 self.assertTrue(s.redraw_pending)

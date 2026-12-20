@@ -26,10 +26,11 @@ async def run(args):
     sys.path.insert(0, str(args.src.resolve()))
     os.environ['H3_MIC_ENABLED'] = '1'
     from fastapi import FastAPI
-    from app import voice, native_asr
+    from app import voice, native_asr, playout
     app = FastAPI()
     session = SimpleNamespace(closed=False, revision=0, history=[], language='zh', sockets=set(),
-                              track=asyncio.create_task, playout=SimpleNamespace(version=1))
+                              track=asyncio.create_task, playout=playout.Playout())
+    session.playout.version=1
     async def submit(sid, msg):
         return dict(revision=0)
     voice.install(app, lambda sid, activity: session, submit, SimpleNamespace)

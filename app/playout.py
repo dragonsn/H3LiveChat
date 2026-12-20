@@ -25,6 +25,7 @@ class Playout:
     def __init__(self):
         self.version = self.planning = None
         self.pending = self.finish = self.preempt = None
+        self.captures = set()
         self.ready = deque(maxlen=3)
         self.warm = None
         self.parent = self.deadline = None
@@ -60,13 +61,15 @@ class Playout:
     def matches(self, version):
         return bool(version and self.version == version)
 
+    def yield_pending(self):
+        # Keep published parents. The idle renderer observes this exact task
+        # at its next poll and DELETEs only its own Tela job.
+        if self.pending and not self.pending.done():
+            self.preempt = self.pending
+
     def on_input(self, revision):
         self.planning = revision
-        # DELETE is asynchronous on Tela. When enough footage already exists,
-        # overlap the remaining kernel time with remote direction parsing.
-        if self.pending and not self.pending.done() and self.ready:
-            if self.ready[-1][1] - time.monotonic() > 7.0:
-                self.preempt = self.pending
+        self.yield_pending()
 
     def confirm(self, token, remaining):
         # Position comes from the playing element on the client. An old

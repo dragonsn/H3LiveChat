@@ -1,72 +1,27 @@
-import {CharacterPlayer} from './player.js?v=20261219-smooth1';
+import {CharacterPlayer} from './player.js?v=20261220-stream1';
 import {ConnectionState} from './connection.js?v=20261215-close1';
 const {label,translate,setLanguage}=window.callUI;
 const $=id=>document.getElementById(id);
-// Opt in per tab. Only finite plans whose server producer can run to
-// completion without a played receipt may wait for every segment.
-const smooth=new URLSearchParams(location.search).get('smooth')==='1';
 const idlePrefetch=new URLSearchParams(location.search).get('idlePrefetch')!=='0';
 // Keep only verified silent continuations of the visible shot during input.
 let continuousIdle=false,rendering=false;
 let cutscene=null, cancelledScene=null;
-// A cutscene is scoped to one revision, including the time after release.
-// Use approved server publication times, not the burst of events on reconnect.
-function failBuffer(plan){
- if(cutscene!==plan||ended||plan.released)return;
- stop().catch(report);
- report(Error('回复未完整缓冲，已停止本轮，请重试。'));
-}
-async function bufferReply(plan,clip){
- // Keep decoding idle media while the existing ordered download queue fills.
- const bytes=player.stageSegment(clip,plan.stream);
- plan.downloads.push(bytes);
- startWait();
- const progress=plan.ready+'/'+plan.count;
- label($('phase'),'正在缓冲 '+progress,'Buffering '+progress,'バッファ中 '+progress,'버퍼링 '+progress);
- await bytes;
- if(!clip.final_segment)return;
- await Promise.all(plan.downloads);
- if(cutscene!==plan||ended||revision!==plan.revision)return;
- if(player.disconnected||plan.stream!==player.speechStream)throw Error('media changed');
- clearWait();
- plan.released=true;
- mark('cutscene_release',{revision,approved:plan.ready,count:plan.count,whole:true});
- for(const item of plan.pending.splice(0))player.enqueue(item).catch(report);
-}
+// The head opens playback. Keep validating the rest of this revision even
+// after playback has started, including duplicate deliveries on reconnect.
 function queueCutscene(clip){
  const plan=cutscene;
  if(!plan||clip.revision!==plan.revision)return;
- if(clip.sequence<=plan.last)return;
- if(clip.sequence!==plan.last+1||clip.segment_index!==plan.ready+1){
-  if(plan.whole){failBuffer(plan);return}
+ const index=clip.sequence-plan.first+1;
+ if(clip.sequence!==plan.last+1||clip.segment_index!==index||clip.segment_count!==plan.count||
+    index>plan.count||!!clip.final_segment!==(index===plan.count)){
   mark('event_dropped',{reason:'cutscene_gap',sequence:clip.sequence});
   stop().catch(report);
-  report(Error('过场片段不完整，请重新发起。'));
+  report(Error('回复片段不完整，请重新发起。'));
   return;
  }
  plan.last=clip.sequence;
- plan.ready++;
- if(plan.released){player.enqueue(clip).catch(report);return}
- plan.pending.push(clip);
- const n=plan.ready, count=clip.segment_count;
- if(plan.whole){
-  if(count!==plan.count||!!clip.final_segment!==(n===count)||n>count){failBuffer(plan);return}
-  bufferReply(plan,clip).catch(()=>failBuffer(plan));
-  return;
- }
- if(!clip.final_segment){
-  if(n<3){phase('buffering');return}
-  // Reserve one second before the last clip is due. Extend the three-clip
-  // runway only when slow production would consume it before the end.
-  const cadence=(clip.at-plan.pending[0].at)/(n-1);
-  const duration=Math.min(...plan.pending.map(p=>p.duration));
-  if(cadence>0&&duration>0&&(count-n)*cadence+1>(count-1)*duration){
-   phase('buffering');return;
-  }
- }
- plan.released=true;
- mark('cutscene_release',{revision:plan.revision,approved:n,count});
- for(const item of plan.pending.splice(0))player.enqueue(item).catch(report);
+ if(index===1&&plan.directed)mark('cutscene_release',{revision:plan.revision,approved:index,count:plan.count});
+ player.enqueue(clip).catch(report);
 }
 function discardCutscene(){
  const plan=cutscene;
@@ -258,7 +213,6 @@ function failConnection(channel){
  if(ended)return;
  if(channel!=='voice'){closeEvents();closeVoice();connection.update({voice:active?'connecting':'off'});capturing=false;clearWait();lock(false)}
  else closeVoice();
- if(channel!=='voice'&&cutscene?.whole&&!cutscene.released)failBuffer(cutscene);
  connection.failure(channel);
 }
 async function rawApi(path,data,method='POST',cache='default'){
@@ -356,7 +310,7 @@ function takeWaitChild(){
 }
 function startWait(typed=false){clearWait();
  const screen=screenEndpoint(), child=typed&&screen&&takeWaitChild();
- player.worldWaiting=!!screen||smooth;
+ player.worldWaiting=true;
  if(screen)cancelIdle('world_input');
  if(child){
   player.dynamicIdle=child;
@@ -403,27 +357,27 @@ function handleEvent(e,session){
   }
  }
  if(d.event==='generating'){
-  const whole=smooth&&d.segment_count>1&&(d.continuous_audio||d.cutscene);
-  if((d.cutscene||whole)&&d.role==='head'){
+  if(d.role==='head'&&(d.cutscene||(d.continuous_audio&&d.segment_count>1))){
    if(cutscene)return;
-   cutscene={revision,first:d.sequence,last:d.sequence-1,ready:0,released:false,pending:[],whole,count:d.segment_count,downloads:[]};
+   cutscene={revision,first:d.sequence,last:d.sequence-1,count:d.segment_count,directed:!!d.cutscene};
    lock(true);
   }
   if(cutscene&&d.sequence<=cutscene.last)return;
   rendering=true;
   if(!rolling()||d.role!=='head')cancelIdle('foreground');
  }
- if(d.event==='segment'){cancelIdle('foreground');receiveRole(d.character,d.role_name)}
  if(d.event==='segment'){
+  // A replayed approval must not clear the next segment's timeout.
+  if(cutscene&&d.sequence<=cutscene.last)return;
+  cancelIdle('foreground');receiveRole(d.character,d.role_name);
   d.continuousHead=continuousIdle&&d.final_segment&&!!d.shot_version;
   clearWait();mark('segment_received',{sequence:d.sequence,role:d.role,frames:d.frames});
   if(cutscene)queueCutscene(d);
   else player.enqueue(d).catch(report);
  }
  if(d.event==='generating'){
-  const item={...d,whole:cutscene?.whole,adaptiveReserve:$('dbgReserve')?.checked===true,url:`/api/sessions/${sid}/segments/${d.sequence}.mp4?revision=${d.revision}`,duration:124/24};
+  const item={...d,adaptiveReserve:$('dbgReserve')?.checked===true,url:`/api/sessions/${sid}/segments/${d.sequence}.mp4?revision=${d.revision}`,duration:124/24};
   mark('media_prefetch',{sequence:d.sequence});player.prepareSegment(item)?.catch(e=>{mark('player_error',{sequence:d.sequence,message:e.message,stage:'prefetch'});report(e)});
-  if(cutscene?.whole&&d.role==='head')cutscene.stream=player.speechStream;
  }
  if(d.event==='generating'&&d.role==='continuation')startWait();
  if(d.event==='reply_delta'){$('reply').textContent+=d.text;}
@@ -926,7 +880,6 @@ function idleInput(force=false){
  if(notify){idleInputAt=now;notifyIdle(!keep,null,false)}
 }
 function idleAllowed(){
- if(cutscene?.whole&&!cutscene.released)return false;
  if(waiting&&screenEndpoint())return false;
  const current=player.current?.item;
  if(redrawBusy||ended||!current||!sid||changingSettings||connection.stopped||player.disconnected||player.buffering||player.queue.length||
@@ -969,6 +922,8 @@ async function postIdle(t,body){
  }finally{t.requesting=false}
 }
 async function requestIdle(parent,version,fallback){
+ // A published child may still preload, but don't request new GPU work during input.
+ if(capturing||waiting)return;
  const egg=!version&&!idleEgg&&performance.now()-idleSilence>=30000;
  const beat=version?'breathe':egg?'egg':idleBeats[idleIndex%idleBeats.length];
  const t={parent,version,egg,session:sid,rev:revision,cid:player.character,epoch:idleEpoch,

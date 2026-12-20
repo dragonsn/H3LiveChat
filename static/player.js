@@ -8,7 +8,6 @@ export class CharacterPlayer {
     this.outgoing=document.createElement('canvas');
     this.outgoing.width=this.scene.width;this.outgoing.height=this.scene.height;
     this.outCtx=this.outgoing.getContext('2d',{alpha:false});
-    this.smooth=new URLSearchParams(location.search).get('smooth')==='1';
     this.sample=document.createElement('canvas');this.sample.width=96;this.sample.height=64;
     this.sctx=this.sample.getContext('2d',{willReadFrequently:true});
     this.pool=new Map();this.assets={};this.characters=[];
@@ -115,37 +114,12 @@ export class CharacterPlayer {
       route:this.speechStream?(window.ManagedMediaSource?'keyframes':'stream'):'native',
       managed:!!window.ManagedMediaSource,previousStall:!!(this.streamStalled||this.managedRetried)});
     if(this.speechStream&&!this.speechStream.sealed){this.speechStream.request(item);return}
-    if(item.whole){this.downloadSpeech(item);return}
     if(!this.directAudio)return this.preload(item);
     if(item.role==='head'&&!(item.segment_count>1)){
       if(this.state!=='speech'&&!this.current?.item.audible&&!this.buffering)return this.preload(item);
       return;
     }
     this.downloadSpeech(item);
-  }
-  // Prebuffer validated media without giving it the playback clock. MSE
-  // appends serially. Native playback uses the same bounded blob downloads.
-  async stageSegment(item,stream){
-    if(this.stopped||this.disconnected||item.revision!==this.revision)throw Error('stale reply');
-    if(stream){
-      if(this.speechStream!==stream||stream.sealed)throw Error('stream unavailable');
-      stream.enqueue(item);
-      const appended=stream.chain;
-      if(item.role==='head')await this.preload(item);
-      await appended;
-      if(stream.cancelled||stream.sealed||!(stream.completed>=item.sequence))throw Error('append incomplete');
-    }else{
-      const ticket=this.speechDownloads.get(item.url);
-      const blob=await ticket?.ready;
-      if(!blob||ticket.controller.signal.aborted)throw Error('download incomplete');
-      // Warm separate desktop decoders for a short reply only. Safari
-      // owns a single gesture-authorized element, never replace it early.
-      if(!this.directAudio&&item.segment_count<=4){
-        const entry=await this.preload(item,blob);
-        if(entry.mediaError)throw Error('decode failed');
-      }
-    }
-    item.staged=true;
   }
   downloadSpeech(item){
     if(this.speechDownloads.has(item.url)||this.pool.has(item.url))return;
@@ -365,7 +339,6 @@ export class CharacterPlayer {
   dispose(entry){
     if(entry.disposed)return;
     entry.disposed=true;
-    entry.stopRestore?.();
     if(entry.stream){
       entry.stream.cancel();
       if(entry.stream===this.speechStream)this.speechStream=null;
@@ -409,50 +382,6 @@ export class CharacterPlayer {
     for(const r of results)if(r.status==='rejected')this.emit('asset_error',{message:r.reason.message});
     if(!results.some(r=>r.status==='fulfilled'))throw Error('待机画面暂时无法加载，请重试。');
   }
-  restoreWaitFrames(current,preview){
-    // Only the published sibling of this exact committed tail is eligible.
-    // Seek silently in a detached element. Never replay speech or block input.
-    if(!/^\/media\/[a-f0-9]{12}\/\d+\.tail\.png$/.test(preview))return;
-    const video=document.createElement('video'),frames=[current.breath.frame];
-    const controller=new AbortController();
-    video.muted=true;video.preload='auto';video.playsInline=true;
-    const finish=()=>{
-      clearTimeout(timer);
-      current.entry.stopRestore=null;
-      controller.abort();
-      if(video.src.startsWith('blob:'))URL.revokeObjectURL(video.src);
-      video.onloadedmetadata=video.onseeked=video.onerror=null;
-      video.removeAttribute('src');video.load();
-      if(this.current===current&&!this.stopped&&frames.length>=3)
-        current.motion={frames,offset:0,direction:1};
-    };
-    const timer=setTimeout(finish,2500);
-    current.entry.stopRestore=finish;
-    const seek=()=>{
-      const target=video.duration-frames.length/16;
-      if(!(target>0)||frames.length>=16||this.current!==current)return finish();
-      video.currentTime=target;
-    };
-    video.onloadedmetadata=seek;
-    video.onerror=finish;
-    video.onseeked=()=>{
-      if(video.readyState<2||this.current!==current||video.videoWidth!==this.scene.width||
-         video.videoHeight!==this.scene.height)return finish();
-      const frame=document.createElement('canvas');
-      frame.width=video.videoWidth;frame.height=video.videoHeight;
-      frame.getContext('2d',{alpha:false}).drawImage(video,0,0);
-      frames.unshift(frame);
-      seek();
-    };
-    // A URL without HTTP Range support may silently seek to the same
-    // keyframe each time. Work from a seekable local copy of this short clip.
-    fetch(preview.replace(/\.tail\.png$/,'.mp4'),{signal:controller.signal})
-      .then(r=>r.ok?r.blob():null).then(blob=>{
-        if(controller.signal.aborted)return;
-        if(!blob)return finish();
-        video.src=URL.createObjectURL(blob);
-      }).catch(()=>{if(!controller.signal.aborted)finish()});
-  }
   async setCharacter(cid,preview=null,version=0,world=false,scene=false){
     const changed=this.character!==cid;this.character=cid;
     if(changed){this.interrupted=null;this.cancelSpeechDownloads();this.lastEndpoint=null;this.discardIdle();this.queue=[];this.drained=false;this.startedReply=false;this.cancelPending();this.releaseCurrent()}
@@ -473,7 +402,6 @@ export class CharacterPlayer {
         const entry={item,video:this.makeVideo()};
         this.current={item,entry,state:'idle',started:performance.now()};
         this.captureBreath(this.current);
-        if(this.smooth)this.restoreWaitFrames(this.current,preview);
       }catch(error){this.emit('asset_error',{message:error.message})}
     }
     if(world){
@@ -510,7 +438,6 @@ export class CharacterPlayer {
   }
   releaseCurrent(){
     const entry=this.current?.entry;
-    entry?.stopRestore?.();
     entry?.video.pause();
     this.current=null;
     this.state='idle';
@@ -605,7 +532,7 @@ export class CharacterPlayer {
       if(!current.held)return;
       const breath=this.captureBreath(current);
       const item={kind:'tail-breathe',character:this.character,id:current.item.id,shot_version:current.item.shot_version,world_shot:current.item.world_shot,scene_shot:current.item.scene_shot};
-      this.current={entry:current.entry,item,state:'idle',started:breath.start,breath,motion:current.motion};
+      this.current={entry:current.entry,item,state:'idle',started:breath.start,breath};
       this.state=this.listen?'listening':this.thinking?'thinking':'idle';
       this.emit('clip_start',{kind:'idle',motion:item.kind,character:this.character,parent:this.lastEndpoint});
       return;
@@ -620,49 +547,17 @@ export class CharacterPlayer {
       return entry&&!entry.mediaError;
     });
   }
-  // Save decoded pictures, never audio or overlays. A user can speak just
-  // before ended, so start before input. Bound memory to 18 x 192k pixels.
-  rememberWorld(current){
-    const {item,entry}=current;
-    if(!(this.smooth||item?.world_shot||item?.scene_shot)||current.fadeMs||(!item.sequence&&item.kind!=='h3idle'))return;
-    const time=this.mediaTime(current);
-    if(item.kind==='h3idle'&&item.duration-time>1.5)return;
-    const stamp=entry.decodedAt||Math.floor(time*16);
-    const motion=current.motion??={frames:[],offset:0,direction:1};
-    if(stamp===motion.stamp||(item.sequence&&time-motion.time<.045))return;
-    motion.stamp=stamp;motion.time=time;
-    const frames=motion.frames;
-    // Reuse canvas storage across clips. Only the current clip's frames
-    // are reachable by drawWait, and the previous fade has already ended.
-    const pool=this.worldFrames??=[];
-    const frame=frames.length===18?frames.shift():(pool[frames.length]??=document.createElement('canvas'));
-    const scale=Math.min(1,Math.sqrt(192000/(this.scene.width*this.scene.height)));
-    const w=Math.round(this.scene.width*scale),h=Math.round(this.scene.height*scale);
-    if(frame.width!==w||frame.height!==h){frame.width=w;frame.height=h}
-    frame.getContext('2d',{alpha:false}).drawImage(this.scene,0,0,frame.width,frame.height);
-    frames.push(frame);
-  }
-  drawWait(current,now){
-    const m=current.motion;
-    if(!m||m.frames.length<3||this.disconnected||
-       !(this.worldWaiting||this.listen||this.buffering||this.queue.length))return false;
-    // Reflect at both ends instead of jumping from the tail to the head.
-    // While the incoming file buffers, return towards the chosen endpoint.
-    const last=m.frames.length-1;
-    if(!m.at){
-      m.at=now;
-      this.emit('world_wait_loop',{parent:this.lastEndpoint,frames:last+1});
+  drawWait(current){
+    if(this.disconnected||!(this.worldWaiting||this.listen||this.buffering||this.queue.length)||
+       !(current.breath||current.item.id||current.item.sequence))return false;
+    // The same snapshot survives hold() -> playIdle(). Freeze the unwarped
+    // endpoint once, leaving the scene canvas intact until the next frame.
+    const tail=this.captureBreath(current);
+    if(!tail.waiting){
+      tail.waiting=true;
+      this.sc.drawImage(tail.frame,0,0);
+      this.emit('world_wait_loop',{parent:this.lastEndpoint,frames:1});
     }
-    const finishing=!!this.buffering;
-    const interval=finishing&&m.offset>4?24:1000/16;
-    if(now-m.at>=interval){
-      m.at+=interval*Math.floor((now-m.at)/interval);
-      if(m.offset>=(finishing?Math.min(4,last):last))m.direction=-1;
-      if(!m.offset)m.direction=1;
-      m.offset+=m.direction;
-    }
-    const frame=m.offset===0&&current.breath?current.breath.frame:m.frames[last-m.offset];
-    this.sc.drawImage(frame,0,0,this.scene.width,this.scene.height);
     return true;
   }
   captureBreath(current){
@@ -672,7 +567,9 @@ export class CharacterPlayer {
     frame.getContext('2d',{alpha:false}).drawImage(this.scene,0,0);
     return current.breath={frame,start:performance.now()};
   }
-  drawBreath({frame,start},now){
+  drawBreath(tail,now){
+    tail.waiting=false;
+    const {frame,start}=tail;
     // Displace from the immutable last displayed frame, never from a prior
     // deformation. Fixed edges, slight head lift and a fuller shoulder rise.
     const {width:w,height:h}=frame,ctx=this.sc;
@@ -718,7 +615,7 @@ export class CharacterPlayer {
     cancelAnimationFrame(this.animation);
     this.cancelPending();this.playGeneration++;
     this.queue=[];this.discardIdle();this.thinking=false;this.listen=false;
-    this.releaseCurrent();this.lastEndpoint=null;this.standby=null;this.worldFrames=null;
+    this.releaseCurrent();this.lastEndpoint=null;this.standby=null;
     for(const entry of [...this.pool.values()]){
       entry.video.pause();
       if(entry.persistent){entry.video.removeAttribute('src');entry.video.load()}
@@ -752,12 +649,10 @@ export class CharacterPlayer {
     if(item.revision!==this.revision){this.emit('enqueue_dropped',{sequence:item.sequence,item_revision:item.revision,player_revision:this.revision,reason:'revision_mismatch'});return;}
     if(!this.dynamicIdle?.waitBridge||this.dynamicIdle.id!==item.idle_parent)this.discardIdle();
     if(item.final_segment)this.drained=true;
-    if(!item.staged){
-      if(this.speechStream&&!this.speechStream.sealed)this.speechStream.enqueue(item);
-      else if(this.directAudio){
-        if(item.role==='continuation')this.prepareSegment(item);
-      }else this.preload(item).catch(e=>this.emit('player_error',{message:e.message}));
-    }
+    if(this.speechStream&&!this.speechStream.sealed)this.speechStream.enqueue(item);
+    else if(this.directAudio){
+      if(item.role==='continuation')this.prepareSegment(item);
+    }else this.preload(item).catch(e=>this.emit('player_error',{message:e.message}));
     if(this.unlocked)this.resumeOutput();
     this.queue.push(item);this.queue.sort((a,b)=>a.sequence-b.sequence);this.emit('buffered',{sequence:item.sequence,buffer_count:this.queue.length});
     if(this.switching&&!this.buffering&&this.state!=='speech'&&!this.startingIdle?.waitBridge)this.cancelPending();
@@ -785,9 +680,8 @@ export class CharacterPlayer {
           if(parent.item.waitBridge&&v.playbackRate===1)v.playbackRate=1.25;
           return;
         }
-        // enqueue can beat tick's ended handler. Keep moving even if
-        // the MP4 is still downloading after the parent finishes.
-        if(v.ended&&parent.motion&&!parent.breath)this.captureBreath(parent);
+        // enqueue can beat tick's ended handler.
+        if(v.ended&&!parent.breath)this.captureBreath(parent);
       }
     }
     if(this.unlocked)this.resumeOutput();
@@ -842,15 +736,9 @@ export class CharacterPlayer {
         // consumes the time needed by the successor on a single GPU.
         const runway=item.continuousHead?Math.max(0,item.duration-3.80):limit;
         const trim=state==='speech'&&!item.world_shot&&!item.scene_shot?Math.max(0,Math.min(onset-preRoll,limit,runway)):0;
-        // A zero seek can invalidate a staged first frame and fire waiting.
-        if(!item.staged||item.startAt!=null||entry.video.currentTime!==0)
-          entry.video.currentTime=item.startAt??(item.staged?0:trim);
-      }
-      // A hot local file may have no buffering interval. Allow up to
-      // 240 ms to finish the return; never seek or restart audible media.
-      if(state==='speech'&&from?.motion?.at&&from.motion.offset>4&&entry.video.readyState>=2){
-        await new Promise(resolve=>setTimeout(resolve,Math.min(240,(from.motion.offset-4)*24)));
-        if(generation!==this.playGeneration)return;
+        // Avoid a redundant seek that would invalidate a decoded first frame.
+        const position=item.startAt??trim;
+        if(entry.video.currentTime!==position)entry.video.currentTime=position;
       }
       await new Promise((resolve,reject)=>{
         const video=entry.video,start=video.currentTime;
@@ -864,7 +752,7 @@ export class CharacterPlayer {
         interval=setInterval(check,80);
         timer=setTimeout(()=>this.emit('buffer_slow',{sequence:item.sequence,message:'缓冲较慢，正在继续加载。'}),15000);
         // Some Safari versions never settle play() even after playing fires.
-        // A slow buffer must keep the queued reply and the current moving visual.
+        // A slow buffer must keep the queued reply and the last visible frame.
         const attempt=()=>{
           entry.retryPlay=null;
           video.play()?.catch(err=>{
@@ -901,9 +789,7 @@ export class CharacterPlayer {
         this.dispose(from.entry);
       }
       if(this.hasFrame){
-        const tail=from?.motion?.at&&from.breath?.frame;
-        this.outCtx.drawImage(tail||this.scene,0,0);
-        if(tail&&from.motion.offset)this.current.returning=from.motion;
+        this.outCtx.drawImage(this.scene,0,0);
         this.current.fadeMs=state==='speech'?(from?.state==='speech'&&!bridged?120:240):340;
       }
       this.boundaryPending={from:from?.item.sequence||from?.item.kind||'initial',to:item.sequence||item.kind,
@@ -956,19 +842,11 @@ export class CharacterPlayer {
       current.fadeStart??=now;
       const t=Math.min(1,(now-current.fadeStart)/current.fadeMs);
       this.sc.globalAlpha=1-t*t*(3-2*t);
-      // Finish any remaining forward frames under the existing dissolve,
-      // reaching the exact saved tail before the midpoint. The incoming
-      // speech clock never waits for another loop or seeks past frame zero.
-      const m=current.returning;
-      const distance=m?Math.round(m.offset*Math.max(0,1-2*t)):0;
-      const source=distance?m.frames[m.frames.length-1-distance]:this.outgoing;
-      this.sc.drawImage(source,0,0,this.scene.width,this.scene.height);
-      if(!distance)current.returning=null;
+      this.sc.drawImage(this.outgoing,0,0);
       this.sc.globalAlpha=1;
       if(t===1)current.fadeMs=0;
       if(t===0)return false;
     }
-    this.rememberWorld(current);
     if(!this.hasFrame)this.canvas.style.visibility='visible';
     this.hasFrame=true;
     return true;
@@ -1006,9 +884,9 @@ export class CharacterPlayer {
     let presented=false;
     const shouldAdvance=current&&!current.breath&&!current.held&&!this.switching&&
       (current.ended||current.entry.video.ended);
-    const moving=(current?.breath||current?.held)&&this.drawWait(current,now);
+    const frozen=(current?.breath||current?.held)&&this.drawWait(current);
     if(current?.breath&&!current.held){
-      if(!moving)this.drawBreath(current.breath,now);
+      if(!frozen)this.drawBreath(current.breath,now);
     }else if(current&&!current.held){
       const v=current.entry.video;
       if(current.state==='speech'&&this.unlocked&&!this.disconnected&&this.audio?.state==='running'){
@@ -1021,7 +899,7 @@ export class CharacterPlayer {
           output_latency_s:(this.audio.baseLatency||0)+(this.audio.outputLatency||0)});}
       }
       presented=this.present(current,now);
-    }else if(!moving&&current?.held&&now-current.heldAt>70){
+    }else if(!frozen&&current?.held&&now-current.heldAt>70){
       this.showStandby(now);
     }
     // Measurements use the character image only, BEFORE text/clock overlays.

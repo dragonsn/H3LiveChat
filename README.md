@@ -79,7 +79,7 @@ All three chat providers need the Tela encoder. Only the local provider needs a 
 
 The last session releases Tela immediately by default. `H3_SESSION_TIMEOUT_S=300` controls inactivity. Set `H3_ENGINE_KEEP_S=120` to reuse the loaded engine for two minutes after the last session closes. This retains GPU memory and about 20 GB of working set on the measured machine. Disable warm standby under **Settings → Engine** to restore immediate release without restarting. `H3_ENGINE_KEEP_S=0` disables the feature at startup. See the [5070 Ti configuration and timing notes](docs/rtx-5070-ti.md) and the [four-step playback, Spark, quantization and cache comparison guide](docs/optimize-5070ti-20261219.md).
 
-For a finite multi-clip reply on a slower GPU, open `/v2/?smooth=1` to buffer the entire continuous reply before playback. This increases time to first frame. Verify motion during the wait, zero stalls over 300 ms, segment handoffs and memory release using the [playback checklist](docs/optimize-5070ti-20261219.md).
+Both players start a multi-clip reply as soon as its first approved segment is playable. The old `?smooth=1` URL follows the same behavior. If the next segment arrives late, the player holds the last frame. See the [startup and audio measurements](docs/playback-20261220.md) for the effects of render speed on gaps.
 
 ### Character assets
 

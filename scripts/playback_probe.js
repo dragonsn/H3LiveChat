@@ -14,7 +14,7 @@
     const rgb = ctx.getImageData(0, 0, 96, 96).data;
     let delta = 0;
     if (prev) for (let i=0; i<rgb.length; i++) delta += Math.abs(rgb[i]-prev[i]);
-    const still = (q?.breath || q?.held) && !q?.motion?.at && !player.standby;
+    const still = (q?.breath || q?.held) && !player.standby;
     if (!still && delta/(96*96*3*255) > .0004) changes.push(t);
     prev = rgb;
     frame = requestAnimationFrame(watch);
@@ -36,6 +36,8 @@
       return {updates:points.length-2, stops:dt.filter(d=>d>300).length,
               maxGapMs:Math.max(...dt)};
     }
+    // MSE can stall before both speech_end and clip_start fire in the same
+    // animation frame. Excess over the previous clip duration includes that wait.
     const seams = starts.slice(1).map((m,i)=>{
       const end = ends.find(e=>e.sequence===starts[i].sequence);
       return {to:m.sequence, startGapMs:m.at_ms-starts[i].at_ms, gapMs:end ? Math.max(0,m.at_ms-end.at_ms) : null,
@@ -47,6 +49,7 @@
       sequences:starts.map(m=>m.sequence), firstMs:first-submit,
       wait:gaps(submit,first), speech:gaps(first,last), total:gaps(submit,last),
       seams, maxStartGapMs:Math.max(0,...seams.map(m=>m.startGapMs)),
+      maxExcessMs:Math.max(0,...seams.map(m=>m.excessMs)),
       maxSeamMs:Math.max(0,...seams.map(m=>m.gapMs)),
       waiting:log.filter(m=>m.name==='media' && m.media_event==='waiting' &&
         m.sequence && m.at_ms>=first && m.at_ms<last).length,

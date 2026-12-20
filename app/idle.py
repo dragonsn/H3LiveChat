@@ -215,6 +215,10 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
  async def next_idle(sid:str,request:Request):
   body=await request.json()
   s=get_session(sid,activity=request.headers.get('X-H3-Background')!='1')
+  # A late prefetch can arrive after confirmed VAD onset or text submit.
+  # Do not replace the preempted task while recognition or direction runs.
+  if s.playout.captures or (s.reply_task and not s.reply_task.done()):
+   return Response(status_code=204)
   from . import handoff
   record=director.load(s)
   if (body.get('continuous') is True and record.get('tail') and record['version']

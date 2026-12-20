@@ -81,8 +81,8 @@ async def run(browser,server,base,args):
         print(row,flush=True)
         out.write_text(json.dumps(results,indent=2))
         assert not errors,errors
-        assert row['loop'] or bridge
-        assert row['stopped_s']==0 and row['first_s']<=7.2 and row['media_s']<.2
+        assert (row['loop'] and row['frozen_samples']>0) or bridge
+        assert row['frozen_peak']==0 and row['first_s']<=7.2 and row['media_s']<.2
         assert row['tail_error'] is not None and row['tail_error']<.002 and row['peak_mae']<.14
         await page.close()
 
