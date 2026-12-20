@@ -64,7 +64,7 @@ class Guard:
         raise RuntimeError('LLM ownership is not a recognized project executable')
     async def sample(self):
         from . import engine
-        async with httpx.AsyncClient(timeout=3,trust_env=False) as c:
+        async with httpx.AsyncClient(timeout=3,trust_env=False,verify=False) as c:
             r=await c.get(engine.URL+'/health');r.raise_for_status();h=r.json()
         free = await nvml_sample("free")
         if free is None:
@@ -89,7 +89,7 @@ class Guard:
                         cwd=str(ROOT),stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
                     await asyncio.wait_for(p.wait(),90)
                 if p.returncode:raise RuntimeError('LLM CPU fallback failed; see runtime/gpu-guard-control.log')
-            async with httpx.AsyncClient(timeout=3,trust_env=False) as c:
+            async with httpx.AsyncClient(timeout=3,trust_env=False,verify=False) as c:
                 for _ in range(120):
                     try:
                         if (await c.get('http://127.0.0.1:8871/v1/models')).is_success:break

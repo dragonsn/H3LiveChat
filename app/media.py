@@ -241,7 +241,7 @@ async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialo
     started=time.perf_counter()
     timing['request_prepare_s']=started-entry
     stage('wire_prepare',entry,started)
-    async with httpx.AsyncClient(timeout=httpx.Timeout(5,connect=2),trust_env=False) as client:
+    async with httpx.AsyncClient(timeout=httpx.Timeout(5,connect=2),trust_env=False,verify=False) as client:
         while True:
             if cancelled and cancelled():raise Superseded('newer revision')
             try:
@@ -382,7 +382,7 @@ async def finish_native_media(tela, result, out):
     job = result['job']
     url = tela + '/v1/videos/' + job['id']
     start = time.perf_counter()
-    async with asyncio.timeout(30), httpx.AsyncClient(timeout=5, trust_env=False) as client:
+    async with asyncio.timeout(30), httpx.AsyncClient(timeout=5, trust_env=False,verify=False) as client:
         while True:
             response = await client.get(url)
             response.raise_for_status()

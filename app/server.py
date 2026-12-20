@@ -359,7 +359,7 @@ def list_characters():return characters()
 @app.get('/health')
 @app.get('/api/health')
 async def health():
-    async with httpx.AsyncClient(timeout=3,trust_env=False) as c:
+    async with httpx.AsyncClient(timeout=3,trust_env=False,verify=False) as c:
         result={'resolution':engine.size(),'frames':FRAMES,'duration':DURATION,'audio':'generate','tts_enabled':False,'continuity':os.getenv('H3_WINDOW_MODE','chain124'),'cross_chunk_continuity':'raw_tail_anchor','microphone_enabled':os.getenv('H3_MIC_ENABLED','0')=='1','asr_error':getattr(app.state,'asr_error',None),'gpu_guard':dict(guard.state)}
         mode=handoff.mode()
         if mode=='latent':

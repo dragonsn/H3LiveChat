@@ -327,7 +327,7 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
   if gpu_lock.locked() or busy():return Response(status_code=204)
   if await wait_for_reply_plan(s,flow,source,kind):
    if s.closed or gpu_lock.locked() or busy() or stale():return Response(status_code=204)
-  async with httpx.AsyncClient(trust_env=False,timeout=2) as client:
+  async with httpx.AsyncClient(trust_env=False,timeout=2,verify=False) as client:
    health=(await client.get(tela+'/health')).json()
   if health.get('jobs_in_progress') or health.get('jobs_queued') or not health.get('ready'):return Response(status_code=204)
   def cancelled():return director.load(s)["version"]!=latest_seq or ticket!=epoch or redraw!=getattr(s,'redraw_pending',None) or s.closed or stale() or busy() or (api_window and not getattr(s,'api_waiting',False))
