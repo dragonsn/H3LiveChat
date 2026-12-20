@@ -4,6 +4,16 @@
 and follow [PORTABLE.md](PORTABLE.md). Use the ZIP's own configuration template and root launchers.
 The default is **384 × 640 portrait, four steps**. Change resolution under Engine and steps under Generation in Settings. The checkout instructions below assume a development installation.
 
+## Demo
+
+A recorded live session driven by voice — RTX 4090, 384 × 640 portrait, four steps, 100-frame replies with native speech and sound. Shown at 1280 × 720, 34 s:
+
+![Demo poster](docs/demo/demo-poster.jpg)
+
+https://github.com/dragonsn/H3LiveChat/raw/master/docs/demo/demo-landscape.mp4
+
+Full portrait walkthrough (113 s, 720 × 1280): [docs/demo/demo-portrait.mp4](docs/demo/demo-portrait.mp4)
+
 ## Build and publish the portable ZIP
 
 From a clean Git checkout on Windows x64, use 64-bit Python 3.11 with pip and Git. Run `py -3.11 scripts/build_portable.py --version 0.6.1 --output dist`. The [builder](scripts/build_portable.py) reads committed files at HEAD and verifies pinned runtime downloads. It writes a ZIP, a per-file SHA-256 inventory and English release notes. It never downloads H3 generation weights or publishes automatically. See [build, test and release instructions](PORTABLE.md#自行构建与发布) for cache reuse, isolated checks and the GitHub CLI commands.
