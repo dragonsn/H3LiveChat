@@ -58,9 +58,45 @@
   const fixedDwd = new Set(['dbgSteps','dbgSampler','dbgCfg','dbgNegative','dbgAnchor','dbgAnchorStrength',
     'dbgAnchorReset','engSpark','engVae','loraAdd','comfyPath','comfyChoices']);
   let dwd=false;
+  const reanchor=$('reanchor'), reanchorStatus=$('reanchorStatus');
+  let call=null, savingReanchor=false;
+  window.callUI.attachReanchor=session=>{
+    call=session && {id:session.id, attachment:session.attachment, reanchor:session.reanchor};
+    savingReanchor=false;
+    reanchor.value=call?.reanchor ?? 'current';
+    reanchor.disabled=!call;
+    label(reanchorStatus,'');
+  };
+  async function saveReanchor(){
+    const session=call;
+    if(!session || savingReanchor)return;
+    savingReanchor=true;
+    reanchor.disabled=true;
+    label(reanchorStatus,'保存中…','Saving…');
+    try{
+      const res=await fetch('/api/sessions/'+session.id+'/settings?attachment='+encodeURIComponent(session.attachment),{
+        method:'PATCH',headers:{'Content-Type':'application/json'},keepalive:true,
+        body:JSON.stringify({reanchor:reanchor.value}),signal:AbortSignal.timeout?.(8000)
+      });
+      if(!res.ok)throw Error();
+      const data=await res.json();
+      if(call!==session)return;
+      session.reanchor=data.reanchor;
+      label(reanchorStatus,'已保存到本次通话','Saved for this call');
+    }catch{
+      if(call!==session)return;
+      reanchor.value=session.reanchor ?? 'current';
+      label(reanchorStatus,'保存未确认，请重试','Save unconfirmed. Please retry.');
+    }finally{
+      if(call===session){
+        savingReanchor=false;
+        reanchor.disabled=false;
+      }
+    }
+  }
   function lock(value) {
     for(const panel of panels) for(const input of panel.querySelectorAll('button,input,select'))
-      input.disabled=value || (dwd && fixedDwd.has(input.id));
+      if(input!==reanchor)input.disabled=value || (dwd && fixedDwd.has(input.id));
   }
   async function request(path='',body) {
     const json=JSON.stringify(body);
@@ -332,6 +368,10 @@
   $('dbgApply').onclick=saveDebug;
   $('dbgReset').onclick=()=>{
     setReserve(false);
+    if(call && !savingReanchor && reanchor.value!=='current'){
+      reanchor.value='current';
+      saveReanchor();
+    }
     for(const id of Object.values(debug))if(!dwd || !fixedDwd.has(id))$(id).value='';
     worldSeconds.value=worldSeconds.defaultValue;
     syncCrf();
@@ -339,7 +379,8 @@
   };
   $('dbgAnchorReset').onclick=()=>{toggle.checked=false;strength.value=0.25;saveDebug();};
   $('debugPanel').onchange=event=>{
-    if(event.target===reserve)setReserve(reserve.checked);
+    if(event.target===reanchor)saveReanchor();
+    else if(event.target===reserve)setReserve(reserve.checked);
     else saveDebug();
   };
   for(const [key,id] of Object.entries(engine))if(!$(id).onchange)$(id).onchange=()=>{

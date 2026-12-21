@@ -139,6 +139,7 @@ class Session:
         preferences = engine.public_config(engine.load())
         self.debug = preferences['debug']
         self.anchor = preferences['anchor']
+        self.reanchor = refresh.DEFAULT
         self.anchor_refs = {}
         self.refresh_roots = {}
         self.redraw_pending = None
@@ -177,6 +178,9 @@ class Session:
             self.revision=max(e.get('revision',0) for e in self.events)
             self.sequence=max((e.get('sequence',0) for e in self.events),default=0)
             for e in self.events:
+                if (e['event']=='reanchor_settings' and isinstance(e.get('reanchor'), str)
+                        and e['reanchor'] in refresh.SCHEMES):
+                    self.reanchor=e['reanchor']
                 if e['event']=='language' and e.get('code') in language.TAGS:
                     self.language=e['code']
                     self.ui_language=e.get('ui_language',language.LOCALES[self.language])
@@ -436,7 +440,8 @@ async def attach(s):
     s.attachment=uuid.uuid4().hex
     lifecycle.log('attached',sid=s.id,status=200,cursor=len(s.events))
     return dict(id=s.id,revision=s.revision,attachment=s.attachment,cursor=len(s.events),engine_loading=lifecycle.loading_status(),
-                redraw_pending=bool(s.redraw_pending),prompt=s.prompt,turns=published_history(s.events)[-2:],**shot,**s.language_state())
+                reanchor=s.reanchor,redraw_pending=bool(s.redraw_pending),prompt=s.prompt,
+                turns=published_history(s.events)[-2:],**shot,**s.language_state())
 
 
 @app.post('/api/sessions/{sid}/resume')
@@ -454,6 +459,21 @@ async def resume_session(sid:str):
         raise
     if cold:s.track(warm_engine(s))
     return await attach(s)
+
+@app.patch('/api/sessions/{sid}/settings')
+async def patch_settings(sid:str, body:dict, attachment:str|None=None):
+    # Session-only generation preferences must not cancel speech or restart the engine.
+    mode = body.get('reanchor')
+    if set(body) != {'reanchor'} or not isinstance(mode, str) or mode not in refresh.SCHEMES:
+        raise HTTPException(422, 'Invalid reanchor setting')
+    s = get_session(sid, activity=True)
+    if attachment and attachment != s.attachment:
+        raise HTTPException(409, '通话连接已更换')
+    if mode != s.reanchor:
+        s.reanchor = mode
+        s.emit('reanchor_settings', reanchor=mode)
+    return {'reanchor': s.reanchor}
+
 
 @app.post('/api/sessions/{sid}/settings')
 async def settings(sid:str,body:Settings):
@@ -564,7 +584,7 @@ def last_prompt(sid:str, sequence:int | None = None):
 @app.get('/api/sessions/{sid}/debug')
 async def read_debug(sid:str):
     s=get_session(sid)
-    return {'applied':s.debug,'anchor':s.anchor}
+    return {'applied':s.debug,'anchor':s.anchor,'reanchor':s.reanchor}
 
 @app.post('/api/sessions/{sid}/debug')
 async def debug_settings(sid:str,body:dict,request:Request):

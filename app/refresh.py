@@ -9,6 +9,22 @@ from typing import NamedTuple
 import numpy as np
 
 
+class Scheme(NamedTuple):
+    interval: int
+    mix: float
+    target: str
+
+
+DEFAULT = 'current'
+SCHEMES = {
+    DEFAULT: Scheme(8, .90, 'root'),
+    'frequent': Scheme(4, .80, 'root'),
+    'near90': Scheme(8, .90, 'near'),
+    'near80': Scheme(8, .80, 'near'),
+    'blend90': Scheme(8, .90, 'blend'),
+}
+
+
 class Link(NamedTuple):
     root: str
     sha: str
@@ -17,6 +33,8 @@ class Link(NamedTuple):
     scope: str
     parent_sha: str
     ticket: str | None = None
+    near: str | None = None
+    near_sha: str | None = None
 
 
 def enabled():
@@ -88,9 +106,13 @@ def plan(session, p, *, scope, pending=None):
         return
     if ticket == link.ticket:
         ticket = None  # Speculative child of a not-yet-committed redraw.
-    # Older same-shot links may still carry the former manual-only bit.
+    # Freeze the session choice for this render, including speculative children.
+    mode = getattr(session, 'reanchor', DEFAULT)
+    scheme = SCHEMES[mode]
+    collect = scheme.target != 'root' and 2 <= link.age <= 4
+    near, near_sha = link.near, link.near_sha
     fire = False
-    if ticket or link.age >= 4:
+    if ticket or collect or link.age >= (4 if mode == DEFAULT else scheme.interval):
         try:
             # Early-tail overlap can precede the very first disk write.
             clean = (candidate if candidate is not None and parent == link.root
@@ -101,9 +123,16 @@ def plan(session, p, *, scope, pending=None):
         except (OSError, ValueError, KeyError, TypeError):
             return
         x = read_tail(candidate or verified(parent, p['_digest']), p['size'])
-        fire = bool(ticket) or due(x, r, link.age)
+        fire = bool(ticket) or (due(x, r, link.age) if mode == DEFAULT else link.age >= scheme.interval)
+        if collect and not fire and highpass(x) < 1.075 * max(1.e-5, highpass(r)):
+            near, near_sha = parent, link.parent_sha
     p['_refresh'] = dict(root=link.root, sha=link.sha, age=link.age,
                          n=7 if fire else 0, auto=True, scope=scope, ticket=ticket)
+    # Keep the default payload (and therefore existing idle cache keys) unchanged.
+    if mode != DEFAULT:
+        p['_refresh']['reanchor'] = mode
+    if scheme.target != 'root' and near and not ticket:
+        p['_refresh'].update(near=near, near_sha=near_sha)
 
 
 def successor(p, tail, data=None):
@@ -115,7 +144,9 @@ def successor(p, tail, data=None):
     sha = digest(data if data is not None else path.read_bytes())
     return Link(state['root'] or str(path), state.get('sha', sha),
                 1 if state['n'] else state['age'] + 1, state['auto'],
-                state['scope'], sha, state.get('ticket'))
+                state['scope'], sha, state.get('ticket'),
+                None if state['n'] else state.get('near'),
+                None if state['n'] else state.get('near_sha'))
 
 
 def snapshot(session):
@@ -162,17 +193,18 @@ def commit(session, p, tail, segment, job, *, idle=False):
     session.emit('reanchor', count=session.redraw_count, segment_index=segment,
                  source='idle' if idle else 'speech', clip=Path(tail).name.split('.')[0],
                  job=job, mode='manual' if link.ticket else 'auto',
+                 reanchor=state.get('reanchor', DEFAULT),
                  parent_age=state['age'], age=link.age, slots=state['n'])
 
 
-def append_read(grid, x, r):
+def append_read(grid, x, r, mix=.90):
     import struct
     n = int.from_bytes(grid[:8], 'little')
     header = json.loads(grid[8:8+n])
     offset = len(grid)-8-n
     if header['video']['data_offsets'] != [0, offset] or x.shape != (24,7,40,24) or x.shape != r.shape:
         raise ValueError('invalid split canvas')
-    read = np.ascontiguousarray(x + .90*(r-x), dtype='<f4')
+    read = np.ascontiguousarray(x + mix*(r-x), dtype='<f4')
     header['h3_read_v1'] = dict(dtype='F32', shape=read.shape, data_offsets=[offset,offset+read.nbytes])
     buf = json.dumps(header).encode()
     buf += b' ' * (-len(buf) % 8)
@@ -183,5 +215,19 @@ def condition_grid(raw, data, size, state):
     if not state or not state['n']:
         return raw
     from .handoff import read_tail
-    root = data if digest(data) == state['sha'] else verified(state['root'], state['sha'])
-    return append_read(raw, read_tail(data, size), read_tail(root, size))
+    # Explicit redraws always return to the original root at the usual strength.
+    scheme = SCHEMES[DEFAULT if state.get('ticket') else state.get('reanchor', DEFAULT)]
+    recent = None
+    if scheme.target != 'root' and state.get('near'):
+        try:
+            recent = read_tail(verified(state['near'], state['near_sha']), size)
+        except (OSError, ValueError, KeyError, TypeError):
+            pass  # An intermediate tail may have been pruned.
+    if recent is not None and scheme.target == 'near':
+        target = recent
+    else:
+        root = data if digest(data) == state['sha'] else verified(state['root'], state['sha'])
+        target = read_tail(root, size)
+        if recent is not None:
+            target = .5 * (target + recent)
+    return append_read(raw, read_tail(data, size), target, scheme.mix)

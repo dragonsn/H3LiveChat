@@ -677,6 +677,7 @@ async function attachCall(epoch){
  await player.setCharacter(s.preset,s.preview,s.shot_version,!!s.fields?.world,!!s.scene_shot);
  if(epoch!==callEpoch){notifyClose(s.id,false,s.attachment);return}
  sid=s.id;player.thinking=false;phase('listening');
+ window.callUI.attachReanchor?.(s);
  window.callUI.engineWait?.(s.engine_loading);
  mark(id===sid?'session_resumed':'session_created',{session:sid});
 }
@@ -708,6 +709,7 @@ async function ensure(invalid=null){
   if(epoch!==callEpoch)return;
   if(sid){
    closeEvents();closeVoice();sid=null;clearWait();lock(false);rejectedRevisions.clear();
+   window.callUI.attachReanchor?.(null);
    player.releaseCurrent();connection.noticePending=true;
   }
   await attachCall(epoch);
@@ -990,6 +992,7 @@ async function hangup(reason='manual'){
  const old=sid;
  resumeOnReturn=reason==='timeout'&&document.hidden;
  cutscene=null;cancelledScene=null;clearGrace();ended=true;callEpoch++;sid=null;
+ window.callUI.attachReanchor?.(null);
  window.callUI.engineWait?.(null);
  cancelIdle('hangup');
  redrawLabel();label($('toolStatus'),'');
@@ -1442,6 +1445,20 @@ connection.connect();
 </div>
 <p class="lora-roots">CFG 大于 1 时才使用负向提示词。</p>
 <p class="lora-roots" id="crfHint">CRF 为 0–51 的整数，默认 27。数值越低，画质越高，文件通常越大。</p>
+<section class="anchor-control" aria-labelledby="reanchorTitle">
+  <label for="reanchor"><strong id="reanchorTitle">重锚方案（实验）</strong></label>
+  <select id="reanchor" disabled autocomplete="off" style="width:100%;margin:8px 0" aria-describedby="reanchorTiming reanchorTarget reanchorHint">
+    <option value="current">现状 · 8 段 · 0.90 · 开场根锚</option>
+    <option value="frequent">频繁 · 4 段 · 0.80 · 开场根锚</option>
+    <option value="near90">近端 · 8 段 · 0.90 · 近端尾</option>
+    <option value="near80">近端 · 8 段 · 0.80 · 近端尾</option>
+    <option value="blend90">双锚 · 8 段 · 0.90 · 开场与近端各半</option>
+  </select>
+  <p id="reanchorTiming">数字表示重锚间隔和混合幅度。现状档在满 4 段后若漂移超限可提前触发，其余档间隔固定。</p>
+  <p id="reanchorTarget">近端取本轮第 2–4 段中最近的稳定尾帧，缺失时用开场根锚。双锚各取一半。</p>
+  <p id="reanchorHint">仅本次通话，待机和对白均适用。启用自动重锚时，下次重锚生效。可能影响漂移和动作连贯性。</p>
+  <span id="reanchorStatus" role="status"></span>
+</section>
 <section class="anchor-control" aria-labelledby="anchorTitle">
   <div class="anchor-line">
     <label><input type="checkbox" role="switch" id="dbgAnchor" disabled><strong id="anchorTitle">Anchor 漂移控制</strong></label>
@@ -1520,7 +1537,7 @@ connection.connect();
 <button id="lpRefresh" type="button">刷新</button> <span id="lpStatus"></span>
 </div>
 </details>
-<script src="/static/i18n.js?v=20261221-volume1"></script>
+<script src="/static/i18n.js?v=20261221-reanchor1"></script>
 <script>
 (function(){
   const {label,translate}=window.callUI;
@@ -1573,7 +1590,7 @@ connection.connect();
   },200);
 })();
 </script>
-<script src="/static/settings.js?v=20261219-engine1"></script>
+<script src="/static/settings.js?v=20261221-reanchor1"></script>
 <div id="overlay">
   <div class="top">
     <div class="identity">

@@ -434,6 +434,7 @@ async function attachCall(epoch){
  await player.setCharacter(s.preset,s.preview,s.shot_version,!!s.fields?.world,!!s.scene_shot);
  if(epoch!==callEpoch){notifyClose(s.id,false,s.attachment);return}
  sid=s.id;player.thinking=false;phase('listening');
+ window.callUI.attachReanchor?.(s);
  window.callUI.engineWait?.(s.engine_loading);
  mark(id===sid?'session_resumed':'session_created',{session:sid});
 }
@@ -465,6 +466,7 @@ async function ensure(invalid=null){
   if(epoch!==callEpoch)return;
   if(sid){
    closeEvents();closeVoice();sid=null;clearWait();lock(false);rejectedRevisions.clear();
+   window.callUI.attachReanchor?.(null);
    player.releaseCurrent();connection.noticePending=true;
   }
   await attachCall(epoch);
@@ -730,6 +732,7 @@ async function hangup(reason='manual'){
  const old=sid;
  resumeOnReturn=reason==='timeout'&&document.hidden;
  cutscene=null;cancelledScene=null;clearGrace();ended=true;callEpoch++;sid=null;
+ window.callUI.attachReanchor?.(null);
  window.callUI.engineWait?.(null);
  cancelIdle('hangup');
  redrawLabel();label($('toolStatus'),'');

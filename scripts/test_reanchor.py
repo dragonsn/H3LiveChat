@@ -120,6 +120,92 @@ class Redraw(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.plan(5)['_refresh']['age'],5)
         self.assertEqual(self.plan(8)['_refresh']['n'],7)
 
+    async def test_session_scheme_patch_and_resume(self):
+        s = self.s
+        before = (s.revision, dict(s.anchor), dict(s.debug))
+        path = f'/api/sessions/{s.id}'
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=server.app),
+                                     base_url='http://test') as client:
+            self.assertEqual((await client.get(path+'/debug')).json()['reanchor'], 'current')
+            for value in ('bogus', None, []):
+                res = await client.patch(path+'/settings', json={'reanchor':value})
+                self.assertEqual(res.status_code, 422)
+            res = await client.patch(path+'/settings?attachment=old', json={'reanchor':'near90'})
+            self.assertEqual(res.status_code, 409)
+            self.assertEqual(s.reanchor, 'current')
+            for mode in ('near80', 'blend90'):
+                res = await client.patch(path+'/settings?attachment=this', json={'reanchor':mode})
+                self.assertEqual(res.json(), {'reanchor':mode})
+            self.assertEqual((await client.post(path+'/resume')).json()['reanchor'], 'blend90')
+        self.assertEqual((s.revision, s.anchor, s.debug), before)
+        self.assertEqual(server.Session(s.cid,'',s.id,list(s.events)).reanchor, 'blend90')
+        self.assertEqual(server.Session(s.cid,'').reanchor, 'current')
+
+    def assert_read(self, p, expected):
+        header, values = wire(p)
+        offset = header['h3_read_v1']['data_offsets'][0] // 4
+        np.testing.assert_allclose(values[offset:], expected, atol=1e-6)
+
+    async def test_fixed_schemes_and_live_switch(self):
+        await server.patch_settings(self.s.id, {'reanchor':'near90'})
+        for i in range(2,9):
+            p = self.plan(i-1)
+            self.assertEqual(p['_refresh']['n'], 0)
+            self.save(i,p,i)
+        self.assertEqual(self.s.refresh_roots[self.parents[8]].near, self.parents[4])
+        for mode, target, mix in [('near90',4,.9), ('near80',4,.8), ('blend90',2.5,.9),
+                                  ('current',1,.9), ('frequent',1,.8)]:
+            await server.patch_settings(self.s.id, {'reanchor':mode})
+            self.assert_read(self.plan(8), 8 + mix*(target-8))
+        self.assertEqual(self.plan(3)['_refresh']['n'], 0)
+        frequent = self.plan(4)
+        await server.patch_settings(self.s.id, {'reanchor':'blend90'})
+        self.assert_read(frequent, 1.6)  # Already planned work retains its choice.
+        p = self.plan(8)
+        Path(self.parents[4]).write_bytes(blob(99))
+        self.assert_read(p, 1.7)
+        self.save(9,p,9)
+        self.assertEqual(self.s.events[-1]['reanchor'], 'blend90')
+        self.assertIsNone(self.s.refresh_roots[self.parents[9]].near)
+
+    async def test_speculative_near_and_manual_root(self):
+        self.s.reanchor = 'near80'
+        p = self.plan(1)
+        pending = refresh.successor(p,self.tail(2),blob(2))
+        child = self.plan(2,pending=pending,data=blob(2))
+        self.assertEqual(child['_refresh']['near'], str(handoff.context_path(self.tail(2),'latent')))
+        self.save(2,p,2)
+        self.save(3,child,3)
+        cold = server.Session(self.s.cid,'',self.s.id,list(self.s.events))
+        self.assertEqual(cold.refresh_roots[self.parents[3]].near, self.parents[2])
+        await server.redraw(self.s.id)
+        self.assert_read(self.plan(3), 1.2)
+
+    def test_early_trigger_and_late_switch_without_candidate(self):
+        for i in range(2,9):
+            self.save(i,self.plan(i-1),i)
+        with patch.object(refresh, 'due', return_value=True) as due:
+            self.assertEqual(self.plan(4)['_refresh']['n'],7)
+            for mode in ('near90','near80','blend90'):
+                self.s.reanchor = mode
+                self.assertEqual(self.plan(4)['_refresh']['n'],0)
+                self.assert_read(self.plan(8), 2.4 if mode=='near80' else 1.7)
+            due.assert_called_once()
+
+    def test_near_rejects_unstable_tail_and_reads_legacy_snapshot(self):
+        saved = refresh.snapshot(self.s)
+        record = json.loads(saved.read_bytes())
+        record['link'] = record['link'][:7]
+        saved.write_text(json.dumps(record), encoding='utf-8')
+        self.s.refresh_roots.clear()
+        refresh.restore(self.s)
+        self.assertIsNone(self.s.refresh_roots[self.parents[1]].near)
+        self.s.reanchor = 'near90'
+        self.save(2,self.plan(1),2)
+        self.save(3,self.plan(2),3)
+        with patch.object(refresh, 'highpass', side_effect=[1.075,1.]):
+            self.assertEqual(self.plan(3)['_refresh']['near'], self.parents[2])
+
     async def test_manual_split_and_log(self):
         self.save(2,self.plan(1),3.)
         await server.redraw(self.s.id,'this')
@@ -284,6 +370,13 @@ class Redraw(unittest.IsolatedAsyncioTestCase):
                 second=(await next_clip(first['id'])).json()
                 self.assertEqual((second['parent'],second['frames']),(first['id'],85))
                 self.assertEqual(calls,[(False,1),(True,1),(True,1),(False,1)])
+                await server.patch_settings(s.id, {'reanchor':'frequent'})
+                clip = second
+                for _ in range(3):
+                    clip = (await next_clip(clip['id'])).json()
+                self.assertEqual(calls[-3:], [(False,2),(False,3),(True,4)])
+                self.assertEqual(s.events[-1]['source'], 'idle')
+                self.assertEqual(s.events[-1]['reanchor'], 'frequent')
 
     async def test_worker_overlap_auto(self):
         from app import native_worker, pipeline
