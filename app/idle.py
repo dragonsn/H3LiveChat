@@ -3,7 +3,7 @@
 Never treat DELETE acknowledgement as proof that a GPU kernel has stopped:
 the dialogue renderer still waits for Tela health to become idle.
 """
-import asyncio,hashlib,json,time,os
+import asyncio,hashlib,json,time,os,tempfile
 from pathlib import Path
 import cv2,httpx
 from fastapi import HTTPException,Request
@@ -16,7 +16,7 @@ ROOT=Path(__file__).resolve().parents[1]
 CACHE=ROOT/'runtime/einstein-idle';CACHE.mkdir(parents=True,exist_ok=True)
 epoch=0
 active=False
-api_idle_runner=None
+api_idle_runner=render_ahead=None
 
 async def wait_for_reply_plan(s, flow, parent, kind):
  # A new idle job cannot yield immediately after DELETE. When the selected
@@ -33,6 +33,141 @@ async def wait_for_reply_plan(s, flow, parent, kind):
    waited=True
   await asyncio.sleep(min(.05,surplus))
  return waited
+
+
+def latent_key(version, source, payload):
+    # The digest already identifies the native bytes. Keep the on-disk key
+    # identical whether we read those bytes from memory or the saved sidecar.
+    spec = {k: v for k, v in payload.items() if k != '_candidate'}
+    key = hashlib.sha256(b'h3-context-v1' + json.dumps(
+        [version, source, spec], sort_keys=True).encode()).hexdigest()[:24]
+    if payload['_handoff'] == 'latent' and postprocess.enabled():
+        key = hashlib.sha256(postprocess.VERSION + key.encode()).hexdigest()[:24]
+    return key
+
+
+class IdleAhead:
+    """One private render. Only the published parent's playout may join it."""
+    def __init__(self, s, record, source, first, payload, result, speech):
+        self.s, self.flow = s, s.playout
+        self.record, self.first = record, first
+        self.source, self.speech = source, speech
+        self.revision, self.ticket = s.revision, epoch
+        self.owner = self.flow.pending
+        self.data = result['tail_bytes']
+        self.link = refresh.successor(payload, first, self.data)
+        self.adopted = False
+        self.stage = self.key = None
+        self.start = time.perf_counter()
+        self.task = s.track(self.render())
+
+    def stale(self):
+        s, flow = self.s, self.flow
+        if (s.closed or epoch != self.ticket or s.revision != self.revision
+                or s.playout is not flow or s.cid != self.record['preset']
+                or flow.captures or flow.planning is not None or s.redraw_pending
+                or s.texts or getattr(s, 'idle_hold_until', 0) > time.time()
+                or flow.pending is not self.owner
+                or (self.owner and not self.owner.done() and flow.preempt is self.owner)):
+            return True
+        version = self.record['version']
+        record = director.load(s)
+        if self.speech:
+            if not self.adopted and record['version'] == version - 1:
+                return False
+            if record.get('tail') != self.record['tail']:
+                return True
+        return record['version'] != version
+
+    async def render(self):
+        from . import handoff
+        s = self.s
+        try:
+            _, _, p = idle_request(self.record, self.record.get('guest') or director.CATALOG[s.cid],
+                                   self.first, 'breathe', debug=s.debug)
+            handoff.candidate(p, self.first, self.data)
+            if refresh.active(p):
+                await asyncio.to_thread(refresh.plan, s, p, pending=self.link,
+                                        scope=refresh.scope(s.cid, self.record['fields']))
+            window = handoff.FIRST_WINDOW if self.speech else handoff.CONTINUOUS_WINDOW
+            p['frames'], p['_publish_frames'], p['_publish_fps'] = window
+            self.key = latent_key(self.record['version'], self.source, p)
+            self.payload = p
+            return await render_ahead(self, p)
+        except (media.Superseded, asyncio.CancelledError):
+            log('idle_yielded', id=self.key, parent=self.source, prefetched=True,
+                elapsed_s=time.perf_counter() - self.start)
+            return None
+        except Exception as exc:
+            log('idle_failed', id=self.key, parent=self.source, prefetched=True, error=str(exc))
+            return None
+
+    def cleanup(self, task):
+        if self.stage:
+            self.stage.cleanup()
+            self.stage = None
+
+    def cancel(self):
+        self.task.cancel()
+        self.task.add_done_callback(self.cleanup)
+
+    async def discard(self):
+        if self.task.done():
+            # No suspension between returning an idle item and playout adoption.
+            self.cleanup(self.task)
+            return
+        self.cancel()
+        await asyncio.gather(self.task, return_exceptions=True)
+
+    def adopt(self, lead):
+        async def consume(s, body, flow):
+            try:
+                if self.stale():
+                    return Response(status_code=204)
+                if self.stage:
+                    flow.rendering(self.payload, self.source, started=self.start)
+                result = await self.task
+                if result is None or self.stale():
+                    return Response(status_code=204)
+                return await api_idle_runner(s, body, flow=flow, ahead=self)
+            finally:
+                await self.discard()
+        body = dict(version=self.record['version'], parent=self.source, beat='breathe', lead=lead)
+        self.adopted = True
+        self.owner = self.flow.launch(self.s, body, consume)
+        self.flow.warm = (self.source, body['version'], self.owner)
+        # A hangup may cancel the consumer before its coroutine ever runs.
+        self.owner.add_done_callback(lambda task: self.cancel() if task.cancelled() else None)
+
+
+def prefetch(s, record, source, first, payload, result, duration, *, speech=False):
+    flow = s.playout
+    if (not flow.version or not render_ahead or os.getenv('H3_PUBLISH_OVERLAP','1') != '1'
+            or payload.get('_handoff') != 'latent' or not result.get('tail_bytes')
+            or flow.captures or flow.planning is not None or s.texts or s.closed
+            or s.redraw_pending or s.anchor.get('enabled') or '_anchor' in payload
+            or payload.get('_refresh', {}).get('n') or director.framing(record['fields'])
+            or getattr(s, 'idle_hold_until', 0) > time.time()):
+        return
+    now = time.monotonic()
+    if speech:
+        # The just rendered reply replaces the previous version's branch.
+        if not flow.matches(record['version'] - 1) or (flow.pending and not flow.pending.done()):
+            return
+    else:
+        if (flow.pending is not asyncio.current_task() or flow.preempt is flow.pending
+                or flow.finish is flow.pending or not flow.matches(record['version'])
+                or len(flow.ready) >= flow.ready.maxlen - 1
+                or (flow.warm and not str(flow.parent).startswith('speech:'))):
+            return
+        # A client may still be playing an earlier confirmed clip.
+        end = max(flow.deadline, flow.ready[-1][1] if flow.ready else now)
+        duration += max(0., end - now)
+    # Use the existing long-reply bridge budget. Never fill a covered queue.
+    if duration >= 5.68:
+        return
+    return IdleAhead(s, record, source, first, payload, result, speech)
+
 
 def after_speech(s, event):
  # Start as soon as the checked speech segment is published, overlapping
@@ -250,7 +385,37 @@ def published_child(s, record, parent):
 
 
 def install(app,get_session,character,sessions,gpu_lock,tela):
- global api_idle_runner
+ global api_idle_runner,render_ahead
+ async def render_ahead(candidate,payload):
+  global active
+  s=candidate.s
+  def cancelled():
+   return candidate.stale() or any(not x.closed and (
+       (x.active_render and not (x is s and candidate.speech and not candidate.adopted))
+       or x.texts or (x.reply_task and not x.reply_task.done())
+       or getattr(x,'idle_hold_until',0)>time.time()) for x in sessions.values())
+  if gpu_lock.locked() or cancelled():raise media.Superseded()
+  async with gpu_lock:
+   await guard.ensure()
+   if cancelled():raise media.Superseded()
+   cache=ROOT/'handoff-cache'
+   cache.mkdir(exist_ok=True)
+   candidate.stage=tempfile.TemporaryDirectory(prefix='idle-',dir=cache)
+   candidate.raw=Path(candidate.stage.name)/'candidate.raw.mp4'
+   candidate.start=time.perf_counter()
+   log('idle_render_start',id=candidate.key,parent=candidate.source,prefetched=True,seed=payload['seed'],
+       character=s.cid,beat='breathe',audio=payload['audio'])
+   # The previous sample includes our own parent. Tela health in media.render
+   # still gates POST, and the low-priority job yields at every poll.
+   active=True
+   try:
+    result=await media.render(tela,payload,candidate.raw,cancelled=cancelled,priority='idle',session_id=s.id)
+   finally:
+    active=False
+   payload.pop('_candidate',None)
+   if cancelled():raise media.Superseded()
+   return result
+
  @app.post('/api/sessions/{sid}/idle/activity')
  async def activity(sid:str,request:Request):
   body=await request.json();s=get_session(sid,activity=request.headers.get('X-H3-Background')!='1')
@@ -304,7 +469,7 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
    if s.closed:return Response(status_code=204)
    raise
 
- async def generate(s,body,api_window=False,flow=None):
+ async def generate(s,body,api_window=False,flow=None,ahead=None):
   global active
   await lifecycle.ensure(s)
   if s.closed:return Response(status_code=204)
@@ -357,6 +522,13 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
     if flow and continuity=='latent':
      window=handoff.FIRST_WINDOW if str(source).startswith('speech:') else handoff.CONTINUOUS_WINDOW
     payload['frames'],payload['_publish_frames'],payload['_publish_fps']=window
+  if ahead:
+   # Rebuild from the committed marker, scope, anchor and refresh lineage.
+   # A different parent or dependency invalidates even a completed render.
+   payload['seed']=ahead.payload['seed']
+   if ahead.stale() or first!=ahead.first or payload!=ahead.payload or latent_key(latest_seq,source,payload)!=ahead.key:
+    log('idle_yielded',id=ahead.key,parent=source,prefetched=True,reason='parent_changed')
+    return Response(status_code=204)
   def with_prompt(item,job=None):
    handoff.remember_anchor(s,payload,directory/(item['id']+'.tail.png'))
    if use_context:
@@ -364,11 +536,11 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
    info=director.prompt_info(payload,record['fields'],item['id'],'continuation' if continuing else 'idle')
    return dict(item,director_prompt=info,scene_shot=director.staged(record['fields'],record['preset']))
   if use_context and '_digest' in payload:
-   key=hashlib.sha256(b'h3-context-v1'+json.dumps([latest_seq,source,payload],sort_keys=True).encode()).hexdigest()[:24]
+   key=latent_key(latest_seq,source,payload)
   else:
    key=hashlib.sha256(b"tail-v4"+str(latest_seq).encode()+str(source).encode()+json.dumps(payload,sort_keys=True).encode()+(first.read_bytes() if first else s.id.encode())).hexdigest()[:24]
-  if kind=='latent' and postprocess.enabled():
-   key=hashlib.sha256(postprocess.VERSION+key.encode()).hexdigest()[:24]
+   if kind=='latent' and postprocess.enabled():
+    key=hashlib.sha256(postprocess.VERSION+key.encode()).hexdigest()[:24]
   hit=cached(key,cid)
   if hit and use_context:
    png=directory/(key+'.tail.png')
@@ -392,36 +564,50 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
      (x.pending and not continuing) or
      (x.reply_task and not x.reply_task.done() and not may_finish(x)) or
      (getattr(x,'idle_hold_until',0)>time.time() and not (x is s and api_window))) for x in sessions.values())
-  if gpu_lock.locked() or busy():return Response(status_code=204)
-  if await wait_for_reply_plan(s,flow,source,kind):
-   if s.closed or gpu_lock.locked() or busy() or stale():return Response(status_code=204)
-  async with httpx.AsyncClient(trust_env=False,timeout=2,verify=False) as client:
-   health=(await client.get(tela+'/health')).json()
-  if health.get('jobs_in_progress') or health.get('jobs_queued') or not health.get('ready'):return Response(status_code=204)
-  def cancelled():return director.load(s)["version"]!=latest_seq or ticket!=epoch or redraw!=getattr(s,'redraw_pending',None) or s.closed or stale() or busy() or (api_window and not getattr(s,'api_waiting',False))
+  def cancelled():return (ahead and ahead.stale()) or director.load(s)["version"]!=latest_seq or ticket!=epoch or redraw!=getattr(s,'redraw_pending',None) or s.closed or stale() or busy() or (api_window and not getattr(s,'api_waiting',False))
+  if not ahead:
+   if gpu_lock.locked() or busy():return Response(status_code=204)
+   if await wait_for_reply_plan(s,flow,source,kind):
+    if s.closed or gpu_lock.locked() or busy() or stale():return Response(status_code=204)
+   async with httpx.AsyncClient(trust_env=False,timeout=2,verify=False) as client:
+    health=(await client.get(tela+'/health')).json()
+   if health.get('jobs_in_progress') or health.get('jobs_queued') or not health.get('ready'):return Response(status_code=204)
+   try:
+    for attempt in range(5 if flow else 1):
+     if cancelled() or gpu_lock.locked():return Response(status_code=204)
+     usage=await nvml_sample("usage")
+     if usage is None:
+      usage=int((await media.command(['nvidia-smi','--query-gpu=utilization.gpu','--format=csv,noheader,nounits','-i','0'])).decode().strip())
+     if usage<=10:break
+     if flow:await asyncio.sleep(.045)
+    if usage>10:log('idle_deferred_gpu_busy',utilization=usage);return Response(status_code=204)
+   except Exception:log('idle_deferred_gpu_unmeasured');return Response(status_code=204)
+  start=ahead.start if ahead else time.perf_counter()
+  epoch_start=time.time()-(time.perf_counter()-start)
+  successor=None
   try:
-   for attempt in range(5 if flow else 1):
-    if cancelled() or gpu_lock.locked():return Response(status_code=204)
-    usage=await nvml_sample("usage")
-    if usage is None:
-     usage=int((await media.command(['nvidia-smi','--query-gpu=utilization.gpu','--format=csv,noheader,nounits','-i','0'])).decode().strip())
-    if usage<=10:break
-    if flow:await asyncio.sleep(.045)
-   if usage>10:log('idle_deferred_gpu_busy',utilization=usage);return Response(status_code=204)
-  except Exception:log('idle_deferred_gpu_unmeasured');return Response(status_code=204)
-  start=time.perf_counter()
-  epoch_start=time.time()
-  if gpu_lock.locked() or cancelled():return Response(status_code=204)
-  try:
-   async with gpu_lock:
-    if cancelled():return Response(status_code=204)
-    if flow:flow.rendering(payload,source)
-    await guard.ensure();active=True
-    log('idle_render_start',id=key,character=cid,beat=beat,parent=source or 'fallback',audio=payload['audio'],seed=payload['seed'],vram_free_mb=health.get('vram_free_mb'))
-    result=await media.render(tela,payload,directory/(key+'.raw.mp4'),cancelled=cancelled,priority='idle',session_id=s.id)
+   if ahead:
+    if cancelled():raise media.Superseded()
+    result=ahead.task.result()
+    ahead.raw.replace(directory/(key+'.raw.mp4'))
+    submitted=ahead.raw.with_suffix('.submitted.json')
+    if submitted.exists():submitted.replace(directory/(key+'.raw.submitted.json'))
+   else:
+    if gpu_lock.locked() or cancelled():return Response(status_code=204)
+    async with gpu_lock:
+     if cancelled():return Response(status_code=204)
+     if flow:flow.rendering(payload,source)
+     await guard.ensure();active=True
+     log('idle_render_start',id=key,character=cid,beat=beat,parent=source or 'fallback',audio=payload['audio'],seed=payload['seed'],vram_free_mb=health.get('vram_free_mb'))
+     try:
+      result=await media.render(tela,payload,directory/(key+'.raw.mp4'),cancelled=cancelled,priority='idle',session_id=s.id)
+     finally:
+      active=False
    if cancelled():raise media.Superseded()
    frames,skip=handoff.publication(payload)
    fps=payload.get('_publish_fps',media.FPS)
+   if flow and use_context and not audible and continuity=='latent' and payload['audio']=='none':
+    successor=prefetch(s,record,key,directory/(key+'.tail.png'),payload,result,frames/fps)
    post=postprocess.paths(payload,directory/(key+'.tail.png'))
    publication=await asyncio.to_thread(media.publish_video,directory/(key+'.raw.mp4'),directory/(key+'.mp4'),
                            target=frames if skip or '_publish_fps' in payload else None,skip=skip,plate=plate,fps=fps,post=post,crf=payload['crf'])
@@ -441,13 +627,17 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
    (directory/(key+'.json')).write_text(json.dumps(item,ensure_ascii=False),'utf-8')
    (directory/(key+'.request.json')).write_text(json.dumps(handoff.request_log(payload),ensure_ascii=False),'utf-8')
    log('idle_render_done',**item,attention=result.get('job',{}).get('tela',{}).get('attention'),health_before=result['health_before'],health_after=result['health_after'])
-   return with_prompt(item,result['job'].get('id'))
+   ready=with_prompt(item,result['job'].get('id'))
+   if successor:
+    ready['_successor']=successor
+    successor=None
+   return ready
   except media.Superseded:
    log('idle_yielded',id=key,elapsed_s=time.perf_counter()-start);return Response(status_code=204)
   except Exception as e:
    log('idle_failed',id=key,error=str(e));return Response(status_code=204)
   finally:
-   active=False
+   if successor:await successor.discard()
    from . import timeline
    timeline.emit('idle_candidate',epoch_start,time.time(),'gpu',session=s.id,revision=revision,api_window=api_window,measurement='host attempt envelope; may include queue/cancel; not GPU kernel time')
  api_idle_runner=generate

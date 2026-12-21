@@ -124,6 +124,10 @@ def canvas(data, size, frames, *, speech=False, anchor=None):
     grid = np.zeros((24, positions, *tail.shape[2:]), '<f4')
     grid[:, :PREFIX_STEPS] = tail
     metadata = {'h3_live_prefix_v1': str(PREFIX_STEPS)}
+    # Only opt in on a live canvas whose first 22 pictures are discarded.
+    decode = os.getenv('H3_LIVE_DECODE', 'off')
+    if decode in ('reuse', 'skip') and OVERLAP == 22 and PREFIX_STEPS == 7:
+        metadata['h3_live_decode_v1'] = decode
     if anchor and anchor['reference'] is not None:
         metadata['h3_anchor_v1'] = json.dumps(anchor, separators=(',', ':'), allow_nan=False)
     if speech:

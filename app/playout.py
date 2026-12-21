@@ -32,13 +32,13 @@ class Playout:
         self.samples = {}
         self.candidate = None
 
-    def rendering(self, payload, parent):
+    def rendering(self, payload, parent, *, started=None):
         if asyncio.current_task() is not self.pending:
             return
         key = (payload['size'], payload['frames'], payload['steps'], payload.get('spark'))
         valid = (parent == self.parent and payload.get('audio') == 'none'
                  and payload.get('_publish_fps') == 16 and bool(payload.get('_context')))
-        self.candidate = (key, time.monotonic(), valid)
+        self.candidate = (key, started if started is not None else time.monotonic(), valid)
 
     def estimate(self, now):
         if self.candidate is None:
@@ -99,6 +99,7 @@ class Playout:
 
         async def run():
             result = await generate(s, body, flow=self)
+            successor = result.pop('_successor', None) if isinstance(result, dict) else None
             if (self is s.playout and not s.closed and self.pending is asyncio.current_task()
                     and self.pending is not self.preempt
                     and isinstance(result, dict) and result.get('audible') is False
@@ -110,6 +111,10 @@ class Playout:
                         self.samples.setdefault(key, deque(maxlen=7)).append(time.monotonic() - started)
                 end = max(time.monotonic(), self.deadline) + result['duration']
                 self.ready.append((result['id'], end))
+                if successor:
+                    successor.adopt(end - time.monotonic())
+            elif successor:
+                await successor.discard()
             return result
 
         self.pending = s.track(run())

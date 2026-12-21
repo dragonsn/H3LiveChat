@@ -86,11 +86,15 @@ async def worker(s):
             anchor=s.reply_parent
             s.reply_parent=None
         version=record['version']
-        overlap=(continuous_audio and kind=='latent' and not changing
-                 and os.getenv('H3_PUBLISH_OVERLAP','1')=='1'
-                 and any(pipeline.same_shot(x[0]['shot'],y[0]['shot'])
-                         for x,y in zip(chunks,chunks[1:])))
-        ahead=stage=uncommitted=None
+        blocked=[]
+        if not continuous_audio:blocked.append('continuous_audio')
+        if kind!='latent':blocked.append('handoff')
+        if changing:blocked.append('character')
+        if os.getenv('H3_PUBLISH_OVERLAP','1')!='1':blocked.append('disabled')
+        boundaries=[blocked+pipeline.shot_blocks(x[0]['shot'],y[0]['shot'])
+                    for x,y in zip(chunks,chunks[1:])]+[['end']]
+        overlap=any(not reasons for reasons in boundaries)
+        idle_ahead=ahead=stage=uncommitted=None
         promoted=[]
         work=s.directory
 
@@ -185,7 +189,7 @@ async def worker(s):
                 rendered=time.perf_counter()
                 options={}
                 if (overlap and os.getenv('H3_EARLY_TAIL')=='1' and index+1<len(chunks)
-                        and pipeline.same_shot(shot,chunks[index+1][0]['shot'])):
+                        and not boundaries[index]):
                     options['early']=True
                 result=await media.render(TELA,payload,out,lambda stage,h:report('render_health',sequence=seq,stage=stage,vram_free_mb=h.get('vram_free_mb'),degraded_reason=h.get('residency',{}).get('degraded_reason'),health=h),session_id=s.id,cancelled=lambda:s.closed or s.revision!=revision or director.load(s)['version']!=version,**options)
             trace.add('tela_http_total',rendered,time.perf_counter(),sequence=seq,device='net',tela=result['job'].get('tela'))
@@ -234,11 +238,25 @@ async def worker(s):
                 entry = 'entry_frames' in shot
                 if entry:
                     frames = min(frames, shot['entry_frames'])
-                if (overlap and index+1<len(chunks) and len(s.pipeline_outstanding)<capacity
-                        and pipeline.same_shot(shot,chunks[index+1][0]['shot'])):
+                reasons=list(boundaries[index])
+                if not reasons:
+                    if not overlap:reasons.append('staging')
+                    if len(s.pipeline_outstanding)>=capacity:reasons.append('capacity')
+                    if not result.get('tail_bytes'):reasons.append('missing_tail')
+                s.emit('prefetch_decision',sequence=seq,capacity=capacity,
+                       outstanding=len(s.pipeline_outstanding),blocked=reasons,
+                       early=bool(result.get('pending_media')))
+                if not reasons:
                     ref=result.get('anchor_reference',s.anchor_refs.get(payload.get('_context')))
                     ahead=asyncio.create_task(render(index+1,seq+1,tail_path,(result['tail_bytes'],ref,
                         refresh.successor(payload,tail_path,result['tail_bytes']))))
+                if (len(chunks)==1 and not cutscene and not changing and not silent
+                        and not shot['reset'] and not shot['changed'] and not shot['camera']
+                        and not shot.get('edits') and not s.closed and s.revision==revision):
+                    expected=dict(record,version=version+1,fields=shot['fields'],
+                                  tail=tail_path.relative_to(ROOT/'runtime').as_posix())
+                    idle_ahead=idle.prefetch(s,expected,'speech:'+str(seq),tail_path,
+                                             payload,result,frames/24,speech=True)
                 if result.get('pending_media'):
                     # Start the next inference from the verified candidate, then
                     # join the native writer. A failure cancels ahead in finally.
@@ -360,6 +378,13 @@ async def worker(s):
             if s.revision==revision:
                 for seq in list(s.pipeline_outstanding):
                     if seq not in s.pending:s.pipeline_outstanding.discard(seq)
-            s.pipeline_signal.set();s.active_render=False
-            if published and not s.closed and s.revision==revision and event['final_segment']:
-                idle.after_speech(s,event)
+            try:
+                if idle_ahead:
+                    if published and not idle_ahead.stale():
+                        idle_ahead.adopt(event['duration'])
+                    else:
+                        await idle_ahead.discard()
+                elif published and not s.closed and s.revision==revision and event['final_segment']:
+                    idle.after_speech(s,event)
+            finally:
+                s.pipeline_signal.set();s.active_render=False

@@ -61,22 +61,45 @@ async def settle(*operations):
     return values
 
 
-def same_shot(current, following):
+def shot_blocks(current, following):
+    """Names only, so scheduling telemetry never copies prompts or dialogue."""
     vocal = current.get('vocal', 'speech')
-    if (vocal != following.get('vocal', 'speech')
-            or following['fields'] != current['fields']
-            or following['fields'].get('active_action_silent')
-            or following['action_mode'] != 'keep'
-            or any(following.get(k) for k in ('camera','action','edits','changed','reset'))):
-        return False
-    if vocal == 'speech':
-        return True
-    # Only steady lyric continuations. Persistent action, world and camera
-    # are already compared in fields. Never carry a one-shot cue forward.
-    from .latent import SONGS
-    return (vocal in SONGS
-            and current.get('language', 'zh') == following.get('language', 'zh')
-            and current.get('action_mode') == 'keep'
-            and not any(current.get(k) for k in ('camera','action','edits','changed','reset'))
-            and not any(shot.get(k) for shot in (current, following)
-                        for k in ('cutscene','entry_frames','sound','conflicts_active')))
+    reasons = []
+    if vocal != following.get('vocal', 'speech'):
+        reasons.append('vocal')
+    if following['fields'] != current['fields']:
+        reasons.append('fields')
+    if following['fields'].get('active_action_silent'):
+        reasons.append('active_action_silent')
+    if current.get('language', 'zh') != following.get('language', 'zh'):
+        reasons.append('language')
+    if following.get('conflicts_active'):
+        reasons.append('conflict')
+    # World missions describe a new movement in each window. director.plan
+    # normalizes the rig, and latent.request applies the same rig again.
+    # A cue is local to the child. Never copy it from the previous window.
+    fields = following['fields']
+    if (vocal == 'speech' and fields.get('world') and fields.get('camera_mode')
+            and current.get('cutscene') and following.get('cutscene')
+            and following['action_mode'] == 'once' and following.get('action')):
+        from . import worldcam
+        camera = following.get('camera', '')
+        if camera == worldcam.movement(fields, camera):
+            reasons.extend(k for k in ('edits','changed','reset') if following.get(k))
+            return reasons
+    if following['action_mode'] != 'keep':
+        reasons.append('action_mode')
+    reasons.extend(k for k in ('camera','action','edits','changed','reset') if following.get(k))
+    if vocal != 'speech':
+        from .latent import SONGS
+        if (vocal not in SONGS
+                or current.get('action_mode') != 'keep'
+                or any(current.get(k) for k in ('camera','action','edits','changed','reset'))
+                or any(shot.get(k) for shot in (current, following)
+                       for k in ('cutscene','entry_frames','sound','conflicts_active'))):
+            reasons.append('song_boundary')
+    return reasons
+
+
+def same_shot(current, following):
+    return not shot_blocks(current, following)
