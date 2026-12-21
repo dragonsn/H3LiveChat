@@ -423,7 +423,7 @@ const audioPlatform=/Android/.test(navigator.userAgent)?'android':
  /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':'other';
 // Native iOS playback still shares the audio session with a live mic.
 // Use the existing release/reopen path by default and allow opting out.
-if(audioPlatform==='ios')$('mediaPlayback').checked=true;
+// Keep the mic open for the whole call by default so iOS shows the microphone banner only once. Tick this option only if playback is too quiet.
 audioMark('load',{platform:audioPlatform});
 // All server revisions pass through this one monotonic update. Local text
 // history is not a session revision; a restored player must adopt the snapshot.
