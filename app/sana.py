@@ -21,6 +21,10 @@ ENCODER = 'qwen3_vl_4b_sana25_yebisu_fp8_e4m3fn.safetensors'
 AMBIENCE = 'Natural room ambience and physical sounds matching the action.'
 FPS = 24
 TIMEOUT = 120
+DURATION = int(os.getenv('H3_SANA_DURATION', '15'))
+if DURATION not in (5, 10, 15):
+    raise ValueError('H3_SANA_DURATION must be 5, 10 or 15')
+FRAMES = DURATION * FPS
 
 
 def format_prompt(prompt, sound=''):

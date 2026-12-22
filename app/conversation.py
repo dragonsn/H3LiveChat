@@ -3,7 +3,7 @@ import asyncio,json,os,re,time
 from urllib.parse import urlsplit
 import httpx
 from jsonschema import Draft202012Validator
-from . import director, latent, providers, dialogue, language, identity, engine, handoff, timeline
+from . import director, latent, providers, dialogue, language, identity, engine, handoff, timeline, sana
 
 
 def obj(**props):
@@ -370,7 +370,7 @@ def decode(raw, before, *, greeting=False, message='', code='zh', switch_only=Fa
             if singing:
                 direction['vocal'] = item['vocal']
             if engine.NAME == 'sana25':
-                estimate = 5
+                estimate = sana.DURATION
             else:
                 latent.request([line], None, directions=[direction])
                 estimate = direction['entry_frames']/24 if budget else dialogue.estimate(line, singing=singing, code=code)

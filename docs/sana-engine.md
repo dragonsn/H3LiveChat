@@ -10,6 +10,7 @@ ComfyUI 需要 `ComfyUI-SANA-Video-2.5` 和 `comfyui-videohelpersuite`，以及�
 | 用途 | 路径（相对 ComfyUI 安装根，或绝对路径） |
 | --- | --- |
 | Few-step 模型 | `ComfyUI/models/diffusion_models/sana_video_2.5_fewstep_yebisu_nvfp4_fp8mix.safetensors` |
+| 段时长 | `H3_SANA_DURATION`（5/10/15，默认 15 秒 = 360 帧；SANA 只支持 5/10/15 秒档）。15 秒档在 5070 Ti 512×320 上实测 render ≈21.5 s（1.43× 实时），10 秒档 ≈16.8 s（1.69×），5 秒档 ≈11 s（2.18×） |
 | 文本编码器 | `ComfyUI/models/text_encoders/qwen3_vl_4b_sana25_yebisu_fp8_e4m3fn.safetensors` |
 | 视频 VAE | `C:/UE/sana25_assets/ltx` |
 | 音频 VAE | `C:/UE/sana25_assets/minimax` |

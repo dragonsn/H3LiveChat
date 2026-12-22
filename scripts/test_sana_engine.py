@@ -73,7 +73,7 @@ class Mapping(unittest.TestCase):
                          (24, 'video/h264-mp4', 'yuv420p', 19))
 
     def test_worker_in_fresh_process(self):
-        env = dict(os.environ, H3_ENGINE='sana25', H3_DWD='1', H3_HANDOFF='latent', H3_CPU_PARTITION='1',
+        env = dict(os.environ, H3_ENGINE='sana25', H3_SANA_DURATION='5', H3_DWD='1', H3_HANDOFF='latent', H3_CPU_PARTITION='1',
                    H3_PREFIX_REFRESH='pulse', H3_SPLIT_HISTORY='1', H3_EXTERNAL_LLM='1')
         subprocess.run([sys.executable, '-B', __file__, '--worker'], cwd=ROOT, env=env, check=True, timeout=30)
 

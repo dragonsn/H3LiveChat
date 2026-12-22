@@ -14,7 +14,7 @@ def sana_payload(shot,character,seed):
     if shot.get('action_mode')=='stop':
         cues.append('The lead pauses in place.' if fields.get('world') else director.REST)
     visual=' '.join(cue.rstrip(' .')+'.' for cue in cues if cue)
-    return dict(prompt=visual,sound=shot.get('sound'),size=engine.size(),frames=latent.WINDOW,
+    return dict(prompt=visual,sound=shot.get('sound'),size=engine.size(),frames=sana.FRAMES,
                 seed=seed,steps=4,crf=19,audio='soundscape')
 
 def inspect_native(path,count,overlap=latent.OVERLAP):

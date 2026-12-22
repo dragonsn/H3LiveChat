@@ -27,7 +27,7 @@ RUN = ROOT / 'runtime'
 RUN.mkdir(exist_ok=True)
 TELA = engine.URL
 LLM = os.getenv('H3_LLM_URL', 'http://127.0.0.1:8871/v1')
-FRAMES = sana.duration(latent.WINDOW) * sana.FPS if sana.ENABLED else latent.head_frames()
+FRAMES = sana.FRAMES if sana.ENABLED else latent.head_frames()
 FPS = 24
 DURATION = FRAMES / FPS
 
