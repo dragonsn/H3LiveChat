@@ -313,8 +313,48 @@ async def _reply(s, message, verbatim=False):
     from .conversation import prepare
     revision=s.revision;s.done=False;trace=s.trace;start=time.perf_counter()
     trace.mark('reply_start',verbatim=verbatim)
+    final=reservation=None
+
+    async def enqueue(result, gate=None):
+        if s.closed or s.revision!=revision:return
+        s.playout.planning=None
+        if not s.reply_parent:
+            anchor=await s.playout.reserve(s,result)
+            if anchor:await idle.set_anchor(s,anchor,None)
+        if s.closed or s.revision!=revision:return
+        s.directed_parts=result['parts'];s.shot_record=result['record']
+        if gate is not None:
+            s.shot_record=dict(s.shot_record, first_segment_final=gate)
+        s.texts.append((revision,result['text']))
+
+    def on_first(part,record):
+        nonlocal final,reservation
+        s.api_waiting=False
+        final=asyncio.get_running_loop().create_future()
+        head=dict(record=record,parts=[part],text=part['text'],multi_shot=True)
+        reservation=asyncio.create_task(enqueue(head,final))
+
+    async def discard_first():
+        nonlocal final,reservation
+        if final is not None and not final.done():
+            final.set_result(None)
+            if (s.shot_record or {}).get('first_segment_final') is final:
+                s.directed_parts=s.shot_record=None
+                if s.texts and s.texts[-1][0]==revision:
+                    s.texts.pop()
+            now=time.perf_counter()
+            trace.add('first_segment_discarded',now,now,interrupted=s.closed or revision!=s.revision)
+            reservation.cancel()
+            await asyncio.gather(reservation,return_exceptions=True)
+            final=reservation=None
+
     try:
-        result=await prepare(s,message,LLM,trace,verbatim)
+        options={'on_first':on_first,'on_reject':discard_first} if os.getenv('H3_FIRST_SEGMENT')=='1' else {}
+        result=await prepare(s,message,LLM,trace,verbatim,**options)
+        if reservation:
+            await reservation
+            if not s.closed and revision==s.revision and director.load(s)['version']!=result['record']['version']:
+                raise ValueError('Stale first segment after playout reservation')
         if s.closed or s.revision!=revision:
             s.emit('direction_discarded',reason='superseded_revision',discarded_revision=revision);return
         changing=result['record']['preset']!=s.cid
@@ -328,19 +368,18 @@ async def _reply(s, message, verbatim=False):
         s.playout.planning=None
         shot=result['parts'][0]['shot']
         intent=director.intent(shot, changing)
-        # Validated command, before the conditional wait for an idle successor.
+        # Only the complete plan supplies public direction and segment counts.
         s.emit('direction',intent=intent,target_role=result['record']['preset'],**result['timing'])
-        if not s.reply_parent:
-            anchor=await s.playout.reserve(s,result)
-            if anchor:await idle.set_anchor(s,anchor,None)
-        if s.closed or s.revision!=revision:return
-        s.directed_parts=result['parts'];s.shot_record=result['record']
-        s.texts.append((revision,result['text']))
+        if final is not None:
+            final.set_result(result['parts'])
+        else:
+            await enqueue(result)
     except asyncio.CancelledError:raise
     except Exception as e:
         s.emit('direction_or_reply_failed',reason=repr(e),instructions_not_rendered=True,automatic_retry=False)
         s.emit('error',stage='reply',message='本轮回复或导演指令未能生成，请再说一次。')
     finally:
+        await discard_first()
         trace.add('llm_total',start,time.perf_counter(),verbatim=verbatim)
         if revision==s.revision:s.done=True;s.emit('generation_done')
 
@@ -384,7 +423,7 @@ async def health():
                                        single_plan=True,fragmented_mp4=True)
         result['reanchor'] = dict(enabled=refresh.enabled(), mode=os.getenv('H3_PREFIX_REFRESH','off'),
                                    split=os.getenv('H3_SPLIT_HISTORY')=='1', binary=engine.TELA.name,
-                                  policy='all-scenes', world_camera=2)
+                                  policy='all-scenes', world_camera=refresh.WORLD_CAMERA)
         result.update(session_timeout_s=lifecycle.TIMEOUT,
                       engine_keep_s=lifecycle.keep_seconds(),
                       active_sessions=sum(not s.closed for s in sessions.values()))
@@ -515,6 +554,9 @@ async def save_options(body):
     for session in sessions.values():
         if 'debug' in body: session.debug=cfg['debug']
         if 'anchor' in body: session.anchor=cfg['anchor']
+    if 'debug' in body and not cfg['debug'].get('rtx_upscale'):
+        from . import upscale
+        upscale.release()
     return cfg
 
 
@@ -536,11 +578,12 @@ async def engine_restart(body:dict|None=None):
         if restart_blocked():
             raise HTTPException(409,'回复正在生成，请等生成结束或停止回复后再重启引擎。')
         cfg=await save_options(body) if body else engine.load()
-        if handoff.DWD:
-            try:
+        try:
+            engine.check_decoder(cfg)
+            if handoff.DWD:
                 engine.args(cfg)  # Validate the adapter before stopping a working listener.
-            except ValueError as exc:
-                raise HTTPException(503,str(exc)) from exc
+        except (RuntimeError,OSError,ValueError) as exc:
+            raise HTTPException(503,str(exc)) from exc
         lifecycle.ready=False
         lifecycle.starting_at=time.monotonic()
         try:
@@ -689,12 +732,15 @@ async def events(sid:str,request:Request,after:int=0):
                 # Full diagnostics stay on disk. Do not saturate a mobile link with
                 # frame arrays, profiling trees and repeated GPU health snapshots.
                 allowed={'reanchor','language','session_closed','session','settings','reply_delta','transcript','segment','generating','generation_done','error','session_resumed','cancelled','direction'}
-                if event['event'] not in allowed:continue
+                if event['event']=='quality_diagnostic':
+                    if not event.get('perf'):continue
+                    event={k:event[k] for k in ('event','revision','sequence','perf')}
+                elif event['event'] not in allowed:continue
                 if event['event']=='direction':
                     # Only the UI category crosses SSE, never the model trace.
                     event={k:v for k,v in event.items() if k in ('event','at','revision','intent')}
                 if event['event']=='segment':
-                    keys={'event','at','revision','sequence','character','role_name','text','url','duration','frames','role','quality_policy','hold_visual','final_segment','segment_index','segment_count','estimated_s','quiet_lead_s','native_frames','outfit_only','shot_version','world_shot','scene_shot','idle_parent'}
+                    keys={'event','at','revision','sequence','character','role_name','text','url','duration','frames','role','quality_policy','hold_visual','final_segment','segment_index','segment_count','estimated_s','quiet_lead_s','native_frames','outfit_only','shot_version','world_shot','scene_shot','idle_parent','perf'}
                     event={k:v for k,v in event.items() if k in keys}
                     event['url']=f'/api/sessions/{sid}/segments/{event["sequence"]}.mp4?revision={event["revision"]}'
                 yield 'id: '+str(cursor)+'\ndata: '+json.dumps(event,ensure_ascii=False,separators=(',',':'))+'\n\n'
@@ -849,7 +895,7 @@ async def save_evidence(name:str,request:Request):
 # Expose only the call client. Archived demos include their own camera UI.
 @app.get('/static/{asset}')
 def static_asset(asset: str):
-    if asset not in {'app.css', 'app.js', 'settings.js', 'connection.js', 'embedded-browser.js', 'i18n.js',
+    if asset not in {'app.css', 'app.js', 'settings.js', 'perf-panel.js', 'perf-panel.css', 'connection.js', 'embedded-browser.js', 'i18n.js',
                      'media-unlock.mp4', 'pcm-worklet.js', 'player.js', 'speech-stream.js'}:
         raise HTTPException(404)
     return FileResponse(ROOT/'static'/asset)

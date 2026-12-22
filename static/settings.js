@@ -18,10 +18,22 @@
     saveSize();
   };
   width.onchange=height.onchange=saveSize;
-  const engine = {width:'engWidth',height:'engHeight',vae_dec:'engVae',cuda_graph:'engGraph',spark:'engSpark',
+  const engine = {width:'engWidth',height:'engHeight',video_decoder:'engDecoder',vae_dec:'engVae',cuda_graph:'engGraph',spark:'engSpark',
     spark_min_rows:'engRows',spark_topk:'engTopk',spark_warmup:'engWarm'};
   const debug = {step_cache:'dbgStep',ref_cache:'dbgRef',steps:'dbgSteps',sampler:'dbgSampler',
     world_cutscene_seconds:'dbgWorldSeconds',crf:'dbgCrf',swiglu_quant:'dbgSwiglu',cfg:'dbgCfg','prompt-neg':'dbgNegative'};
+  const rtx=$('dbgRtx'), rtxKey='h3.rtxUpscale';
+  const volume=$('dbgVolume'), volumeOut=$('dbgVolumeValue');
+  function volumeState(){ if(volume && volumeOut) volumeOut.textContent=volume.value+'%'; }
+  if(volume){ volume.addEventListener('input',volumeState); volumeState(); }
+  try {
+    const old=localStorage.getItem(rtxKey);
+    rtx.value=old==='on'?'ultra':old||'off';
+    if(!rtx.value)rtx.value='off';
+  } catch {}
+  function rememberRtx(mode){
+    try { localStorage.setItem(rtxKey,mode||'off'); } catch {}
+  }
   const worldSeconds=$('dbgWorldSeconds');
   // This preference belongs to the browser. Never send it to /api/engine.
   const reserve=$('dbgReserve'), reserveKey='h3.longReplyReserve';
@@ -35,6 +47,12 @@
     window.addEventListener('storage',event=>{
       if(event.key===reserveKey||event.key===null)reserve.checked=event.newValue==='on';
     });
+  }
+  const releaseMic=$('dbgReleaseMic'), releaseMicKey='h3.releaseMicPlayback';
+  if(releaseMic){
+    try { releaseMic.checked=localStorage.getItem(releaseMicKey)!=='off'; } catch { releaseMic.checked=true; }
+    releaseMic.onchange=()=>{try{localStorage.setItem(releaseMicKey,releaseMic.checked?'on':'off')}catch{}};
+    window.addEventListener('storage',event=>{if(event.key===releaseMicKey||event.key===null)releaseMic.checked=event.newValue!=='off';});
   }
   const crf=$('dbgCrf'), crfPreset=$('dbgCrfPreset');
   function syncCrf(){
@@ -56,14 +74,14 @@
   const comfy = $('comfyPath'), choices = $('comfyChoices'), pathStatus = $('comfyStatus');
   let roots=[], pending=Promise.resolve(), loaded=false, loading=false;
   const fixedDwd = new Set(['dbgSteps','dbgSampler','dbgCfg','dbgNegative','dbgAnchor','dbgAnchorStrength',
-    'dbgAnchorReset','engSpark','engVae','loraAdd','comfyPath','comfyChoices']);
+    'dbgAnchorReset','engSpark','engDecoder','engVae','loraAdd','comfyPath','comfyChoices']);
   let dwd=false;
   const reanchor=$('reanchor'), reanchorStatus=$('reanchorStatus');
   let call=null, savingReanchor=false;
   window.callUI.attachReanchor=session=>{
     call=session && {id:session.id, attachment:session.attachment, reanchor:session.reanchor};
     savingReanchor=false;
-    reanchor.value=call?.reanchor ?? 'current';
+    reanchor.value=call?.reanchor ?? 'near80';
     reanchor.disabled=!call;
     label(reanchorStatus,'');
   };
@@ -85,7 +103,7 @@
       label(reanchorStatus,'已保存到本次通话','Saved for this call');
     }catch{
       if(call!==session)return;
-      reanchor.value=session.reanchor ?? 'current';
+      reanchor.value=session.reanchor ?? 'near80';
       label(reanchorStatus,'保存未确认，请重试','Save unconfirmed. Please retry.');
     }finally{
       if(call===session){
@@ -96,7 +114,7 @@
   }
   function lock(value) {
     for(const panel of panels) for(const input of panel.querySelectorAll('button,input,select'))
-      if(input!==reanchor)input.disabled=value || (dwd && fixedDwd.has(input.id));
+      if(input!==reanchor && input.id!=='dbgPerf')input.disabled=value || (dwd && fixedDwd.has(input.id));
   }
   async function request(path='',body) {
     const json=JSON.stringify(body);
@@ -154,6 +172,7 @@
   function save(body,el){
     label(el,'保存中…','Saving…','保存中…','저장 중…');
     pending=pending.then(()=>request('/config',body)).then(data=>{
+      if(body.debug)rememberRtx(body.debug.rtx_upscale);
       showGeneration(data.status);
       if('keep_warm_enabled' in body) label(el,'保温设置已生效','Warm standby updated','待機設定を変更しました','대기 설정 적용됨');
       else if(el===status) label(el,'已保存，重启引擎后生效','Saved · restart to apply','保存済み・再起動で適用','저장됨 · 재시작 후 적용');
@@ -165,6 +184,9 @@
     if(!strength.reportValidity()) return;
     try {
       const options=collect(debug);
+      options.prompt_version=$('dbgPromptVersion').value;
+      if(rtx.value!=='off')options.rtx_upscale=rtx.value;
+      if(volume)options.output_volume=volume.valueAsNumber;
       if(worldSeconds.value===worldSeconds.defaultValue) delete options.world_cutscene_seconds;
       save({debug:options,anchor:{enabled:toggle.checked,strength:strength.valueAsNumber}},dbgStatus);
     } catch(e){label(dbgStatus,e.message);}
@@ -319,6 +341,11 @@
       canvas.parentElement.style.setProperty('--video-ratio',String(w/h));
   }
   function display(cfg){
+    // The server wins over a stale browser cache, including after reset.
+    $('dbgPromptVersion').value=cfg.debug.prompt_version||'v2';
+    rtx.value=cfg.debug.rtx_upscale===true?'ultra':cfg.debug.rtx_upscale||'off';
+    rememberRtx(rtx.value);
+    if(volume){ volume.value=cfg.debug.output_volume??50; volumeState(); }
     showPath(cfg.comfyui_path);
     for(const [map,source] of [[engine,cfg],[debug,cfg.debug]]){
       for(const [k,id] of Object.entries(map))$(id).value=source[k]??'';
@@ -375,10 +402,13 @@
     for(const id of Object.values(debug))if(!dwd || !fixedDwd.has(id))$(id).value='';
     worldSeconds.value=worldSeconds.defaultValue;
     syncCrf();
+    rtx.value='off';
+    $('dbgPromptVersion').value='v2';
     save({debug:{}},dbgStatus);
   };
   $('dbgAnchorReset').onclick=()=>{toggle.checked=false;strength.value=0.25;saveDebug();};
   $('debugPanel').onchange=event=>{
+    if(event.target.id==='dbgPerf')return;
     if(event.target===reanchor)saveReanchor();
     else if(event.target===reserve)setReserve(reserve.checked);
     else saveDebug();

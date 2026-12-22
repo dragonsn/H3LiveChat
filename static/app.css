@@ -118,10 +118,10 @@ label[for=prompt],#apply,#change-state,#record,#recordStatus,details{font-size:1
 #debugPanel .anchor-control{background:#f2f6f1;border-radius:12px;padding:10px 12px;margin:12px 0}
 #debugPanel .anchor-line{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:13px}
 #debugPanel .reserve-line{font-size:13px;margin-bottom:5px;cursor:pointer}
-#debugPanel :is(#dbgAnchor,#dbgReserve){flex:none;appearance:none;cursor:pointer;background:#77847e;width:34px;height:20px;border:0;border-radius:10px;padding:3px;margin:0}
-#debugPanel :is(#dbgAnchor,#dbgReserve):before{content:"";display:block;background:white;width:14px;height:14px;border-radius:50%}
-#debugPanel :is(#dbgAnchor,#dbgReserve):checked{background:#35634f}
-#debugPanel :is(#dbgAnchor,#dbgReserve):checked:before{transform:translateX(14px)}
+#debugPanel :is(#dbgAnchor,#dbgReserve,#dbgPerf){flex:none;appearance:none;cursor:pointer;background:#77847e;width:34px;height:20px;border:0;border-radius:10px;padding:3px;margin:0}
+#debugPanel :is(#dbgAnchor,#dbgReserve,#dbgPerf):before{content:"";display:block;background:white;width:14px;height:14px;border-radius:50%}
+#debugPanel :is(#dbgAnchor,#dbgReserve,#dbgPerf):checked{background:#35634f}
+#debugPanel :is(#dbgAnchor,#dbgReserve,#dbgPerf):checked:before{transform:translateX(14px)}
 #debugPanel #dbgAnchorStrength{width:76px;flex:none;text-align:center;font-variant-numeric:tabular-nums}
 #debugPanel #dbgAnchorState{font-size:12px;color:#53665c}
 #debugPanel #dbgAnchorState.on{color:#17613a;font-weight:600}
@@ -139,6 +139,9 @@ header #connection{margin-left:0}
 #enginePanel label{display:flex;align-items:center;justify-content:space-between;gap:6px}
 #enginePanel input,#enginePanel select{width:100%;min-width:0;border:1px solid #bacabc;border-radius:8px;padding:7px;background:white;color:#233d30;font:inherit;height:36px}
 #enginePanel .dbg-grid :is(input,select){flex:0 1 48%;width:48%}
+#enginePanel .dbg-grid .wide{grid-column:1/-1}
+#enginePanel .dbg-grid label.wide{display:block}
+#enginePanel #engDecoder{width:100%;margin-top:4px}
 #enginePanel button{min-height:36px;padding:8px 14px;border-radius:9px}
 #engStatus{display:block;color:#53665c;overflow-wrap:anywhere;margin-top:8px}
 .lora-section{margin:18px 0;padding:14px;background:#f2f6f1;border-radius:14px}
@@ -167,3 +170,6 @@ header #connection{margin-left:0}
   .lora-row,.lora-labels{grid-template-columns:minmax(0,1fr) 58px 72px 26px;gap:4px}
   #enginePanel .lora-row :is(input,select){padding:4px;font-size:12px}
 }
+
+#debugPanel .upscale-line{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin-bottom:10px}
+#debugPanel #dbgRtx{width:100%;min-width:0}

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en" data-speech="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261218-reserve1"><script type="module" src="/static/app.js?v=20261221-miconce1"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261222-rtx2"><script type="module" src="/static/app.js?v=20261222-dir1"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script><link rel="stylesheet" href="/static/perf-panel.css?v=20261222b"><script defer src="/static/perf-panel.js?v=20261222-rtx2"></script></head>
 <body>
 <main>
   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">
@@ -61,11 +61,6 @@
         <div class="controls"><button id="mute" type="button" aria-pressed="false">麦克风未接入</button><button id="stop" type="button" disabled>停止朗读</button><button id="redraw" type="button" disabled aria-live="polite" title="立即重绘">立即重绘</button><button id="hangup" type="button" class="danger">挂断</button></div>
     <section id="audioOptions" hidden style="font-size:13px;line-height:1.6;margin:4px 0 8px">
       <label id="outputLabel" hidden>对白输出<select id="audioOutput"></select></label>
-      <label style="display:flex;align-items:center;gap:6px">
-        <input type="checkbox" id="mediaPlayback" autocomplete="off" style="flex:none;width:18px;height:18px;accent-color:#35634f">
-        回复时使用媒体播放
-      </label>
-      <div style="color:#53665c">回复时关麦，播完自动恢复，浏览器可能再次请求授权。</div>
       <div id="audioNotice" role="status"></div>
     </section>
     <p id="toolStatus" role="status" aria-live="polite"></p>
@@ -76,6 +71,40 @@
   </section>
 <details id="debugPanel"><summary>生成选项（自动保存，下一段生效）</summary>
 <section class="anchor-control">
+  <label class="reserve-line"><strong>显示性能数据（调试）</strong>
+    <input id="dbgPerf" type="checkbox" role="switch" autocomplete="off" aria-controls="perfPanel">
+  </label>
+  <label class="reserve-line"><strong>AI 说话时释放麦克风（iOS 音量正常，但每轮需权限）</strong>
+    <input id="dbgReleaseMic" type="checkbox" role="switch" autocomplete="off">
+  </label>
+  <label class="reserve-line volume-line"><strong>输出音量</strong>
+    <input id="dbgVolume" type="range" min="0" max="100" step="5" value="50" style="flex:1;min-width:120px" aria-describedby="volumeHint">
+    <output id="dbgVolumeValue" for="dbgVolume">50%</output>
+  </label>
+  <p id="volumeHint">内部调整发布音频的音量（不动系统音量）；100% 为原始音量，50% 约 -6 dB。下一段对白生效。</p>
+    <label class="reserve-line"><strong>提示词版本</strong>
+      <select id="dbgPromptVersion" autocomplete="off">
+        <option value="v1">v1（原版）</option>
+        <option value="v2">v2（H3 结构化）</option>
+      </select>
+    </label>
+  <label class="reserve-line upscale-line"><strong>实验：2× RTX 超分（可能变慢，仅试用）</strong>
+    <select id="dbgRtx" aria-describedby="rtxHint" autocomplete="off">
+      <option value="off">关闭</option>
+      <option value="bicubic">Bicubic（基线）</option>
+      <option value="low">RTX VSR 低</option>
+      <option value="medium">RTX VSR 中</option>
+      <option value="high">RTX VSR 高</option>
+      <option value="ultra">RTX VSR 极高</option>
+      <option value="highbitrate_low">RTX VSR 高码率 · 低</option>
+      <option value="highbitrate_medium">RTX VSR 高码率 · 中</option>
+      <option value="highbitrate_high">RTX VSR 高码率 · 高</option>
+      <option value="highbitrate_ultra">RTX VSR 高码率 · 极高</option>
+      <option value="dlss_reset">DLSS（每帧重置）</option>
+      <option value="dlss_history">DLSS（段内保留历史）</option>
+    </select>
+  </label>
+  <p id="rtxHint">下一段对白生效。超分失败或超过 15 秒时播放原片。</p>
   <label class="reserve-line"><strong>长回复先攒几段再开播</strong>
     <input id="dbgReserve" type="checkbox" role="switch" autocomplete="off" aria-describedby="reserveHint">
   </label>
@@ -140,7 +169,15 @@
 <small>默认 384 × 640，宽高须为 32 的倍数。提高分辨率可能导致段间停顿。</small>
 <label>宽度 (px) <input id="engWidth" value="384" required type="number" min="256" max="1280" step="32"></label>
 <label>高度 (px) <input id="engHeight" value="640" required type="number" min="256" max="1280" step="32"></label>
-<label>VAE 解码 <select id="engVae"><option value="int8">int8</option><option value="int4">int4</option></select></label>
+<label class="wide">视频解码器（VAE）
+  <select id="engDecoder" aria-describedby="engDecoderHint">
+    <option value="standard">现用 · 36 层（默认，画质优先）</option>
+    <option value="sol24">Sol-24L · 24 层（仅 384×640）</option>
+    <option value="fast8">FAST8 · 8 层（速度优先）</option>
+  </select>
+</label>
+<label>解码精度 <select id="engVae" aria-describedby="engDecoderHint"><option value="int4">INT4</option><option value="int8">INT8</option></select></label>
+<small class="wide" id="engDecoderHint">解码器和精度可自由组合，重启引擎后生效。</small>
 <label>CUDA Graph <select id="engGraph"><option value="off">off</option><option value="auto">auto</option><option value="on">on</option></select></label>
 <label>Spark <select id="engSpark"><option value="off">off</option><option value="on">on</option></select></label>
 <label>Spark min-rows <input id="engRows" required type="number" step="1" min="0" max="2147483647"></label>
@@ -186,13 +223,14 @@
 <div class="dbg-grid" style="grid-template-columns:1fr">
 <label style="justify-content:flex-start">段号 <span id="lpSeq">—</span> · 尺寸 <span id="lpSize">—</span> · 步数 <span id="lpSteps">—</span> · 采样器 <span id="lpSampler">—</span></label>
 <div id="lpAction" style="overflow-wrap:anywhere"></div>
+<output id="lpFormat"></output>
 <textarea id="lastPrompt" rows="8" readonly style="width:100%;font-size:12px"></textarea>
 <label style="justify-content:flex-start">状态快照</label>
 <textarea id="lastState" rows="4" readonly style="width:100%;font-size:12px"></textarea>
 <button id="lpRefresh" type="button">刷新</button> <span id="lpStatus"></span>
 </div>
 </details>
-<script src="/static/i18n.js?v=20261221-reanchor1"></script>
+<script src="/static/i18n.js?v=20261222-h3v2"></script>
 <script>
 (function(){
   const {label,translate}=window.callUI;
@@ -234,6 +272,8 @@
       document.getElementById('lpSize').textContent=d.size||'—';
       document.getElementById('lpSteps').textContent=d.steps||'—';
       document.getElementById('lpSampler').textContent=d.sampler||'—';
+      const version=d.prompt_version||(/^(subject_definitions|integrated_multimodal_description):/.test(d.prompt)?'v2':'v1');
+      document.getElementById('lpFormat').textContent=d.prompt ? [version,d.prompt_format].filter(Boolean).join(' · ') : '';
       document.getElementById('lastPrompt').value=d.prompt||translate('(还没有生成)');
       document.getElementById('lastState').value=d.state?JSON.stringify(d.state,null,1):'';
       label(document.getElementById('lpStatus'),new Date().toLocaleTimeString());
@@ -245,5 +285,5 @@
   },200);
 })();
 </script>
-<script src="/static/settings.js?v=20261221-reanchor1"></script>
+<script src="/static/settings.js?v=20261223-defaults"></script>
 </body></html>

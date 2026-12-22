@@ -1,4 +1,4 @@
-﻿param([int]$Width,[int]$Height,[string]$VramBudget='18gb',[string]$VaeEncoder='int8',[string]$VaeDecoder='int8',[string]$DitQuant='w4a4',[string]$RamBudget='64gb',[string]$TextQuant='w4a8',[string]$TextEncoder='',[ValidateRange(0,37)][int]$LlmGpuLayers=37,[string]$LlmModel='D:/GITHUB/H3LiveChat/runtime/models/qwen8b-requant-Q4_K_M.gguf',[ValidateSet('f16','q8_0')][string]$LlmKvType='q8_0',[ValidateSet('none','ngram-simple')][string]$LlmSpec='ngram-simple',[int]$Steps)
+﻿param([int]$Width,[int]$Height,[string]$VramBudget='18gb',[string]$VaeEncoder='int8',[string]$VaeDecoder,[string]$DitQuant='w4a4',[string]$RamBudget='64gb',[string]$TextQuant='w4a8',[string]$TextEncoder='',[ValidateRange(0,37)][int]$LlmGpuLayers=37,[string]$LlmModel='D:/GITHUB/H3LiveChat/runtime/models/qwen8b-requant-Q4_K_M.gguf',[ValidateSet('f16','q8_0')][string]$LlmKvType='q8_0',[ValidateSet('none','ngram-simple')][string]$LlmSpec='ngram-simple',[int]$Steps)
 $ErrorActionPreference='Stop'
 # Only explicit arguments override .env and the saved engine profile.
 foreach ($key in 'Width','Height','Steps') {
@@ -25,8 +25,21 @@ if(Test-Path -LiteralPath $configFile){
     if(-not [Environment]::GetEnvironmentVariable($name,'Process')){[Environment]::SetEnvironmentVariable($name,$value,'Process')}
   }
 }
-if(-not $env:H3_LLM_URL){$env:H3_LLM_URL='http://192.0.2.10:8081/v1'}
-if(-not $env:H3_LLM_MODEL){$env:H3_LLM_MODEL='qwen3.8-flash-next-iq3_s'}
+# Defaults for the balanced 384x640 production profile. .env and explicit process env still win.
+foreach($pair in @(
+  @('H3_CPU_PARTITION','0'), @('H3_EARLY_TAIL','1'), @('H3_POST_OVERLAP','1'),
+  @('H3_FIRST_SEGMENT','1'), @('H3_BINARY_CANVAS','1'), @('H3_NVML','1'),
+  @('H3_HEAD_FRAMES','100'), @('H3_WINDOW_MODE','chain124'),
+  @('H3_SUBTITLE_REPAIR','0'), @('H3_TELA_URL','http://127.0.0.1:8766'),
+  @('H3_LIVE_DECODE','reuse'), @('H3_PREFIX_REFRESH','pulse'), @('H3_SPLIT_HISTORY','1'),
+  @('H3_TEXT_RESIDENT','6GiB'), @('H3_DLSS_DIR',(Join-Path $project 'tools/dlss'))
+)){
+  if(-not [Environment]::GetEnvironmentVariable($pair[0],'Process')){[Environment]::SetEnvironmentVariable($pair[0],$pair[1],'Process')}
+}
+if(-not $env:H3_LLM_URL){$env:H3_LLM_URL='https://api.deepseek.com/v1'}
+if(-not $env:H3_LLM_MODEL){$env:H3_LLM_MODEL='deepseek-chat'}
+if(-not $env:H3_LLM_FALLBACK_URL){$env:H3_LLM_FALLBACK_URL='http://192.168.110.83:8081/v1'}
+if(-not $env:H3_LLM_FALLBACK_MODEL){$env:H3_LLM_FALLBACK_MODEL='qwen3.8-flash-next-iq3_s'}
 if(-not $env:H3_LLM_KEY -and $env:H3_LLM_KEY_FILE){$env:H3_LLM_KEY=(Get-Content -LiteralPath $env:H3_LLM_KEY_FILE -Raw).Trim()}
 if(-not $env:H3_LLM_KEY -and $env:H3_LLM_URL -eq 'http://192.0.2.10:8081/v1'){
   $env:H3_LLM_KEY=((Get-Content 'C:/Users/<user>/AppData/Local/hermes/profiles/tech-worker/.strata_key' -Raw) -replace "`r|`n",'').Trim()
@@ -80,9 +93,10 @@ if ($dwd) {
 }
 $python=Join-Path $project '.venv/Scripts/python.exe'
 if(-not(Test-Path -LiteralPath $python)){throw '先运行 python -m venv .venv，再用 .venv/Scripts/python -m pip install -r requirements.txt。'}
-$video=& $python -B -c 'from app import engine; print(*engine.resolution,engine.active_steps)'
+$video=& $python -B -c 'import json; from app import engine; cfg=engine.load(); print(json.dumps([*engine.resolution,engine.active_steps,cfg[''vae_dec''],engine.check_decoder(cfg)],default=str))'
 if ($LASTEXITCODE -ne 0) { throw 'Invalid video settings.' }
-$Width,$Height,$Steps=($video.Trim() -split '\s+') | ForEach-Object { [int]$_ }
+$Width,$Height,$Steps,$savedPrecision,$decoder=(ConvertFrom-Json -InputObject $video)
+if (!$PSBoundParameters.ContainsKey('VaeDecoder')) { $VaeDecoder=$savedPrecision }
 if ([Math]::Min($Width,$Height) -lt 320 -or [Math]::Max($Width,$Height) -lt 512) {
   throw 'Below verified face quality floor. Use at least 320x512 portrait or 512x320 landscape.'
 }
@@ -118,7 +132,14 @@ if (-not (Test-Listening $telaPort)) {
   if ($dwd) {
     $null=Start-Owned 'tela' $engine @((ConvertFrom-Json -InputObject $dwdArgs))
   } else {
-    $null=Start-Owned 'tela' $engine @('serve','--listen','127.0.0.1:8766','--checkpoint',('"{0}"' -f $env:H3_CHECKPOINT),'--text-encoder',('"{0}"' -f $TextEncoder),'--lora','D:/AI/models/loras/h3/minimax_h3_fl2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors:1:fold','--quant',"dit=$DitQuant",'--quant',"text=$TextQuant",'--quant',"vae-video-dec=$VaeDecoder",'--quant',"vae-video-enc=$VaeEncoder",'--steps',"$Steps",'--cfg','1','--sampler','euler','--shift','6/3','--vram-budget',$VramBudget,'--preview','off','--ram-budget',$RamBudget)
+    $telaArgs=@('serve','--listen','127.0.0.1:8766')
+    if ($decoder) { $telaArgs+=@('--video-vae-decode',('"{0}"' -f $decoder[0])) }
+    $telaArgs+=@('--checkpoint',('"{0}"' -f $env:H3_CHECKPOINT),'--text-encoder',('"{0}"' -f $TextEncoder),'--lora','D:/AI/models/loras/h3/minimax_h3_fl2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors:1:fold','--quant',"dit=$DitQuant",'--quant',"text=$TextQuant",'--quant',"vae-video-dec=$VaeDecoder",'--quant',"vae-video-enc=$VaeEncoder",'--steps',"$Steps",'--cfg','1','--sampler','euler','--shift','6/3','--vram-budget',$VramBudget,'--preview','off','--ram-budget',$RamBudget)
+    $previousDepth=$env:H3_VAE_DEPTH
+    try {
+      $env:H3_VAE_DEPTH=if ($decoder) { [string]$decoder[1] } else { $null }
+      $null=Start-Owned 'tela' $engine $telaArgs
+    } finally { $env:H3_VAE_DEPTH=$previousDepth }
   }
 } else {
   $h=Invoke-RestMethod $telaHealthUrl -TimeoutSec 3

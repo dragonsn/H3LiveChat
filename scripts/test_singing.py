@@ -36,9 +36,11 @@ class Singing(unittest.TestCase):
         original, = decode(shot('来唱歌吧。'))
         spoken, = decode(shot('来唱歌吧。', vocal='speech'))
         self.assertEqual(original, spoken)
-        self.assertEqual(payload(spoken)['prompt'], 'One person. Clean live-action footage, '
-                         'natural realistic movement, unobstructed picture. '
-                         'The person speaks in Chinese: <d>[Chinese] 来唱歌吧。</d>')
+        visual = 'One person. Clean live-action footage, natural realistic movement, unobstructed picture. '
+        speech = 'The person speaks in Chinese: <d>[Chinese] 来唱歌吧。</d>'
+        for flag, cue in [('1', 'Vertical portrait video, 5:8. '), ('0', '')]:
+            with patch.dict(os.environ, H3_ORIENTATION_PROMPT=flag):
+                self.assertEqual(payload(spoken)['prompt'], visual + cue + speech)
 
     def test_only_cue_changes(self):
         text = '今天的天气真好。'

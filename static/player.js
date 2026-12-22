@@ -775,7 +775,7 @@ export class CharacterPlayer {
         const finish=()=>{cleanup();resolve()};
         const playing=()=>{if(!video.paused&&video.readyState>=2)finish()};
         const failed=()=>{cleanup();reject(Error('视频暂时无法读取，可以停止后再试。'))};
-        const check=()=>{if(generation!==this.playGeneration||(!video.paused&&video.readyState>=2&&video.currentTime>start+.01))finish();else if(entry.mediaError)failed()};
+        const check=()=>{if(generation!==this.playGeneration||(!video.paused&&video.readyState>=2&&video.currentTime>start+.01))finish();else if(entry.mediaError)failed(;else if(entry.retryPlay&&performance.now()-(entry.retryAt||0)>300){entry.retryAt=performance.now();entry.retryPlay()}};
         video.addEventListener('playing',playing);video.addEventListener('canplay',check);video.addEventListener('timeupdate',check);video.addEventListener('error',failed);entry.cancelWait=finish;
         interval=setInterval(check,80);
         timer=setTimeout(()=>this.emit('buffer_slow',{sequence:item.sequence,message:'缓冲较慢，正在继续加载。'}),15000);

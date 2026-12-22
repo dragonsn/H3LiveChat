@@ -10,10 +10,12 @@ from fastapi import HTTPException,Request
 from fastapi.responses import Response
 from . import engine,latent,media,director,lifecycle,postprocess
 from .gpu_guard import guard, nvml_sample
-from . import worldcam,refresh
+from . import worldcam,refresh,h3_prompt
+from .orientation import orient_prompt
 
 ROOT=Path(__file__).resolve().parents[1]
 CACHE=ROOT/'runtime/einstein-idle';CACHE.mkdir(parents=True,exist_ok=True)
+IDLE_POLICY = 'composition-v2'
 epoch=0
 active=False
 api_idle_runner=render_ahead=None
@@ -35,11 +37,16 @@ async def wait_for_reply_plan(s, flow, parent, kind):
  return waited
 
 
+def cache_policy(payload):
+    # A v1 key stays compatible with existing plain requests.
+    return IDLE_POLICY.encode() + (b':prompt-v2' if h3_prompt.structured(payload.get('prompt', '')) else b'')
+
+
 def latent_key(version, source, payload):
     # The digest already identifies the native bytes. Keep the on-disk key
     # identical whether we read those bytes from memory or the saved sidecar.
     spec = {k: v for k, v in payload.items() if k != '_candidate'}
-    key = hashlib.sha256(b'h3-context-v1' + json.dumps(
+    key = hashlib.sha256(cache_policy(payload) + b'h3-context-v3' + json.dumps(
         [version, source, spec], sort_keys=True).encode()).hexdigest()[:24]
     if payload['_handoff'] == 'latent' and postprocess.enabled():
         key = hashlib.sha256(postprocess.VERSION + key.encode()).hexdigest()[:24]
@@ -72,12 +79,9 @@ class IdleAhead:
             return True
         version = self.record['version']
         record = director.load(s)
-        if self.speech:
-            if not self.adopted and record['version'] == version - 1:
-                return False
-            if record.get('tail') != self.record['tail']:
-                return True
-        return record['version'] != version
+        if self.speech and not self.adopted and record['version'] == version - 1:
+            return False
+        return any(record.get(k) != self.record.get(k) for k in ('version', 'preset', 'tail', 'fields'))
 
     async def render(self):
         from . import handoff
@@ -88,7 +92,7 @@ class IdleAhead:
             handoff.candidate(p, self.first, self.data)
             if refresh.active(p):
                 await asyncio.to_thread(refresh.plan, s, p, pending=self.link,
-                                        scope=refresh.scope(s.cid, self.record['fields']))
+                                        scope=refresh.motion_scope(s.cid, self.record['fields']))
             window = handoff.FIRST_WINDOW if self.speech else handoff.CONTINUOUS_WINDOW
             p['frames'], p['_publish_frames'], p['_publish_fps'] = window
             self.key = latent_key(self.record['version'], self.source, p)
@@ -146,7 +150,8 @@ def prefetch(s, record, source, first, payload, result, duration, *, speech=Fals
             or payload.get('_handoff') != 'latent' or not result.get('tail_bytes')
             or flow.captures or flow.planning is not None or s.texts or s.closed
             or s.redraw_pending or s.anchor.get('enabled') or '_anchor' in payload
-            or payload.get('_refresh', {}).get('n') or director.framing(record['fields'])
+            or payload.get('_refresh', {}).get('n')
+            or (not record['fields'].get('world') and record['fields'].get('framing'))
             or getattr(s, 'idle_hold_until', 0) > time.time()):
         return
     now = time.monotonic()
@@ -200,27 +205,41 @@ def tail(video,dest):
  frame=latent.fit_reference(frame,engine.resolution)
  media.write_png(dest,frame)
 
-def cached(token,cid):
- if not token or len(token)!=24 or any(c not in '0123456789abcdef' for c in token):return None
- p=CACHE/cid/(token+'.json')
- if not p.exists():return None
- d=json.loads(p.read_text('utf-8'))
- return d if (ROOT/'runtime'/d['url'].removeprefix('/media/')).exists() else None
+def cached(token, cid):
+    if not isinstance(token, str) or len(token) != 24 or any(c not in '0123456789abcdef' for c in token):
+        return None
+    path = CACHE/cid/token
+    try:
+        item = json.loads(path.with_suffix('.json').read_bytes())
+    except (OSError, ValueError):
+        return None
+    if (isinstance(item, dict) and item.get('idle_policy') == IDLE_POLICY
+            and item.get('id') == token and item.get('character') == cid
+            and item.get('url') == f'/media/einstein-idle/{cid}/{token}.mp4'
+            and path.with_suffix('.mp4').is_file()):
+        return item
+
+
+def cached_parent(s, record, token):
+    cid = record['preset'] or s.cid
+    item = cached(token, cid)
+    if (item and item.get('size') == engine.size() and item.get('version') == record['version']
+            and item.get('shot_scope') == refresh.scope(cid, record['fields'])
+            and item.get('session') == (s.id if record['version'] else None)
+            and (CACHE/cid/(token+'.tail.png')).is_file()):
+        return item
+
 
 async def resolve_anchor(s,token=None,fallback=None):
  record=director.load(s)
  cid=record['preset'] or s.cid
  directory=CACHE/cid;directory.mkdir(exist_ok=True)
  version=record['version']
- parent=cached(token,cid)
- # A legacy entry without geometry cannot safely seed a different canvas.
- if (parent and parent.get('size')==engine.size() and parent.get('version')==version
-     and (parent.get('session')==s.id or (not record['fields'].get('world') and parent.get('session') is None))):
-  first=directory/(parent['id']+'.tail.png')
-  if first.is_file():return first,parent,version
+ parent=cached_parent(s,record,token)
+ if parent:return directory/(token+'.tail.png'),parent,version
  first=director.tail(record)
  if first:return first,None,version
- if record['fields'].get('world'):return None,None,version
+ if record.get('tail') or record['fields'].get('world'):return None,None,version
  kind=fallback if fallback in ('breathe','glance','settle','listen') else 'breathe'
  src=ROOT/'characters/motion'/cid/(kind+'.mp4')
  if not src.is_file():src=src.with_name('breathe.mp4')
@@ -235,7 +254,8 @@ def screen_tail(s, record, token):
  This exception to the version check is for reply input only, never idle jobs.
  """
  scope=worldcam.scope(record['preset'],record['fields'])
- if not (scope or director.staged(record['fields'],record['preset'])) or not token or not isinstance(token,str):return
+ if not isinstance(token,str) or not token:return
+ if not (scope or record['fields'].get('framing') or director.staged(record['fields'],record['preset'])):return
  prior=None
  if token=='preview':
   path=director.tail(record)
@@ -255,6 +275,7 @@ def screen_tail(s, record, token):
   if (not item or item.get('id')!=token or item.get('session')!=s.id
       or item.get('character')!=record['preset'] or item.get('audible') is not False
       or not 0<item.get('version',0)<=record['version']):return
+  if item.get('shot_scope')!=refresh.scope(record['preset'],record['fields']):return
   if item['version']!=record['version'] and token!=s.displayed:return
   path=CACHE/record['preset']/(token+'.tail.png')
   if not scope and item['version']!=record['version']:
@@ -287,71 +308,64 @@ async def set_anchor(s,token,fallback):
   s.anchor_version=version
 
 
-def idle_request(record, character, first, requested_beat, *, debug=None):
-    """Rebuild from the committed state, without one-shot actions or camera paths."""
-    held = director.describe(record['fields'], character)
+def world_idle_prompt(fields, character):
+    return director.screen_direction(dict(fields=fields), character, continuing=True, idle=True)
+
+
+def idle_cue(record, character, requested_beat):
+    """Construct the same visual instructions for rendering and cache validation."""
+    fields = record['fields']
     continuing = bool(record.get('tail'))
-    action = record['fields'].get('active_action')
+    if fields.get('world'):
+        scene = director.screen_direction(dict(fields=fields), character, continuing=continuing, idle=True)
+        return 'breathe', False, 'none', scene
+    action = fields.get('active_action')
     subject = 'character' if character.get('h3_subject') == 'character' else 'person'
-    if record['fields'].get('world'):
+    if continuing or action:
         beat, audible, audio = 'breathe', False, 'none'
-        visual = (action or 'The lead waits quietly in position, watching the surroundings.') + ' ' + worldcam.framing(record['fields'])
-    elif continuing or action:
-        beat, audible, audio = 'breathe', False, 'none'
-        motion = (action.rstrip(' .') + '. Natural continuous motion, soft blinks.' if action else
-                  'Quiet breathing, subtle shoulder movement, soft natural blinks, relaxed closed lips.')
-        if subject == 'character' and not action:
-            motion = 'Subtle natural movement. Maintain the same form and remain silent.'
-        visual = 'Same framing. ' + motion
-        if continuing and not action and subject == 'person' and record['fields'].get('framing'):
-            visual = (
-                'The camera has already stopped. One continuous take, no cuts. '
-                'A completely static tripod camera with a fixed focal length. '
-                'No zoom, dolly, pan, tilt or reframing. '
-                'Hold the first frame as a still photograph for the entire shot. '
-                'The background is motionless. The face stays identical in screen size and position. '
-                'Only a soft blink and barely visible breathing, lips closed. '
-                'The final frame has exactly the same composition as the first.'
-            )
+        if action:
+            visual = ''
+        elif subject == 'character':
+            visual = 'Subtle natural movement. Maintain the same form and remain silent.'
+        else:
+            visual = 'Quiet breathing, soft natural blinks, relaxed closed lips.'
     else:
         beats = json.loads((ROOT/'characters/idle-beats.json').read_text('utf-8'))[character['id']]
         initial = next((b for b in beats if b['id'] == requested_beat), None)
         if not initial:
             raise HTTPException(400, '未知待机节拍')
         beat, audible, audio = initial['id'], initial['audible'], 'generate'
-        visual = initial['visual'] + ' Maintain the current framing.'
+        visual = director.performance(initial['visual'])
         if not audible:
             visual += ' Listen silently with relaxed closed lips.'
+    prompt = director.screen_direction(dict(fields=fields, action=visual), character, continuing=continuing,
+                                       idle=True, subject=f'The {subject} in <Picture 1>.')
+    return beat, audible, audio, prompt
+
+
+def idle_request(record, character, first, requested_beat, *, debug=None):
+    """Rebuild from the committed state, without one-shot actions or camera paths."""
+    beat, audible, audio, prompt = idle_cue(record, character, requested_beat)
     payload = {
-        'prompt': f'The {subject} in <Picture 1>. {held} {visual}',
+        'prompt': prompt,
         'refs': [str(first)], 'first_frame': str(first), 'audio': audio,
         'size': engine.size(),
         'frames': 124, 'seed': int.from_bytes(os.urandom(4),'big') % 2147483647,
         **engine.generation_options(debug),
     }
-    view = director.framing(record['fields'])
-    if view:
-        payload['prompt'] = f"{view} {payload['prompt']}"
     if record['fields'].get('world'):
-        payload['prompt'] = f'{held} {visual}'
         payload.pop('refs')
         payload.pop('first_frame')
+    payload['prompt'] = orient_prompt(payload['prompt'], payload['size'])
+    h3_prompt.compose(payload, [{}], debug)
     return beat, audible, engine.resolve_spark(payload)
 
 
-def condition_idle(handoff, payload, first, kind, record, parent):
-    # The playback parent stays in the queue and cache key. For a locked
-    # view, bound visual history to one idle hop from this shot's tail.
-    if kind == 'latent' and parent and director.framing(record['fields']):
-        anchor = director.tail(record)
-        if anchor and anchor != first:
-            trial = payload.copy()
-            try:
-                if handoff.condition(trial, anchor, kind) == 'latent':
-                    return 'latent', trial
-            except (OSError, ValueError, KeyError):
-                pass  # A missing shot sidecar need not break a valid idle chain.
-    return handoff.condition(payload, first, kind), payload
+def speech_parent(record, token):
+    if not isinstance(token, str) or not token.startswith('speech:') or not record.get('tail'):
+        return False
+    seq = Path(record['tail']).name.partition('.')[0]
+    return seq.isascii() and seq.isdigit() and token == f'speech:{int(seq)}'
 
 
 def published_child(s, record, parent):
@@ -369,6 +383,7 @@ def published_child(s, record, parent):
    if (item.get('kind')!='h3idle' or item.get('audible') is not False
        or item.get('session')!=s.id or item.get('character')!=cid
        or item.get('version')!=record['version'] or item.get('size')!=engine.size()):continue
+   if item.get('shot_scope')!=refresh.scope(cid,record['fields']):continue
    if item.get('handoff')!='latent' or item.get('url')!=f'/media/einstein-idle/{cid}/{token}.mp4':continue
    png=CACHE/cid/(token+'.tail.png')
    if not png.is_file() or not png.with_suffix('.handoff').is_file():continue
@@ -378,6 +393,21 @@ def published_child(s, record, parent):
    if marker.get('kind')!='latent' or marker.get('size')!=engine.size() or marker.get('world_scope')!=scope:continue
    if scope and not worldcam.trusted(png,scope,engine.size()):continue
    payload=json.loads((CACHE/cid/(token+'.request.json')).read_bytes())
+   # This fast path bypasses latent_key. Never relabel an older prompt
+   # with the active action from the current record.
+   if payload.get('size')!=item['size']:continue
+   if speech_parent(record,parent):
+    first=director.tail(record)
+   elif cached_parent(s,record,parent):
+    first=CACHE/cid/(parent+'.tail.png')
+   else:continue
+   if not first or payload.get('_context')!=str(handoff.context_path(first,'latent')):continue
+   if payload.get('_digest')!=json.loads(first.with_suffix('.handoff').read_bytes())['sha256']:continue
+   actor=record.get('guest') or director.CATALOG[cid]
+   expected=handoff.without_picture(idle_cue(record,actor,'breathe')[3],continuing=True)
+   check=dict(prompt=orient_prompt(expected,item['size']),audio='none',frames=payload['frames'])
+   h3_prompt.compose(check, [{}], getattr(s, 'debug', None))
+   if payload['prompt']!=check['prompt']:continue
   except (OSError,ValueError,KeyError,AttributeError):
    continue
   info=director.prompt_info(payload,record['fields'],token,'continuation')
@@ -501,20 +531,22 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
    log('idle_soften',character=cid,version=latest_seq,parent=parent['id'],**soften)
   if latest_seq!=record['version']:return Response(status_code=204)
   source=parent['id'] if parent else body.get('parent')
-  if source and not parent and not str(source).startswith('speech:'):return Response(status_code=204)
+  if source and not parent and not speech_parent(record,source):return Response(status_code=204)
+  if record.get('tail') and not first:return Response(status_code=204)
   continuing=bool(record.get('tail'))
   beat,audible,payload=idle_request(record,record.get('guest') or character(cid),first,body.get('beat'),debug=s.debug)
   if use_context:
    try:
-    continuity,payload=await asyncio.to_thread(condition_idle,handoff,payload,first,kind,record,parent)
+    # A successor always consumes its playback parent's own tail.
+    continuity=await asyncio.to_thread(handoff.condition,payload,first,kind)
+    if parent and continuity=='bootstrap':return Response(status_code=204)
    except (OSError,ValueError,KeyError) as exc:
     log('handoff_failed',parent=source,error=str(exc))
     return Response(status_code=204)
    handoff.plan_anchor(s,payload,idle=True)
-   from . import refresh
    if refresh.active(payload):
     await asyncio.to_thread(refresh.plan,s,payload,
-        scope=refresh.scope(cid,record['fields']))
+        scope=refresh.motion_scope(cid,record['fields']))
    if continuity!='bootstrap':plate=None
    if kind=='latent' and not audible and payload['audio']=='none':
     # Apply only here. A wordless director turn still uses dialogue timing.
@@ -538,10 +570,12 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
   if use_context and '_digest' in payload:
    key=latent_key(latest_seq,source,payload)
   else:
-   key=hashlib.sha256(b"tail-v4"+str(latest_seq).encode()+str(source).encode()+json.dumps(payload,sort_keys=True).encode()+(first.read_bytes() if first else s.id.encode())).hexdigest()[:24]
+   key=hashlib.sha256(cache_policy(payload)+b"tail-v6"+str(latest_seq).encode()+str(source).encode()+json.dumps(payload,sort_keys=True).encode()+(first.read_bytes() if first else s.id.encode())).hexdigest()[:24]
    if kind=='latent' and postprocess.enabled():
     key=hashlib.sha256(postprocess.VERSION+key.encode()).hexdigest()[:24]
   hit=cached(key,cid)
+  if hit and (hit.get('session')!=(s.id if latest_seq else None) or hit.get('parent')!=source
+              or hit.get('shot_scope')!=refresh.scope(cid,record['fields'])):hit=None
   if hit and use_context:
    png=directory/(key+'.tail.png')
    if not png.is_file() or not png.with_suffix('.handoff').is_file() or not handoff.context_path(png,kind).is_file():hit=None
@@ -616,7 +650,9 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
    if use_context:
     await asyncio.to_thread(handoff.save,directory/(key+'.tail.png'),kind,directory/(key+'.raw.mp4'),result,payload['size'],None,world_scope)
    if cancelled():raise media.Superseded()
-   item=dict(id=key,size=payload['size'],kind='h3idle',beat=beat,character=cid,version=latest_seq,session=s.id if latest_seq else None,parent=source,segment_index=(parent.get('segment_index',0)+1 if parent else 1),
+   item=dict(id=key,idle_policy=IDLE_POLICY,shot_scope=refresh.scope(cid,record['fields']),
+     size=payload['size'],kind='h3idle',beat=beat,character=cid,version=latest_seq,
+     session=s.id if latest_seq else None,parent=source,segment_index=(parent.get('segment_index',0)+1 if parent else 1),
      url=f'/media/einstein-idle/{cid}/{key}.mp4',seed=payload['seed'],duration=frames/fps,frames=frames,audible=audible,volume=.12 if audible else 0,render_s=time.perf_counter()-start)
    if '_publish_fps' in payload:item.update(fps=fps,native_frames=payload['frames'],skip_frames=skip)
    if skip:item.update(native_frames=payload['frames'],skip_frames=skip,prefix_steps=handoff.PREFIX_STEPS)

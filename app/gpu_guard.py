@@ -26,6 +26,22 @@ def _driver():
     return lib
 
 
+def device_metrics():
+    """Return whole-card utilization and used/total MiB on single-GPU hosts."""
+    lib = _driver()
+    count = ct.c_uint()
+    _checked(lib.nvmlDeviceGetCount_v2(ct.byref(count)))
+    if count.value != 1:
+        return None
+    device = ct.c_void_p()
+    _checked(lib.nvmlDeviceGetHandleByIndex_v2(0, ct.byref(device)))
+    rates = (ct.c_uint * 2)()
+    memory = (ct.c_ulonglong * 3)()  # total, free, used
+    _checked(lib.nvmlDeviceGetUtilizationRates(device, ct.byref(rates)))
+    _checked(lib.nvmlDeviceGetMemoryInfo(device, ct.byref(memory)))
+    return rates[0], memory[2] // 1048576, memory[0] // 1048576
+
+
 def _sample_nvml(field):
     lib = _driver()
     device = ct.c_void_p()
@@ -65,7 +81,7 @@ class Guard:
     async def sample(self):
         from . import engine
         async with httpx.AsyncClient(timeout=3,trust_env=False,verify=False) as c:
-            r=await c.get(engine.URL+'/health');r.raise_for_status();h=r.json()
+            r=await c.get(os.getenv('H3_TELA_URL','http://127.0.0.1:8766')+'/health');r.raise_for_status();h=r.json()
         free = await nvml_sample("free")
         if free is None:
             p=await asyncio.create_subprocess_exec('nvidia-smi','--query-gpu=memory.free','--format=csv,noheader,nounits','-i','0',

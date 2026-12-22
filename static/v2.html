@@ -165,16 +165,18 @@ dialog::backdrop {background:#0007}
   display:flex;align-items:center;justify-content:space-between;gap:8px;
 }
 .language-row,.caption-row,summary {font-size:15px;font-weight:600;min-height:58px;padding-block:9px}
+#debugPanel .upscale-line{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin-bottom:10px}
+#debugPanel #dbgRtx{width:100%;min-width:0}
 .reserve-line {display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;margin-bottom:6px}
 #reserveHint {margin-bottom:0}
 .caption-row,.reserve-line,#showCaptions {cursor:pointer}
-:is(#showCaptions,#dbgReserve) {
+:is(#showCaptions,#dbgReserve,#dbgPerf) {
   appearance:none;-webkit-appearance:none;width:44px;height:26px;border-radius:20px;
   margin:0;padding:3px;background:#535a63;flex:none;
 }
-:is(#showCaptions,#dbgReserve)::before {content:"";display:block;background:white;border-radius:50%;width:20px;height:20px}
-:is(#showCaptions,#dbgReserve):checked {background:var(--mint)}
-:is(#showCaptions,#dbgReserve):checked::before {transform:translateX(18px);background:#10362b}
+:is(#showCaptions,#dbgReserve,#dbgPerf)::before {content:"";display:block;background:white;border-radius:50%;width:20px;height:20px}
+:is(#showCaptions,#dbgReserve,#dbgPerf):checked {background:var(--mint)}
+:is(#showCaptions,#dbgReserve,#dbgPerf):checked::before {transform:translateX(18px);background:#10362b}
 summary {list-style:none}
 summary::-webkit-details-marker {display:none}
 summary::after {content:"";flex:none;width:8px;height:8px;border:solid #9ca6af;border-width:0 1.8px 1.8px 0;
@@ -235,7 +237,7 @@ summary label {pointer-events:none}
 }
 
 </style><script type="module">
-import {CharacterPlayer} from '/static/player.js?v=20261221-idlechain1';
+import {CharacterPlayer} from '/static/player.js?v=20261222-micfix1';
 import {ConnectionState} from '/static/connection.js?v=20261215-close1';
 const {label,translate,setLanguage}=window.callUI;
 const $=id=>document.getElementById(id);
@@ -403,6 +405,8 @@ function bridgeMedia(){
       player.setDisconnected(true);
   },delay)};
 }
+let noticeTimer=0;
+const dismissNotice=()=>{clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{if(connection.state.status==='online'&&connection.state.service!=='down')label($('error'),'');},4500);};
 const connection=new ConnectionState({recover:recoverConnection,mark,changed:(s,notice)=>{
  const serviceDown=s.service==='down';
  $('redraw').disabled=redrawQueued||redrawBusy||ended||!sid||s.status!=='online';
@@ -412,7 +416,7 @@ const connection=new ConnectionState({recover:recoverConnection,mark,changed:(s,
  if(player.interrupted||cutscene)$('stop').disabled=false;
  label($('connection'),ended?'已挂断':serviceDown?'正在自动重连':s.microphone==='requesting'?'正在接入麦克风':active?(s.voice==='open'?'麦克风已开':'麦克风重连中'):'文字对话');
  renderMic();
- if(notice){label($('error'),notice);mark('notice',{message:notice})}
+ if(notice){label($('error'),notice);mark('notice',{message:notice});dismissNotice()}
  else if(serviceDown)label($('error'),'连接暂时中断，正在自动恢复；文字已保留。');
  syncBlocked();
 }});
@@ -440,6 +444,7 @@ function adoptRevision(next,source,{reset=false}={}){
  if(!reset&&next<revision){mark('event_dropped',{reason:'stale_acknowledgement',source,event_revision:next,app_revision:revision});return false}
  if(reset){stoppedRevision=-1;languageRevision=-1}
  const changed=revision!==next||player.revision!==next||reset;
+ if(changed&&!reset)window.h3Perf?.({event:'revision',revision:next},sid);
  if(changed){cancelledScene=null;discardCutscene();clearGrace()}
  // A voice acknowledgement can win the race with SSE and clears the
  // transcribing timer first. It still belongs to the same visible shot.
@@ -588,10 +593,12 @@ function handleEvent(e,session){
   label($('toolStatus'),'已重绘，新片段即将播放。','Redrawn. The new clip will play shortly.','再描画しました。まもなく再生します。','다시 그렸습니다. 곧 재생됩니다.');
   return;
  }
+ if(d.event==='quality_diagnostic'){window.h3Perf?.(d,session);return}
  if(d.event==='session_closed'){serverClosed(d.reason);return}
  if(['settings','segment','generating','reply_delta'].includes(d.event))mark('event_received',{event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});
  if(d.revision<revision||rejectedRevisions.has(d.revision)){mark('event_dropped',{reason:rejectedRevisions.has(d.revision)?'rejected_revision':'stale_revision',event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});return;}
  if(Number.isInteger(d.revision))adoptRevision(d.revision,'sse:'+d.event);
+ window.h3Perf?.(d,session);
  if(d.event==='language')syncLanguage(d);
  if(d.event==='cancelled'&&d.reason==='playback'){finishStop();return}
  if(d.event==='direction'&&waiting&&locked&&d.revision===revision){
@@ -676,7 +683,8 @@ async function attachCall(epoch){
  showRole(s.preset,s.role_name);
  await player.setCharacter(s.preset,s.preview,s.shot_version,!!s.fields?.world,!!s.scene_shot);
  if(epoch!==callEpoch){notifyClose(s.id,false,s.attachment);return}
- sid=s.id;player.thinking=false;phase('listening');
+ sid=s.id;window.h3Perf?.({event:'revision',revision},sid);
+ player.thinking=false;phase('listening');
  window.callUI.attachReanchor?.(s);
  window.callUI.engineWait?.(s.engine_loading);
  mark(id===sid?'session_resumed':'session_created',{session:sid});
@@ -708,7 +716,7 @@ async function ensure(invalid=null){
   }
   if(epoch!==callEpoch)return;
   if(sid){
-   closeEvents();closeVoice();sid=null;clearWait();lock(false);rejectedRevisions.clear();
+   closeEvents();closeVoice();sid=null;window.h3Perf?.({event:'closed'},null);clearWait();lock(false);rejectedRevisions.clear();
    window.callUI.attachReanchor?.(null);
    player.releaseCurrent();connection.noticePending=true;
   }
@@ -800,10 +808,15 @@ function audioMark(reason,extra={}){
  const target=outputTarget();
  mark('audio_session',{reason,type:type??'unavailable',state:state??'unknown',
   mic:mic?.getAudioTracks()[0]?.readyState??'off',input_state:ctx?.state,direct:player.directAudio,
-  sink:!target?.setSinkId?'unavailable':target.sinkId?'selected':'default',
-  media_playback:$('mediaPlayback').checked,...extra});
+  sink:!target?.setSinkId?'unavailable':target.sinkId?'selected':'default',...extra});
 }
+function isIOS(){return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
+function micReleaseEnabled(){try{return localStorage.getItem('h3.releaseMicPlayback')!=='off'}catch{return true}}
 function setSession(type){
+ // iOS 只有释放麦克风才能把音频类别切回 playback（系统媒体音量，可调到 0）；
+ // 这里只切换类别，不写任何音量数值，播放完重开麦前会恢复 auto。
+ // 非 iOS 不做任何事，避免影响 Android/桌面。
+ if(!isIOS())return;
  try{
   if(!navigator.audioSession)return;
   navigator.audioSession.type=type;
@@ -817,7 +830,7 @@ function stopCapture(){
  mic?.getTracks().forEach(t=>{t.onended=null;t.stop()});mic=null;
 }
 async function openCapture(input,ticket=++captureTicket){
- // WebKit can reject getUserMedia with InvalidStateError under a playback override.
+ // playback 覆盖下 getUserMedia 可能被 WebKit 拒绝，重开麦前先恢复 auto。
  if(playbackRequested)setSession('auto');
  audioMark('opening');
  let stream;
@@ -842,13 +855,14 @@ async function openCapture(input,ticket=++captureTicket){
  return true;
 }
 function syncCapture(){
- // Keep the voice socket and its epoch/ack protocol alive across a whole answer.
- // Never reopen in an inter-segment gap, during the echo guard or while muted.
+ // Never touch the audio session or player volume. Keep the mic open so the OS
+ // volume chosen by the user applies consistently across replies and idle.
  const playing=speechPending||player.state==='speech'||player.state==='buffering';
- if(muted||($('mediaPlayback').checked&&playing)){
-  if(mic||reopening){
-   stopCapture();setSession('playback');audioMark(muted?'muted':'released');
-  }
+ // iOS：AI 播放期间必须释放麦克风，音频类别才能回到 playback（系统媒体音量，可静音、可调小）。
+ const release=playing&&isIOS()&&micReleaseEnabled();
+ if(release&&!playbackRequested)setSession('playback');
+ if(muted||release){
+  if(mic||reopening){stopCapture();audioMark(muted?'muted':'released');}
  }else if(!mic&&!reopening&&!locked&&!playing&&!document.hidden&&performance.now()>=echoUntil&&connection.state.voice==='open'){
   reopenCapture(ctx);
  }
@@ -867,13 +881,12 @@ async function reopenCapture(input){
   }
   source.connect(node);reopening=false;
   syncBlocked(true);
+  player.resumeOutput?.();
  }catch(e){
   if(ticket!==captureTicket)return;
   releaseMic();report(e);
  }finally{clearTimeout(timer)}
 }
-$('mediaPlayback').onchange=()=>{audioMark('preference');syncBlocked()};
-
 // Only list named, exposed outputs. Never infer a speaker from list order or override headphones.
 async function refreshOutputs(){
  const target=outputTarget(),scan=++outputScan;
@@ -916,8 +929,8 @@ function deviceError(e){return Error(({NotAllowedError:'麦克风权限被拒绝
 async function releaseMic(){
  ++micAttempt;joining=false;
  active=false;capturing=false;closeVoice();stopCapture();
- abandonRecognition();
  if(playbackRequested)setSession('auto');
+ abandonRecognition();
  node?.disconnect();const closed=ctx?.close().catch(()=>{});ctx=null;node=null;
  $('audioOptions').hidden=true;label($('audioNotice'),'');
  connection.update({voice:'off',microphone:'off'});
@@ -992,6 +1005,7 @@ async function hangup(reason='manual'){
  const old=sid;
  resumeOnReturn=reason==='timeout'&&document.hidden;
  cutscene=null;cancelledScene=null;clearGrace();ended=true;callEpoch++;sid=null;
+ window.h3Perf?.({event:'closed'},null);
  window.callUI.attachReanchor?.(null);
  window.callUI.engineWait?.(null);
  cancelIdle('hangup');
@@ -1345,7 +1359,7 @@ renderMic();
 
 connection.connect();
 
-</script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script></head>
+</script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script><link rel="stylesheet" href="/static/perf-panel.css?v=20261222b"><script defer src="/static/perf-panel.js?v=20261222-rtx2"></script></head>
 <body>
 <main>
   <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">
@@ -1406,11 +1420,6 @@ connection.connect();
         <div class="controls"><button id="mute" type="button" aria-pressed="false">麦克风未接入</button><button id="stop" type="button" disabled>停止朗读</button><button id="redraw" type="button" disabled aria-live="polite" title="立即重绘">立即重绘</button><button id="hangup" type="button" class="danger">挂断</button></div>
     <section id="audioOptions" hidden style="font-size:13px;line-height:1.6;margin:4px 0 8px">
       <label id="outputLabel" hidden>对白输出<select id="audioOutput"></select></label>
-      <label style="display:flex;align-items:center;gap:6px">
-        <input type="checkbox" id="mediaPlayback" autocomplete="off" style="flex:none;width:18px;height:18px;accent-color:#35634f">
-        回复时使用媒体播放
-      </label>
-      <div style="color:#53665c">回复时关麦，播完自动恢复，浏览器可能再次请求授权。</div>
       <div id="audioNotice" role="status"></div>
     </section>
     <p id="toolStatus" role="status" aria-live="polite"></p>
@@ -1421,6 +1430,40 @@ connection.connect();
   </section>
 <details id="debugPanel"><summary>生成选项（自动保存，下一段生效）</summary>
 <section class="anchor-control">
+  <label class="reserve-line"><strong>显示性能数据（调试）</strong>
+    <input id="dbgPerf" type="checkbox" role="switch" autocomplete="off" aria-controls="perfPanel">
+  </label>
+  <label class="reserve-line"><strong>AI 说话时释放麦克风（iOS 音量正常，但每轮需权限）</strong>
+    <input id="dbgReleaseMic" type="checkbox" role="switch" autocomplete="off">
+  </label>
+  <label class="reserve-line volume-line"><strong>输出音量</strong>
+    <input id="dbgVolume" type="range" min="0" max="100" step="5" value="50" style="flex:1;min-width:120px" aria-describedby="volumeHint">
+    <output id="dbgVolumeValue" for="dbgVolume">50%</output>
+  </label>
+  <p id="volumeHint">内部调整发布音频的音量（不动系统音量）；100% 为原始音量，50% 约 -6 dB。下一段对白生效。</p>
+    <label class="reserve-line"><strong>提示词版本</strong>
+      <select id="dbgPromptVersion" autocomplete="off">
+        <option value="v1">v1（原版）</option>
+        <option value="v2">v2（H3 结构化）</option>
+      </select>
+    </label>
+  <label class="reserve-line upscale-line"><strong>实验：2× RTX 超分（可能变慢，仅试用）</strong>
+    <select id="dbgRtx" aria-describedby="rtxHint" autocomplete="off">
+      <option value="off">关闭</option>
+      <option value="bicubic">Bicubic（基线）</option>
+      <option value="low">RTX VSR 低</option>
+      <option value="medium">RTX VSR 中</option>
+      <option value="high">RTX VSR 高</option>
+      <option value="ultra">RTX VSR 极高</option>
+      <option value="highbitrate_low">RTX VSR 高码率 · 低</option>
+      <option value="highbitrate_medium">RTX VSR 高码率 · 中</option>
+      <option value="highbitrate_high">RTX VSR 高码率 · 高</option>
+      <option value="highbitrate_ultra">RTX VSR 高码率 · 极高</option>
+      <option value="dlss_reset">DLSS（每帧重置）</option>
+      <option value="dlss_history">DLSS（段内保留历史）</option>
+    </select>
+  </label>
+  <p id="rtxHint">下一段对白生效。超分失败或超过 15 秒时播放原片。</p>
   <label class="reserve-line"><strong>长回复先攒几段再开播</strong>
     <input id="dbgReserve" type="checkbox" role="switch" autocomplete="off" aria-describedby="reserveHint">
   </label>
@@ -1485,7 +1528,15 @@ connection.connect();
 <small>默认 384 × 640，宽高须为 32 的倍数。提高分辨率可能导致段间停顿。</small>
 <label>宽度 (px) <input id="engWidth" value="384" required type="number" min="256" max="1280" step="32"></label>
 <label>高度 (px) <input id="engHeight" value="640" required type="number" min="256" max="1280" step="32"></label>
-<label>VAE 解码 <select id="engVae"><option value="int8">int8</option><option value="int4">int4</option></select></label>
+<label class="wide">视频解码器（VAE）
+  <select id="engDecoder" aria-describedby="engDecoderHint">
+    <option value="standard">现用 · 36 层（默认，画质优先）</option>
+    <option value="sol24">Sol-24L · 24 层（仅 384×640）</option>
+    <option value="fast8">FAST8 · 8 层（速度优先）</option>
+  </select>
+</label>
+<label>解码精度 <select id="engVae" aria-describedby="engDecoderHint"><option value="int4">INT4</option><option value="int8">INT8</option></select></label>
+<small class="wide" id="engDecoderHint">解码器和精度可自由组合，重启引擎后生效。</small>
 <label>CUDA Graph <select id="engGraph"><option value="off">off</option><option value="auto">auto</option><option value="on">on</option></select></label>
 <label>Spark <select id="engSpark"><option value="off">off</option><option value="on">on</option></select></label>
 <label>Spark min-rows <input id="engRows" required type="number" step="1" min="0" max="2147483647"></label>
@@ -1531,13 +1582,14 @@ connection.connect();
 <div class="dbg-grid" style="grid-template-columns:1fr">
 <label style="justify-content:flex-start">段号 <span id="lpSeq">—</span> · 尺寸 <span id="lpSize">—</span> · 步数 <span id="lpSteps">—</span> · 采样器 <span id="lpSampler">—</span></label>
 <div id="lpAction" style="overflow-wrap:anywhere"></div>
+<output id="lpFormat"></output>
 <textarea id="lastPrompt" rows="8" readonly style="width:100%;font-size:12px"></textarea>
 <label style="justify-content:flex-start">状态快照</label>
 <textarea id="lastState" rows="4" readonly style="width:100%;font-size:12px"></textarea>
 <button id="lpRefresh" type="button">刷新</button> <span id="lpStatus"></span>
 </div>
 </details>
-<script src="/static/i18n.js?v=20261221-reanchor1"></script>
+<script src="/static/i18n.js?v=20261222-h3v2"></script>
 <script>
 (function(){
   const {label,translate}=window.callUI;
@@ -1579,6 +1631,8 @@ connection.connect();
       document.getElementById('lpSize').textContent=d.size||'—';
       document.getElementById('lpSteps').textContent=d.steps||'—';
       document.getElementById('lpSampler').textContent=d.sampler||'—';
+      const version=d.prompt_version||(/^(subject_definitions|integrated_multimodal_description):/.test(d.prompt)?'v2':'v1');
+      document.getElementById('lpFormat').textContent=d.prompt ? [version,d.prompt_format].filter(Boolean).join(' · ') : '';
       document.getElementById('lastPrompt').value=d.prompt||translate('(还没有生成)');
       document.getElementById('lastState').value=d.state?JSON.stringify(d.state,null,1):'';
       label(document.getElementById('lpStatus'),new Date().toLocaleTimeString());
@@ -1590,7 +1644,7 @@ connection.connect();
   },200);
 })();
 </script>
-<script src="/static/settings.js?v=20261221-reanchor1"></script>
+<script src="/static/settings.js?v=20261223-defaults"></script>
 <div id="overlay">
   <div class="top">
     <div class="identity">

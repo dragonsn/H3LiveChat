@@ -1,0 +1,57 @@
+#perfPanel {
+  width:min(388px,96%); max-height:min(36dvh,280px); overflow:auto; pointer-events:auto;
+  padding:0; border:1px solid #ffffff30; border-radius:12px;
+  background:rgb(12 26 24 / 91%); color:#d4e2de;
+  font:12px/1.55 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere; overscroll-behavior:contain;
+}
+.stage #perfPanel {position:absolute; bottom:48px; right:2%; max-height:45%}
+#overlay #perfPanel {align-self:flex-end; min-height:0; margin:auto 0 8px}
+.keyboard #overlay #perfPanel {margin-top:104px}
+.short-view #overlay #perfPanel {margin-top:48px}
+#perfPanel summary {
+  position:sticky; top:0; background:#112723;
+  cursor:pointer; color:#fff; padding:8px 10px; font:600 12px/1.6 system-ui,sans-serif;
+}
+#perfPanel > div {padding:0 10px}
+#perfPanel article {border-top:1px solid #ffffff30; padding:7px 0; font-size:12px}
+#perfPanel article div {white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+#perfPanel strong {display:block; color:#8af2cd; margin:2px 0}
+#perfPanel span {display:inline-block; max-width:100%; margin-right:12px}
+#overlay #perfPanel summary {display:block; padding-right:24px}
+#overlay #perfPanel summary::after {position:absolute; right:10px; top:14px}
+#perfPanel summary span {margin:0; white-space:normal}
+#perfPanel summary span + span {display:block; color:#bfe4ff}
+#perfPanel article p {display:flex; flex-wrap:wrap; column-gap:12px; margin:2px 0; color:#bfe4ff}
+#perfPanel article p span {margin:0}
+@media (max-height:500px) {
+  #perfPanel summary {position:relative}
+}
+
+
+/* Unobtrusive placement: translucent, top-right, compact. */
+#perfPanel, .stage #perfPanel, #overlay #perfPanel {
+  position:fixed !important; top:calc(52px + env(safe-area-inset-top, 0px)); right:8px; left:auto;
+  bottom:auto !important; margin:0 !important; align-self:auto !important;
+  width:min(288px, 58vw); max-height:min(44dvh, 280px);
+  background:rgba(8, 18, 16, .34); border:1px solid rgba(255, 255, 255, .14);
+  border-radius:10px; color:#e6f2ee; opacity:.78;
+  font-size:11px; line-height:1.42;
+  box-shadow:0 2px 8px rgba(0, 0, 0, .16);
+  -webkit-backdrop-filter:blur(5px); backdrop-filter:blur(5px);
+}
+#perfPanel:hover, #perfPanel:focus-within, #perfPanel[open] { opacity:.95 }
+#perfPanel summary {
+  background:rgba(8, 18, 16, .30); color:#eef8f4; padding:5px 8px;
+  font-size:11px; font-weight:600; line-height:1.5;
+  position:sticky; top:0;
+}
+#perfPanel > div { padding:0 8px }
+#perfPanel article { border-top:1px solid rgba(255, 255, 255, .12); padding:5px 0; font-size:11px }
+#perfPanel strong { margin:1px 0; color:#9fe9d2 }
+#perfPanel article p { column-gap:8px; margin:1px 0; color:#cfe6f4 }
+#overlay #perfPanel summary { padding-right:22px }
+#overlay #perfPanel summary::after { right:8px; top:9px }
+@media (max-width:420px) {
+  #perfPanel, .stage #perfPanel, #overlay #perfPanel { width:min(250px, 56vw); font-size:10.5px }
+}

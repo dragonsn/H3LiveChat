@@ -1,4 +1,4 @@
-import {CharacterPlayer} from './player.js?v=20261221-idlechain1';
+import {CharacterPlayer} from './player.js?v=20261222-micfix1';
 import {ConnectionState} from './connection.js?v=20261215-close1';
 const {label,translate,setLanguage}=window.callUI;
 const $=id=>document.getElementById(id);
@@ -162,6 +162,8 @@ function bridgeMedia(){
       player.setDisconnected(true);
   },delay)};
 }
+let noticeTimer=0;
+const dismissNotice=()=>{clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{if(connection.state.status==='online'&&connection.state.service!=='down')label($('error'),'');},4500);};
 const connection=new ConnectionState({recover:recoverConnection,mark,changed:(s,notice)=>{
  const serviceDown=s.service==='down';
  $('redraw').disabled=redrawQueued||redrawBusy||ended||!sid||s.status!=='online';
@@ -172,7 +174,7 @@ const connection=new ConnectionState({recover:recoverConnection,mark,changed:(s,
  label($('connection'),ended?'已挂断':serviceDown?'正在自动重连':s.microphone==='requesting'?'正在接入麦克风':active?(s.voice==='open'?'已加入':'文字可用 · 麦克风重连中'):'文字对话');
  $('join').disabled=joining||active;
  label($('join'),joining?'正在接入…':active?(s.voice==='open'?'已加入通话':'麦克风重连中'):'加入通话');
- if(notice){label($('error'),notice);mark('notice',{message:notice})}
+ if(notice){label($('error'),notice);mark('notice',{message:notice});dismissNotice()}
  else if(serviceDown)label($('error'),'连接暂时中断，正在自动恢复；文字已保留。');
  syncBlocked();
 }});
@@ -200,6 +202,7 @@ function adoptRevision(next,source,{reset=false}={}){
  if(!reset&&next<revision){mark('event_dropped',{reason:'stale_acknowledgement',source,event_revision:next,app_revision:revision});return false}
  if(reset){stoppedRevision=-1;languageRevision=-1}
  const changed=revision!==next||player.revision!==next||reset;
+ if(changed&&!reset)window.h3Perf?.({event:'revision',revision:next},sid);
  if(changed){cancelledScene=null;discardCutscene();clearGrace()}
  // A voice acknowledgement can win the race with SSE and clears the
  // transcribing timer first. It still belongs to the same visible shot.
@@ -314,6 +317,13 @@ function startWait(typed=false){clearWait();
  const screen=screenEndpoint(), child=typed&&screen&&takeWaitChild();
  player.worldWaiting=true;
  if(screen&&!rolling())cancelIdle('world_input');
+ // A rolling turn may keep a queued successor, never an orphan from a
+ // different scene or shot version.
+ if(screen&&rolling()&&player.dynamicIdle){
+  const t=idlePool[0];
+  if(t?.item!==player.dynamicIdle||!validTicket(t)||!validChild(t,t.item,player.lastEndpoint))
+   player.discardIdle();
+ }
  if(child){
   player.dynamicIdle=child;
   mark('world_wait_child',{parent:screen,id:child.id});
@@ -345,10 +355,12 @@ function handleEvent(e,session){
   label($('toolStatus'),'已重绘，新片段即将播放。','Redrawn. The new clip will play shortly.','再描画しました。まもなく再生します。','다시 그렸습니다. 곧 재생됩니다.');
   return;
  }
+ if(d.event==='quality_diagnostic'){window.h3Perf?.(d,session);return}
  if(d.event==='session_closed'){serverClosed(d.reason);return}
  if(['settings','segment','generating','reply_delta'].includes(d.event))mark('event_received',{event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});
  if(d.revision<revision||rejectedRevisions.has(d.revision)){mark('event_dropped',{reason:rejectedRevisions.has(d.revision)?'rejected_revision':'stale_revision',event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});return;}
  if(Number.isInteger(d.revision))adoptRevision(d.revision,'sse:'+d.event);
+ window.h3Perf?.(d,session);
  if(d.event==='language')syncLanguage(d);
  if(d.event==='cancelled'&&d.reason==='playback'){finishStop();return}
  if(d.event==='direction'&&waiting&&locked&&d.revision===revision){
@@ -433,7 +445,8 @@ async function attachCall(epoch){
  showRole(s.preset,s.role_name);
  await player.setCharacter(s.preset,s.preview,s.shot_version,!!s.fields?.world,!!s.scene_shot);
  if(epoch!==callEpoch){notifyClose(s.id,false,s.attachment);return}
- sid=s.id;player.thinking=false;phase('listening');
+ sid=s.id;window.h3Perf?.({event:'revision',revision},sid);
+ player.thinking=false;phase('listening');
  window.callUI.attachReanchor?.(s);
  window.callUI.engineWait?.(s.engine_loading);
  mark(id===sid?'session_resumed':'session_created',{session:sid});
@@ -465,7 +478,7 @@ async function ensure(invalid=null){
   }
   if(epoch!==callEpoch)return;
   if(sid){
-   closeEvents();closeVoice();sid=null;clearWait();lock(false);rejectedRevisions.clear();
+   closeEvents();closeVoice();sid=null;window.h3Perf?.({event:'closed'},null);clearWait();lock(false);rejectedRevisions.clear();
    window.callUI.attachReanchor?.(null);
    player.releaseCurrent();connection.noticePending=true;
   }
@@ -544,10 +557,15 @@ function audioMark(reason,extra={}){
  const target=outputTarget();
  mark('audio_session',{reason,type:type??'unavailable',state:state??'unknown',
   mic:mic?.getAudioTracks()[0]?.readyState??'off',input_state:ctx?.state,direct:player.directAudio,
-  sink:!target?.setSinkId?'unavailable':target.sinkId?'selected':'default',
-  media_playback:$('mediaPlayback').checked,...extra});
+  sink:!target?.setSinkId?'unavailable':target.sinkId?'selected':'default',...extra});
 }
+function isIOS(){return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
+function micReleaseEnabled(){try{return localStorage.getItem('h3.releaseMicPlayback')!=='off'}catch{return true}}
 function setSession(type){
+ // iOS 只有释放麦克风才能把音频类别切回 playback（系统媒体音量，可调到 0）；
+ // 这里只切换类别，不写任何音量数值，播放完重开麦前会恢复 auto。
+ // 非 iOS 不做任何事，避免影响 Android/桌面。
+ if(!isIOS())return;
  try{
   if(!navigator.audioSession)return;
   navigator.audioSession.type=type;
@@ -565,7 +583,7 @@ function stopCapture(){
  mic?.getTracks().forEach(t=>{t.onended=null;t.stop()});mic=null;
 }
 async function openCapture(input,ticket=++captureTicket){
- // WebKit can reject getUserMedia with InvalidStateError under a playback override.
+ // playback 覆盖下 getUserMedia 可能被 WebKit 拒绝，重开麦前先恢复 auto。
  if(playbackRequested)setSession('auto');
  audioMark('opening');
  let stream;
@@ -590,13 +608,14 @@ async function openCapture(input,ticket=++captureTicket){
  return true;
 }
 function syncCapture(){
- // Keep the voice socket and its epoch/ack protocol alive across a whole answer.
- // Never reopen in an inter-segment gap, during the echo guard or while muted.
+ // Never touch the audio session or player volume. Keep the mic open so the OS
+ // volume chosen by the user applies consistently across replies and idle.
  const playing=speechPending||player.state==='speech'||player.state==='buffering';
- if(muted||($('mediaPlayback').checked&&playing)){
-  if(mic||reopening){
-   stopCapture();setSession('playback');audioMark(muted?'muted':'released');
-  }
+ // iOS：AI 播放期间必须释放麦克风，音频类别才能回到 playback（系统媒体音量，可静音、可调小）。
+ const release=playing&&isIOS()&&micReleaseEnabled();
+ if(release&&!playbackRequested)setSession('playback');
+ if(muted||release){
+  if(mic||reopening){stopCapture();audioMark(muted?'muted':'released');}
  }else if(!mic&&!reopening&&!locked&&!playing&&!document.hidden&&performance.now()>=echoUntil&&connection.state.voice==='open'){
   reopenCapture(ctx);
  }
@@ -615,13 +634,12 @@ async function reopenCapture(input){
   }
   source.connect(node);reopening=false;
   syncBlocked(true);
+  player.resumeOutput?.();
  }catch(e){
   if(ticket!==captureTicket)return;
   releaseMic();report(Error('麦克风未能恢复，请点“加入通话”重试。文字对话仍可用。'));
  }finally{clearTimeout(timer)}
 }
-$('mediaPlayback').onchange=()=>{audioMark('preference');syncBlocked()};
-
 // Only list named, exposed outputs. Never infer a speaker from list order or override headphones.
 async function refreshOutputs(){
  const target=outputTarget(),scan=++outputScan;
@@ -732,6 +750,7 @@ async function hangup(reason='manual'){
  const old=sid;
  resumeOnReturn=reason==='timeout'&&document.hidden;
  cutscene=null;cancelledScene=null;clearGrace();ended=true;callEpoch++;sid=null;
+ window.h3Perf?.({event:'closed'},null);
  window.callUI.attachReanchor?.(null);
  window.callUI.engineWait?.(null);
  cancelIdle('hangup');

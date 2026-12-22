@@ -37,7 +37,7 @@ class WorldDuration(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 conversation.decode(plan(GAME), HOME, entry_seconds=n)
 
-    def test_no_goal_short_plan_camera_effects_and_persistent_silence(self):
+    def test_no_goal_short_plan_camera_effects_and_silence_reset(self):
         raw = json.dumps(plan(GAME, shot('', camera='Track the clouds')))
         parts = conversation.decode(raw, HOME, entry_seconds=30)
         self.assertEqual(len(parts), 6)
@@ -50,6 +50,9 @@ class WorldDuration(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn('<d>', req['prompt'])
         silent = dict(HOME, active_action_silent=True, active_action='Remain silent.')
         for p in conversation.decode(raw, silent, entry_seconds=30):
+            self.assertEqual(latent.request([''], None, directions=[p['shot']])['audio'], 'generate')
+        quiet = plan(GAME, shot('', action_mode='silence', user_action=True))
+        for p in conversation.decode(quiet, silent, entry_seconds=30):
             self.assertEqual(latent.request([''], None, directions=[p['shot']])['audio'], 'none')
 
     def test_only_first_entry_gets_budget(self):

@@ -57,10 +57,13 @@ async def probe(root):
     adapter.touch()
     os.environ['H3_DWD_ADAPTER'] = str(adapter)
     debug = dict(cfg=2, sampler='euler', steps=8, crf=23)
-    cfg = engine.save(dict(steps=4, spark='off', debug=debug, anchor=dict(enabled=True), loras=[dict(path='turbo')]))
+    cfg = engine.save(dict(steps=4, spark='off', debug=debug, anchor=dict(enabled=True), loras=[dict(path='turbo')],
+                           video_decoder='fast8', vae_dec='int4'))
+    assert cfg['video_decoder'] == 'standard' and cfg['vae_dec'] == 'int8'
     assert cfg['debug'] == {'crf': 23} and not cfg['anchor']['enabled'] and not cfg['loras']
     assert not (run / 'engine.json').exists()
     args = engine.args(cfg)
+    assert '--video-vae-decode' not in args and 'vae-video-dec=int8' in args
     assert args.count('--lora') == 1 and 'dit=w4a8' in args and 'turbo' not in str(args)
     for k, v in dict(lora='none', steps='2', sampler='piflow', shift='12/3', cfg='1', spark='on',
                      dwd_adapter=str(adapter.resolve()), listen='127.0.0.1:8767').items():

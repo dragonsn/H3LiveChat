@@ -126,20 +126,20 @@ class Redraw(unittest.IsolatedAsyncioTestCase):
         path = f'/api/sessions/{s.id}'
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=server.app),
                                      base_url='http://test') as client:
-            self.assertEqual((await client.get(path+'/debug')).json()['reanchor'], 'current')
+            self.assertEqual((await client.get(path+'/debug')).json()['reanchor'], 'near80')
             for value in ('bogus', None, []):
                 res = await client.patch(path+'/settings', json={'reanchor':value})
                 self.assertEqual(res.status_code, 422)
             res = await client.patch(path+'/settings?attachment=old', json={'reanchor':'near90'})
             self.assertEqual(res.status_code, 409)
-            self.assertEqual(s.reanchor, 'current')
+            self.assertEqual(s.reanchor, 'near80')
             for mode in ('near80', 'blend90'):
                 res = await client.patch(path+'/settings?attachment=this', json={'reanchor':mode})
                 self.assertEqual(res.json(), {'reanchor':mode})
             self.assertEqual((await client.post(path+'/resume')).json()['reanchor'], 'blend90')
         self.assertEqual((s.revision, s.anchor, s.debug), before)
         self.assertEqual(server.Session(s.cid,'',s.id,list(s.events)).reanchor, 'blend90')
-        self.assertEqual(server.Session(s.cid,'').reanchor, 'current')
+        self.assertEqual(server.Session(s.cid,'').reanchor, 'near80')
 
     def assert_read(self, p, expected):
         header, values = wire(p)
@@ -169,6 +169,7 @@ class Redraw(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.s.refresh_roots[self.parents[9]].near)
 
     async def test_speculative_near_and_manual_root(self):
+        self.s.reanchor = 'current'
         self.s.reanchor = 'near80'
         p = self.plan(1)
         pending = refresh.successor(p,self.tail(2),blob(2))
@@ -182,6 +183,7 @@ class Redraw(unittest.IsolatedAsyncioTestCase):
         self.assert_read(self.plan(3), 1.2)
 
     def test_early_trigger_and_late_switch_without_candidate(self):
+        self.s.reanchor = 'current'
         for i in range(2,9):
             self.save(i,self.plan(i-1),i)
         with patch.object(refresh, 'due', return_value=True) as due:
@@ -207,6 +209,7 @@ class Redraw(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.plan(3)['_refresh']['near'], self.parents[2])
 
     async def test_manual_split_and_log(self):
+        self.s.reanchor = 'current'
         self.save(2,self.plan(1),3.)
         await server.redraw(self.s.id,'this')
         p = self.plan(2)

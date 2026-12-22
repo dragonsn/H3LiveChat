@@ -6,6 +6,7 @@ import logging
 import os
 import re
 import subprocess
+import threading
 import time
 import wave
 from pathlib import Path
@@ -14,6 +15,7 @@ import cv2
 import httpx
 import numpy as np
 from . import storage
+from .orientation import orient_prompt
 
 cv2.setNumThreads(2)
 FPS = 24
@@ -194,18 +196,18 @@ def prepare(raw,first,anchor,dest,kind='speech',audio=None):
 
 class Superseded(Exception):pass
 
-async def render(tela,payload,out,on_health=None,cancelled=None,timeout_s=100,priority='dialogue',session_id=None,*,early=False):
+async def render(tela,payload,out,on_health=None,cancelled=None,timeout_s=100,priority='dialogue',session_id=None,*,early=False,on_submit=None):
     prompt=payload['prompt']
     visual=re.sub(r'<d>[^<>]*</d>','',prompt)
     if not visual.isascii() or re.search(r'subtitle|quoted',prompt,re.I):
         raise ValueError('Invalid video prompt')
     try:
         async with asyncio.timeout(timeout_s):
-            return await _render(tela,payload,out,on_health,cancelled,priority,session_id,early=early)
+            return await _render(tela,payload,out,on_health,cancelled,priority,session_id,early=early,on_submit=on_submit)
     except TimeoutError as e:
         raise TimeoutError('Tela 请求超过 100 秒，已放弃等待；可以重说或直接发送下一句。') from e
 
-async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialogue',session_id=None,*,early=False):
+async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialogue',session_id=None,*,early=False,on_submit=None):
     from . import engine, handoff
     timing={};entry=time.perf_counter()
     entry_epoch=time.time();stage_timestamps=[]
@@ -214,6 +216,8 @@ async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialo
             'start_epoch':entry_epoch+a-entry,'end_epoch':entry_epoch+b-entry})
     def prepare_wire():
         wire=engine.resolve_spark(dict(payload))
+        if wire.get('size'):
+            wire['prompt']=orient_prompt(wire['prompt'],wire['size'])
         if handoff.DWD:
             if (any(k.startswith(('window_', 'window-')) for k in wire)
                     or {'canvas', '_handoff', '_context', '_anchor', '_refresh', 'lora'} & wire.keys()):
@@ -263,6 +267,7 @@ async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialo
         from . import lifecycle
         async def submit():
             if cancelled and cancelled():raise Superseded('session closed before submit')
+            if on_submit:on_submit()
             lifecycle.log('submit',sid=session_id,priority=priority)
             headers={'X-H3-Tail':'7'} if export_tail else {}
             if early and export_tail:headers['X-H3-Early-Tail']='1'
@@ -339,6 +344,7 @@ async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialo
         encoding=early and job['status']=='encoding'
         if not encoding and job['status']!='completed':raise RuntimeError(json.dumps(job,ensure_ascii=False)[:1500])
         native=job.setdefault('tela',{})
+        native.setdefault('steps', wire['steps'])
         steps=native.get('attention_steps') or []
         native['attention']=dict(**spark_config,source='native_block0' if steps else 'wire_only',
                                  rows=steps[0]['rows'] if steps else None,
@@ -404,7 +410,10 @@ async def finish_native_media(tela, result, out):
 async def finish_video(silent,audio,dest,duration):
     args=['ffmpeg','-hide_banner','-loglevel','error','-y','-i',silent]
     if audio:
-        args+=['-i',audio,'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','128k','-ar','44100','-ac','2']
+        try: _gain=float(os.getenv('H3_OUTPUT_VOLUME_DB','-6'))
+        except Exception: _gain=-6.0
+        _af=['-af',f'volume={_gain}dB'] if _gain else []
+        args+=['-i',audio,'-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','128k','-ar','44100','-ac','2',*_af]
     else:args+=['-c:v','copy','-an']
     args+=['-t',str(duration),'-movflags','+faststart',dest]
     await command(args)
@@ -433,6 +442,9 @@ def fragment_mp4(path, keyframes=False):
     return data.getvalue()
 
 
+_transcode_lock = threading.Lock()
+
+
 def publish_video(src, dst, target=None, *, plate=None, skip=0, fps=FPS, post=None, crf=None, entry=False):
     """Preserve native frame geometry; cap bitrate and put MP4 metadata first."""
     import os
@@ -446,7 +458,12 @@ def publish_video(src, dst, target=None, *, plate=None, skip=0, fps=FPS, post=No
         if skip:options['skip']=skip
         if fps!=FPS:options['fps']=fps
         if plate is not None:options['plate']=plate
-        result=_publish_video(src,temp,**options)
+        if os.getenv('H3_POST_OVERLAP') == '1':
+            # Shared by speech and idle, acquired on a CPU worker thread.
+            with _transcode_lock:
+                result=_publish_video(src,temp,**options)
+        else:
+            result=_publish_video(src,temp,**options)
         os.replace(temp,dst)
         return result
     finally:temp.unlink(missing_ok=True)
@@ -462,6 +479,7 @@ def _publish_video(src,dst,target=None,plate=None,skip=0,fps=FPS,post=None,crf=N
     with av.open(str(src)) as source:
         stream = source.streams.video[0]
         w, h = stream.width, stream.height
+        has_audio = bool(source.streams.audio)
     crf = os.getenv('H3_PUBLISH_CRF', '27') if crf is None else str(crf)
     br = os.getenv('H3_PUBLISH_AUDIO_KBPS', '48')
     vf='';audio=[];info={};drop=[]
@@ -508,6 +526,26 @@ def _publish_video(src,dst,target=None,plate=None,skip=0,fps=FPS,post=None,crf=N
             else:
                 vf+='setpts=N/(24*TB),'
                 audio=['-af',','.join([*filters,'apad',f'atrim=duration={target/FPS}'])]
+    if has_audio and '-an' not in audio:
+        try:
+            from . import engine as _eng
+            _pct = _eng.public_config(_eng.load()).get('debug', {}).get('output_volume', 50)
+            _pct = float(_pct)
+        except Exception:
+            _pct = 50.0
+        _pct = max(0.0, min(100.0, _pct))
+        if _pct <= 0:
+            _vol = 'volume=0'
+        elif _pct >= 99.5:
+            _vol = ''
+        else:
+            import math
+            _vol = f'volume={20 * math.log10(_pct / 100.0):.2f}dB'
+        if _vol:
+            if audio and audio[0] == '-af':
+                audio = ['-af', audio[1] + ',' + _vol]
+            elif not audio:
+                audio = ['-af', _vol]
     maxrate = os.getenv('H3_PUBLISH_MAXRATE', '480k')
     info.update(transcoded=True, width=int(w), height=int(h), crf=int(crf))
     repair = fps==FPS and os.getenv('H3_SUBTITLE_REPAIR', '1') == '1'

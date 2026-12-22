@@ -8,26 +8,11 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 from jsonschema import ValidationError
-if __package__:
-    from .director_state_lab import copy_source
-else:
-    from director_state_lab import copy_source
-
-
-def setUpModule():
-    # A test runner may already have the unrelated repository-root app imported.
-    global conversation, director, idle, latent, native_asr, pipeline, server, Trace
-    tmp = TemporaryDirectory()
-    unittest.addModuleCleanup(tmp.cleanup)
-    root = Path(tmp.name)/'director_candidate'
-    copy_source(root)
-    (root/'characters/characters.json').write_text(json.dumps([ACTOR]), 'utf8')
-    sys.path.insert(0, tmp.name)
-    try:
-        from director_candidate.app import conversation, director, idle, latent, native_asr, pipeline, server
-        from director_candidate.app.profiling import Trace
-    finally:
-        sys.path.remove(tmp.name)
+# Exercise the same application as the world tests, never a historical
+# release patched into a second, incompatible protocol.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app import conversation, director, handoff, idle, latent, native_asr, pipeline, server
+from app.profiling import Trace
 
 
 def shot(mode='keep', action='', conflict=False, **kw):
@@ -60,7 +45,7 @@ class DirectorTests(unittest.TestCase):
     def test_incompatible_once_does_not_resurrect(self):
         first, second = decode(shot('once', 'Sit down once.', True), shot(), before=HELD)
         for part in (first, second):
-            self.assertEqual(part['shot']['fields'], {'outfit':'Blue shirt.'})
+            self.assertEqual(part['shot']['fields'], dict(outfit='Blue shirt.', framing=director.FULL_VIEW))
             self.assertNotIn(HELD['active_action'], prompt(part)['prompt'])
         self.assertNotIn('Sit down', prompt(second)['prompt'])
 
@@ -69,15 +54,17 @@ class DirectorTests(unittest.TestCase):
         first, second = decode(shot(changes=[pose]), shot('ongoing', 'Walk forward.'), before=HELD)
         self.assertIn(pose['value'], prompt(first)['prompt'])
         self.assertIn(HELD['active_action'], prompt(first)['prompt'])
-        self.assertEqual(second['shot']['fields'], dict(outfit='Blue shirt.', active_action='Walk forward.'))
+        self.assertEqual(second['shot']['fields'], dict(outfit='Blue shirt.', active_action='Walk forward.', framing=director.FULL_VIEW))
 
     def test_greeting_stop_reset_and_identity(self):
         self.assertEqual(decode(shot('stop'), before=HELD, greeting=True)[0]['shot']['fields'], HELD)
         self.assertEqual(decode(shot('stop'), before=HELD)[0]['shot']['fields'], dict(outfit='Blue shirt.'))
         self.assertEqual(decode(shot(reset=True), before=HELD)[0]['shot']['fields'], {})
-        changes = [dict(field='name', value='Mira'), dict(field='identity', value='a dancer')]
-        new, = decode(shot(changes=changes), before=dict(HELD, scene='Studio.'))
-        self.assertEqual(new['shot']['fields'], dict(scene='Studio.', name='Mira', identity='a dancer'))
+        actor = director.CATALOG[director.PRESET]
+        new = director.recast_fields(dict(HELD, scene='Studio.'), actor)
+        self.assertEqual(new, dict(scene='Studio.', outfit='Blue shirt.', identity=director.cast_identity(actor)))
+        with self.assertRaises(ValidationError):
+            decode(shot(changes=[dict(field='identity', value='a dancer')]), before=HELD)
 
     def test_invalid_model_decisions(self):
         bad = [shot('ongoing'), shot('stop', 'Walk.'), shot(conflict=True), shot('unknown'),
@@ -142,12 +129,18 @@ class DirectorTests(unittest.TestCase):
 
 class PublishingTests(unittest.IsolatedAsyncioTestCase):
     async def test_cached_idle_has_prompt_without_rendering(self):
-        first = director.ROOT/'runtime/anchor.png'
-        first.write_bytes(b'test cache key')
-        record = dict(version=1, preset='studio', fields=HELD, tail='anchor.png')
-        session = SimpleNamespace(cid='studio', revision=1)
-        with patch.object(director, 'load', return_value=record), \
-             patch.object(idle, 'cached', side_effect=[None, dict(id='cached')]), \
+        root = Path(self.enterContext(TemporaryDirectory()))
+        cache = root/'runtime/einstein-idle'
+        cache.mkdir(parents=True)
+        (root/'runtime/anchor.png').write_bytes(b'test cache key')
+        record = dict(version=1, preset=director.PRESET, fields=HELD, tail='anchor.png')
+        session = SimpleNamespace(id='lab', cid=director.PRESET, revision=1, closed=False, debug={})
+        with patch.object(director, 'ROOT', root), patch.object(idle, 'CACHE', cache), \
+             patch.object(handoff, 'mode', return_value='off'), \
+             patch.object(idle.lifecycle, 'ensure', AsyncMock()), \
+             patch.object(director, 'load', return_value=record), \
+             patch.object(idle, 'cached', side_effect=[None, dict(id='cached', session=session.id,
+                 shot_scope=idle.refresh.scope(session.cid, HELD))]), \
              patch.object(idle, 'log'):
             item = await idle.api_idle_runner(session, dict(beat='breathe'))
         debug = item['director_prompt']

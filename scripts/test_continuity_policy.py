@@ -16,11 +16,52 @@ def edits(**values):
 
 
 class Direction(unittest.TestCase):
+    def test_new_hat_supersedes_cap_in_inherited_robe(self):
+        robe = 'Wearing a pale grey-blue wide-sleeved robe with a dark sash'
+        fields = dict(HOME, framing='Tight frontal close-up.', outfit=robe + ' and a simple cloth cap.')
+        item = director.plan(fields, shot(changes=edits(hat='Wearing a bright green cloth cap.')))
+        text = director.screen_direction(item)
+        self.assertEqual(text.count('cap'), 1)
+        self.assertIn('bright green cloth cap', text)
+        self.assertIn(robe, text)
+        self.assertIn('simple cloth cap', fields['outfit'])
+        removed = director.plan(item['fields'], shot(changes=edits(hat='')))
+        self.assertNotIn('cap', director.screen_direction(removed))
+
+    def test_close_keeps_wardrobe_without_inventing_a_cut(self):
+        fields = dict(HOME, framing='Tight frontal close-up.', hat='Green cap.',
+                      eyewear='Round glasses.', accessories='Pearl earrings.')
+        for quiet in (False, True):
+            text = director.describe(fields, idle=quiet)
+            for key in director.WARDROBE:
+                self.assertIn(fields[key], text)
+            self.assertNotIn(fields['scene'], text)
+        same = director.plan(fields, shot(changes=edits(hat=fields['hat'])))
+        self.assertFalse(same['changed'])
+        self.assertEqual(same['fields'], fields)
+
+    def test_wardrobe_crop_respects_motion_and_wider_views(self):
+        for view in ('Tight frontal close-up.', director.CHAT_CAMERA, 'Headshot.'):
+            item = director.plan(dict(HOME, framing=view),
+                                 shot(camera='Push in to a close-up.', changes=edits(hat='Green cap.')))
+            self.assertEqual(item['fields']['framing'], director.WARDROBE_VIEW)
+            self.assertFalse(item['camera'])
+            self.assertNotIn(view, director.screen_direction(item))
+        for view in ('Medium shot.', director.FULL_VIEW):
+            item = director.plan(dict(HOME, framing=view), shot(changes=edits(outfit='Blue coat.')))
+            self.assertEqual(item['fields']['framing'], view)
+        moving = director.plan(dict(HOME, framing='Close-up.'), shot(action_mode='once',
+                               action='Jump.', changes=edits(outfit='Blue coat.')))
+        self.assertEqual(moving['fields']['framing'], director.FULL_VIEW)
+        path = 'Pull back from a close-up to a wide shot.'
+        wide = director.plan(HOME, shot(camera=path, changes=edits(framing='Wide shot.', hat='Cap.')))
+        self.assertEqual(wide['camera'], path)
+
     def test_motion_is_not_a_change_of_set(self):
         world = dict(HOME)
         director.transition(world, GAME)
         for place in (HOME, world):
-            before = dict(place, active_action='Dance.', pose='Seated.')
+            before = dict(place, active_action='Dance.', pose='Seated.', framing=director.FULL_VIEW)
             for command in [shot(action_mode='ongoing', action='Walk.'),
                             shot(action_mode='once', action='Jump.', conflicts_active=True),
                             shot(action_mode='stop'), shot(action_mode='silence'),
@@ -92,27 +133,30 @@ class Direction(unittest.TestCase):
                     shot(changes=edits(framing='Wide shot.'))]:
             result = director.plan(held, cmd)
             held = result['fields']
+            if cmd['action'] == 'Dance.':
+                view = director.FULL_VIEW
             self.assertEqual(held['framing'], view)
             self.assertFalse(result['camera'])
             prompt = conversation.latent.request(['看看这里。'], 'ref.png', directions=[result])['prompt']
             self.assertIn(view, prompt)
             self.assertNotIn(path, prompt)
         _, _, req = idle.idle_request(dict(fields=held, tail='x'), {}, 'x', 'breathe')
-        self.assertIn(view, req['prompt'])
+        self.assertNotIn(view, req['prompt'])
+        self.assertIn(director.HOLD_VIEW, req['prompt'])
         wide = director.plan(held, shot(camera='Pull back.', changes=edits(framing='Wide view.')))
         self.assertEqual(wide['fields']['framing'], 'Wide view.')
         reset = director.plan(wide['fields'], shot(camera='Return to default.', changes=edits(framing='')))
         self.assertNotIn('framing', reset['fields'])
         self.assertFalse(reset['changed'])
 
-    def test_world_uses_own_view_and_restores_call_framing(self):
+    def test_world_uses_own_view_and_releases_old_call_framing(self):
         fields = dict(HOME, framing='Close-up.')
         world = director.plan(fields, shot(), world=GAME)['fields']
         self.assertNotIn('Close-up.', director.describe(world))
         self.assertFalse(director.framing(world))
         result = conversation.decode(plan(dict(op='exit'), shot()), world)[0]['shot']
-        self.assertEqual(result['fields']['framing'], 'Close-up.')
-        self.assertFalse(result['camera'])
+        self.assertNotIn('framing', result['fields'])
+        self.assertEqual(result['camera'], director.CHAT_CAMERA)
 
     def test_unstaged_chat_does_not_opt_in(self):
         self.assertFalse(director.staged(dict(identity='Miro'),'guest-test'))
@@ -131,8 +175,9 @@ class Staged(base.WorldContinuity):
         record = dict(director.load(self.s), fields=self.fields)
         (self.s.directory/'shot.json').write_text(json.dumps(record))
         self.scope = None
-        for n, path in enumerate((self.root_tail, self.visible, self.other), 1):
-            self.save(path, n)
+        self.save(self.root_tail, 1)
+        self.make_idle(self.token, 2)
+        self.make_idle('b'*24, 3)
 
     async def test_pose_idle_overlap_and_commit(self):
         self.classroom()
@@ -152,6 +197,20 @@ class Staged(base.WorldContinuity):
         await self.play(shot(action_mode='once',action='Stand up.',changes=edits(pose='Standing.')),2)
         self.assertNotIn('vertical tilt',self.calls[0][1]['prompt'])
         self.assertNotIn('vertical tilt',self.calls[1][1]['prompt'])
+
+    async def test_structured_refresh(self):
+        self.s.debug = dict(prompt_version='v2')
+        await self.test_pose_keeps_actual_prefix_at_auto_refresh()
+        for _, payload in self.calls:
+            self.assertTrue(payload['prompt'].startswith('integrated_multimodal_description: [Shot 1]'))
+            self.assertNotIn('<Picture', payload['prompt'])
+
+    async def test_structured_wardrobe(self):
+        self.s.debug = dict(prompt_version='v2')
+        await self.test_wardrobe_with_existing_crop_then_reply()
+        for _, payload in self.calls:
+            self.assertIn('[Shot 1]', payload['prompt'])
+            self.assertNotIn('Final composition:', payload['prompt'])
 
     async def test_pose_keeps_actual_prefix_at_auto_refresh(self):
         self.classroom()
@@ -180,7 +239,7 @@ class Staged(base.WorldContinuity):
         await self.submit(self.token)
         self.assertEqual(self.s.reply_parent,str(self.visible))
 
-    async def test_camera_persists_across_commit_and_wardrobe_cut(self):
+    async def test_camera_persists_until_wardrobe_cut(self):
         self.classroom()
         view = 'Close-up, forehead to chin.'
         await self.submit(self.token)
@@ -188,15 +247,78 @@ class Staged(base.WorldContinuity):
         self.assertEqual(self.calls[0][0], (2, False))
         self.assertIn('Push in.', self.calls[0][1]['prompt'])
         self.assertNotIn('Push in.', self.calls[1][1]['prompt'])
-        self.assertIn(view, self.calls[1][1]['prompt'])
+        self.assertNotIn(view, self.calls[1][1]['prompt'])
+        self.assertIn(director.HOLD_VIEW, self.calls[1][1]['prompt'])
         self.assertEqual(director.load(self.s)['fields']['framing'], view)
         await self.submit('speech:3')
         await self.play(shot(changes=edits(outfit='Blue coat.')))
         context, payload = self.calls[-1]
         self.assertIsNone(context)
-        self.assertEqual(payload['refs'], [str(self.s.directory/'0003.tail.png')])
-        self.assertIn(view, payload['prompt'])
-        self.assertEqual(director.load(self.s)['fields']['framing'], view)
+        self.assertFalse(payload.get('refs'))
+        self.assertNotIn('<Picture', payload['prompt'])
+        self.assertNotIn(view, payload['prompt'])
+        self.assertIn('Blue coat.', payload['prompt'])
+        self.assertIn(director.WARDROBE_VIEW, payload['prompt'])
+        self.assertEqual(director.load(self.s)['fields']['framing'], director.WARDROBE_VIEW)
+
+    async def test_wardrobe_with_existing_crop_then_reply(self):
+        self.classroom()
+        await self.submit(self.token)
+        await self.play(shot(camera='Pull back.', changes=edits(framing='Medium shot.')))
+        for key, value in [('hat','Green cap.'), ('outfit','Black robe.'), ('outfit','Red robe.'),
+                           ('eyewear','Round glasses.'), ('accessories','Gold chain.'), ('hat','')]:
+            await self.submit('speech:' + str(self.s.sequence))
+            await self.play(shot(changes=edits(**{key:value})))
+            context, payload = self.calls[-1]
+            self.assertIsNone(context)
+            self.assertFalse(payload.get('refs'))
+            self.assertNotIn('first_frame', payload)
+            self.assertNotIn('<Picture', payload['prompt'])
+            self.assertIn('Medium shot.', payload['prompt'])
+            if value:
+                self.assertIn(value, payload['prompt'])
+            else:
+                self.assertNotIn('Green cap.', payload['prompt'])
+        parent = self.s.sequence
+        await self.submit('speech:' + str(parent))
+        await self.play(shot())
+        context, payload = self.calls[-1]
+        self.assertIsNotNone(context)
+        tail = self.s.directory/f'{parent:04d}.tail.png'
+        self.assertEqual(payload['_context'], str(handoff.context_path(tail, 'latent')))
+        self.assertIn('The same person.', payload['prompt'])
+        self.assertIn(director.HOLD_VIEW, payload['prompt'])
+        self.assertIn('Red robe.', payload['prompt'])
+        await self.submit('speech:' + str(self.s.sequence))
+        tail = self.s.directory/f'{self.s.sequence:04d}.tail.png'
+        await self.play(shot(changes=edits(scene='Garden.')))
+        self.assertEqual(self.calls[-1][1]['refs'], [str(tail)])
+        self.assertIn('<Picture 1>', self.calls[-1][1]['prompt'])
+
+    async def test_image_only_reply_uses_new_wardrobe_tail(self):
+        self.classroom()
+        with patch.object(handoff, 'mode', return_value='off'):
+            await self.submit(self.token)
+            await self.play(shot(changes=edits(hat='Green cap.')), 2)
+        first, follow = (payload for _, payload in self.calls)
+        self.assertIn(director.WARDROBE_VIEW, first['prompt'])
+        self.assertNotIn('first_frame', first)
+        self.assertFalse(first.get('refs'))
+        tail = str(self.s.directory/'0002.tail.png')
+        self.assertEqual(follow['refs'], [tail])
+        self.assertEqual(follow['first_frame'], tail)
+        self.assertIn('<Picture 1>', follow['prompt'])
+
+    async def test_world_wardrobe_skips_layout_reference(self):
+        await self.submit(self.token)
+        with patch.object(director.worldcam, 'edit_layout') as layout:
+            await self.play(shot(changes=edits(outfit='Red robe.')))
+            layout.assert_not_called()
+        context, payload = self.calls[-1]
+        self.assertIsNone(context)
+        self.assertFalse(payload.get('refs'))
+        self.assertIn('Red robe.', payload['prompt'])
+        self.assertNotIn(director.WARDROBE_VIEW, payload['prompt'])
 
     async def test_major_change_only_new_history(self):
         self.classroom()

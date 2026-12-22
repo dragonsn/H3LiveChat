@@ -61,7 +61,7 @@ async def settle(*operations):
     return values
 
 
-def shot_blocks(current, following):
+def shot_blocks(current, following, *, post_overlap=False):
     """Names only, so scheduling telemetry never copies prompts or dialogue."""
     vocal = current.get('vocal', 'speech')
     reasons = []
@@ -76,7 +76,7 @@ def shot_blocks(current, following):
     if following.get('conflicts_active'):
         reasons.append('conflict')
     # World missions describe a new movement in each window. director.plan
-    # normalizes the rig, and latent.request applies the same rig again.
+    # normalizes the rig. Check that the planned cue already matches it.
     # A cue is local to the child. Never copy it from the previous window.
     fields = following['fields']
     if (vocal == 'speech' and fields.get('world') and fields.get('camera_mode')
@@ -87,9 +87,15 @@ def shot_blocks(current, following):
         if camera == worldcam.movement(fields, camera):
             reasons.extend(k for k in ('edits','changed','reset') if following.get(k))
             return reasons
-    if following['action_mode'] != 'keep':
+    # A one-window gesture in ordinary dialogue changes the child's prompt
+    # only. Keep all checks on cast/set, cuts, camera and audio boundaries.
+    gesture = (post_overlap and vocal == 'speech' and not fields.get('world')
+               and not following.get('cutscene') and not current.get('cutscene')
+               and following['action_mode'] == 'once' and following.get('action'))
+    if not gesture and following['action_mode'] != 'keep':
         reasons.append('action_mode')
-    reasons.extend(k for k in ('camera','action','edits','changed','reset') if following.get(k))
+    reasons.extend(k for k in ('camera','action','edits','changed','reset')
+                   if following.get(k) and not (gesture and k == 'action'))
     if vocal != 'speech':
         from .latent import SONGS
         if (vocal not in SONGS

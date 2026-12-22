@@ -36,6 +36,7 @@ class EngineConfig(unittest.TestCase):
 
     def test_budget_and_quant_overrides(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(engine, 'CONF', Path(tmp)/'cfg'), \
+                patch.object(engine, 'default_budgets', return_value=('18gb', '64gb')), \
                 patch.dict(os.environ, H3_VRAM_BUDGET='', H3_RAM_BUDGET=''):
             def options():
                 args = engine.args(engine.load())

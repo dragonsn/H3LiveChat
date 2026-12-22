@@ -66,7 +66,8 @@ class WorldContinuity(unittest.IsolatedAsyncioTestCase):
         path=idle.CACHE/s.cid/token
         path.with_suffix('.mp4').write_bytes(b'clip')
         path.with_suffix('.json').write_text(json.dumps(dict(id=token,size=engine.size(),character=s.cid,
-            session=s.id,version=1,audible=False,url='/media/einstein-idle/'+s.cid+'/'+token+'.mp4')))
+            session=s.id,version=1,idle_policy=idle.IDLE_POLICY,shot_scope=refresh.scope(s.cid,self.fields),
+            audible=False,url='/media/einstein-idle/'+s.cid+'/'+token+'.mp4')))
         tail=path.with_suffix('.tail.png')
         self.save(tail,value)
         return tail
@@ -109,6 +110,30 @@ class WorldContinuity(unittest.IsolatedAsyncioTestCase):
         self.assertFalse([e for e in s.events if e['event']=='error'],s.events[-1:])
         return [e for e in s.events if e['event']=='segment'][-count:]
 
+    @patch.dict(os.environ, H3_ORIENTATION_PROMPT='1')
+    def test_idle_cache_requires_exact_world_action_and_camera(self):
+        s, token = self.s, self.token
+        record = director.load(s)
+        s.playout.version = record['version']
+        s.playout.ready.append((token, time.monotonic()+10))
+        path = idle.CACHE/s.cid/token
+        item = dict(idle.cached(token,s.cid), parent='speech:1', kind='h3idle', handoff='latent')
+        path.with_suffix('.json').write_text(json.dumps(item))
+        _, _, payload = idle.idle_request(record, director.CATALOG[s.cid], self.root_tail, 'breathe')
+        handoff.condition(payload, self.root_tail, 'latent')
+        def save(prompt):
+            path.with_suffix('.request.json').write_text(json.dumps(dict(payload,prompt=prompt)))
+            return idle.published_child(s,record,'speech:1')
+        self.assertEqual(save(payload['prompt'])['director_prompt']['state'],record['fields'])
+        for old in (payload['prompt'].replace(' Vertical portrait video, 3:5.', ''),
+                    payload['prompt'].replace('Glide in an arc.', 'Walk forward.'),
+                    payload['prompt']+' Camera: Behind the player.'):
+            self.assertNotEqual(idle.latent_key(1,'speech:1',payload),
+                                idle.latent_key(1,'speech:1',dict(payload,prompt=old)))
+            self.assertIsNone(save(old))
+        self.assertNotEqual(refresh.motion_scope(s.cid,self.fields),
+                            refresh.motion_scope(s.cid,dict(self.fields,active_action_silent=True)))
+
     async def test_idle_ongoing_scene_and_overlap(self):
         self.s.playout.version=1
         self.s.playout.ready.append(('b'*24,time.monotonic()+10))
@@ -125,12 +150,31 @@ class WorldContinuity(unittest.IsolatedAsyncioTestCase):
     async def test_auto_refresh_preserves_actual_video_prefix(self):
         parent=str(handoff.context_path(self.visible,'latent'))
         root=str(handoff.context_path(self.root_tail,'latent'))
-        self.s.refresh_roots[parent]=refresh.Link(root,refresh.digest(blob(1)),8,True,self.scope,refresh.digest(blob(2)))
+        self.s.refresh_roots[parent]=refresh.Link(root,refresh.digest(blob(1)),8,True,refresh.motion_scope(self.s.cid,self.fields),refresh.digest(blob(2)))
         await self.submit(self.token)
-        await self.play(shot(action_mode='once',action='Release a burst.',conflicts_active=True),2)
+        events=await self.play(shot(action_mode='once',action='Release a burst.'),2)
+        for event, (_, payload) in zip(events, self.calls, strict=True):
+            info = event['director_prompt']
+            self.assertEqual(info['state']['active_action'], 'Glide in an arc.')
+            self.assertEqual(info['prompt'], payload['prompt'])
+            self.assertEqual(payload['prompt'].count('Glide in an arc.'), 1)
+            self.assertEqual(payload['prompt'].count('Camera:'), 1)
         self.assertEqual([c[0] for c in self.calls],[(2,True),(11,False)])
         self.assertEqual([c[1]['_refresh']['age'] for c in self.calls],[8,1])
         self.assertEqual(self.s.redraw_count,1)
+
+    async def test_new_action_keeps_prefix_but_not_previous_motion_root(self):
+        parent=str(handoff.context_path(self.visible,'latent'))
+        root=str(handoff.context_path(self.root_tail,'latent'))
+        self.s.refresh_roots[parent]=refresh.Link(root,refresh.digest(blob(1)),8,True,
+            refresh.motion_scope(self.s.cid,self.fields),refresh.digest(blob(2)))
+        await self.submit(self.token)
+        await self.play(shot(action_mode='ongoing',action='Dance in place.'),2)
+        self.assertEqual(self.calls[0][0], (2,False))
+        self.assertIsNone(self.calls[1][1]['_refresh']['root'])
+        for _, payload in self.calls:
+            self.assertNotIn('Glide in an arc.', payload['prompt'])
+            self.assertIn('Dance in place.', payload['prompt'])
 
     async def test_two_inputs_interrupt_and_spoken_window_behind_commit(self):
         await self.submit('b'*24)

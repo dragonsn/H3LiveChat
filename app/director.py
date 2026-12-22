@@ -5,7 +5,7 @@ import json
 import os
 import re
 import unicodedata
-from . import providers, storage, worldcam
+from . import providers, storage, worldcam, h3_prompt
 from .identity import stable_traits
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,12 +13,18 @@ SELFTEST = os.getenv('H3_SELFTEST') == '1'
 PRESET = 'einstein'
 CATALOG = {c['id']: c for c in json.loads((ROOT/'characters/characters.json').read_text('utf8'))}
 # Storage columns, never matched against a user's words or the model's prose.
-STYLING_FIELDS = ('eyewear', 'hat', 'outfit', 'accessories', 'scene', 'lighting', 'style', 'color_grade')
-FIELDS = (*STYLING_FIELDS, 'pose', 'framing')
+WARDROBE = ('eyewear', 'hat', 'outfit', 'accessories')
+STYLING_FIELDS = (*WARDROBE, 'scene', 'lighting', 'style', 'color_grade')
+# Ambience persists within a world, independently of the home snapshot.
+AMBIENCE = ('time_of_day', 'weather', 'ambient_light', 'surroundings')
+FIELDS = (*STYLING_FIELDS, 'pose', 'framing', *AMBIENCE)
 # The role owns identity. Shot edits cannot silently replace it.
-WORLD_FIELDS = ('world', 'world_rules', 'camera_mode', 'world_return')
+WORLD_FIELDS = ('world', 'world_rules', 'camera_mode', 'world_return', 'world_title')
 ENVIRONMENT = ('scene', 'lighting', 'style', 'color_grade')
-STATE_FIELDS = {*FIELDS, *WORLD_FIELDS, 'identity', 'active_action', 'active_action_silent'}
+WORLD_LOCAL = (*ENVIRONMENT, *AMBIENCE, 'pose', 'framing', 'user_framing',
+               'active_action', 'active_action_silent', 'active_full_body')
+STATE_FIELDS = {*FIELDS, *WORLD_FIELDS, 'identity', 'active_action', 'active_action_silent', 'active_full_body',
+                'user_framing', 'user_fields', 'attributes'}
 
 
 def initialize():
@@ -48,9 +54,59 @@ def initial_fields(character):
     return dict(character.get('initial_fields', {}), identity=cast_identity(character))
 
 
+def _previous_subject(before):
+    """Match the outgoing name or form, not individual adjectives like 'red'."""
+    name = re.split(r'[,;:.]|\s+(?:with|wearing|in)\s+', before.get('identity', ''), 1, flags=re.I)[0]
+    name = re.sub(r'^(?:a|an|the)\s+', '', name.strip(), flags=re.I)
+    terms = [name, before.get('pose', ''), before.get('active_action', '')]
+    if ' ' in name and ' of ' not in name.lower():
+        terms.append(name.split()[-1])
+    phrases = [re.escape(t.rstrip(' .')) for t in terms if t.rstrip(' .')]
+    return re.compile(r'\b(?:' + '|'.join(phrases) + r')\b', re.I) if phrases else None
+
+
+def _recast_value(key, value, old):
+    if key == 'framing':
+        return recast_view(value)
+    if old and old.search(value):
+        if key in ('outfit', 'hat', 'eyewear', 'accessories'):
+            # A named owner's clothes can still be worn by the new lead.
+            owner = r"\b(?:the\s+)?" + old.pattern + r"(?:'s\s+|\s+(?:wears|wearing)\s+)"
+            value = re.sub(owner, '', value, flags=re.I)
+        if old.search(value):
+            return ''
+    return value
+
+
 def recast_fields(before, character):
     """Carry the set and wardrobe across a cut, leaving pose and motion behind."""
-    fields = {key: before[key] for key in (*STYLING_FIELDS, 'framing', *WORLD_FIELDS) if key in before}
+    old = _previous_subject(before)
+
+    def setting(source):
+        return {key: value for key in (*STYLING_FIELDS, *AMBIENCE, 'framing') if key in source
+                and (value := _recast_value(key, source[key], old))}
+
+    fields = setting(before)
+    # Carry user-owned state across cast defaults, including explicit absences.
+    owners = [k for k in before.get('user_fields', ()) if k not in ('pose', 'active_action')]
+    if owners:
+        fields['user_fields'] = owners
+        fields.update({k: before[k] for k in owners if k in before})
+    if before.get('attributes'):
+        fields['attributes'] = before['attributes']
+    if before.get('user_framing'):
+        view = before['framing']
+        if old and old.search(view):
+            view = recast_view(view) or old.sub('the lead', view)
+        fields.update(user_framing=True, framing=view)
+    if before.get('world'):
+        fields.update(world=before['world'], world_return=setting(before['world_return']))
+        if 'world_title' in before:
+            fields['world_title'] = before['world_title']
+        rules, mode = before['world_rules'], before['camera_mode']
+        fields['world_rules'] = old.sub('the lead', rules) if old else rules
+        fields['camera_mode'] = worldcam.wide_mode(mode) if old and old.search(mode) else mode
+    retire_props(fields)
     fields['identity'] = cast_identity(character)
     return fields
 
@@ -82,13 +138,53 @@ def valid_cast(cid, guest):
 def valid_fields(fields):
     if not isinstance(fields, dict) or not fields.keys() <= STATE_FIELDS:
         return False
+    owners = fields.get('user_fields', [])
+    if not isinstance(owners, list) or any(k not in (*FIELDS, 'active_action') for k in owners):
+        return False
+    attrs = fields.get('attributes', [])
+    if not isinstance(attrs, list) or not all(valid_attribute(a) for a in attrs):
+        return False
+    if 'user_framing' in fields and (fields['user_framing'] is not True
+                                     or not isinstance(fields.get('framing'), str)
+                                     or not fields['framing'].strip()):
+        return False
+    if 'active_full_body' in fields and (fields['active_full_body'] is not True or not fields.get('active_action')):
+        return False
+    for key in AMBIENCE:
+        if key in fields:
+            value = fields[key]
+            if (not isinstance(value, str) or not value.strip() or len(value) > 220
+                    or not value.isascii() or not value.isprintable() or any(c in value for c in '<>|')):
+                return False
     if fields.keys().isdisjoint(WORLD_FIELDS):
         return True
     home = fields.get('world_return')
+    if 'world_title' in fields and not (isinstance(fields['world_title'], str)
+                                        and 0 < len(fields['world_title']) <= 120):
+        return False
     return (isinstance(home, dict) and home.keys() <= set(ENVIRONMENT)
             and all(isinstance(v, str) for v in home.values())
             and all(isinstance(fields.get(k), str) and fields[k].strip()
                     for k in ('world', 'world_rules', 'camera_mode')))
+
+
+def legacy_versions(record, events):
+    """Date existing values only, walking contiguous published snapshots backwards."""
+    pending = set(record['fields']) - {'world_return'}
+    expected = record['version']
+    versions = {}
+    for event in reversed(events):
+        if event.get('event') != 'segment':
+            continue
+        state = (event.get('director_prompt') or {}).get('state')
+        if event.get('shot_version') != expected or not isinstance(state, dict):
+            break
+        pending = {k for k in pending if state.get(k) == record['fields'][k]}
+        if not pending:
+            break
+        versions.update(dict.fromkeys(pending, expected))
+        expected -= 1
+    return versions
 
 
 def load(session=None):
@@ -100,6 +196,11 @@ def load(session=None):
             if not valid_cast(record['preset'], record.get('guest')) or not valid_fields(record['fields']):
                 raise ValueError('Invalid session shot')
             record['fields']['identity'] = cast_identity(record.get('guest') or CATALOG[record['preset']])
+            if 'field_versions' not in record:
+                record['field_versions'] = legacy_versions(record, getattr(session, 'events', ()))
+            if 'attributes' in record['fields']:
+                record['fields']['attributes'] = [scoped_attribute(a) for a in record['fields']['attributes']]
+            reconcile_sky(record['fields'], record['field_versions'])
             return record
     return dict(version=0, preset=PRESET, fields=initial_fields(CATALOG[PRESET]), tail=None)
 
@@ -220,7 +321,7 @@ def apply_action(fields, shot):
     if mode in ('ongoing', 'once'):
         if not action:
             raise ValueError('Describe the action for ongoing or once')
-        if name:
+        if name and name.rstrip(' .').casefold() != action.rstrip(' .').casefold():
             action = name.rstrip(' .') + '. ' + action
     elif action or name or (mode == 'keep' and conflict):
         raise ValueError('keep, silence and stop require empty action and action_name; keep cannot conflict')
@@ -228,6 +329,7 @@ def apply_action(fields, shot):
     if mode in ('stop', 'ongoing', 'silence') or conflict:
         fields.pop('active_action', None)
         fields.pop('active_action_silent', None)
+        fields.pop('active_full_body', None)
     if mode == 'silence':
         fields['active_action'] = 'Remain silent with relaxed closed lips.'
         fields['active_action_silent'] = True
@@ -247,14 +349,33 @@ CHAT_CAMERA = ('Stationary eye-level video call camera, straight on. Centered he
 
 def transition(fields, world):
     """Edit a private copy. The worker commits only after successful publication."""
+    retire_props(fields)
+    _replace_world(fields, world)
+
+
+def clear_location(fields):
+    """Drop the previous set and its ownership before staging an arrival."""
+    for key in WORLD_LOCAL:
+        fields.pop(key, None)
+    owners = [k for k in fields.get('user_fields', ()) if k not in WORLD_LOCAL]
+    if owners:
+        fields['user_fields'] = owners
+    else:
+        fields.pop('user_fields', None)
+    # Older plans sometimes filed blocking under character attributes.
+    blocking = {'pose', 'posture', 'stance', 'action'}
+    set_attributes(fields, [a for a in fields.get('attributes', ())
+                            if a['property'].strip().casefold() not in blocking])
+
+
+def _replace_world(fields, world):
     home = fields.get('world_return', {k: fields[k] for k in ENVIRONMENT if k in fields})
     for key in (*WORLD_FIELDS, *ENVIRONMENT, 'pose'):
         fields.pop(key, None)
-    if not fields.get('active_action_silent'):
-        fields.pop('active_action', None)
     if world['op'] == 'exit':
         fields.update(home)
         return
+    clear_location(fields)
     for key in ('world', 'world_rules', 'camera_mode', *ENVIRONMENT):
         value = english(world[key], f'world.{key}')
         if value:
@@ -269,7 +390,7 @@ def staged(fields, cid):
     if fields.get('world'):
         return False
     default = CATALOG.get(cid, {}).get('initial_fields', {}).get('scene')
-    return bool(fields.get('pose') or (fields.get('active_action') and not fields.get('active_action_silent'))
+    return bool(any(k in fields for k in AMBIENCE) or fields.get('pose') or (fields.get('active_action') and not fields.get('active_action_silent'))
                 or (fields.get('scene') and fields['scene'] != default))
 
 
@@ -278,15 +399,251 @@ def motion(shot):
                 or 'pose' in shot.get('edits', {}))
 
 
-def framing(fields, *, cut=False):
-    # The movement belongs to one shot. Subsequent cuts need an absolute view.
-    view = fields.get('framing')
-    if not view or fields.get('world'):
+_CLOSE = re.compile(
+    r'\b(?:close[- ]?up|tight (?:portrait|head ?shot|face shot)|E?CU|'
+    r'(?:face|eyes|head|nose bridge) (?:fills?|filling) (?:the )?(?:frame|screen))\b', re.I)
+
+
+def close_view(fields):
+    return not fields.get('world') and bool(_CLOSE.search(fields.get('framing', '')))
+
+
+HOLD_VIEW = ('One continuous take, fixed focal length. Preserve the opening composition, '
+             'subject scale, camera angle and background alignment throughout. No cuts or zoom.')
+
+
+def framing(fields, *, cut=False, action=''):
+    """Repeat an explicit endpoint on successors, never the path that established it."""
+    view = performance(fields.get('framing', ''))
+    if fields.get('user_framing'):
+        return fields['framing'].rstrip(' .') + '.'
+    if fields.get('world'):
         return ''
-    if cut:
-        return f"Locked camera. {view.rstrip(' .')}. Maintain this framing."
-    return ("Static shot, fixed focal length. Keep the exact same face size and position "
-            "as the first frame throughout. " + view.rstrip(' .') + '.')
+    if not cut:
+        held = fields.get('active_action', '')
+        if fields.get('active_full_body') or _WHOLE_BODY.search(held) or _WHOLE_BODY.search(action) or (held and view == FULL_VIEW):
+            return FOLLOW_BODY
+        return HOLD_VIEW
+    return view.rstrip(' .') + '.' if view else ''
+
+
+_FACE = re.compile(r'\b(?:eyes?|brows?|eyebrows?|eyelids?|lashes|face|facial|cheeks?|'
+                   r'lips?|mouth|chin|hair|nose|beard|head|neck|shoulders?|smil\w*|blink\w*|wink\w*|'
+                   r'nod\w*|gaze\w*|breath\w*|frown\w*|whisper\w*|silent)\b', re.I)
+_BODY = re.compile(r'\b(?:full[- ]body|head to (?:toe|feet)|feet|legs?|foot|shoes?|'
+                   r'stand\w*|walk\w*|run\w*|jump\w*|desk|floor|stage|room|build|stature)\b', re.I)
+
+
+def face_detail(text):
+    """Project free-form traits or choreography without mutating persistent state."""
+    return '. '.join(part for part in re.split(r'[.,;]\s*|\s+and\s+', text.strip())
+                     if _FACE.search(part) and not _BODY.search(part))
+
+
+# Motion may relax an automatic crop, but never a user endpoint or
+# introduce a second camera path.
+FULL_VIEW = 'Full-body view from head to feet with room for movement.'
+WARDROBE_VIEW = 'Waist-up shot with ample headroom, the entire head and upper body clearly visible.'
+_HEAD_ONLY = re.compile(r'\b(?:head[- ]?shot|head[- ]and[- ]shoulders|shoulders?[- ]up|forehead to chin)\b', re.I)
+_OUTFIT_HAT = re.compile(
+    r'(?:,? and| with|,) (?:a |an |the )?(?:(?!(?:and|with|or)\b)[\w-]+ ){0,5}(?:cap|hat)(?=\.?$)', re.I)
+_PARTIAL = re.compile(
+    r'\b(?:(?:waist|chest|bust|shoulders?|hips?|knees?)[- ]up|above (?:the )?waist|'
+    r'(?:from (?:the )?)?(?:waist|chest|knees?) (?:upwards?|and above)|half[- ](?:body|length)|upper[- ]body|medium(?:[- ]close)? (?:shot|view)|'
+    r'head[- ]and[- ]shoulders|headshot|portrait shot|mid[- ]shot)\b', re.I)
+_FULL = re.compile(r'\b(?:full[- ](?:body|length)|head[- ]to[- ](?:toe|feet)|entire (?:figure|body)|wide (?:shot|view))\b', re.I)
+_WHOLE_BODY = re.compile(
+    r'\b(?:danc(?:e[sd]?|ing)|choreograph\w*|spin(?:s|ning)?|twirl\w*|jump\w*|leap\w*|hop(?:s|ping)?|'
+    r'run(?:s|ning)?|walk\w*|strid\w*|step(?:s|ping)?|kick\w*|fight\w*|climb\w*|crawl\w*|swim\w*|'
+    r'squat\w*|workout|exercise|legs?|feet|foot(?:work)?|shoes?|full[- ]?body|kneel\w*|crouch\w*|'
+    r'ballet|waltz\w*|tango|football|martial arts|'
+    r'sprint\w*|jog\w*|skat(?:e[sd]?|ing)|lunges?|cartwheel\w*|stand(?:s|ing)? up|sit(?:s|ting)? down|'
+    r'turn(?:s|ing)? (?:around|in a circle)|somersault\w*|soccer|basketball|tennis|gymnastics|boxing)\b', re.I)
+_GESTURE = re.compile(r'\b(?:wav(?:e[sd]?|ing)|gestur\w*|stretch\w*|bow(?:s|ing)?|arms?|torso|hips?|sway\w*)\b', re.I)
+_LOCK = re.compile(r'\b(?:fixed|locked|stationary|static|motionless|tripod|no camera movement)\b', re.I)
+_HOLD = re.compile(r'\b(?:same framing|preserve (?:the )?(?:opening )?composition|'
+                   r'unchanged view|no movement|maintain (?:the )?current framing)\b', re.I)
+_IN = re.compile(r'\b(?:zoom(?:s|ing)?|push(?:es|ing)?|doll(?:y|ies|ying)|mov(?:e|es|ing)) (?:in\b|closer)|\btighten\w*\b', re.I)
+_OUT = re.compile(r'\b(?:zoom(?:s|ing)? out|pull(?:s|ing)? back|doll(?:y|ies|ying) (?:back|out)|widen\w*)\b', re.I)
+_IMMOBILE = re.compile(r'\b(?:remain(?:s|ing)?|stay(?:s|ing)?|sit(?:s|ting)?|stand(?:s|ing)?) '
+                       r'(?:completely |perfectly )?(?:motionless|still|seated|immobile)\b', re.I)
+_LEGACY_LOCK = re.compile(r'^(?:same framing|(?:maintain|preserve|hold|keep) (?:the )?'
+                          r'(?:(?:same|current|opening) )?(?:framing|composition)|'
+                          r'one continuous take|fixed focal length|no cuts or zoom)\b', re.I)
+_STATIC_POSE = re.compile(r'\b(?:seated|sitting|lying|kneeling|motionless|immobile|still|planted|crossed|folded)\b', re.I)
+
+
+FOLLOW_BODY = 'One continuous take. Keep the entire moving figure in view.'
+
+
+def narrow(view):
+    return bool(_CLOSE.search(view) or _PARTIAL.search(view))
+
+
+def matches_crop(view, crop):
+    """Preserve specific angles and subject detail within a requested scale."""
+    if crop == 'reset':
+        return not view
+    if crop == 'wide':
+        return bool(_FULL.search(view) and not narrow(view))
+    if crop == 'full':
+        return bool(_FULL.search(re.sub(r'\bwide (?:shot|view)\b', '', view, flags=re.I)) and not narrow(view))
+    if _FULL.search(view):
+        return False
+    if crop == 'inward':
+        return narrow(view)
+    if crop in ('close', 'long'):
+        return bool(_CLOSE.search(view))
+    if _CLOSE.search(view):
+        return False
+    if crop == 'waist':
+        return bool(re.search(r'\b(?:waist|half[- ]body|upper[- ]body)\b', view, re.I))
+    return bool(re.search(r'\b(?:medium|mid)[- ](?:shot|view)\b', view, re.I))
+
+
+def conflicting_path(camera, crop):
+    target = camera_target(camera)
+    if crop == 'reset':
+        return True
+    if narrow(target) or _FULL.search(target):
+        return not matches_crop(target, crop)
+    return bool((_OUT.search(camera) and crop in ('close', 'long', 'inward'))
+                or (_IN.search(camera) and crop in ('full', 'wide')))
+
+
+def wardrobe_edit(edits):
+    # A property delta can also change the cast's visible traits. Never
+    # condition that shot on a conflicting portrait or previous layout.
+    return 'attributes' in edits or any(key in edits for key in WARDROBE)
+
+
+def camera_target(camera):
+    # Do not mistake the starting crop of an explicit pullback for its endpoint.
+    return re.split(r'\b(?:until|ending (?:at|in)|to (?:a |the )?)\b', camera, flags=re.I)[-1]
+
+
+# A crop can outlive several casts. Extract geometry even if the named
+# subject no longer matches the immediately preceding identity.
+_GEOMETRY = re.compile(
+    r'\b(?:telephoto(?: lens)?|extreme|tight|medium|wide(?= (?:shot|view|full|angle))|long shot|establishing|macro|'
+    r'frontal|front[- ]facing|from (?:above|below|behind)|'
+    r'straight[- ]on|three[- ]quarter|3/4|side|profile|rear|overhead|top[- ]down|'
+    r'(?:high|low|dutch)[- ]angle|eye[- ]level|cent(?:ered|red)|(?:left|right) third|'
+    r'close[- ]?up|E?CU|MCU|shot|view|portrait|headshot|(?:fixed|locked|static) camera|'
+    r'with room for movement|'
+    + _PARTIAL.pattern + '|' + _FULL.pattern + r')\b', re.I)
+_CROP_DETAIL = re.compile(r'\b(?:eyes(?: and nose bridge)?|face|head) fill(?:s|ing)? the frame\b', re.I)
+
+
+def recast_view(view):
+    if not view or view in (CHAT_CAMERA, FULL_VIEW):
+        return view
+    # Keep punctuation and wording on already neutral endpoints.
+    if not _CROP_DETAIL.sub('', _GEOMETRY.sub('', view)).strip(' ,.-'):
+        return view
+    terms = [m[0] for m in _GEOMETRY.finditer(view)]
+    if _CLOSE.search(view) and not _CLOSE.search(' '.join(terms)):
+        terms.append('close-up')
+    return ' '.join(terms) + '.' if terms else ''
+
+
+def recast_edits(shots, before):
+    """The same director response can echo the old state back into the cut."""
+    old = _previous_subject(before)
+    for shot in shots:
+        changes = []
+        for edit in shot['changes']:
+            if edit['field'] in shot.get('explicit_fields', ()):
+                changes.append(edit)
+                continue
+            value = _recast_value(edit['field'], edit['value'], old)
+            if value or not edit['value']:  # retain explicit removals
+                changes.append(dict(edit, value=value))
+        shot['changes'] = changes
+        camera = shot['camera']
+        if old and old.search(camera) and 'framing' not in shot.get('explicit_fields', ()):
+            # Substituting a name would leave the outgoing anatomy as a target.
+            move = _IN.search(camera) or _OUT.search(camera)
+            shot['camera'] = move[0] + '.' if move else 'Frame the lead.'
+        if old and not shot.get('user_action') and (old.search(shot['action']) or old.search(shot['action_name'])):
+            shot.update(action_mode='keep', action='', action_name='', conflicts_active=False)
+
+
+def resolve_view(fields, action, camera, edits, *, full_body=False):
+    """Resolve once before commit, also usable on private copies of old records."""
+    # Legacy camera fields sometimes contain a framework lock alongside a path.
+    camera = camera.replace(HOLD_VIEW, '').replace(FOLLOW_BODY, '').strip()
+    camera = ' '.join(dict.fromkeys(part for part in re.split(r'(?<=[.!?])\s+', camera)
+                      if not _LEGACY_LOCK.match(part)))
+    held = performance(fields.get('active_action', ''))
+    action = performance(action)
+    if (held and action and not fields.get('active_action_silent')
+            and 'active_action' not in fields.get('user_fields', ()) and (
+            (_IMMOBILE.search(held) and _WHOLE_BODY.search(action)) or
+            (_IMMOBILE.search(action) and _WHOLE_BODY.search(held)))):
+        fields.pop('active_action', None)
+        fields.pop('active_full_body', None)
+        held = ''
+    body = ' '.join((held, action))
+    pose = performance(fields.get('pose', ''))
+    moving = full_body or fields.get('active_full_body') or _WHOLE_BODY.search(body)
+    if ('pose' not in fields.get('user_fields', ()) and (moving or _GESTURE.search(body))
+            and _STATIC_POSE.search(pose) and (
+            moving or re.search(r'folded|crossed|immobile|motionless', pose, re.I))):
+        # A one-off may specify its landing. Store that endpoint, but do not
+        # describe a static end pose as simultaneous with the action.
+        if not (action and not held and 'pose' in edits):
+            fields.pop('pose')
+        pose = ''
+    if fields.get('user_framing'):
+        # Both planning and render-time projection pass through here.
+        return camera
+    if fields.get('world'):
+        mode = fields['camera_mode']
+        if narrow(mode) and (moving or _WHOLE_BODY.search(pose)
+                             or re.search(r'\b(side|rear|behind|chase|profile)\b', mode, re.I)):
+            fields['camera_mode'] = worldcam.wide_mode(mode)
+            edits['camera_mode'] = fields['camera_mode']
+        return worldcam.movement(fields, camera)
+    view = fields.get('framing', '')
+    needs_space = (moving or _WHOLE_BODY.search(pose)
+                   or (close_view(fields) and _GESTURE.search(body)))
+    if needs_space and (_LOCK.search(camera) or _HOLD.search(camera)):
+        camera = ''
+    if needs_space and (narrow(view) or _LOCK.search(view) or not _FULL.search(view)):
+        fields['framing'] = FULL_VIEW
+        edits['framing'] = FULL_VIEW
+        view = FULL_VIEW
+    if camera and (_LOCK.search(camera) or _HOLD.search(camera)) and (
+            _IN.search(camera) or _OUT.search(camera) or re.search(r'\b(?:pan|orbit|track|tilt)\w*\b', camera, re.I)):
+        return ''
+    if camera:
+        target = camera_target(camera)
+        # A contradictory path loses to its target. A closed orbit without
+        # a new endpoint is still a one-window move.
+        if needs_space and (narrow(target) or (_IN.search(camera) and not _FULL.search(target))):
+            return ''
+        if edits.get('framing') and (
+                (narrow(view) and (_FULL.search(target) or (_OUT.search(camera) and not narrow(target))))
+                or (_FULL.search(view) and (narrow(target) or (_IN.search(camera) and not _FULL.search(target))))):
+            return ''
+    return camera
+
+
+def visible_motion(fields, text):
+    if not text:
+        return text
+    if not close_view(fields) and not (fields.get('user_framing') and _CLOSE.search(fields['framing'])):
+        if fields.get('user_framing') and _PARTIAL.search(fields['framing']) and _WHOLE_BODY.search(text):
+            return text.rstrip(' .') + '. Keep the requested crop as movement continues beyond the frame.'
+        return text
+    detail = face_detail(text)
+    if fields.get('user_framing') and _WHOLE_BODY.search(text):
+        # Preserve rhythm even when the choreography describes only feet.
+        cue = ('Head and shoulders sway with the dance.' if re.search(r'\bdanc\w*', text, re.I)
+               else 'Head and shoulders follow the movement.')
+        return ' '.join(filter(None, (cue, detail)))
+    return detail
 
 
 def intent(shot, changing=False):
@@ -298,49 +655,441 @@ def intent(shot, changing=False):
     return 'action' if motion(shot) else 'reply'
 
 
-def plan(before, shot, *, world=None):
+def stage_action(item, before, world, cutscene):
+    """Resolve automatic travel against the immediately preceding result."""
+    if item.get('user_action'):
+        return item
+    if ('active_action' in before.get('user_fields', ()) and item.get('user_action') is False
+            and (item['action_mode'] in ('ongoing', 'silence', 'stop') or item['conflicts_active'])):
+        return dict(item, action_mode='keep', action='', action_name='', conflicts_active=False)
+    if item.get('action_mode') == 'stop':
+        return item
+    held = before.get('active_action')
+    if not (world or cutscene):
+        # Plain location changes can also arrive as world.keep.
+        if not held or not any(e['field'] == 'scene' and e['value'] != before.get('scene')
+                               for e in item['changes']):
+            return item
+    # Incompatible staging must not compete with the live action even for
+    # one window. Compatible beats remain visible only in their own shot.
+    incompatible = held and (item['conflicts_active'] or item['action_mode'] == 'ongoing')
+    if incompatible or (world and world['op'] == 'exit') or not item['action'].strip():
+        return dict(item, action_mode='keep', action='', action_name='', conflicts_active=False)
+    return dict(item, action_mode='once', conflicts_active=False)
+
+
+def next_versions(previous, before, after, revision):
+    """Only real deltas advance a field. A split line or idle never refreshes its age."""
+    return {k: revision if before.get(k) != v else previous.get(k, 0)
+            for k, v in after.items() if k != 'world_return'}
+
+
+def summarize(fields, before, versions, summary, action, camera, edits):
+    """Apply extractive LLM decisions once. No second description reaches the renderer."""
+    sources = dict(fields, action=action, camera=camera)
+    ages = next_versions(versions, before, sources, max(versions.values(), default=0)+1)
+    protected = set(edits).union(fields.get('user_fields', ()))
+    for item in summary.get('remove', []):
+        key, winner, fragment = (item[k] for k in ('field', 'winner', 'fragment'))
+        value = fields.get(key, '')
+        if (not fragment.strip() or value.count(fragment) != 1 or not sources.get(winner)
+                or ages[key] >= ages[winner] or key in protected or key == 'framing'):
+            continue
+        if winner in ('action', 'camera') and key != 'pose':
+            continue  # A one-window instruction cannot rewrite the set.
+        # Preserve the named cast, wardrobe and location even across stylistic changes.
+        new = ' '.join(value.replace(fragment, '').split()).strip(' ,;.')
+        if not new and key in ('outfit', 'eyewear', 'hat', 'accessories', 'scene', 'style'):
+            continue
+        edits[key] = new
+        if new:
+            fields[key] = new
+        else:
+            fields.pop(key, None)
+
+
+_COLORS = (r'red|orange|yellow|green|blue|purple|violet|pink|brown|black|white|gr[ae]y|'
+           r'gold(?:en)?|silver|crimson|scarlet|teal|cyan|magenta|turquoise|indigo|amber')
+
+
+ATTRIBUTE_SCOPES = ('scene_prop', 'character', 'persistent')
+# Bare "cup" and "brush" can be verbs in legacy actions. Match them only in noun targets.
+_LEGACY_PROP = r'mic(?:rophone)?s?|pianos?|tea[ -]?cups?|mugs?|(?:calligraphy |writing |ink |paint ?)brush(?:es)?'
+_PROP = re.compile(rf'\b(?:{_LEGACY_PROP}|cups?|brush(?:es)?)\b', re.I)
+_WORN = re.compile(r'\b(?:hats?|caps?|glasses|eyewear|earrings?|necklaces?|rings?|bracelets?|'
+                   r'jewel(?:ry|lery)|gowns?|dresses|dress|shirts?|coats?|jackets?|robes?|'
+                   r'outfits?|shoes?|hair|eyes?|skin|lips?)\b', re.I)
+_PRESENCE = ('held', 'present', 'visible', 'worn', 'equipped', 'carried')
+_TRUE = ('yes', 'true', 'on')
+
+
+def scoped_attribute(item):
+    """Migrate identifiable legacy records without guessing the lifetime of unknown effects."""
+    if 'scope' in item:
+        return item
+    target, prop = item['target'], item['property'].casefold()
+    if _PROP.search(target):
+        return dict(item, scope='scene_prop')
+    if prop == 'worn' or _WORN.search(target):
+        return dict(item, scope='character')
+    if prop in ('held', 'gripped', 'in hand'):
+        return dict(item, scope='scene_prop')
+    return item
+
+
+def absent(item):
+    return (item['property'].casefold() in _PRESENCE
+            and item['value'].casefold() in ('no', 'false', 'off', 'absent', 'none', 'removed'))
+
+
+def clean_prop_prose(fields, targets, *, legacy=False):
+    """Remove legacy prop clauses from a private snapshot, keeping unrelated cues."""
+    if not targets and not legacy:
+        return
+    nouns = {_LEGACY_PROP} if legacy else set()
+    for target in targets:
+        match = _PROP.search(target)
+        if match and match[0].lower() in ('mic', 'mics', 'microphone', 'microphones'):
+            nouns.add(r'mic(?:rophone)?s?')
+        else:
+            nouns.add(re.escape(match[0] if match else target) + 's?')
+    prop = re.compile(r'\b(?:' + '|'.join(sorted(nouns)) + r')\b', re.I)
+    if fields.get('world_return'):
+        fields['world_return'] = dict(fields['world_return'])
+        clean_prop_prose(fields['world_return'], targets, legacy=legacy)
+    for key in ('scene', 'surroundings', 'accessories', 'outfit', 'active_action', 'pose', 'framing',
+                'action', 'camera'):
+        text = fields.get(key, '')
+        if not prop.search(text):
+            continue
+        # Keep the verb in "Dancing with a microphone" and the crop in
+        # "Medium shot ... with the microphone and face clearly visible".
+        parts = re.split(r'([,;.] +(?:and )?| +(?:and |with |into ))', text, flags=re.I)
+        kept = ''
+        for i in range(0, len(parts), 2):
+            if prop.search(parts[i]):
+                continue
+            sep = parts[i-1] if i and kept else ''
+            kept += sep + parts[i]
+        kept = kept.strip(' ,;')
+        if kept and text.endswith('.') and not kept.endswith('.'):
+            kept += '.'
+        if key == 'framing':
+            # A trailing object detail can be dropped without rebuilding the crop.
+            prefix = re.split(r'\s+with\s+', text, 1, flags=re.I)[0]
+            if not prop.search(prefix) and _GEOMETRY.search(prefix):
+                kept = prefix.rstrip(' ,.') + '.'
+            else:
+                kept = recast_view(text) or kept or CHAT_CAMERA
+        if kept:
+            fields[key] = kept
+        else:
+            fields.pop(key, None)
+    if not fields.get('active_action'):
+        fields.pop('active_full_body', None)
+        fields.pop('active_action_silent', None)
+        if 'active_action' in fields.get('user_fields', ()):
+            fields['user_fields'] = [k for k in fields['user_fields'] if k != 'active_action']
+
+
+def retire_props(fields):
+    """Expire the source set before taking a home snapshot or applying new edits."""
+    attrs = [scoped_attribute(a) for a in fields.get('attributes', ())]
+    targets = {a['target'] for a in attrs if a.get('scope') == 'scene_prop'}
+    expired = {t.casefold() for t in targets}
+    # Historical shots can store a held object solely in accessories or motion.
+    clean_prop_prose(fields, targets, legacy=True)
+    set_attributes(fields, [a for a in attrs if a['target'].casefold() not in expired])
+
+
+def set_attributes(fields, attrs):
+    if attrs:
+        fields['attributes'] = attrs
+    else:
+        fields.pop('attributes', None)
+
+
+def hide_absences(fields, window=None):
+    attrs = fields.get('attributes', ())
+    removed = [a for a in attrs if absent(a)]
+    if not removed:
+        return
+    hidden = {attribute_key(a)[0] for a in removed}
+    # Legacy color repair used the bare noun even when the held object
+    # had a longer target. Retire that generic modifier with the object.
+    for item in removed:
+        if re.search(r'\bmic(?:rophone)?s?$', item['target'], re.I):
+            hidden.update(('mic', 'microphone'))
+    props = {a['target'] for a in removed if scoped_attribute(a).get('scope') == 'scene_prop'}
+    clean_prop_prose(fields, props)
+    if window is not None:
+        clean_prop_prose(window, props)
+    set_attributes(fields, [a for a in attrs if attribute_key(a)[0] not in hidden])
+
+
+def valid_attribute(item):
+    return (isinstance(item, dict) and item.keys() - {'scope'} == {'target', 'property', 'value', 'previous'}
+            and ('scope' not in item or item['scope'] in ATTRIBUTE_SCOPES)
+            and all(isinstance(v, str) and v.isascii() and v.isprintable() and not set(v) & set('<>|')
+                    and len(v) <= 80 and (k == 'previous' or v.strip()) for k, v in item.items()))
+
+
+def attribute_key(item):
+    target = item['target'].casefold()
+    if len(target) > 2 and target.endswith('s') and not target.endswith(('ss', 'us')):
+        target = target[:-1]
+    prop = item['property'].casefold()
+    return target, 'color' if prop == 'colour' else prop
+
+
+def color_deltas(before, edits, explicit):
+    """Recover an omitted color record only for a matching, conflicting noun.
+    Never guess a target from a color alone or translate free-form speech.
+    """
+    pattern = re.compile(rf'\b({_COLORS})\s+([a-z][a-z-]{{1,59}})\b', re.I)
+    previous = {a['target'].casefold(): a['value'] for a in before.get('attributes', ())
+                if attribute_key(a)[1] == 'color'}
+    for key in (*STYLING_FIELDS, *AMBIENCE, 'identity', 'world_rules', 'active_action'):
+        if key in edits:
+            continue
+        for value, noun in pattern.findall(before.get(key, '')):
+            previous.setdefault(noun.casefold(), value)
+    for key, text in edits.items():
+        if key not in explicit:
+            continue
+        for value, noun in pattern.findall(text):
+            old = previous.get(noun.casefold())
+            if old and old.casefold() != value.casefold():
+                yield dict(target=noun, property='color', value=value, previous=old)
+
+
+def merge_attributes(saved, updates):
+    """Property ownership is local to an object. Never recolor the entire scene."""
+    result = {attribute_key(a): scoped_attribute(a) for a in saved}
+    for update in updates:
+        item = {k: english(v, 'attribute') for k, v in update.items()}
+        if not item['target'] or not item['property']:
+            raise ValueError('An attribute needs a target and property')
+        key = attribute_key(item)
+        if item['value']:
+            if 'scope' not in item and key in result and 'scope' in result[key]:
+                item['scope'] = result[key]['scope']
+            if not valid_attribute(item):
+                raise ValueError('Invalid attribute')
+            result[key] = scoped_attribute(item)
+        else:
+            result.pop(key, None)
+    return list(result.values())
+
+
+def apply_attributes(text, attributes):
+    """Project stale adjectives in defaults, inherited motion and cast prose.
+    Match only the named object. Never run this over spoken dialogue.
+    """
+    for item in attributes:
+        if item['property'].casefold() in _PRESENCE:
+            continue
+        target, prop = attribute_key(item)
+        value = item['value']
+        old = re.escape(item['previous']) if item['previous'] else ''
+        if prop == 'color':
+            old = '|'.join(filter(None, (old, _COLORS)))
+        if not old:
+            continue
+        # Recognize simple singular/plural pairs without substring matches.
+        noun = rf'\b{re.escape(target)}s?\b'
+        old = re.escape(value) + '|' + old
+        text = re.sub(rf'\b(?:{old})(?=\s+{noun})', lambda m: value, text, flags=re.I)
+        text = re.sub(rf'({noun}\s+(?:is|are|glows?|burns?)\s+)(?:{old})\b',
+                      lambda m: m[1] + value, text, flags=re.I)
+    return text
+
+
+def update_attributes(before, fields, shot, edits, explicit):
+    """Merge each property once and keep the accepted deltas for diagnostics."""
+    if not explicit and not shot.get('attributes'):
+        return []
+    # Structured attributes have the final say over compatibility inference.
+    sources = dict(edits)
+    if 'active_action' in explicit:
+        sources['active_action'] = fields['active_action']
+    updates = list(color_deltas(before, sources, explicit))
+    updates.extend(shot.get('attributes', ()))
+    # A replacement or removal retires properties of the previous garment.
+    # A fresh attribute in this shot can assign the new garment its own value.
+    for item in fields.get('attributes', ()):
+        target = attribute_key(item)[0]
+        if any(re.search(rf'\b{re.escape(target)}s?\b', before.get(k, ''), re.I)
+               for k in explicit.intersection(WARDROBE) if edits[k] != before.get(k)):
+            updates.insert(0, dict(item, value=''))
+    attributes = merge_attributes(fields.get('attributes', ()), updates)
+    set_attributes(fields, attributes)
+    return updates
+
+
+def plan(before, shot, *, world=None, cutscene=False, versions=None, user_camera=False):
+    entering = world and world['op'] in ('enter', 'enter_goal')
+    fields = dict(before)
+    if 'attributes' in fields:
+        fields['attributes'] = [scoped_attribute(a) for a in fields['attributes']]
+        hide_absences(fields)
+    if entering:
+        transition(fields, world)
+        if not shot.get('user_action') and before.get('active_action'):
+            # A legacy planner may copy the held motion into a transient beat.
+            beat = shot['action'].strip().rstrip('.').casefold()
+            if beat and before['active_action'].strip().rstrip('.').casefold() in (
+                    beat, shot['action_name'].strip().rstrip('.').casefold() + '. ' + beat):
+                shot = dict(shot, action_mode='keep', action='', action_name='', conflicts_active=False)
+    source = fields if entering else before
+    shot = stage_action(shot, source, world, cutscene)
     edits = {}
     for index, change in enumerate(shot['changes']):
         key = change['field']
         if key in edits or key not in FIELDS:
             raise ValueError('Duplicate or unknown visual field')
         edits[key] = english(change['value'], f'changes[{index}].value')
-    fields = dict(before)
-    if world:
-        transition(fields, world)
-        # A transition owns the set, including restoration on exit.
-        for key in ENVIRONMENT:
-            edits.pop(key, None)
-    elif shot['reset'] and 'world' not in fields:
-        fields = {'identity': before['identity']} if 'identity' in before else {}
+    explicit = set(shot.get('explicit_fields', ())).intersection(edits) - {'framing'}
+    owners = set(source.get('user_fields', ())) if not shot['reset'] else set()
+    if entering:
+        # Only this turn's directed changes can override the destination.
+        for key in set(edits) - explicit - {'framing'}:
+            if key in WORLD_LOCAL or 'explicit_fields' in shot:
+                edits.pop(key, None)
+    # An automatic echo cannot replace an owned field, even after deletion.
+    for key in owners - explicit:
+        edits.pop(key, None)
+    sky = (*SKY, 'ambient_light')
+    sky_changed = any(k in edits for k in sky)
+    # A previously superseded natural light must not come back on the next sky edit.
+    reconcile_sky(fields, versions or {})
     # Some plans echo the dedicated pose as the location, or append it
     # verbatim to the current place. Never infer a new set from that echo.
     # Preserve any genuinely different place, even during a pose change.
-    if not world and not shot['reset'] and edits.get('pose') and edits.get('scene'):
+    if 'scene' not in explicit and not world and not shot['reset'] and edits.get('pose') and edits.get('scene'):
         place = fields.get('scene', '').rstrip(' .')
         pose = edits['pose'].rstrip(' .')
         scene = edits['scene'].rstrip(' .')
         if pose and (scene == pose or (place and scene == place + '. ' + pose)):
             edits.pop('scene')
-    if 'scene' in edits and edits['scene'] != fields.get('scene', ''):
+    moved = 'scene' in edits and edits['scene'] != fields.get('scene', '')
+    if not entering and (world or moved or shot['reset']):
+        retire_props(fields)
+    inherited = dict(fields)
+    if world and not entering:
+        _replace_world(fields, world)
+        # Exit keeps its existing home restoration and override policy.
+        for key in set(ENVIRONMENT) - explicit:
+            edits.pop(key, None)
+            if key in owners:
+                if key in inherited:
+                    fields[key] = inherited[key]
+                else:
+                    fields.pop(key, None)
+    elif shot['reset'] and 'world' not in fields:
+        fields = {k: inherited[k] for k in ('identity', *AMBIENCE) if k in inherited}
+        if inherited.get('user_framing'):
+            fields.update(user_framing=True, framing=inherited['framing'])
+    if 'lighting' not in owners and 'scene' in edits and edits['scene'] != fields.get('scene', ''):
         fields.pop('lighting', None)
     action = apply_action(fields, shot)
+    if 'pose' in owners and 'pose' in inherited and not shot.get('user_action'):
+        fields['pose'] = inherited['pose']
+    elif 'pose' not in fields and 'pose' in before:
+        owners.discard('pose')
     camera = english(shot['camera'], 'camera')
-    if not camera or fields.get('world'):
+    explicit_view = user_camera and 'framing' in edits
+    if explicit_view:
+        if camera == CHAT_CAMERA:
+            camera = ''
+        if edits['framing']:
+            fields['user_framing'] = True
+        else:
+            fields.pop('user_framing', None)
+    elif not camera or fields.get('world') or fields.get('user_framing'):
         edits.pop('framing', None)
+    if fields.get('user_framing') and not user_camera:
+        camera = ''
     for key, value in edits.items():
         if value:
             fields[key] = value
         else:
             fields.pop(key, None)
-    if fields.get('world'):
-        camera = worldcam.movement(fields, camera)
+    if 'active_action' not in fields or shot['action_mode'] in ('ongoing', 'silence') or shot['conflicts_active']:
+        owners.discard('active_action')
+    if shot.get('user_action') and shot['action_mode'] in ('ongoing', 'silence'):
+        explicit.add('active_action')
+    owners.update(explicit)
+    if owners:
+        fields['user_fields'] = sorted(owners)
+    else:
+        fields.pop('user_fields', None)
+    updates = update_attributes(inherited, fields, shot, edits, explicit)
+    window = dict(action=action, camera=camera)
+    hide_absences(fields, window)
+    action, camera = window.get('action', ''), window.get('camera', '')
+    attributes = fields.get('attributes', [])
+    summary = shot.get('summary') or {}
+    summarize(fields, before, versions or {}, summary, action, camera, edits)
+    if sky_changed:
+        if 'lighting' not in owners and 'lighting' not in edits and any(fields.get(k) != before.get(k) for k in sky):
+            fields.pop('lighting', None)
+        # Schema asks for one coherent final sky. For malformed legacy plans
+        # use the order of explicit edits, including a reaffirmed condition.
+        ages = dict(versions or {})
+        start = max(ages.values(), default=0) + 1
+        ages.update((k, i) for i, k in enumerate(edits, start) if k in sky)
+        reconcile_sky(fields, ages)
+    if not user_camera and summary.get('omit_camera') and camera != CHAT_CAMERA:
+        camera = ''
+    full_body = summary.get('full_body', False)
+    # Preserve semantic decisions across split lines and idle even for
+    # choreography with no recognizable English movement words.
+    if full_body and fields.get('active_action') and not action and not fields.get('active_action_silent'):
+        fields['active_full_body'] = True
+    camera = resolve_view(fields, action, camera, edits, full_body=full_body)
     # Keep every effective state update for commit, including a final
     # posture. Only actual visual deltas invalidate the appearance scope.
     reset = bool(world) or shot['reset']
-    edits = {k: v for k, v in edits.items() if fields.get(k) != before.get(k)}
-    return dict(fields=fields, action=action, camera=camera,
-                action_mode=shot['action_mode'], conflicts_active=shot['conflicts_active'],
+    edits = {k: fields.get(k, '') for k in edits if fields.get(k) != before.get(k)}
+    if 'hat' in edits and 'outfit' not in edits and fields.get('outfit') and ('hat' in explicit or 'outfit' not in owners):
+        # Older outfits may end in "and a simple cloth cap". Don't let
+        # that inherited item compete with a dedicated hat edit or removal.
+        outfit = _OUTFIT_HAT.sub('', fields['outfit'])
+        if outfit != fields['outfit']:
+            fields['outfit'] = edits['outfit'] = outfit
+    if not fields.get('world') and not fields.get('user_framing') and wardrobe_edit(edits):
+        # Motion has already had first choice of a wider view. Replace a
+        # face crop once, so the published endpoint and later cuts agree.
+        view = fields.get('framing', '')
+        if close_view(fields) or _HEAD_ONLY.search(view):
+            fields['framing'] = edits['framing'] = WARDROBE_VIEW
+        target = camera_target(camera)
+        if (_CLOSE.search(target) or _HEAD_ONLY.search(target)
+                or (_IN.search(camera) and not (_PARTIAL.search(target) or _FULL.search(target)))):
+            camera = ''
+    if attributes:
+        # Update mutable prose as well as projecting immutable catalogue traits.
+        for key in (*STYLING_FIELDS, *AMBIENCE, 'active_action', 'world_rules', 'pose'):
+            if key in fields:
+                fields[key] = apply_attributes(fields[key], attributes)
+        action = apply_attributes(action, attributes)
+        edits = {k: fields.get(k, '') for k in edits if fields.get(k) != before.get(k)}
+    # A legacy held prop may have lived only in the old wardrobe prose.
+    for key in ('accessories', 'outfit'):
+        if key in before and key not in edits and before[key] != fields.get(key) and not reset:
+            edits[key] = fields.get(key, '')
+    if attributes != before.get('attributes', []):
+        edits['attributes'] = attributes
+    if explicit_view:
+        explicit.add('framing')
+    if shot.get('user_action') and shot['action_mode'] == 'once':
+        explicit.add('action')
+    displaced = bool(action and before.get('active_action') and not fields.get('active_action'))
+    return dict(fields=fields, action=action, camera=camera, full_body=full_body,
+                explicit_fields=sorted(explicit),
+                explicit_attributes=updates,
+                action_mode=shot['action_mode'], conflicts_active=shot['conflicts_active'] or displaced,
                 changed=reset or bool(edits.keys() - {'pose', 'framing'}), reset=reset,
                 edits=edits)
 
@@ -349,37 +1098,268 @@ def prompt_info(payload, fields, sequence, role, shot=None):
     """Capture the exact shot, never mix an older prompt with the latest global state."""
     info = {k:payload.get(k) for k in ('prompt','size','steps','sampler','frames')}
     mode = shot['action_mode'] if shot else 'keep'
+    info['prompt_format'] = ('ref2va' if (info['prompt'] or '').startswith('subject_definitions:')
+                             else 'base' if h3_prompt.structured(info['prompt'] or '') else 'plain')
+    info['prompt_version'] = 'v1' if info['prompt_format'] == 'plain' else 'v2'
+    info['conditioning'] = dict(refs=len(payload.get('refs') or ()), first_frame=bool(payload.get('first_frame')),
+                                history=payload.get('_handoff') if payload.get('_context') else None)
     return dict(info, sequence=sequence, role=role, state=dict(fields), action_mode=mode,
+                explicit_fields=(shot or {}).get('explicit_fields', []),
+                explicit_attributes=(shot or {}).get('explicit_attributes', []),
                 camera=(shot or {}).get('camera', ''), action=(shot or {}).get('action', ''),
                 conflicts_active=shot['conflicts_active'] if shot else False,
                 action_source=('new' if mode in ('ongoing','silence') else
                                'inherited' if fields.get('active_action') else 'none'))
 
 
-def describe(fields, character=None):
+SKY = ('time_of_day', 'weather')
+_SOLAR = re.compile(r'\b(?:day|daytime|daylight|sun(?:light|shine|ny|lit)|morning|noon|afternoon|sunrise|sunset|dawn)\b', re.I)
+_LUNAR = re.compile(r'\b(?:night(?:time|fall)?|midnight|moonlit|moonlight|starlight|dusk|evening)\b', re.I)
+_WET = re.compile(r'\b(?:rain(?:y|ing|fall)?|snow(?:y|ing|fall)?|storm(?:s|y)?|fog(?:gy)?|overcast|cloudy|drizzle)\b', re.I)
+_CLEAR = re.compile(r'\b(?:clear (?:blue )?sk(?:y|ies)|sunny|cloudless)\b', re.I)
+_TIME_DEFAULT = re.compile(
+    r'\b(?:(?:at|in|under|during|with) (?:the )?)?(?:(?:bright|broad|warm|cool|early|late|soft|silver) )*'
+    r'(?:daylight|daytime|nighttime|nightfall|sunrise|sunset|dawn|dusk|noon|morning|'
+    r'afternoon|evening|sunlit|moonlit|moonlight|sunlight|sunshine|sunny|(?:day|night)(?=[.,;]|$))\b', re.I)
+
+
+def opposite(a, b):
+    return bool((_SOLAR.search(a) and _LUNAR.search(b)) or (_LUNAR.search(a) and _SOLAR.search(b)))
+
+
+def reconcile_sky(fields, versions):
+    """Newest natural condition wins. Ties and legacy records prefer time, then weather."""
+    # A deliberately impossible combination is valid. Reconcile defaults
+    # against the explicit values, never the other way around.
+    owners = set(fields.get('user_fields', ()))
+    pinned = {k: fields[k] for k in (*SKY, 'ambient_light') if k in owners and k in fields}
+    keys = sorted((*SKY, 'ambient_light'), key=lambda k: (k in pinned, versions.get(k, 0)), reverse=True)
+    source = next((fields[k] for k in keys if k in fields and (
+        _SOLAR.search(fields[k]) or _LUNAR.search(fields[k]))), '')
+    weather = fields.get('weather', '')
+    light = fields.get('ambient_light', '')
+    if opposite(source, fields.get('time_of_day', '')):
+        fields.pop('time_of_day', None)
+    if opposite(source, weather):
+        clean = ' '.join(_TIME_DEFAULT.sub('', weather).split()).strip(' ,.')
+        if _CLEAR.search(weather) and clean.lower() in ('', 'weather', 'clear weather'):
+            clean = 'Clear sky'
+        if clean:
+            fields['weather'] = clean
+        else:
+            fields.pop('weather', None)
+    wet = _WET.search(weather) and not re.match(r'no\b', weather, re.I)
+    if opposite(source, light):
+        fields.pop('ambient_light', None)
+    elif wet and re.search(r'\b(?:sun(?:light|shine|ny|lit)|moonlight|moonlit)\b', light, re.I):
+        if keys.index('weather') < keys.index('ambient_light'):
+            fields.pop('ambient_light', None)
+        else:
+            fields.pop('weather', None)
+
+    fields.update(pinned)
+
+
+def visible_fields(fields):
+    """One projection for director and video. Never edit the history in place."""
+    current = {k: v for k, v in fields.items() if k not in ('world_return', 'world_title')}
+    hide_absences(current)
+    reconcile_sky(current, {})
+    time, weather = (current.get(k, '') for k in SKY)
+    light = current.get('ambient_light', '')
+    wet = _WET.search(weather) and not re.match(r'no\b', weather, re.I)
+    owners = set(current.get('user_fields', ()))
+    if 'lighting' not in owners and (time or weather or light):
+        current.pop('lighting', None)
+    if current.get('style') and not re.search(r'live[- ]action', current['style'], re.I):
+        for key in ('color_grade', 'scene', 'surroundings'):
+            if key in current and key not in owners:
+                current[key] = re.sub(r'\b(?:clean )?live[- ]action(?: footage)?\b', '',
+                                      current[key], flags=re.I).strip(' ,.')
+    if 'time_of_day' not in owners and time and (weather or light):
+        # Old time fields often contain an entire sky description.
+        current['time_of_day'] = re.split(r'\s+with\b|[,;.]', time, 1, flags=re.I)[0]
+        if wet:
+            current['time_of_day'] = ' '.join(_CLEAR.sub('', current['time_of_day']).split())
+    for key in ('scene', 'color_grade', 'surroundings'):
+        if key not in current or key in owners:
+            continue
+        value = current[key]
+        if time or light or wet or _SOLAR.search(weather) or _LUNAR.search(weather):
+            value = _TIME_DEFAULT.sub('', value)
+            value = re.sub(r'\b(?:silver|sun|moon)[- ]lit\b', '', value, flags=re.I)
+        if weather:
+            stopped = re.match(r'no (rain|snow)\b', weather, re.I)
+            if stopped:
+                value = re.sub(r'\b' + stopped[1] + r'(?:y|ing|fall)?\b', '', value, flags=re.I)
+            elif wet:
+                value = _CLEAR.sub('', value)
+            elif _CLEAR.search(weather):
+                value = _WET.sub('', value)
+        if value != current[key]:
+            current[key] = ' '.join(value.split()).strip(' ,.')
+    attributes = current.get('attributes', ())
+    return {k: apply_attributes(v, attributes) if isinstance(v, str) else v
+            for k, v in current.items() if v}
+
+
+def describe(fields, character=None, *, idle=False, camera='', moving=False):
     """Use the effective cast for this shot, including silent successors."""
+    fields = visible_fields(fields)
+    close = close_view(fields)
+    owners = set(fields.get('user_fields', ()))
+    attributes = fields.get('attributes', ())
+    if idle:
+        # The visible parent already supplies the blocking. Re-describing a set
+        # or posture can ask the model to reveal off-screen geometry.
+        for key in ('scene', 'pose', 'surroundings'):
+            if key not in owners:
+                fields.pop(key, None)
+    if close:
+        # The crop limits how much of the wardrobe is visible, not its identity.
+        fields = {k: v for k, v in fields.items() if k in owners or k in (
+            'identity', *WARDROBE, 'style', 'color_grade', 'lighting',
+            'time_of_day', 'ambient_light')}
+    ambience = [fields.pop(k) for k in AMBIENCE if k in fields]
     cast = cast_identity(character) if character else stable_traits(fields.get('identity', ''))
     visual = ''
     if character and character.get('id', '').startswith('guest-'):
         visual = stable_traits(character.get('visual', character['prompt_identity']))
+        if close:
+            visual = face_detail(visual)
     if fields.get('world'):
-        # Bind the effective cast to the moving body on every shot, including
+        # Bind the effective cast to the lead on every shot, including
         # restored worlds and idle. Keep reusable world fields independent of cast.
-        setting = [worldcam.framing(fields), fields.get('style'),
-                   'Upright composition, ground along the bottom edge']
-        if 'side' in fields['camera_mode'].lower() and 'locked' in fields['camera_mode'].lower():
-            setting.insert(0, 'Upright composition, level horizon, heads above feet, ground along the bottom edge')
+        # An explicit endpoint replaces the rig's default scale and tracking.
+        setting = [] if fields.get('user_framing') else [
+            worldcam.framing(fields, camera=camera, idle=idle, moving=moving)]
+        if fields.get('active_action'):
+            cue = visible_motion(fields, fields['active_action'])
+            if cue:
+                setting.append("Continuing action: " + cue)
+        setting.append(fields.get('style'))
         cast = f"The foreground player and on-screen protagonist is {cast or 'the current character'}"
-        details = ['Show this lead exactly once as a clearly visible moving body in the same style as the world',
+        details = ['Show this lead exactly once as a clearly visible figure in the same style as the world',
                    'Keep distinctive features readable at player scale, simplifying freely',
-                   'Track this body throughout as the surroundings react to its movements',
                    'Clean full-bleed view without HUD or overlays. Scenery alone fills the background']
+        if fields.get('user_framing'):
+            details = ['Show the lead once in the requested crop, in the same style as the world']
         details.extend(fields[k] for k in FIELDS if k not in ('style', 'framing') and fields.get(k))
-        details += [f"World rules: {fields['world_rules']}", f"Setting: {fields['world']}"]
+        # World rules inform the director, not the current choreography.
+        # Older records can contain whole scripts in the present tense.
+        details.append(f"Setting: {fields['world']}")
     else:
         setting = []
         details = [fields[k] for k in FIELDS if k != 'framing' and fields.get(k)]
-    return ' '.join(v.rstrip(' .') + '.' for v in [*setting, cast, visual, *details] if v)
+    if ambience:
+        cues = dict.fromkeys(v.rstrip(' .') for v in ambience)
+        details.append('Current environment: ' + '. '.join(cues))
+    for item in attributes:
+        target, value = item['target'], item['value']
+        prop = item['property'].casefold()
+        if prop in ('color', 'colour'):
+            details.append(f'{value} {target}')
+        elif prop in _PRESENCE and value.casefold() in _TRUE:
+            verb = {'held': 'Holding', 'worn': 'Wearing', 'carried': 'Carrying'}.get(prop)
+            details.append(f'{verb} the {target}' if verb else f'The {target} is visible')
+        else:
+            details.append(f'{target} {prop}: {value}')
+    text = ' '.join(dict.fromkeys(v.rstrip(' .') + '.' for v in [*setting, cast, visual, *details] if v))
+    return apply_attributes(text, attributes)
+
+
+_CAMERA_CLAUSE = re.compile(
+    r'^(?:(?:the )?camera\b|(?:maintain|preserve|keep|hold|same|fixed|locked|unchanged)\b'
+    r'[^.]{0,55}\b(?:composition|framing|camera|shot|view|focal length)\b|'
+    r'(?:one )?continuous (?:take|shot)\b|no cuts\b|fixed focal length\b|'
+    r'(?:pan|zoom|dolly|track) (?:in|out|left|right)\b|'
+    r'(?:maintain|lock|hold|keep) (?:the )?(?:current |same )?pose\b)', re.I)
+
+
+def performance(text, *, physical=True):
+    """Project legacy action prose; never scan the transcript or user request."""
+    text = text.replace(HOLD_VIEW, '').replace(FOLLOW_BODY, '').strip()
+    text = re.sub(r'\b(?:(?:maintain|keep|hold|preserve) (?:the )?)?(?:same|current|opening) '
+                  r'(?:framing|composition|camera angle|pose)\b[,;]?\s*', '', text, flags=re.I)
+    text = re.sub(r'\b(?:while|as) (?:the )?camera (?:zoom|pan|track|tilt|move|doll|stay)\w*[^.!?]*',
+                  '', text, flags=re.I)
+    pieces = []
+    for part in re.split(r'(?<=[.!?;])\s+', text):
+        if not part.strip(' .,;') or _CAMERA_CLAUSE.search(part):
+            continue
+        if not physical:
+            pieces.append(part)
+            continue
+        part = re.sub(r'^((?:the (?:lead|player|person|character)|he|she|they) )?'
+                      r'(?:singing|sings?) (?:and|while) ', r'\1', part, flags=re.I)
+        part = re.sub(r'\s+(?:and sings?|while singing)\b[^,.!?]*', '', part, flags=re.I)
+        part = re.sub(r'^(?:while )?singing,\s*', '', part, flags=re.I)
+        if part.lower() == 'dancing.':
+            part = 'Dancing.'
+        if not re.fullmatch(r'(?:(?:the (?:lead|player|person|character)|he|she|they) )?(?:singing|sings?)[.!]?', part, re.I):
+            pieces.append(part)
+    return ' '.join(dict.fromkeys(pieces)).strip()
+
+
+def screen_direction(shot, character=None, *, continuing=False, idle=False, subject='', structured=False, supplements=()):
+    """Only writer of view, movement and cast for speech, song and idle."""
+    fields = dict(shot.get('fields', {}))
+    hide_absences(fields)
+    edits = dict(shot.get('edits', {}))
+    for key in ('active_action', 'pose', *STYLING_FIELDS, *AMBIENCE):
+        if fields.get(key) and (key == 'active_action' or key not in fields.get('user_fields', ())):
+            fields[key] = performance(fields[key], physical=key in ('active_action', 'pose'))
+    extra = performance(shot.get('action', '') or '')
+    notes = [performance(value) for value in supplements if value]
+    action = ' '.join(filter(None, (extra, *notes)))
+    full_body = shot.get('full_body') or fields.get('active_full_body')
+    camera = resolve_view(fields, action, shot.get('camera', ''), edits, full_body=full_body)
+    if extra and not fields.get('active_action') and 'pose' in edits and 'pose' not in fields.get('user_fields', ()):
+        fields.pop('pose', None)
+    held = fields.get('active_action', '')
+    world = fields.get('world')
+    cut = not continuing or shot.get('changed') or shot.get('reset') or 'framing' in edits or 'camera_mode' in edits
+    if structured and shot.get('cuts'):
+        # The endpoint belongs to the last cut. Avoid a full-window hold.
+        opening = shot.get('opening_view') or 'Start in the established view'
+        view = ' '.join(filter(None, (opening.rstrip(' .') + '.', camera)))
+        fields.update(framing=opening, user_framing=True)
+    elif fields.get('user_framing'):
+        view = framing(fields)
+        if camera:
+            path = camera.rstrip(' .') + '.'
+            if view[:-1].casefold() in path.casefold():
+                view = path
+            elif structured:
+                view = f'Target view: {view} {path}'
+            else:
+                view = path + ' Final composition: ' + view
+    elif world:
+        view = ''
+    elif camera:
+        view = camera.rstrip(' .') + '.'
+    else:
+        view = FOLLOW_BODY if full_body and not cut else framing(fields, cut=cut, action=action)
+        if not view and any(k in edits for k in WARDROBE):
+            view = WARDROBE_VIEW
+    if fields.get('pose') and fields['pose'] in (held, extra):
+        fields.pop('pose')
+    moving = bool(full_body or _WHOLE_BODY.search(held) or _WHOLE_BODY.search(action))
+    context = describe(fields, character, idle=idle and continuing and not cut, camera=camera, moving=moving)
+    movement = []
+    for cue in ('' if world else held, extra):
+        if not cue or (world and cue == held):
+            continue
+        visible = visible_motion(fields, cue)
+        if visible:
+            movement.append(visible.rstrip(' .') + '.')
+    if shot.get('action_mode') == 'stop' and not fields.get('pose') and not extra:
+        movement.append('The lead pauses in place.' if world else REST)
+    if idle and world and not held and not shot.get('fields', {}).get('pose'):
+        movement.append('The lead stays in place with subtle breathing.')
+    parts = [view, context, *movement] if world else [view, *movement, subject, context]
+    text = ' '.join(dict.fromkeys(x for x in (*parts, *notes) if x))
+    return apply_attributes(text, fields.get('attributes', ()))
 
 
 def tail(record):
@@ -394,10 +1374,12 @@ def commit(session, version, cid, fields, image, guest=None):
     # session event log to reconstruct state or resurrect an older tail.
     if not valid_cast(cid, guest) or not valid_fields(fields):
         raise ValueError('Invalid character or fields.')
-    if load(session)['version'] != version:
+    previous = load(session)
+    if previous['version'] != version:
         raise ValueError('另一会话已更新画面，请重试。')
     fields = dict(fields, identity=cast_identity(guest or CATALOG[cid]))
-    record = dict(version=version+1, preset=cid, fields=fields, guest=guest,
+    versions = next_versions(previous.get('field_versions', {}), previous['fields'], fields, version+1)
+    record = dict(version=version+1, preset=cid, fields=fields, guest=guest, field_versions=versions,
                   tail=image.relative_to(ROOT/'runtime').as_posix() if image else None)
     storage.atomic_json(session.directory / 'shot.json', record)
     return record

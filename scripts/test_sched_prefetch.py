@@ -254,5 +254,158 @@ class Schedule(unittest.IsolatedAsyncioTestCase):
         decisions=[e['blocked'] for e in s.events if e['event']=='prefetch_decision']
         self.assertIn('changed',decisions[1])
 
+    def gestures(self, count=2):
+        os.environ['H3_POST_OVERLAP']='1'
+        os.environ.pop('H3_EARLY_TAIL',None)
+        self.s.playout.version=None
+        shot=dict(dialogue.continuation(self.fields),language='en',
+                  action_mode='once',action='The lead waves.')
+        self.s.directed_parts=[dict(text='Hello.',shot=dict(shot)) for _ in range(count)]
+        self.assertFalse(pipeline.same_shot(shot,shot))
+        for change in (dict(camera='Pan'),dict(reset=True),dict(changed=True),
+                       dict(conflicts_active=True),dict(language='zh')):
+            self.assertTrue(pipeline.shot_blocks(shot,shot | change,post_overlap=True))
+
+    def assert_discarded(self, version=1):
+        self.assertFalse(self.s.pending or self.s.pipeline_outstanding)
+        self.assertEqual(director.load(self.s)['version'],version)
+        self.assertFalse(list(self.s.directory.glob('0001.*')))
+        self.assertFalse(list((self.root/'handoff-cache').rglob('0001.*')))
+        self.assertFalse(list((self.root/'handoff-cache').glob('render-*')))
+
+    async def test_gesture_chain_publication_barrier(self):
+        self.gestures(6)
+        done=[]
+        async def delayed(s,trace,seq,revision,out,final,**kw):
+            if seq<6:
+                async with asyncio.timeout(1):
+                    while len(self.calls)<=seq:await asyncio.sleep(.002)
+            self.assertEqual(list(s.pending),list(range(1,seq)))
+            self.assertFalse((s.directory/f'{seq:04d}.mp4').exists())
+            await asyncio.sleep(.015)
+            final.write_bytes(b'clip')
+            done.append(time.time())
+            return dict(audio_onset_s=.1)
+        with patch.object(pipeline,'publish',delayed):
+            events=await self.execute()
+        self.assertEqual([e['sequence'] for e in events],list(range(1,7)))
+        self.assertEqual([e['shot_version'] for e in events],list(range(2,8)))
+        self.assertEqual([x[1] for x in self.calls],[True]*5+[False])
+        for i,e in enumerate(events):
+            self.assertGreaterEqual(e['segment_ready_at'],done[i])
+            self.assertGreaterEqual(e['perf']['total_s'],.014)
+            self.assertIn('handoff_save_ms',e['perf'])
+            self.assertEqual(self.calls[i][2],refresh.digest(tensor(i)))
+
+    async def test_revision_during_post(self):
+        self.gestures()
+        self.case='revision'
+        self.assertFalse(await self.execute())
+        self.assertEqual(len(self.calls),2)
+        self.assert_discarded()
+
+    async def test_explicit_writer_override(self):
+        self.gestures()
+        os.environ['H3_EARLY_TAIL']='0'
+        events=await self.execute()
+        self.assertEqual([e['prefetched'] for e in events],[False,True])
+        self.assertFalse(any(c[1] for c in self.calls))
+
+    async def test_gesture_off_is_serial(self):
+        self.gestures()
+        os.environ.pop('H3_POST_OVERLAP')
+        async def publish(s,trace,seq,revision,out,final,**kw):
+            await asyncio.sleep(.015)
+            self.assertEqual(len(self.calls),seq)
+            final.write_bytes(b'clip')
+            return dict(audio_onset_s=.1)
+        with patch.object(pipeline,'publish',publish):
+            events=await self.execute()
+        self.assertEqual([e['prefetched'] for e in events],[False,False])
+
+    async def test_superseded_during_post(self):
+        self.gestures()
+        async def changed(*args,**kw):
+            await self.started.wait()
+            director.commit(self.s,1,self.s.cid,self.fields,self.first,director.load(self.s)['guest'])
+            return dict(audio_onset_s=.1)
+        with patch.object(pipeline,'publish',changed):
+            self.assertFalse(await self.execute())
+        self.assert_discarded(2)
+        self.assertEqual([e['stage'] for e in self.s.events if e['event']=='error'],['superseded'])
+
+    async def test_post_failure_cancels_running_child(self):
+        self.gestures()
+        self.case='speech_failure'
+        self.assertFalse(await self.execute())
+        self.assertEqual(len(self.calls),2)
+        self.assert_discarded()
+        self.assertEqual([e['stage'] for e in self.s.events if e['event']=='error'],['audio_empty'])
+
+    async def test_transcode_error(self):
+        self.gestures()
+        async def fail(*args,**kw):
+            await self.started.wait()
+            raise RuntimeError('transcode failed')
+        with patch.object(pipeline,'publish',fail):
+            self.assertFalse(await self.execute())
+        self.assert_discarded()
+        self.assertEqual([e['message'] for e in self.s.events if e['event']=='error'],['transcode failed'])
+
+    async def test_hangup_joins_writer_before_cleanup(self):
+        self.gestures()
+        loop=asyncio.get_running_loop()
+        writing=asyncio.Event()
+        finished=[]
+        def encode(final):
+            loop.call_soon_threadsafe(writing.set)
+            time.sleep(.05)
+            final.write_bytes(b'clip')
+            finished.append(True)
+        async def publish(s,trace,seq,revision,out,final,**kw):
+            await self.started.wait()
+            await pipeline.cpu(trace,'publish_transcode',encode,final)
+            return dict(audio_onset_s=.1)
+        with patch.object(pipeline,'publish',publish):
+            task=asyncio.create_task(native_worker.worker(self.s))
+            try:
+                await asyncio.wait_for(writing.wait(),2)
+            finally:
+                self.s.closed=True
+                task.cancel()
+                await asyncio.gather(task,return_exceptions=True)
+        self.assertEqual(finished,[True])
+        self.assert_discarded()
+
+    async def test_early_writer_counts_in_render_time(self):
+        self.gestures()
+        async def early(*args,**kw):
+            result=await self.render(*args,**kw)
+            if kw.get('early'):
+                result.update(pending_media=True,http_wall_s=.001)
+            return result
+        async def finish(url,result,out):
+            await self.started.wait()
+            await asyncio.sleep(.025)
+            result['pending_media']=False
+        with patch.object(media,'render',early),patch.object(media,'finish_native_media',finish):
+            events=await self.execute()
+        self.assertEqual(len(events),2)
+        perf=events[0]['perf']
+        self.assertTrue(perf['post_overlap'])
+        self.assertGreater(perf['native_writer_wait_ms'],20)
+        self.assertGreaterEqual(perf['render_s']*1000+.01,perf['native_writer_wait_ms'])
+        self.assertGreater(perf['total_s'],perf['render_s'])
+
+    async def test_existing_clip_is_never_replaced(self):
+        self.gestures()
+        path=self.s.directory/'0001.mp4'
+        path.write_bytes(b'other')
+        self.assertFalse(await self.execute())
+        self.assertEqual(path.read_bytes(),b'other')
+        self.assertEqual(director.load(self.s)['version'],1)
+        self.assertFalse(list((self.root/'handoff-cache').rglob('0001.*')))
+        self.assertEqual([e['error_type'] for e in self.s.events if e['event']=='error'],['FileExistsError'])
+
 
 if __name__=='__main__':unittest.main()

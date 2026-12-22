@@ -15,9 +15,11 @@ class Scheme(NamedTuple):
     target: str
 
 
-DEFAULT = 'current'
+WORLD_CAMERA = 5
+CHAT_CAMERA_VERSION = 2
+DEFAULT = 'near80'
 SCHEMES = {
-    DEFAULT: Scheme(8, .90, 'root'),
+    'current': Scheme(8, .90, 'root'),
     'frequent': Scheme(4, .80, 'root'),
     'near90': Scheme(8, .90, 'near'),
     'near80': Scheme(8, .80, 'near'),
@@ -53,10 +55,24 @@ def active(p):
 def scope(cid, fields):
     # Actions don't change the set. Never cross casts, outfits or sets.
     held = {k: v for k, v in fields.items() if k not in
-            ('active_action', 'active_action_silent', 'pose')}
+            ('active_action', 'active_action_silent', 'active_full_body', 'pose')}
     if fields.get('world'):
-        held['camera_policy'] = 'world-v2'
+        held['camera_policy'] = f'world-v{WORLD_CAMERA}'
+    else:
+        # A saved pre-fix refresh root may carry a different actual crop
+        # even when the stored framing string never changed.
+        held['camera_policy'] = f'chat-v{CHAT_CAMERA_VERSION}'
     return digest(json.dumps([cid, held], sort_keys=True).encode())
+
+
+def motion_scope(cid, fields):
+    # Keep the displayed tail for smooth transitions, but never re-inject
+    # a long-term reference from a different sustained action.
+    base = scope(cid, fields)
+    if not fields.get('active_action'):
+        return base
+    return digest(json.dumps([base, fields['active_action'],
+                              bool(fields.get('active_action_silent')), bool(fields.get('active_full_body'))]).encode())
 
 
 def digest(data):
@@ -112,7 +128,7 @@ def plan(session, p, *, scope, pending=None):
     collect = scheme.target != 'root' and 2 <= link.age <= 4
     near, near_sha = link.near, link.near_sha
     fire = False
-    if ticket or collect or link.age >= (4 if mode == DEFAULT else scheme.interval):
+    if ticket or collect or link.age >= (4 if mode == 'current' else scheme.interval):
         try:
             # Early-tail overlap can precede the very first disk write.
             clean = (candidate if candidate is not None and parent == link.root
@@ -123,13 +139,13 @@ def plan(session, p, *, scope, pending=None):
         except (OSError, ValueError, KeyError, TypeError):
             return
         x = read_tail(candidate or verified(parent, p['_digest']), p['size'])
-        fire = bool(ticket) or (due(x, r, link.age) if mode == DEFAULT else link.age >= scheme.interval)
+        fire = bool(ticket) or (due(x, r, link.age) if mode == 'current' else link.age >= scheme.interval)
         if collect and not fire and highpass(x) < 1.075 * max(1.e-5, highpass(r)):
             near, near_sha = parent, link.parent_sha
     p['_refresh'] = dict(root=link.root, sha=link.sha, age=link.age,
                          n=7 if fire else 0, auto=True, scope=scope, ticket=ticket)
     # Keep the default payload (and therefore existing idle cache keys) unchanged.
-    if mode != DEFAULT:
+    if mode != 'current':
         p['_refresh']['reanchor'] = mode
     if scheme.target != 'root' and near and not ticket:
         p['_refresh'].update(near=near, near_sha=near_sha)
@@ -193,7 +209,7 @@ def commit(session, p, tail, segment, job, *, idle=False):
     session.emit('reanchor', count=session.redraw_count, segment_index=segment,
                  source='idle' if idle else 'speech', clip=Path(tail).name.split('.')[0],
                  job=job, mode='manual' if link.ticket else 'auto',
-                 reanchor=state.get('reanchor', DEFAULT),
+                 reanchor=state.get('reanchor', 'current'),
                  parent_age=state['age'], age=link.age, slots=state['n'])
 
 
@@ -216,7 +232,7 @@ def condition_grid(raw, data, size, state):
         return raw
     from .handoff import read_tail
     # Explicit redraws always return to the original root at the usual strength.
-    scheme = SCHEMES[DEFAULT if state.get('ticket') else state.get('reanchor', DEFAULT)]
+    scheme = SCHEMES['current' if state.get('ticket') else state.get('reanchor', 'current')]
     recent = None
     if scheme.target != 'root' and state.get('near'):
         try:

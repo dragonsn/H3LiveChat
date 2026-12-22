@@ -8,7 +8,8 @@ idle/held-state tail as the first-frame anchor for a new response.
 import hashlib, os
 import re
 from .utterance import bounded_text, sentences
-from . import director, dialogue, language
+from .orientation import orient_prompt
+from . import director, dialogue, language, h3_prompt
 
 WINDOW = 124
 OVERLAP = 22
@@ -22,18 +23,21 @@ SONGS = {
 }
 
 
-def vocal_cue(shot, silent, speaker='person'):
+def vocal_cue(shot, silent, speaker='person', *, structured=False):
     if silent:
         return ''
+    if structured:
+        speaker += ' (S1)'
     style = shot.get('vocal', 'speech')
     code = shot.get('language', 'zh')
     if style == 'speech':
         spoken = 'Chinese' if code == 'zh' else language.SPOKEN[code]
         return f'The {speaker} speaks in {spoken}:'
+    solo = 'Solo singing' if structured and shot.get('music') else 'Solo a cappella singing'
     if shot.get('fields', {}).get('world'):
-        return (f'The {speaker} sings {SONGS[style]} within the scene. Solo a cappella singing. '
+        return (f'The {speaker} sings {SONGS[style]} within the scene. {solo}. '
                 f"The singer sings these lyrics in {language.SPOKEN[code] if code != 'zh' else 'Mandarin Chinese'}:")
-    return (f'The {speaker} sings {SONGS[style]}. Solo a cappella singing, precise lip sync. '
+    return (f'The {speaker} sings {SONGS[style]}. {solo}, precise lip sync. '
             f"The singer sings these lyrics in {language.SPOKEN[code] if code != 'zh' else 'Mandarin Chinese'}:")
 
 def head_frames():
@@ -99,8 +103,8 @@ def portrait_path(reference, size=None):
     media.write_png(dst, fit_reference(img, size))
     return dst
 
-def request(texts, reference, visual='', persona='', seed=43, size=None, subject='person', directions=None, character=None, *, debug=None):
-    from . import handoff
+def request(texts, reference, visual='', persona='', seed=43, size=None, subject='person', directions=None, character=None, *, debug=None, continuing=False, defer_structure=False):
+    from . import engine, handoff
     if handoff.DWD and len(texts) != 1:
         raise ValueError('DWD 单遍每次只接受一个片段，请逐段提交')
     if not 1 <= len(texts) <= 3 or sum(map(len, texts)) > 100:
@@ -130,64 +134,49 @@ def request(texts, reference, visual='', persona='', seed=43, size=None, subject
         # A world never bootstraps from a portrait; history is attached separately.
         reference = None
         visual = persona = ''
+    size = size or engine.size()
+    structured = h3_prompt.enabled(debug)
     prompts=[]
     for i,t in enumerate(texts):
         shot=shots[i]
         fields=shot.get('fields',{})
-        context=director.describe(fields, character)
-        camera = shot.get('camera')
-        if fields.get('world') and camera:
-            from . import worldcam
-            camera = worldcam.movement(fields, camera)
-        motion=[v.rstrip(' .')+'.' for v in
-                (camera, fields.get('active_action'), shot.get('action')) if v]
-        if shot.get('action_mode') == 'stop':
-            motion.append('The lead pauses in place.' if fields.get('world') else director.REST)
         if reference:
             subject_text=f'The {speaker} in <Picture 1>.'
         else:
             subject_text=f'One {subject}.'
         sound = ''
-        if shot.get('cutscene') and not silent:
+        if shot.get('cutscene') and not silent and not structured:
             sound = 'Sound: ' + director.english(shot['sound']).rstrip(' .') + '.'
             if effects:
                 sound += ' Only ambience and synchronized effects, no speech.'
-        # Gameplay can show the player alongside other actors. A single-subject
-        # instruction competes with the wide framing and hides opponents.
-        if fields.get('world'):
-            edits = shot.get('edits', {})
-            scene = [context, *motion]
-            if shot.get('cutscene') and shot.get('camera'):
-                # A pan to a goal or reaction still shares the frame with the lead.
-                scene.append('Keep the moving lead clearly in the foreground throughout this camera move.')
-            if (edits.get('style') or edits.get('outfit')) and 'side' in fields['camera_mode'].lower():
-                scene.insert(0, 'Vertical frame with the sky above the figures. Heads near the upper edge, feet on a straight horizontal path at the lower edge. Motion travels left and right across the screen.')
-            if edits.get('style'):
-                medium = fields['style'].rstrip(' .')
-                scene.insert(1, f'Full frame in {medium}.')
-                scene.append(f'Entire environment and all characters rendered in {medium}.')
+        projected = shot
+        if structured and shot.get('cuts'):
+            budget = min(shot.get('entry_frames', WINDOW), STRIDE if i else WINDOW)
+            if not any(h3_prompt.valid_time(c['at_ms'], 0, budget, 24) for c in shot['cuts']):
+                projected = dict(shot, cuts=[])
+        scene = director.screen_direction(projected, character, continuing=continuing or i > 0,
+                                          subject=subject_text, structured=structured, supplements=(visual, persona))
+        # Realism and fluid motion are defaults, including for a catalogue
+        # portrait. They can contradict explicit styles or impossible action.
+        owned = fields.get('user_fields', ())
+        if (fields.get('attributes') or 'action' in shot.get('explicit_fields', ())
+                or any(k in owned for k in ('style', 'pose', 'active_action'))):
+            finish = 'Unobstructed picture.'
+        elif fields.get('world') or fields.get('style'):
+            finish = 'Fluid motion, unobstructed picture.'
         else:
-            view = '' if camera else director.framing(fields, cut=shot.get('changed'))
-            scene = [view, *motion, subject_text, context]
-        if fields.get('world'):
-            from . import worldcam
-            scene.append(worldcam.framing(fields))
-            if not silent and not effects:
-                scene.append('In-scene dialogue over the continuous action. Keep the same view and eyeline throughout speech.')
-        description=' '.join(x for x in (
-            *scene,visual,persona,
-            ('Fluid motion, unobstructed picture.' if fields.get('world') else
-             'Clean footage, natural realistic movement, unobstructed picture.' if fields.get('style')
-             else 'Clean live-action footage, natural realistic movement, unobstructed picture.'),
-            sound, vocal_cue(shot, silent or effects, speaker)
-        ) if x)
+            finish = 'Clean live-action footage, natural realistic movement, unobstructed picture.'
+        description = ' '.join(filter(None, (scene, finish)))
+        description = ' '.join(filter(None, (orient_prompt(description, size), sound,
+                                             vocal_cue(shot, silent or effects, speaker, structured=structured))))
         prompts.append(description if silent or effects else description+f' <d>[{language.TAGS[codes[i]]}] {t}</d>')
-    from . import engine
     payload = {'prompt': ' || '.join(prompts), 'refs': [str(reference)] if reference else [],
-               'audio': 'none' if silent else 'generate', 'size': size or engine.size(), 'frames': WINDOW+STRIDE*(len(texts)-1),
+               'audio': 'none' if silent else 'generate', 'size': size, 'frames': WINDOW+STRIDE*(len(texts)-1),
                'seed': seed, **engine.generation_options(debug)}
     if len(texts)>1:
         payload.update(window_frames=WINDOW, window_overlap=OVERLAP, window_blend='warmup:2:22')
+    if not defer_structure:
+        h3_prompt.compose(payload, shots, debug)
     validate(payload, texts, codes, effects=effects)
     return engine.resolve_spark(payload)
 

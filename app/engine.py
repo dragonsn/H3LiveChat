@@ -2,6 +2,7 @@
 
 启动级参数（改动后必须重启 Tela 才生效）：
   width / height   输出宽高，32 的倍数
+  video_decoder  standard | fast8 | sol24  视频 VAE 解码器（36、8 或 24 层）
   vae_dec     int8 | int4        视频 VAE 解码精度
   cuda_graph  off | on | auto     CUDA Graph
   spark       off | on            稀疏注意力（仅启动设置）
@@ -20,6 +21,14 @@ from pathlib import Path
 from . import config, handoff, loras, storage
 
 ROOT = Path(__file__).resolve().parent.parent
+# Alternate video decoders share the same precision selector. Each entry
+# supplies the checkpoint, transformer depth and expected file size in bytes.
+VIDEO_DECODERS = {
+    'standard': None,
+    'fast8': (ROOT / 'runtime/models/h3-fast8-convrot.safetensors', 8, 564_402_728),
+    'sol24': (Path('C:/H3LiveChat-isolated/vae-fast-20261221/vae/h3-24-convrot.safetensors'),
+              24, 1_642_076_712),
+}
 CONF = ROOT / 'runtime' / ('engine-dwd.json' if handoff.DWD else 'engine.json')
 LOG = ROOT / 'runtime' / ('tela-dwd.log' if handoff.DWD else 'tela-current.log')
 PORT = int(os.getenv('H3_TELA_PORT') or (8767 if handoff.DWD else 8766))
@@ -38,28 +47,30 @@ TEXT_ENCODER = str(Path(os.getenv('H3_TEXT_ENCODER') or ROOT/'runtime/models/qwe
 START_TIMEOUT = max(1, int(os.getenv('H3_ENGINE_START_TIMEOUT_S','120')))
 _write_lock = threading.Lock()
 STARTUP_GENERATION_KEYS = ('step_cache', 'ref_cache', 'sampler')
-DEBUG_KEYS = {*STARTUP_GENERATION_KEYS, 'steps', 'crf', 'swiglu_quant', 'cfg', 'prompt-neg', 'world_cutscene_seconds'}
+DEBUG_KEYS = {*STARTUP_GENERATION_KEYS, 'steps', 'crf', 'swiglu_quant', 'cfg', 'prompt-neg', 'world_cutscene_seconds', 'rtx_upscale', 'output_volume', 'prompt_version'}
 DEFAULT_WORLD_SECONDS = 30
 MAX_WORLD_SECONDS = 60
 DEFAULT_CRF = 27
 DWD_OPTIONS = dict(steps=2, sampler='piflow', cfg=1.0, shift='12/3', dwd_adapter='startup')
-DWD_FIXED = ('steps', 'sampler', 'spark', 'loras', 'anchor', 'comfyui_path', 'vae_dec')
+DWD_FIXED = ('steps', 'sampler', 'spark', 'loras', 'anchor', 'comfyui_path', 'vae_dec', 'video_decoder')
 
 DEFAULTS = {
     **config.VIDEO_DEFAULTS, 'keep_warm_enabled': True,
     'comfyui_path': loras.DEFAULT_COMFYUI,
     'loras': [dict(path=loras.BASELINE, strength=1, mode='fold')],
-    'debug': {}, 'anchor': dict(enabled=False, strength=0.25),
+    'debug': {'prompt_version': 'v2'}, 'anchor': dict(enabled=False, strength=0.25),
+    'video_decoder': 'fast8',
     'vae_dec': 'int8', 'vae_enc': 'int8', 'dit_quant': os.getenv('H3_DIT_QUANT') or 'w4a4', 'text_quant': 'w4a8',
     'attn_quant': '',
-    'cuda_graph': 'off', 'spark': 'on', 'spark_min_rows': 4096, 'spark_topk': 0.2, 'spark_warmup': 0.2,
+    'cuda_graph': 'auto', 'spark': 'on', 'spark_min_rows': 4096, 'spark_topk': 0.2, 'spark_warmup': 0.2,
     'step_cache': 'off', 'ref_cache': 'off', 'encode_cache': 'on',
     'sampler': 'euler',
 }
 if handoff.DWD:
-    DEFAULTS.update(steps=DWD_OPTIONS['steps'], sampler=DWD_OPTIONS['sampler'], loras=[],
+    DEFAULTS.update(vae_dec='int8', steps=DWD_OPTIONS['steps'], sampler=DWD_OPTIONS['sampler'], loras=[],
                     dit_quant=os.getenv('H3_DIT_QUANT') or 'w4a8')
 CHOICES = {
+    'video_decoder': tuple(VIDEO_DECODERS),
     'vae_dec': ('int8', 'int4'), 'vae_enc': ('int8', 'fp16'),
     'cuda_graph': ('off', 'on', 'auto'), 'spark': ('off', 'on'),
     'step_cache': ('off', 'reuse', 'tea'), 'ref_cache': ('off', 'on'),
@@ -81,10 +92,14 @@ def _stored():
         cfg.update(json.loads(CONF.read_text(encoding='utf-8-sig')))
     except Exception:
         pass
+    cfg['debug'] = {**DEFAULTS.get('debug', {}), **(cfg.get('debug') or {})}
     try:
         dimensions(cfg)
     except ValueError:
         cfg.update(width=DEFAULTS['width'], height=DEFAULTS['height'])
+    for key in ('video_decoder', 'vae_dec'):
+        if cfg[key] not in CHOICES[key]:
+            cfg[key] = DEFAULTS[key]
     if os.getenv('H3_DIT_QUANT'):
         cfg['dit_quant'] = os.environ['H3_DIT_QUANT']
     if os.getenv('H3_ATTN_QUANT'):
@@ -138,6 +153,9 @@ SPARK_KEYS = ('spark', 'spark_min_rows', 'spark_topk', 'spark_warmup')
 def generation_options(debug=None):
     # Snapshot once per request. The publisher uses this same clip's CRF.
     overrides = validate_debug(debug or {})
+    overrides.pop('prompt_version', None)  # Text assembly only.
+    overrides.pop('rtx_upscale', None)  # Publication only.
+    overrides.pop('output_volume', None)  # Publication audio gain only.
     overrides.pop('world_cutscene_seconds', None)  # Director budget, never a Tela option.
     opts = dict(active_generation, steps=active_steps, cfg=1.0, crf=DEFAULT_CRF) | overrides
     if handoff.DWD:
@@ -182,6 +200,13 @@ def validate_debug(options):
             continue
         if key in CHOICES and value not in CHOICES[key]:
             raise ValueError(f'{key} 只能是 {CHOICES[key]}')
+        if key == 'prompt_version' and value not in ('v1', 'v2'):
+            raise ValueError('Prompt version must be v1 or v2')
+        if key == 'rtx_upscale':
+            from .upscale import normalize
+            value = normalize(value)
+            if value == 'off':
+                continue
         if key == 'swiglu_quant' and value not in ('on', 'off'):
             raise ValueError('swiglu_quant 只能是 on 或 off')
         if key == 'prompt-neg' and not isinstance(value, str):
@@ -192,6 +217,12 @@ def validate_debug(options):
             value = float(value)
             if not math.isfinite(value) or not 0 <= value <= 3.4028234e38:
                 raise ValueError('CFG 必须为有限非负数')
+        if key == 'output_volume':
+            if type(value) is bool or (type(value) is not int and not (isinstance(value, str) and value.isdecimal())):
+                raise ValueError('output_volume 必须是 0–100 的整数')
+            value = int(value)
+            if not 0 <= value <= 100:
+                raise ValueError('output_volume 必须在 0–100 之间')
         if key in ('steps','crf','world_cutscene_seconds'):
             if type(value) is not int and not (isinstance(value, str) and value.isdecimal()):
                 raise ValueError(f'{key} 必须是整数')
@@ -292,10 +323,26 @@ def default_budgets():
     return f'{vram}gb', f'{ram}gb'
 
 
+def check_decoder(cfg):
+    decoder = VIDEO_DECODERS[profile(cfg).get('video_decoder', 'standard')]
+    if decoder:
+        path, depth, size = decoder
+        if not path.is_file() or path.stat().st_size != size:
+            raise RuntimeError(f'{cfg["video_decoder"].upper()} 权重缺失或大小不符，请检查 {path}')
+        if depth == 24 and dimensions(cfg) != (384, 640):
+            raise RuntimeError('Sol-24L 仅支持 384×640，请调整分辨率或切换解码器')
+    return decoder
+
+
 def args(cfg):
     cfg = profile(cfg)
     shift = DWD_OPTIONS['shift'] if handoff.DWD else '6/3'
-    a = [str(TELA), 'serve', '--listen', f'127.0.0.1:{PORT}',
+    a = [str(TELA), 'serve', '--listen', f'127.0.0.1:{PORT}']
+    decoder = VIDEO_DECODERS[cfg.get('video_decoder', 'standard')]
+    if decoder:
+        # Tela resets precision when parsing a decoder path. Set quantization afterwards.
+        a += ['--video-vae-decode', str(decoder[0])]
+    a += [
          '--checkpoint', CHECKPOINT, '--text-encoder', TEXT_ENCODER,
          '--quant', f"dit={cfg['dit_quant']}", '--quant', f"text={cfg['text_quant']}",
          '--quant', f"vae-video-dec={cfg['vae_dec']}", '--quant', f"vae-video-enc={cfg['vae_enc']}",
@@ -400,7 +447,12 @@ def launch(cfg=None):
     if os.getenv('H3_WEB_ONLY') == '1':
         raise RuntimeError('Tela is disabled in web-only mode')
     cfg = cfg or load()
+    decoder = check_decoder(cfg)
     env = dict(os.environ)
+    if decoder:
+        env['H3_VAE_DEPTH'] = str(decoder[1])
+    else:
+        env.pop('H3_VAE_DEPTH', None)
     env.setdefault('COMFYUI_MODELS', str(loras.MODELS))
     env.setdefault('TELA_MODELS', str(ROOT/'runtime/models'))
     LOG.parent.mkdir(exist_ok=True)
@@ -427,6 +479,7 @@ def start(cfg=None):
 
 def restart(cfg=None):
     cfg = cfg or load()
+    check_decoder(cfg)
     if not stop():
         raise RuntimeError('Tela listener still active')
     return start(cfg)

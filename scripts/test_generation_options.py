@@ -20,7 +20,7 @@ def run():
     with tempfile.TemporaryDirectory() as tmp, patch.object(engine,'CONF',Path(tmp)/'engine.json'), \
             patch.object(engine,'health',return_value={'ready':True}), patch.object(engine,'pid_on_port',return_value=1), \
             patch.object(engine.loras,'suggestions',return_value=[]), patch.object(server.lifecycle,'stop_owned'), \
-            patch.object(engine,'start',side_effect=engine.activate), patch.dict(engine.DEFAULTS,comfyui_path=tmp), sync_playwright() as pw:
+            patch.object(engine,'start',side_effect=engine.activate), patch.dict(engine.DEFAULTS,comfyui_path=tmp,video_decoder='standard'), sync_playwright() as pw:
         (Path(tmp)/'models/loras').mkdir(parents=True)
         turbo = (Path(tmp)/'models/loras/turbo.safetensors').resolve()
         turbo.touch()
@@ -76,6 +76,9 @@ def run():
             page.set_viewport_size(dict(width=width,height=880))
             for lang in ('en','ja','ko','zh'):
                 page.evaluate('code=>window.callUI.setLanguage(code,code)',lang)
+                if lang in ('en','zh'):
+                    label=page.locator('label:has(#dbgRtx)').inner_text()
+                    assert ('RTX upscaling' if lang=='en' else 'RTX 超分') in label, label
                 for panel in ('debugPanel','enginePanel'):
                     assert page.locator('#'+panel).evaluate('p=>p.scrollWidth<=p.clientWidth+1'),(lang,width,panel)
         page.set_viewport_size(dict(width=375,height=920))
@@ -89,7 +92,31 @@ def run():
                     page.fill('#'+field,value)
                     page.press('#'+field,'Tab')
             assert saved.value.ok,writes[-1]
+        assert page.input_value('#engDecoder')=='standard' and page.input_value('#engVae')=='int8'
+        for field,value in [('engVae','int8'),('engDecoder','fast8'),('engVae','int4'),('engVae','int8')]:
+            change(field,value)
+            assert page.is_enabled('#engVae')
+            assert engine.load()['video_decoder']==page.input_value('#engDecoder')
+            assert engine.load()['vae_dec']==page.input_value('#engVae')
         assert page.input_value('#dbgWorldSeconds')=='30'
+        assert page.input_value('#dbgRtx')=='off'
+        from app.upscale import MODES
+        assert page.locator('#dbgRtx option').evaluate_all('opts=>opts.map(o=>o.value)')==list(MODES)
+        for mode in (*MODES, True, False):
+            expected = 'ultra' if mode is True else mode or 'off'
+            assert engine.validate_debug({'rtx_upscale':mode}).get('rtx_upscale','off')==expected
+            assert engine.generation_options({'rtx_upscale':mode})==expect
+        for bad in ('on', 'denoise_low', 1, [], {}):
+            assert client.post(path,json={'debug':{'rtx_upscale':bad}}).status_code==422
+        for legacy, mode in [(True,'ultra'), (False,'off')]:
+            assert client.post(path,json={'debug':{'rtx_upscale':legacy}}).status_code==200
+            assert engine.load()['debug'].get('rtx_upscale','off')==mode
+        with page.expect_response(lambda resp:resp.url.endswith(path)):
+            page.select_option('#dbgRtx','dlss_history')
+        page.wait_for_function("localStorage.getItem('h3.rtxUpscale')==='dlss_history'")
+        assert '下一段生效' in page.inner_text('#dbgStatus')
+        assert engine.load()['debug']['rtx_upscale']=='dlss_history'
+        assert engine.generation_options(engine.load()['debug'])==expect
         for bad in ('4','61','7.5',''):
             count=len(writes)
             page.fill('#dbgWorldSeconds',bad)
@@ -102,10 +129,15 @@ def run():
             assert engine.generation_options(engine.load()['debug'])==expect
         page.reload()
         page.wait_for_function("document.querySelector('#dbgWorldSeconds').value==='17'")
+        assert page.input_value('#dbgRtx')=='dlss_history'
+        assert page.input_value('#engDecoder')=='fast8' and page.input_value('#engVae')=='int8'
         page.locator('#debugPanel:not([open]) summary').click()
         with page.expect_response(lambda resp:resp.url.endswith(path)):
             page.click('#dbgReset')
-        assert page.input_value('#dbgWorldSeconds')=='30' and engine.load()['debug']=={}
+        assert page.input_value('#dbgWorldSeconds')=='30' and engine.load()['debug']=={'prompt_version':'v2'}
+        assert page.input_value('#dbgRtx')=='off'
+        page.wait_for_function("localStorage.getItem('h3.rtxUpscale')==='off'")
+        print('PASS RTX disabled by default, persisted, excluded from Tela, reset')
         page.click('#enginePanel summary')
         page.evaluate("window.callUI.setLanguage('zh','zh')")
         print('PASS world duration default, 5/60/17, invalid values, reload, reset and isolation from Tela')
@@ -126,10 +158,12 @@ def run():
             change('dbgCrf',str(n))
             assert engine.load()['debug']['crf']==n
         overrides=dict(steps=5,sampler='euler',step_cache='reuse',ref_cache='off',swiglu_quant='off',
-                       cfg=1.2,crf=19,**{'prompt-neg':'blurry'})
+                       cfg=1.2,crf=19,prompt_version='v2',output_volume=50,**{'prompt-neg':'blurry'})
         assert engine.load()['debug']==overrides
-        page.click('#engRestart')
-        page.wait_for_function("document.querySelector('#engStatus').textContent==='已重启'")
+        with patch.dict(engine.VIDEO_DECODERS, fast8=(turbo, 8, 0)):
+            page.click('#engRestart')
+            page.wait_for_function("document.querySelector('#engStatus').textContent==='已重启'")
+        assert writes[-1][1]['video_decoder']=='fast8' and writes[-1][1]['vae_dec']=='int8'
         assert writes[-1][0].endswith('/restart') and not set(base)&writes[-1][1].keys()
         assert engine.load()['debug']==overrides
         page.reload()
@@ -145,8 +179,10 @@ def run():
         page.evaluate("window.callUI.setLanguage('zh','zh')")
         page.click('#engReset')
         page.wait_for_function("document.querySelector('#engStatus').textContent.includes('已重置')")
-        assert engine.load()['debug']=={} and page.input_value('#dbgCrfPreset')=='27'
-        assert engine.size()=='384x640' and page.input_value('#engSize')=='384x640'
+        assert engine.load()['debug']=={'prompt_version':'v2'} and page.input_value('#dbgCrfPreset')=='27'
+        assert page.input_value('#engDecoder')=='standard' and page.input_value('#engVae')=='int8'
+        default_size = str(engine.DEFAULTS['width'])+'x'+str(engine.DEFAULTS['height'])
+        assert engine.size()==page.input_value('#engSize')==default_size
         assert engine.generation_options()==dict(steps=4,sampler='euler',step_cache='off',ref_cache='off',crf=27,cfg=1.)
         assert not errors,errors
         print('PASS both panels at 375/1280, four locales, all controls, CRF 0/51/19, presets, restart request, reload and both resets')

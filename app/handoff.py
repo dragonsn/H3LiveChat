@@ -8,7 +8,7 @@ import struct
 import subprocess
 
 import numpy as np
-from . import storage, refresh
+from . import storage, refresh, h3_prompt
 
 DWD = os.getenv('H3_DWD') == '1'
 PREFIX_STEPS = 7
@@ -216,6 +216,8 @@ def _continue(payload, path, kind, digest):
     payload['_context'] = str(path)
     payload['_digest'] = digest
     payload.pop('first_frame', None)
+    if h3_prompt.structured(payload['prompt']):
+        payload['prompt'] = h3_prompt.continuation(payload['prompt'], kind)
     if kind == 'video':
         payload['refs'] = [str(path)]
         payload['prompt'] = payload['prompt'].replace('<Picture 1>', '<Video 1>')
@@ -253,8 +255,8 @@ def prepare(wire, *, binary=False):
         wire['refs'] = ['data:video/mp4;base64,' + base64.b64encode(data).decode()]
 
 
-def save(anchor, kind, src, result, size, marker=None, world_scope=None):
-    path = context_path(anchor, kind)
+def save(anchor, kind, src, result, size, marker=None, world_scope=None, destination=None):
+    path = destination or context_path(anchor, kind)
     path.parent.mkdir(parents=True, exist_ok=True)
     if kind == 'latent':
         data = result.pop('tail_bytes')

@@ -1,7 +1,60 @@
 """Monotonic stage timings with UTC epoch anchors; no prompt/reasoning capture."""
 import time
+import math
 from contextlib import contextmanager
 from . import timeline
+
+
+def segment_perf(event):
+    """Extract scalar timings from a reply trace shared by overlapping segments."""
+    def number(value):
+        return type(value) in (int, float) and math.isfinite(value) and value >= 0
+
+    perf = {k: event[k] for k in ('total_s', 'render_s', 'request_latency_s')
+            if number(event.get(k))}
+    profile = event.get('profile') or {}
+    for mark in reversed(profile.get('marks', [])):
+        if mark.get('name') == 'gpu_perf' and mark.get('sequence') == event.get('sequence'):
+            for key in ('gpu_util_avg', 'gpu_util_peak', 'gpu_mem_peak_mb',
+                        'gpu_mem_min_free_mb', 'gpu_mem_total_mb'):
+                perf[key] = mark[key] if number(mark.get(key)) else None
+            break
+    tela = event.get('tela') or {}
+    stages = {'h3_prompt_assembly', 'llm_total', 'unified_model', 'app_gpu_queue',
+              'gpu_guard_preflight', 'native_writer_wait', 'anchor_decode', 'handoff_save',
+              'publish_transcode', 'audio_presence_check', 'asr_total', 'visual_qc',
+              'tela_http_total'}
+    for span in profile.get('spans', []):
+        stage = span.get('stage')
+        if stage not in stages or span.get('sequence') not in (None, event.get('sequence')):
+            continue
+        if stage == 'tela_http_total':
+            tela = span.get('tela') or tela
+        if number(span.get('duration_s')):
+            perf[stage + '_ms'] = round(span['duration_s'] * 1000, 2)
+        if stage in ('unified_model', 'llm_total') and number(span.get('first_token_s')):
+            perf['first_token_ms'] = round(span['first_token_s'] * 1000, 2)
+
+    for key in ('encode_ms', 'dit_ms', 'decode_ms', 'io_ms', 'wall_ms', 'early_io_ms'):
+        if number(tela.get(key)):
+            perf[key] = round(tela[key], 2)
+    if isinstance(tela.get('cache_hit'), bool):
+        perf['cache_hit'] = tela['cache_hit']
+    attention = tela.get('attention') or {}
+    samples = tela.get('attention_steps') or []
+    first = samples[0] if samples else {}
+    steps = first.get('steps', tela.get('steps', event.get('steps')))
+    rows = attention.get('rows', first.get('rows'))
+    sparse = attention.get('sparse_steps')
+    if sparse is None and samples and all('sparse' in s for s in samples):
+        sparse = [s.get('step') for s in samples if s['sparse']]
+    if number(steps):
+        perf['steps'] = steps
+    if number(rows):
+        perf['rows'] = rows
+    if isinstance(sparse, list) and all(number(i) for i in sparse):
+        perf['sparse_steps'] = sparse
+    return perf
 
 class Trace:
     def __init__(self,session=None,revision=None):
@@ -24,3 +77,24 @@ class Trace:
     def export(self):
         return {'origin_epoch':self.epoch,'elapsed_s':time.perf_counter()-self.origin,
                 'spans':list(self.spans),'marks':list(self.marks)}
+
+
+def record_history(event, cid=None, root=None):
+    """Append one compact JSONL line per segment for long-term performance comparison."""
+    import json, os
+    from pathlib import Path
+    try:
+        base = Path(root) if root else Path(__file__).resolve().parents[1]
+        directory = base / 'runtime' / 'perf-history'
+        directory.mkdir(parents=True, exist_ok=True)
+        at = event.get('at') or time.time()
+        record = {'at': at, 'cid': cid,
+                  'revision': event.get('revision'), 'sequence': event.get('sequence'),
+                  'role': event.get('role'), 'frames': event.get('frames'),
+                  'duration': event.get('duration'), 'final': event.get('final_segment'),
+                  'window_mode': event.get('window_mode'), 'perf': event.get('perf')}
+        day = time.strftime('%Y-%m-%d', time.localtime(at))
+        with (directory / (day + '.jsonl')).open('a', encoding='utf-8') as f:
+            f.write(json.dumps(record, ensure_ascii=False) + '\n')
+    except Exception:
+        pass
