@@ -96,6 +96,11 @@
   };
   function showGeneration(data){
     window.callUI.restartAvailability(data.restart_blocked);
+    if(data.engine==='sana25'){
+      const state=data.ready?'ComfyUI · SANA-Video 2.5 · 4 steps · 24 fps':'ComfyUI · SANA-Video 2.5 · offline';
+      for(const el of [status,$('dbgSparkStatus'),$('engSparkStatus')])label(el,state);
+      return;
+    }
     dwd=!!data.dwd;
     const {values:v,pending:changed}=data.spark;
     const values='Spark '+v.spark.toUpperCase()+' · min-rows '+v.spark_min_rows+' · topk '+v.spark_topk+' · warmup '+v.spark_warmup;
@@ -354,6 +359,13 @@
     lock(true);
     try{
       const [data]=await Promise.all([request(),refreshCatalog()]);
+      if(data.engine==='sana25'){
+        [width.value,height.value]=data.resolution.split('x');
+        syncSize();previewSize(data.resolution);showGeneration(data);
+        $('engKeepRow').hidden=true;
+        loaded=true;
+        return;
+      }
       choices.length=1;
       for(const path of data.comfyui_paths)choices.add(new Option(path,path));
       display(data.config);

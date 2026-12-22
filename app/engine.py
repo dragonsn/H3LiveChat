@@ -15,16 +15,17 @@
 
 生成选项存于 debug。对白、沉默与待机统一调用 generation_options。
 """
-import json, os, threading, math, subprocess, time, urllib.request
+import asyncio, json, os, threading, math, subprocess, time, urllib.request
 from pathlib import Path
-from . import handoff, loras, storage
+from . import handoff, loras, storage, sana
 
 ROOT = Path(__file__).resolve().parent.parent
 CONF = ROOT / 'runtime' / ('engine-dwd.json' if handoff.DWD else 'engine.json')
 LOG = ROOT / 'runtime' / ('tela-dwd.log' if handoff.DWD else 'tela-current.log')
 PORT = 8767 if handoff.DWD else 8766
 LOCAL_URL = f'http://127.0.0.1:{PORT}'
-URL = os.getenv('H3_TELA_URL', LOCAL_URL)
+NAME = 'sana25' if sana.ENABLED else 'h3'
+URL = sana.URL if sana.ENABLED else os.getenv('H3_TELA_URL', LOCAL_URL)
 if handoff.DWD:
     TELA = Path(os.getenv('H3_TELA_EXE') or ROOT / 'bin' / 'tela-dwd.exe')
 elif handoff.mode() == 'latent':
@@ -265,6 +266,8 @@ def check_profile(h):
 
 
 def health(timeout=3):
+    if sana.ENABLED:
+        return asyncio.run(sana.health(timeout=timeout))
     try:
         with urllib.request.urlopen(f'http://127.0.0.1:{PORT}/health', timeout=timeout) as r:
             return json.loads(r.read().decode())
@@ -327,6 +330,8 @@ def stop_listener(pid):
 
 
 def stop():
+    if sana.ENABLED:
+        raise RuntimeError('ComfyUI is managed externally')
     pid = pid_on_port()
     if pid:
         stop_listener(pid)
@@ -334,6 +339,8 @@ def stop():
 
 
 def launch(cfg=None):
+    if sana.ENABLED:
+        raise RuntimeError('ComfyUI is managed externally')
     cfg = cfg or load()
     env = dict(os.environ)
     env.setdefault('COMFYUI_MODELS', 'D:/AI/models')
@@ -368,6 +375,8 @@ def restart(cfg=None):
 
 
 def generation_status(ready, cfg=None):
+    if sana.ENABLED:
+        return dict(engine=NAME, ready=ready, default_steps=4, handoff='off')
     cfg = cfg or load()
     spark = active_spark if ready else {k: cfg[k] for k in SPARK_KEYS}
     return dict(spark=dict(source='startup', values=spark, pending=any(cfg[k] != spark[k] for k in SPARK_KEYS)),
@@ -377,9 +386,12 @@ def generation_status(ready, cfg=None):
 
 def status():
     h = health()
+    if sana.ENABLED:
+        return dict(resolution=size(), base=URL, health=h, managed=False,
+                    **generation_status(h['ready']))
     cfg = public_config(load())
     ready = bool(h and h.get('ready') and (not handoff.DWD or h.get('dwd_single_pass')))
-    return {'resolution': size(), 'port': PORT, 'pid': pid_on_port(), 'health': h,
+    return {'engine': NAME, 'resolution': size(), 'port': PORT, 'pid': pid_on_port(), 'health': h,
             **generation_status(ready, cfg),
             'config': cfg, 'defaults': DEFAULTS, 'comfyui_paths': loras.suggestions(),
             'choices': {k: list(v) for k, v in CHOICES.items()}, 'log': str(LOG)}

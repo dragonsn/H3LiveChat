@@ -1,9 +1,21 @@
 """Publish the short head first. Quality/ASR observe; never regenerate."""
-import asyncio,time,os,tempfile
+import asyncio,hashlib,time,os,tempfile
 from pathlib import Path
 from . import refresh,language,media,latent,native_asr,idle,director,storage,dialogue,postprocess
 from .gpu_guard import guard
-from . import worldcam, engine
+from . import worldcam, engine, sana
+
+def sana_payload(shot,character,seed):
+    fields=shot['fields']
+    camera=shot.get('camera')
+    if fields.get('world') and camera:
+        camera=worldcam.movement(fields,camera)
+    cues=[director.describe(fields,character),camera,fields.get('active_action'),shot.get('action')]
+    if shot.get('action_mode')=='stop':
+        cues.append('The lead pauses in place.' if fields.get('world') else director.REST)
+    visual=' '.join(cue.rstrip(' .')+'.' for cue in cues if cue)
+    return dict(prompt=visual,sound=shot.get('sound'),size=engine.size(),frames=latent.WINDOW,
+                seed=seed,steps=4,crf=19,audio='soundscape')
 
 def inspect_native(path,count,overlap=latent.OVERLAP):
     start=time.perf_counter();frames=media.frames_from(path);decoded=time.perf_counter()
@@ -33,6 +45,7 @@ async def record_diagnostics(s,trace,stem,out,texts,prepared,result,seq,revision
             with trace.span('visual_qc',sequence=seq,blocking=False):
                 return await asyncio.to_thread(inspect_native,out,len(texts),result.get('window_overlap',latent.OVERLAP))
         async def asr():
+            if sana.ENABLED:return {'exact':None,'skipped':'soundscape'}
             if not any(texts):
                 return {'exact':None,'skipped':'effects_only' if 'samples' in prepared else 'directed_silence'}
             with trace.span('asr_total',sequence=seq,blocking=False):
@@ -60,13 +73,13 @@ async def worker(s):
         parts=s.directed_parts
         record=s.shot_record
         s.directed_parts=s.shot_record=None
-        window_mode='chain124'
-        chunks=batches(parts,window_mode)
+        chunks=batches(parts,'chain124')
+        window_mode='single_pass' if sana.ENABLED else 'chain124'
         # A validated spoken answer is one finite render plan. The mobile
         # played ACK can release pending metadata, but cannot gate the next
         # render. Latent handoff still requires the exact previous output.
         cutscene=bool(parts[0]['shot'].get('cutscene'))
-        continuous_audio=len(chunks)>1 and all(p['text'] or (
+        continuous_audio=not sana.ENABLED and len(chunks)>1 and all(p['text'] or (
             p['shot'].get('cutscene') and not director.is_silent(p['shot'],p['text'])) for p in parts)
         capacity=len(chunks) if continuous_audio or cutscene else 2
         cid=record['preset']
@@ -93,6 +106,7 @@ async def worker(s):
         ahead=stage=uncommitted=None
         promoted=[]
         work=s.directory
+        suffix='.mp4' if sana.ENABLED else '.attempt0.h3.mp4'
 
         async def render(index,seq,anchor,candidate=None):
             # Child can start on the pending version. The only version
@@ -103,15 +117,16 @@ async def worker(s):
             silent=director.is_silent(shot,texts[0])
             stem=work/f'{seq:04d}'
             start=stamp()
-            continuity=None
             deferred=[]
             def report(name,**values):
                 if candidate is None:
                     s.emit(name,**values)
                 else:
                     deferred.append((name,values))
-            with trace.span('h3_prompt_assembly',sequence=seq):
-                directed=director.motion(shot) or bool(shot['camera']) or shot['changed']
+            directed=director.motion(shot) or bool(shot['camera']) or shot['changed']
+            seed=s.seed if s.seed is not None else int.from_bytes(os.urandom(4),'big') % 2147483647
+            async def assemble_h3():
+                continuity=None
                 # Pose and sustained-action changes still get the full window.
                 # Only a real appearance/set change resets the source.
                 cut=changing or shot['reset'] or shot['changed']
@@ -131,7 +146,7 @@ async def worker(s):
                                 'with even syllable spacing and natural phrasing.')
                 dbg=getattr(s,'debug',{}) or {}
                 payload=latent.request(texts,reference,subject=subject,visual=delivery,
-                    seed=s.seed if s.seed is not None else int.from_bytes(os.urandom(4),'big') % 2147483647,
+                    seed=seed,
                     directions=[shot],character=c,debug=dbg)
                 if cut and world_scope and not changing and index == 0 and kind == 'latent' and candidate is None:
                     worldcam.edit_layout(payload, cid, record['fields'], shot, anchor)
@@ -169,7 +184,15 @@ async def worker(s):
                     if continuity!='bootstrap':reference=None
                 report('speech_anchor',sequence=seq,first_frame=payload.get('first_frame'),
                        portrait=str(reference) if reference else None)
-            out=stem.with_suffix('.attempt0.h3.mp4')
+                return payload,transcript_hash,reference,continuity
+            with trace.span(engine.NAME+'_prompt_assembly',sequence=seq):
+                if sana.ENABLED:
+                    payload=sana_payload(shot,c,seed)
+                    transcript_hash=hashlib.sha256(''.join(texts).encode()).hexdigest()
+                    reference=continuity=None
+                else:
+                    payload,transcript_hash,reference,continuity=await assemble_h3()
+            out=stem.with_suffix(suffix)
             await pipeline.settle(storage.run(storage.atomic_json,out.with_suffix('.request.json'),handoff.request_log(payload)))
             queued=time.perf_counter()
             async with gpu_lock:
@@ -185,7 +208,7 @@ async def worker(s):
                         and pipeline.same_shot(shot,chunks[index+1][0]['shot'])):
                     options['early']=True
                 result=await media.render(TELA,payload,out,lambda stage,h:report('render_health',sequence=seq,stage=stage,vram_free_mb=h.get('vram_free_mb'),degraded_reason=h.get('residency',{}).get('degraded_reason'),health=h),session_id=s.id,cancelled=lambda:s.closed or s.revision!=revision or director.load(s)['version']!=version,**options)
-            trace.add('tela_http_total',rendered,time.perf_counter(),sequence=seq,device='net',tela=result['job'].get('tela'))
+            trace.add('sana25_http_total' if sana.ENABLED else 'tela_http_total',rendered,time.perf_counter(),sequence=seq,device='net',tela=result['job'].get('tela'))
             payload.pop('_candidate',None)
             return start,payload,result,transcript_hash,reference,directed,continuity,deferred
 
@@ -206,7 +229,7 @@ async def worker(s):
                 stem=s.directory/f'{seq:04d}';texts=[p['text'] for p in chunk]
                 shot=chunk[0]['shot']
                 silent=director.is_silent(shot, texts[0])
-                audio='none' if silent else 'generate'
+                audio='soundscape' if sana.ENABLED else 'none' if silent else 'generate'
                 s.emit('generating',sequence=seq,text=''.join(texts),character=cid,audio=audio,tts_calls=0,
                     segment_index=index+1,segment_count=len(chunks),
                     **({'cutscene':True} if cutscene else {}),
@@ -219,16 +242,18 @@ async def worker(s):
                 if s.closed or s.revision!=revision:break
                 for name,values in deferred:s.emit(name,**values)
                 raw=work/stem.name
-                out=raw.with_suffix('.attempt0.h3.mp4')
+                out=raw.with_suffix(suffix)
                 final=raw.with_suffix('.mp4')
-                result['window_overlap']=payload.get('window_overlap',0 if handoff.DWD else latent.OVERLAP)
+                if sana.ENABLED:
+                    payload.update(frames=result['frames'],prompt=result['prompt'])
+                result['window_overlap']=payload.get('window_overlap',0 if handoff.DWD or sana.ENABLED else latent.OVERLAP)
                 samples=result['queue_observation']['samples'];running=next((x['epoch'] for x in samples if x['status']=='in_progress'),samples[0]['epoch'])
-                timeline.emit('tela_job_active',running,samples[-1]['epoch'],'gpu',session=s.id,revision=revision,sequence=seq,measurement='observed job window, includes host encode/decode; not CUDA kernel timestamps')
+                timeline.emit('sana25_job_active' if sana.ENABLED else 'tela_job_active',running,samples[-1]['epoch'],'gpu',session=s.id,revision=revision,sequence=seq,measurement='observed job window, includes host encode/decode; not CUDA kernel timestamps')
                 s.emit('render_attempt',sequence=seq,attempt=0,audio=audio,tts_calls=0,window_count=len(texts),health_before=result['health_before'],health_after=result['health_after'],tela=result['job'].get('tela',{}))
                 if s.closed or s.revision!=revision:break
                 tail_path=stem.with_suffix('.tail.png')
                 frames,skip=handoff.publication(payload)
-                entry = 'entry_frames' in shot
+                entry = not sana.ENABLED and 'entry_frames' in shot
                 if entry:
                     frames = min(frames, shot['entry_frames'])
                 if (overlap and index+1<len(chunks) and len(s.pipeline_outstanding)<capacity
@@ -244,10 +269,14 @@ async def worker(s):
                     if s.closed or s.revision!=revision:break
                 if stage:
                     uncommitted=tail_path
-                _,prepared=await pipeline.settle(
-                    pipeline.cpu(trace,'anchor_decode',idle.tail,out,raw.with_suffix('.tail.png'),sequence=seq),
-                    pipeline.publish(s,trace,seq,revision,out,final,target=frames,skip=skip,silent=silent,entry=entry,
-                                     post=postprocess.paths(payload,tail_path),crf=payload['crf']))
+                preview=pipeline.cpu(trace,'anchor_decode',idle.tail,out,raw.with_suffix('.tail.png'),sequence=seq)
+                if sana.ENABLED:
+                    await pipeline.settle(preview)
+                    prepared=dict(audio_onset_s=None,crf=payload['crf'])
+                else:
+                    _,prepared=await pipeline.settle(preview,
+                        pipeline.publish(s,trace,seq,revision,out,final,target=frames,skip=skip,silent=silent,entry=entry,
+                                         post=postprocess.paths(payload,tail_path),crf=payload['crf']))
                 if prepared is None or s.closed or s.revision!=revision:break
                 if use_context:
                     marker=raw.with_suffix('.tail.handoff')
@@ -303,6 +332,9 @@ async def worker(s):
                     segment_index=index+1,segment_count=len(chunks),estimated_s=chunk[0].get('estimated_s'),
                     final_segment=index+1==len(chunks),
                     shot_version=version,hold_visual=bool(shot['fields'].keys() - {'identity'}) or index+1<len(chunks),pipeline_depth=2 if ahead else 1,prefetched=prefetched)
+                if sana.ENABLED:
+                    event.update(engine=engine.NAME,handoff='off',decoded_frame_feedback_encodes=0,
+                                 cross_chunk_continuity='off')
                 if handoff.DWD:
                     event.update(dwd=True,window_mode='single_pass',video_vae_decode_passes_per_attempt=0,
                                  decoded_frame_feedback_encodes=int('first_frame' in payload))

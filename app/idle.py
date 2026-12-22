@@ -10,7 +10,7 @@ from fastapi import HTTPException,Request
 from fastapi.responses import Response
 from . import engine,latent,media,director,lifecycle,postprocess
 from .gpu_guard import guard, nvml_sample
-from . import worldcam,refresh
+from . import worldcam,refresh,sana
 
 ROOT=Path(__file__).resolve().parents[1]
 CACHE=ROOT/'runtime/einstein-idle';CACHE.mkdir(parents=True,exist_ok=True)
@@ -144,6 +144,7 @@ def screen_tail(s, record, token):
 
 
 async def set_anchor(s,token,fallback):
+ if sana.ENABLED:return
  revision=s.revision
  first,parent,version=await resolve_anchor(s,token,fallback)
  if s.revision==revision and director.load(s)['version']==version:
@@ -214,6 +215,7 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
  async def next_idle(sid:str,request:Request):
   body=await request.json()
   s=get_session(sid,activity=request.headers.get('X-H3-Background')!='1')
+  if sana.ENABLED:return Response(status_code=204)
   from . import handoff
   record=director.load(s)
   if (body.get('continuous') is True and record.get('tail') and record['version']
@@ -377,4 +379,4 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
    active=False
    from . import timeline
    timeline.emit('idle_candidate',epoch_start,time.time(),'gpu',session=s.id,revision=revision,api_window=api_window,measurement='host attempt envelope; may include queue/cancel; not GPU kernel time')
- api_idle_runner=generate
+ api_idle_runner=None if sana.ENABLED else generate

@@ -9,7 +9,7 @@ from . import engine, timeline
 TIMEOUT = max(1, int(os.getenv('H3_SESSION_TIMEOUT_S', '300')))
 KEEP_S = max(0, int(os.getenv('H3_ENGINE_KEEP_S', '0')))
 ESTIMATE_S = max(1, int(os.getenv('H3_ENGINE_LOAD_ESTIMATE_S', '34')))
-LOCAL = engine.URL.rstrip('/') == engine.LOCAL_URL
+LOCAL = engine.NAME == 'h3' and engine.URL.rstrip('/') == engine.LOCAL_URL
 lock = asyncio.Lock()
 child = None
 ready = False

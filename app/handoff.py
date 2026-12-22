@@ -8,9 +8,9 @@ import struct
 import subprocess
 
 import numpy as np
-from . import storage, refresh
+from . import storage, refresh, sana
 
-DWD = os.getenv('H3_DWD') == '1'
+DWD = not sana.ENABLED and os.getenv('H3_DWD') == '1'
 PREFIX_STEPS = 7
 OVERLAP = 22
 # Original request -> (native frames, delivered frames). Short dialogue
@@ -36,7 +36,7 @@ def publication(payload):
 
 
 def mode():
-    if DWD:
+    if sana.ENABLED or DWD:
         return 'off'
     value = os.getenv('H3_HANDOFF', 'latent')
     if value not in ('off', 'latent', 'video'):

@@ -369,8 +369,11 @@ def decode(raw, before, *, greeting=False, message='', code='zh', switch_only=Fa
             direction['language'] = code
             if singing:
                 direction['vocal'] = item['vocal']
-            latent.request([line], None, directions=[direction])
-            estimate = direction['entry_frames']/24 if budget else dialogue.estimate(line, singing=singing, code=code)
+            if engine.NAME == 'sana25':
+                estimate = 5
+            else:
+                latent.request([line], None, directions=[direction])
+                estimate = direction['entry_frames']/24 if budget else dialogue.estimate(line, singing=singing, code=code)
             parts.append(dict(text=line, shot=direction, estimated_s=estimate))
     return parts
 

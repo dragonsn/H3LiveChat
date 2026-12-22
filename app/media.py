@@ -13,7 +13,7 @@ from pathlib import Path
 import cv2
 import httpx
 import numpy as np
-from . import storage
+from . import storage, sana
 
 cv2.setNumThreads(2)
 FPS = 24
@@ -180,13 +180,15 @@ def prepare(raw,first,anchor,dest,kind='speech',audio=None):
 
 class Superseded(Exception):pass
 
-async def render(tela,payload,out,on_health=None,cancelled=None,timeout_s=100,priority='dialogue',session_id=None,*,early=False):
+async def render(tela,payload,out,on_health=None,cancelled=None,timeout_s=None,priority='dialogue',session_id=None,*,early=False):
+    if sana.ENABLED:
+        return await sana.render(payload,out,on_health,cancelled,sana.TIMEOUT if timeout_s is None else timeout_s)
     prompt=payload['prompt']
     visual=re.sub(r'<d>[^<>]*</d>','',prompt)
     if not visual.isascii() or re.search(r'subtitle|quoted',prompt,re.I):
         raise ValueError('Invalid video prompt')
     try:
-        async with asyncio.timeout(timeout_s):
+        async with asyncio.timeout(100 if timeout_s is None else timeout_s):
             return await _render(tela,payload,out,on_health,cancelled,priority,session_id,early=early)
     except TimeoutError as e:
         raise TimeoutError('Tela 请求超过 100 秒，已放弃等待；可以重说或直接发送下一句。') from e

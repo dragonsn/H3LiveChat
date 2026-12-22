@@ -10,7 +10,7 @@ from collections import deque
 from . import media,idle,latent,engine,loras,handoff,lifecycle,postprocess
 from .profiling import Trace
 from .gpu_guard import guard
-from . import director, language, refresh
+from . import director, language, refresh, sana
 from .playout import Playout
 from .native_worker import worker
 from .utterance import bounded_text,sentences
@@ -27,7 +27,7 @@ RUN = ROOT / 'runtime'
 RUN.mkdir(exist_ok=True)
 TELA = engine.URL
 LLM = os.getenv('H3_LLM_URL', 'http://127.0.0.1:8871/v1')
-FRAMES = latent.head_frames()
+FRAMES = sana.duration(latent.WINDOW) * sana.FPS if sana.ENABLED else latent.head_frames()
 FPS = 24
 DURATION = FRAMES / FPS
 
@@ -37,7 +37,7 @@ sessions = {}
 
 @app.on_event('startup')
 async def warm_independent_asr():
-    if os.getenv('H3_CPU_PARTITION','1')=='1':
+    if not sana.ENABLED and os.getenv('H3_CPU_PARTITION','1')=='1':
         from . import cpu_partition
         app.state.cpu_partition=cpu_partition.activate()
     director.initialize()
@@ -45,7 +45,8 @@ async def warm_independent_asr():
     from . import native_asr
     import numpy as np
     try:
-        await asyncio.to_thread(native_asr.recognize,np.zeros(16000,dtype=np.float32))
+        if not sana.ENABLED or os.getenv('H3_MIC_ENABLED')=='1':
+            await asyncio.to_thread(native_asr.recognize,np.zeros(16000,dtype=np.float32))
         app.state.asr_error=None
     except Exception as e:
         app.state.asr_error=str(e)
@@ -344,12 +345,22 @@ async def current_shot(sid:str|None=None):
     from . import worldcam
     scope=worldcam.scope(state['preset'],state['fields'])
     preview=director.tail(state)
-    if scope and not worldcam.trusted(preview,scope,engine.size()):
+    if not sana.ENABLED and scope and not worldcam.trusted(preview,scope,engine.size()):
         preview=None
+    preview_url='/media/'+state['tail'] if preview else None
+    if sana.ENABLED and not preview and not scope and (character(state['preset']) or {}).get('image'):
+        preview_url=f"/api/characters/{state['preset']}/portrait"
     return dict(preset=state['preset'],role_name=(state.get('guest') or {}).get('prompt_name'),version=state['version'],fields=state['fields'],
                 shot_version=state['version'] if state['tail'] or scope else None,
                 continuous_idle=handoff.mode()=='latent', scene_shot=director.staged(state['fields'],state['preset']),
-                preview='/media/'+state['tail'] if preview else None)
+                preview=preview_url)
+
+if sana.ENABLED:
+    @app.get('/api/characters/{cid}/portrait')
+    def portrait(cid:str):
+        image=(character(cid) or {}).get('image')
+        if not image:raise HTTPException(404)
+        return FileResponse(ROOT/'characters/images'/image)
 
 @app.get('/api/characters')
 def list_characters():return characters()
@@ -396,7 +407,17 @@ async def health():
             'first_timeout_s':35,'max_json_repairs':1,'failure_policy':'error_without_false_ack','render_retries':0}
         hdr={}
         if os.getenv('H3_LLM_KEY'):hdr['Authorization']='Bearer '+os.environ['H3_LLM_KEY']
-        for name,url in [('tela',TELA+'/health'),('llm',LLM+'/models')]:
+        result['engine']=engine.NAME
+        checks=[('llm',LLM+'/models')]
+        if sana.ENABLED:
+            status=await sana.health()
+            result.update(ready=status['ready'],sana25=dict(status,ok=status['ready'],base=sana.URL),
+                          release='sana25',continuity='single_pass',cross_chunk_continuity='off',
+                          audio='soundscape',reanchor=dict(enabled=False,mode='off',split=False),
+                          long_dialogue=dict(auto_split=True,segment_frames=FRAMES,single_plan=True,fragmented_mp4=True))
+        else:
+            checks.insert(0,('tela',TELA+'/health'))
+        for name,url in checks:
             try:
                 client=providers.client(provider_url) if name=='llm' else c
                 r=await client.get(url,headers=hdr if name=='llm' else None,timeout=3)
@@ -414,6 +435,8 @@ async def health():
                 if name=='tela' and lifecycle.LOCAL and not result['active_sessions'] and not lifecycle.ready:
                     result[name]={'ok':False,'sleeping':True,'base':TELA}
                 else:result[name]={'error':str(e)}
+        if not sana.ENABLED:
+            result['ready']=result['tela'].get('ok',False)
         return result
 
 @app.post('/api/sessions')
@@ -474,7 +497,8 @@ def restart_blocked():
 
 @app.get('/api/engine/generation')
 async def generation_status():
-    return dict(engine.generation_status(lifecycle.ready), restart_blocked=restart_blocked())
+    ready=(await sana.health())['ready'] if sana.ENABLED else lifecycle.ready
+    return dict(engine.generation_status(ready), restart_blocked=restart_blocked())
 
 
 @app.get('/api/engine/loras')
@@ -508,6 +532,8 @@ async def engine_config(body:dict):
 
 @app.post('/api/engine/restart')
 async def engine_restart(body:dict|None=None):
+    if sana.ENABLED:
+        raise HTTPException(409,'SANA-Video 2.5 使用外部 ComfyUI，请在本机单独重启 ComfyUI。')
     async with lifecycle.lock:
         # Restart terminates the current Tela process. Check before saving
         # or stopping it. New replies wait for this same lifecycle lock.
@@ -804,6 +830,7 @@ async def close(sid:str,attachment:str|None=None):
 
 @app.get('/api/assets')
 def assets():
+    if sana.ENABLED:return {}
     path=ROOT/'characters/motion/manifest.json'
     data=json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
     keys={'url','character','kind','duration'}

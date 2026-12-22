@@ -57,13 +57,21 @@ class Guard:
             f.write(json.dumps({'at':time.time(),'event':event,**data},ensure_ascii=False)+'\n')
     def mode(self):
         if os.getenv('H3_EXTERNAL_LLM')=='1':return 'external'
-        owner=json.loads((ROOT/'runtime/llm.owner.json').read_text('utf-8-sig'))
+        from . import sana
+        path=ROOT/'runtime/llm.owner.json'
+        if sana.ENABLED and not path.exists():return 'external'
+        owner=json.loads(path.read_text('utf-8-sig'))
         executable=Path(owner['executable']).resolve()
         if executable== (ROOT/'tools/llama/llama-server.exe').resolve():return 'cpu'
         if executable== (ROOT/'tools/llama-cuda/llama-server.exe').resolve():return 'gpu'
         raise RuntimeError('LLM ownership is not a recognized project executable')
     async def sample(self):
-        from . import engine
+        from . import engine, sana
+        if sana.ENABLED:
+            h=await sana.health()
+            if not h['ready']:raise RuntimeError(h['error'])
+            return dict(tela_free_mb=None,driver_free_mb=h['vram_free_mb'],degraded_reason='',
+                        aux_resident=None,sample_at=time.time())
         async with httpx.AsyncClient(timeout=3,trust_env=False) as c:
             r=await c.get(engine.URL+'/health');r.raise_for_status();h=r.json()
         free = await nvml_sample("free")
