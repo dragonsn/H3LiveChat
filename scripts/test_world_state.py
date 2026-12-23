@@ -93,7 +93,8 @@ class Environment(unittest.IsolatedAsyncioTestCase):
             fields = direction['fields']
             self.assertNotIn('active_action', fields)
             prompt = director.describe(fields)
-            self.assertEqual(prompt.count('Camera:'), int('world' in fields))
+            self.assertNotIn('Camera:', prompt)
+            self.assertEqual(director.screen_direction(direction).count('Camera:'), 1)
             self.assertEqual('Sunrise' in prompt, 'world' in fields)
             if 'world' in fields:
                 with patch.object(refresh, 'WORLD_CAMERA', 3):
@@ -136,7 +137,7 @@ class Environment(unittest.IsolatedAsyncioTestCase):
         self.assertIn('Nighttime', fields['time_of_day'])
         self.assertEqual(fields['weather'], 'Rain falling')
         exact = conversation.decode(plan(dict(op='keep')), HOME, message='天黑了。', verbatim=True)
-        self.assertEqual(exact[0]['shot']['fields'], HOME)
+        self.assertEqual(exact[0]['shot']['fields'], director.normalize_fields(HOME))
         reset = conversation.decode(plan(dict(op='keep'), shot(reset=True)), fields)
         self.assertEqual(reset[0]['shot']['fields']['weather'], 'Rain falling')
 
@@ -217,7 +218,7 @@ class Worlds(unittest.IsolatedAsyncioTestCase):
             for cue in ('player walks', 'tracking turns and movement'):
                 self.assertNotIn(cue, prompt)
         back, = conversation.decode(plan(dict(op='exit')), reopened['fields'])
-        self.assertEqual(back['shot']['fields'], HOME)
+        self.assertEqual(back['shot']['fields'], director.normalize_fields(HOME))
 
     def test_explicit_action_change_during_travel_and_after_exit(self):
         held = dict(HOME, active_action='Drum in place.')
@@ -305,7 +306,7 @@ class Worlds(unittest.IsolatedAsyncioTestCase):
         req = latent.request([''], None, directions=[part['shot']])
         self.assertEqual(req['audio'], 'none')
         self.assertIn(director.CHAT_CAMERA, req['prompt'])
-        self.assertEqual(part['shot']['fields'], HOME)
+        self.assertEqual(part['shot']['fields'], director.normalize_fields(HOME))
         self.assertEqual(latent.request(['你好'], None, directions=[dict(fields=HOME)])['audio'], 'generate')
 
     def test_incomplete_world_cannot_be_committed(self):
@@ -324,15 +325,15 @@ class Worlds(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(parts), 1)
         direction = parts[0]['shot']
         self.assertTrue(direction['reset'])
-        self.assertEqual(direction['fields'], dict(HOME, active_action='Hop in place', framing=director.FULL_VIEW))
+        self.assertEqual(direction['fields'], dict(director.normalize_fields(HOME), active_action='Hop in place'))
         prompt = latent.request(['回来了。'], None, directions=[direction])['prompt']
-        self.assertNotIn(director.CHAT_CAMERA, prompt)
-        self.assertIn(director.FULL_VIEW, prompt)
+        self.assertIn(director.CHAT_CAMERA, prompt)
+        self.assertNotIn(director.FULL_VIEW, prompt)
         self.assertIn('Home studio', prompt)
         self.assertIn('Hop in place', prompt)
         for value in ('Orbit', 'Hover', 'Crouching', 'Pixel art', GAME['camera_mode']):
             self.assertNotIn(value, prompt)
-        self.assertFalse(conversation.decode(plan(dict(op='keep')), HOME)[0]['shot']['camera'])
+        self.assertFalse(director.lens.directed(conversation.decode(plan(dict(op='keep')), HOME)[0]['shot']))
 
     def test_legacy_normal_plan_is_unchanged_and_world_is_session_local(self):
         normal = plan(dict(op='keep'), shot(camera='Track left'))
@@ -356,7 +357,7 @@ class Worlds(unittest.IsolatedAsyncioTestCase):
         exit_shot = shot(changes=[dict(field='scene', value='Dock')], reset=True)
         restored = conversation.decode(plan(dict(op='exit'), exit_shot), cast)[0]['shot']
         self.assertTrue(restored['reset'])
-        self.assertEqual(restored['fields'], dict(HOME, identity='Lila'))
+        self.assertEqual(restored['fields'], dict(director.normalize_fields(HOME), identity='Lila'))
         self.assertNotIn('Fog Harbor', director.describe(restored['fields'], actor))
 
     def test_style_only_even_when_model_resets(self):
@@ -366,7 +367,7 @@ class Worlds(unittest.IsolatedAsyncioTestCase):
         result = conversation.decode(plan(dict(op='style'), edit), fields)[0]['shot']
         self.assertEqual(result['fields'], dict(fields, style='3D'))
         self.assertEqual(result['edits'], {'style':'3D'})
-        self.assertFalse(result['camera'])
+        self.assertFalse(director.lens.directed(result))
 
     def test_commit_reopen_idle_and_long_continuation(self):
         with TemporaryDirectory() as d:
@@ -375,7 +376,7 @@ class Worlds(unittest.IsolatedAsyncioTestCase):
             record = director.load(session)
             self.assertEqual(record['guest'], GUEST)
             parts = conversation.decode(plan(dict(op='keep'), shot('我们穿过长长的走廊，发现了尽头的宝箱。'*5,
-                                        camera='Track right')), record['fields'])
+                                        camera='Track right', camera_source='Track right')), record['fields'], message='Track right')
             self.assertGreater(len(parts), 1)
             prompts = [idle.idle_request(dict(record, tail='old'), GUEST, 'tail.png', None)[2]['prompt']]
             for p in parts:
@@ -386,9 +387,9 @@ class Worlds(unittest.IsolatedAsyncioTestCase):
                 for key in ('world', 'style'):
                     self.assertIn(GAME[key], prompt)
                 for key in ('camera_mode', 'scene'):
-                    if i == 0:
+                    if i == 0 and key == 'scene':
                         self.assertNotIn(GAME[key], prompt)
-                        self.assertIn('Continue the current view', prompt)
+                        self.assertIn('Camera: Side scrolling.', prompt)
                     else:
                         self.assertIn(GAME[key], prompt)
                 self.assertIn('Turquoise hair', prompt)

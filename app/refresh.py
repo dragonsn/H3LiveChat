@@ -1,4 +1,5 @@
 """Dual history for seven-slot latent continuations. No global fallback."""
+from . import camera
 import hashlib
 import json
 import logging
@@ -15,8 +16,8 @@ class Scheme(NamedTuple):
     target: str
 
 
-WORLD_CAMERA = 5
-CHAT_CAMERA_VERSION = 2
+WORLD_CAMERA = 6
+CHAT_CAMERA_VERSION = 3
 DEFAULT = 'near80'
 SCHEMES = {
     'current': Scheme(8, .90, 'root'),
@@ -54,7 +55,7 @@ def active(p):
 
 def scope(cid, fields):
     # Actions don't change the set. Never cross casts, outfits or sets.
-    held = {k: v for k, v in fields.items() if k not in
+    held = {k: v for k, v in camera.settled(fields).items() if k not in
             ('active_action', 'active_action_silent', 'active_full_body', 'pose')}
     if fields.get('world'):
         held['camera_policy'] = f'world-v{WORLD_CAMERA}'

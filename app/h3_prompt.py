@@ -80,6 +80,18 @@ def audio_notes(value, fallback, body):
     return ' '.join(sentences[:4])
 
 
+def locate_camera(header, body):
+    # Reference selection happens after the plain visual cue is assembled.
+    match = re.search(r'Throughout the take: [^\n<]+', body.partition('<d>')[0])
+    if not match:
+        return header, body
+    cue = match[0].strip()
+    body = (body[:match.start()] + body[match.end():].lstrip()).strip()
+    if header == BASE:
+        return header, cue + '\n' + body
+    return header.replace('\n\nretention_analysis:', '\n' + cue + '\n\nretention_analysis:'), body
+
+
 def compose(payload, shots, debug=None):
     """Format each local beat after reference selection and before logging or caching."""
     if not enabled(debug):
@@ -93,7 +105,9 @@ def compose(payload, shots, debug=None):
             frames = payload.get('_publish_frames', payload['frames'])
         frames = min(frames, shot.get('entry_frames', frames))
         header, body = reference_header(payload, body)
-        description = timeline(body, shot.get('cuts', ()), frames, payload.get('_publish_fps', 24))
+        header, body = locate_camera(header, body)
+        cuts = shot.get('fields', {}).get('camera', {}).get('cuts', shot.get('cuts', ()))
+        description = timeline(body, cuts, frames, payload.get('_publish_fps', 24))
         silent = payload['audio'] == 'none'
         sound = 'N/A' if silent else audio_notes(shot.get('sound'), 'Low ambient sound follows the setting.', body)
         music = 'N/A' if silent else audio_notes(shot.get('music'), 'N/A', body)
@@ -119,5 +133,11 @@ def continuation(prompt, kind):
             header = BASE
             for noun in ('person', 'character'):
                 body = body.replace(f'The {noun} in <Picture 1>.', f'The same {noun}.')
+        if DETAIL in window:
+            summary = window.partition(DETAIL)[0]
+            cue = re.search(r'Throughout the take: [^\n]+', summary)
+            if cue:
+                body = cue[0] + '\n' + body
+        header, body = locate_camera(header, body)
         result.append(header + '[Shot 1] ' + body)
     return WINDOW.join(result)

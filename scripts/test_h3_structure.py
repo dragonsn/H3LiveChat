@@ -80,7 +80,7 @@ class Structure(TestCase):
             self.assertEqual('non_diegetic_music: Cello.' in prompt, bool(debug))
             if debug:
                 self.assertNotIn('Close-up.', prompt.partition('[Shot 2]')[0])
-                self.assertEqual(result['fields']['framing'], 'Close-up.')
+                self.assertEqual(result['fields']['camera']['target'], 'Close-up.')
                 self.assertNotIn('No cuts', prompt)
 
     def test_world_and_music(self):
@@ -119,8 +119,8 @@ class Structure(TestCase):
         character = director.guest_profile(dict(name='Pilot', identity='A pilot', persona='Calm.', visual='Brown eyes.'))
         before = dict(identity='A squirrel', active_action='Flick the tail.', outfit='A coat.')
         fields = director.recast_fields(before, character)
-        fields.update(user_framing=True, framing='Medium shot.')
-        shot = dict(fields=fields, camera='The camera pulls back.')
+        fields['camera'] = director.lens.direct(fields['camera'], 'Medium shot.', 'The camera pulls back.')
+        shot = dict(fields=fields)
         for debug in ({}, V2):
             p = latent.request([LINE], None, character=character, directions=[shot], debug=debug)
             self.assertNotIn('squirrel', p['prompt'].lower())

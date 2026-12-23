@@ -6,11 +6,21 @@ Use this guide before changing how H3LiveChat turns a user instruction into a sh
 
 **Explicit user instructions are always highest priority.** Apply the latest instruction for each property immediately to planned state and the current render. Publish the fields with the successful segment. Keep them across split windows, conversation, idle, re-anchors and compatible cast changes within the current world. Explicit travel ends the old setting, motion and framing. Apply destination overrides from that same instruction. A local prop belongs to its current scene and expires at a scene, world or cast boundary unless the destination instruction requests it again. Users can request physically impossible lighting, colors, clothing or movement. Never correct those choices for realism.
 
-The same director pass supplies complete replacements in `changes`, requested keys in `explicit_fields`, individual object edits in `attributes` and movement intent in `user_action`. Within a world an explicit camera request changes the actual `framing` endpoint. The path runs once. For direct crop commands, `requested_crop` and `bind_crop` repair missing or incompatible structured output locally. A spoken acknowledgement alone never establishes a shot.
+### One camera per snapshot
+
+The only camera state is `fields.camera`. The director wire format still accepts `world.camera_mode` for entry, a `framing` change for an absolute destination, and `camera` for a requested path. Consume these inputs in the same planning pass. Never mirror their values into shot edits, style, action or a second rig.
+
+- `default` describes the native view, including crop, distance, angle and rig behavior. Entry, re-entry and switching replace the entire entity before applying any concurrent user request. Exit restores the chat camera. Camera reset discards overrides and restores the current default.
+- `target` holds an explicit replacement composition when different from the default. `locked` applies at the endpoint. A static command retains the current geometry. Only the effective composition appears in director context.
+- `path`, `opening` and `cuts` belong to the current window. `camera.settled` removes them on split, subsequent planning, publication and refresh comparison. A movement plays once. A successor holds the target.
+- Legacy snapshots migrate on read. Keep the old default for reset, prefer the explicitly owned crop over a stale rig, and retain a legacy chat crop without inferring a new one from movement. New snapshots have just one `field_versions.camera` age.
+- `director.camera_line` supplies a single whole-take cue. H3 references place it in `summary`, base H3 places it first in `integrated_multimodal_description`, and plain prompts use the same scope. Reference rebinding moves the cue without duplicating it.
+
+Run `python -m unittest scripts.test_camera_single_entity scripts.test_camera_static_lock scripts.test_camera_priority` from the working tree. Set `CAMERA_EVIDENCE` to a JSON output path to capture sequential state and cue pairs.
 
 The following automatic rules may **never override explicit user values**.
 
-- Whole-body detection (`_WHOLE_BODY`), gestures, `summary.full_body`, `active_full_body`, `FOLLOW_BODY` and wardrobe widening yield to user framing. Adapt visible action to the crop.
+- Action, gesture, full-body hints, wardrobe and recasting cannot change a view. Adapt visible movement to the current crop.
 - Camera omission, world rig defaults, idle holds, recast cleanup, close-up projection and cached references cannot replace a requested endpoint. A new crop changes refresh scope. A camera reset releases it.
 - Catalogue appearance, preset hats and clothes, generated palette, world rules, runtime styling, action prose and engine defaults supply only missing details. Never let an old picture pin a replaced garment or object attribute.
 - Summary removal, automatic travel, sky reconciliation, scene lighting cleanup and visibility projection must preserve explicitly owned values. Never infer a reset from a continuation or an unusual combination.
@@ -52,24 +62,22 @@ Each row persists within a session after successful publication until replaced o
 | `style` | Edit or transition, rendering medium | Carry | Keep | Change the medium independently of cast and palette. A non-live-action style suppresses stale live-action wording in projected set details. |
 | `color_grade` | Edit or transition, palette | Carry | Keep | Keep time and weather out. Projection can remove contradictory defaults. |
 | `pose` | Edit, static endpoint | Drop | Omit if unowned | Automatic travel and movement may clear unowned poses. An explicit replacement can clear an old pose. Do not freeze a moving subject. |
-| `framing` | Grounded camera endpoint or local repair | Keep geometry | Controls crop | Persist the requested absolute composition even without a model path or inside a world. Keep movement in `camera`. |
+| `camera` | Entry or grounded camera command | Carry geometry | Controls crop | See [One camera per snapshot](#one-camera-per-snapshot). |
 | `time_of_day` | Edit, current world clock | Carry | Keep | Replace day with night or vice versa. Keep weather separate. |
 | `weather` | Edit, sky and precipitation | Carry | Omit if unowned | Replace or stop precipitation. Trim conflicting unowned defaults by age. |
 | `ambient_light` | Edit, explicit illumination in this world | Carry | Keep | Preserve deliberate combinations. Reconcile unowned defaults. Do not duplicate local lighting. |
 | `surroundings` | Edit, persistent surrounding details | Carry | Omit if unowned | Independent of the saved home set. Project away obsolete sky cues. Exclude posture and choreography. |
 | `active_action` | `apply_action`, one sustained slot | Drop | Face detail only | Replace with `ongoing` or `silence`, clear on `stop` or conflict. Keep camera and vocal delivery separate. |
 | `active_action_silent` | `apply_action`, latched silence | Drop | Audio control | Set by `silence`, clear with the slot. A quiet transition does not latch it. |
-| `active_full_body` | `plan`, sustained movement needs space | Drop | Space hint | Yields to `user_framing`. Only true with an active action. Clear with its action. Never latch a one-off just because it needs room. |
-| `user_framing` | Grounded explicit endpoint | Carry | Controls crop | True only with nonempty framing. An explicit camera reset releases the override. Legacy records lack this flag. |
+| `active_full_body` | Movement hint | Drop | Blocking only | Clear with the action. Never change the lens. |
 | `user_fields` | Owned fields from accepted changes and sustained action | Carry applicable keys | Keep | Preserve explicit absences too. An unmarked proposal cannot reintroduce a deleted hat. |
 | `attributes` | Object properties keyed by target and property, with a lifetime in `scope` | Drop `scene_prop` | Keep visible values | Empty releases one property. Absence clears the target from the visual description. The previous modifier is matching metadata. |
 | `world` | `transition`, active setting name | Keep | World rig | Enter or replace on travel, remove on exit. Use a cast-neutral name. It is copied as supplied on recast. |
 | `world_title` | Optional source title from `decode` when it differs from the English name | Keep | Hidden | Use only for matching a repeated localized destination. Replace on entry and remove on exit. |
 | `world_rules` | `transition`, setting physics and reactions | Replace matched old terms with `the lead` | Director only | Remove on exit. Never replay a script as current action. |
-| `camera_mode` | `transition` and `resolve_view`, world geometry | Repair matched old targets | World rig | Widen incompatible defaults only without user framing. Remove on exit. Exclude medium, costume and lighting. |
 | `world_return` | `transition`, home `ENVIRONMENT` snapshot | Clean carried values | Hidden | Preserve original home across world switches, restore on exit. Never snapshot cast, wardrobe, action, scene prop attributes or global ambience here. Clean inherited prop references before storing or restoring the home set. |
 
-Outside a world, a full reset retains identity, ambience and user framing before new edits. Reset the camera separately to release the crop. `world_direction` collapses exit and style to one shot while retaining explicit edits, attributes and ambience. Exit uses `CHAT_CAMERA` only if no home or newly requested framing exists.
+A full chat reset preserves the camera until explicitly reset. Exit restores the chat default before applying concurrent instructions.
 
 ### World entry and environment persistence
 
@@ -100,7 +108,7 @@ Old recordings can omit scope. `scoped_attribute` uses known nouns and propertie
 | `role`, `language`, `world.op`, `requested_seconds`, `shots` | `conversation.SCHEMA`, one plan | Select cast, language, travel and timing. `role.target` selects `keep`, a catalogue ID or `guest`. A guest supplies `name`, `persona`, `identity` and `visual`. |
 | `reply`, `vocal`, `sound` | Model, then `decode` and `latent.request` | Spoken text or lyrics, delivery and cutscene sound respectively. Preserve vocal mode on lyric splits. Never put movement in lyrics to direct the body. |
 | `action_mode`, `action_name`, `action`, `conflicts_active`, `user_action` | Model decision, then `stage_action` and `apply_action` | `keep` inherits, `once` adds a beat, `ongoing` replaces, `silence` latches closed lips, `stop` clears. A conflicting beat displaces the held action. `user_action` distinguishes explicit travel instructions from automatic staging. |
-| `camera`, `camera_source` | Model, then `ground_camera` and `resolve_view` | One path for this window and its evidence in the latest instruction. Only the resolved endpoint can persist. |
+| `camera`, `camera_source` | Model, then `ground_camera` and `plan` | One path for this window and its evidence in the latest instruction. Only the resolved endpoint can persist. |
 | `summary.full_body`, `summary.omit_camera`, `summary.remove` | Same shot response, consumed locally | Space requirement, incompatible path removal and exact older fragments to remove. No replacement prose. |
 | `explicit_fields`, `attributes` | Same shot, before summary | Mark requested deltas and object properties. Each attribute has an English target, property, value, previous modifier and scope. Use empty arrays when absent. |
 | `changes`, `reset` | Model input to `plan` | Typed deltas and reset request. Do not write derived state keys through `changes`. |
@@ -122,7 +130,7 @@ Old recordings can omit scope. `scoped_attribute` uses known nouns and propertie
 | --- | --- | --- |
 | Dialogue head and split continuation | Effective cast, fields, active motion and compatible parent | A split never repeats the first beat, camera path or wardrobe cut. |
 | Idle | `idle_cue` and `idle_request` rebuild from committed fields. Continuing idle omits unowned scene, pose and surroundings, keeps clothing and follows held motion or quiet natural movement. | Never re-stage the room, reset to a catalogue crop or repeat the last gesture. Initial catalogue beats are a separate case. |
-| World and mission | `worldcam.framing` supplies the fallback axis when there is no explicit endpoint. `movement` translates a compatible path. `stage_action` protects held motion from incidental travel. | No ordinary camera lock, automatic replacement of a held action or world rules read as choreography. |
+| World and mission | Render the selected native mode or explicit endpoint. | Never generate a path from an automatic beat or change the rig to fit an action. |
 | Re-anchor | `refresh.plan` works on the selected latent lineage and existing request. | No independent director, new camera or history lookup for a nicer frame. |
 | Singing | `vocal_cue` handles `sing`, `aria` or `folk`. The same visual composer handles motion. | No persistent singing in `active_action` and no vocal cue on silent or effects-only windows. |
 
@@ -140,20 +148,20 @@ Old recordings can omit scope. `scoped_attribute` uses known nouns and propertie
 | Old prop vs new set, world or lead | After filtering rejected edits and pose echoes, expire the previous scene props before merging destination attributes. Remove inherited prop clauses from the home set, motion, clothing and framing. Preserve compatible action and crop. | A style-only change or identical scene keeps a held prop. A fresh positive destination edit can add it back. |
 | Negative presence vs old visible details | Treat `held=no`, `present=no` and analogous absence values as removal cues. Suppress the target and its old modifiers. | Check the projected director state, visual text, next window and idle. Never print a negative object label. |
 | New location vs existing action | Change `scene` and clear stale local lighting. Ordinary movement within a world preserves held motion. Entry clears it before new staging. Use `user_action` for an explicit concurrent change. | A seated pose echoed into the same scene must not create a new set. |
-| Static pose vs movement | `resolve_view` removes incompatible unowned static blocking. An explicit landing after a standalone one-off can persist while `screen_direction` omits it during the movement. | No simultaneous frozen pose and running. Check both the beat and its successor. |
-| Tight crop vs full-body action or stance | Keep a requested medium shot or close-up during dancing. Only unowned crops can widen automatically to `FULL_VIEW`. | Verify the saved endpoint, head, successor and idle. No `FOLLOW_BODY` under an explicit crop. |
-| Camera path vs endpoint | Ground ordinary movement in the current turn. `camera_target` examines the destination. Drop a contradictory path, honor a compatible pullback and supply the endpoint only when needed. In v2 place it before the path. | One path or one continuation cue. Never stack a fixed lock with a zoom. |
-| Effective wardrobe edit vs tight crop | Keep explicit framing. Outside worlds replace an unowned close or head-only endpoint with `WARDROBE_VIEW` and discard incompatible inward moves. Preserve adequate medium or full views. | With no endpoint or path, add the waist-up cue for this shot only. A later close view still describes all four wardrobe slots. |
-| Ordinary view vs world rig | Explicit framing supersedes world geometry. Otherwise fixed rigs suppress camera moves. Moving leads can relax the rendered lock. Side views preserve profile and scale, rear views follow actual movement. | Never stack chat framing on the rig or store temporary tracking as the home view. |
+| Static pose vs movement | `resolve_pose` removes incompatible unowned static blocking. An explicit landing after a standalone one-off can persist while `screen_direction` omits it during the movement. | No simultaneous frozen pose and running. Check both the beat and its successor. |
+| Tight crop vs full-body action | Preserve the camera. | Verify the same crop on head, successor and idle. |
+| Camera path vs endpoint | Apply an explicit move once and lock the endpoint on the next window. | Never stack a hold with a zoom. |
+| Wardrobe edit vs tight crop | Keep the camera and describe all wardrobe slots. | A wardrobe cut cannot widen the crop. |
+| World vs user | Apply the native default first, then a concurrent override. | Only the effective view reaches the video prompt. |
 | Old picture vs new appearance | Effective wardrobe edits take priority over every old image source. A recast severs the former cast's chain. | Verify the submitted request as well as the saved fields. The following ordinary turn should use the new parent. |
 
 ## H3 prompt syntax and version selection
 
 Explicit user instructions still win. Resolve edits, remove stale objects, project the current lead and select the real parent before interpreting any reference label. The formatter does no planning. The normal director pass supplies optional audio and timing data with the rest of the shot.
 
-**Prompt version** lives in generation settings on both pages. The server persists `debug.prompt_version` and updates open sessions. Missing values and Reset select `v1`. The UI omits a default value on save. The next request takes the new setting. A queued or playing clip keeps its original text. A turn already planned cannot acquire new timing information until the next director pass. Keep this selector out of Tela options.
+**Prompt version** lives in generation settings on both pages. The server persists `debug.prompt_version` and updates open sessions. The production profile selects `v2`. The UI omits a default value on save. The next request takes the new setting. A queued or playing clip keeps its original text. A turn already planned cannot acquire new timing information until the next director pass. Keep this selector out of Tela options.
 
-- **v1** preserves legacy prose, including its camera phrasing, world sound cue and transcript tags.
+- **v1** uses the whole-take camera cue, world sound cue and transcript tags.
 - **v2** writes English sections in `app/h3_prompt.py`. It keeps the original spoken language, user-owned styling and the one-lead rule. When a path needs an endpoint, put the target before the path. Never append a second final composition in v2.
 
 ### Base and reference text
@@ -176,7 +184,7 @@ When the payload contains an actual reference, emit these six sections in order.
 | Section | Contents |
 | --- | --- |
 | `subject_definitions` | Bind the lead to `<Picture 1>` through `<Subject 1>`, or identify the real frame, layout or video. |
-| `summary` | Name the task in brackets and describe how the reference relates to the result. This is independent of the director's internal cleanup summary. |
+| `summary` | Name the task, describe the reference and include the camera cue once. This is independent of the director's internal cleanup summary. |
 | `retention_analysis` | Explain what carries over. A layout supplies geometry only. A first frame pins the opening. |
 | `detailed_description` | Use the same shot timeline and dialogue syntax as the base description. |
 | `overall_soundscape` | Apply the same physical sound rules. |
@@ -197,12 +205,14 @@ Image and latent idle keys include the formatted payload and a v2 policy suffix.
 
 ## References, tails and anchors
 
-A **tail** is the endpoint of a particular rendered parent. `refs` supplies visual guidance, `first_frame` pins an opening image, and `_context` identifies continuation history. These are separate controls. A prompt cut can change composition without severing history. In `native_worker.worker`, a source cut is `changing` or `shot.reset` or `shot.changed`. Motion, a camera move or a new crop can be directed without a source cut.
+A **tail** is the endpoint of a particular rendered parent. A source cut occurs for a cast change, reset, effective appearance edit or a change to a different static view. Use `camera.needs_cut` to compare geometry before conditioning. A locked prompt paired with a wide moving parent can still produce repeated scale changes.
 
 | Situation | Picture and first frame | History and next parent |
 | --- | --- | --- |
 | Ordinary dialogue or split, no cut | Start from the selected tail. An undirected image continuation can use both `refs` and `first_frame`. With no suitable image, an ordinary catalogue character may use its portrait as a reference. | Prefer the approved reply parent or version-matched idle anchor over the recorded tail when applicable. Valid latent history replaces both image inputs. |
-| Pose, action or ordinary camera only | Keep a compatible parent reference. In ordinary image mode a directed window skips `first_frame`. DWD uses it for non-cut ordinary shots with an anchor. | Keep eligible context. For unowned crops `HOLD_VIEW` preserves actual composition and `FOLLOW_BODY` allows motion. An explicit path or new endpoint supersedes the hold. |
+| Pose, action or unchanged view | Keep the compatible parent and camera. | A motion hint never changes the lens. |
+| Changed static view or camera reset to different geometry | Start from text, without a portrait, prior latent prefix, layout or first frame. | Continue from the published new endpoint. Changing the source can affect likeness. |
+| Explicit move | Start with the eligible parent under its previous camera scope. | Apply the path once. Skip anchor and refresh capture on the moving window. Resume from the direct successor. |
 | Recast | Clear the old tail and bypass old idle and reply anchors. No old first frame. A new catalogue portrait is eligible outside worlds unless wardrobe changed. A guest without an image starts from text. | No previous cast context. Publish the new lead before continuing from its tail. |
 | Effective wardrobe or object attribute edit, including removal | Text start. No `refs`, `first_frame`, `<Picture 1>`, old portrait or side-layout image, even in a world. | No old latent or video history. Resume from the new output. Repeating an unchanged value does not repair an already contaminated parent. |
 | Other ordinary set or style cut | No old first frame. In latent mode a same-cast, non-reset cut with retained framing, no new crop and no camera may reuse the displayed image for composition. Otherwise catalogue fallback may apply. | No old context on a source cut. Never extend this exception to a wardrobe edit. |
@@ -261,11 +271,15 @@ In session `cde8f55959ca`, the request at 1499 moved from Assassin's Creed to St
 
 For `640x384` expect `Horizontal landscape video, 5:3.` For `384x640` expect `Vertical portrait video, 3:5.` `orientation.orient_prompt` manages one cue per visual window and leaves text after `<d>` alone. Square output or `H3_ORIENTATION_PROMPT=0` omits the cue. Never store orientation in `framing` or infer it from a portrait subject.
 
+### Check a locked close-up across idle
+
+Keep costume, setting and pose in state. In a tight close-up project the visible garment and facial cues. Avoid staging boots, a lectern or the full pose behind the face on idle. Remove handheld and widescreen composition cues from style while retaining the artistic medium and captions. Check the actual submitted parent and the rendered clip alongside the camera line. Constant text alone cannot establish visual stability.
+
 ### Dance at medium distance
 
-Start with `active_action` set to dancing, `active_full_body` true and an automatic full-body view. For “Switch the camera to medium distance” write `framing` as `Medium shot.` and set `user_framing` true. The head may say `The camera reframes the lead. Final composition: Medium shot.` Feet may leave the frame. The next split, idle and re-anchor retain `Medium shot.` without replaying the move. Check the framing change in `field_versions` at publication.
+While dancing, switch to a medium shot. Expect `camera.target` to be `Medium shot.` and `camera.locked` to be true. Verify that split, idle and re-anchor retain the same composition.
 
-For “Zoom in” use a close-up and show head and shoulder motion. For “Pull back” write a wide endpoint. Without an explicit camera choice, continuing dance still widens an inherited tight crop and follows the moving figure. A camera reset restores that automatic behavior.
+A zoom-in adds a transient path to the close-up target. The next shot holds the close-up. Reset restores the default even while dancing.
 
 ### Leave the microphone behind
 
@@ -315,7 +329,7 @@ Before editing, trace one instruction through the owner, resulting state, final 
 | Two leads after a recast | `recast_fields`, `recast_view`, `recast_edits`, guest traits and old anchors | Assuming a key whitelist sanitizes free text. The current repairs match specific terms and geometry. |
 | Clothes saved but missing from the prompt | `describe` close projection and `idle_cue` | Reintroducing the former filter that dropped outfit and accessories. |
 | Correct prompt but old clothes remain | Worker wardrobe branch, `refs`, `first_frame`, `_context` and world layout | Letting the old picture or default portrait lock the costume. A repeated value is a no-op. |
-| Camera freezes or drifts | `performance`, `resolve_view`, `screen_direction`, `worldcam.framing` and actual idle parent | Adding independent framing locks to dialogue, song, idle or cached prompts. |
+| Camera freezes or drifts | `performance`, `resolve_pose`, `screen_direction`, `worldcam.framing` and actual idle parent | Adding independent framing locks to dialogue, song, idle or cached prompts. |
 | Sky reverts on a later shot | `field_versions`, `reconcile_sky`, projected scene and home restoration | Dating every field on every window or saving a close projection as the complete state. |
 
 For a disputed segment, match session, sequence, revision and `shot_version`. Compare `segment.director_prompt.state` with `segment.director_prompt.prompt` and the corresponding `.request.json` produced through `handoff.request_log`. Check `handoff_input` when present. A later `shot.json` can describe another shot. A queued clip or server commit cannot establish `clip_start`.
@@ -328,12 +342,12 @@ Paths below are relative to the repository root. Test names identify review targ
 
 | Source | Start here | Offline regression targets under `scripts/` |
 | --- | --- | --- |
-| [app/conversation.py](../app/conversation.py) | `SCHEMA`, `prepare`, `FirstSegment`, `decode`, `world_direction`, `ground_camera` | `test_camera_priority.py`, `test_first_segment.py`, `test_prompt_authority.py` |
-| [app/director.py](../app/director.py) and [app/identity.py](../app/identity.py) | `load`, `recast_fields`, `plan`, `summarize`, `resolve_view`, `visible_fields`, `screen_direction`, `commit`, `stable_traits` | `test_director_state.py`, `test_recast_subject.py`, `test_prompt_authority.py`, `test_prop_scope.py` |
+| [app/conversation.py](../app/conversation.py) | `SCHEMA`, `prepare`, `FirstSegment`, `decode`, `world_direction`, `ground_camera` | `test_camera_priority.py`, `test_camera_static_lock.py`, `test_first_segment.py`, `test_prompt_authority.py` |
+| [app/director.py](../app/director.py) and [app/identity.py](../app/identity.py) | `load`, `recast_fields`, `plan`, `summarize`, `resolve_pose`, `visible_fields`, `screen_direction`, `commit`, `stable_traits` | `test_director_state.py`, `test_recast_subject.py`, `test_prompt_authority.py`, `test_prop_scope.py` |
 | [app/dialogue.py](../app/dialogue.py) and [app/latent.py](../app/latent.py) | `continuation`, `request`, `vocal_cue`, `validate` | `test_singing.py` |
 | [app/native_worker.py](../app/native_worker.py) and [app/handoff.py](../app/handoff.py) | `worker` and its nested `render`, `condition`, `candidate`, `plan_anchor`, `remember_anchor` | `test_continuity_policy.py`, `test_dwd.py` |
 | [app/idle.py](../app/idle.py) | `resolve_anchor`, `screen_tail`, `idle_cue`, `idle_request`, `published_child` | `test_idle_framing.py`, `test_idle_prefetch.py` |
-| [app/worldcam.py](../app/worldcam.py) | `trusted`, `framing`, `movement`, `edit_layout` | `test_world_state.py`, `test_world_reset.py`, `test_world_continuity.py` |
+| [app/worldcam.py](../app/worldcam.py) | `trusted`, `framing`, `edit_layout` | `test_world_state.py`, `test_world_reset.py`, `test_world_continuity.py` |
 | [app/refresh.py](../app/refresh.py) | `scope`, `motion_scope`, `plan`, `commit` | `test_reanchor.py` |
 | [app/orientation.py](../app/orientation.py) | `orientation_phrase`, `orient_prompt` | `test_orientation.py` |
 | [static/player.js](../static/player.js) and [static/app.js](../static/app.js) | Playback emission and observation of `clip_start` | Compare real playback events with published segment IDs. |

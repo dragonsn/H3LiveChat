@@ -90,10 +90,10 @@ class WorldContinuity(unittest.IsolatedAsyncioTestCase):
         await server.message(self.s.id,server.Message(text='你开始一直跳舞',screen=token,idle_anchor=token))
         await self.s.reply_task
 
-    async def play(self,decision,count=1,world=None):
+    async def play(self,decision,count=1,world=None,*,user_camera=False):
         s=self.s
         s.shot_record=director.load(s)
-        first=director.plan(s.shot_record['fields'],decision,world=world)
+        first=director.plan(s.shot_record['fields'],decision,world=world,user_camera=user_camera)
         s.directed_parts=[dict(text='开始。',shot=first)]
         for _ in range(count-1):
             s.directed_parts.append(dict(text='继续。',shot=dialogue.continuation(first['fields'])))
@@ -119,7 +119,7 @@ class WorldContinuity(unittest.IsolatedAsyncioTestCase):
         path = idle.CACHE/s.cid/token
         item = dict(idle.cached(token,s.cid), parent='speech:1', kind='h3idle', handoff='latent')
         path.with_suffix('.json').write_text(json.dumps(item))
-        _, _, payload = idle.idle_request(record, director.CATALOG[s.cid], self.root_tail, 'breathe')
+        _, _, payload = idle.idle_request(record, director.CATALOG[s.cid], self.root_tail, 'breathe', debug=s.debug)
         handoff.condition(payload, self.root_tail, 'latent')
         def save(prompt):
             path.with_suffix('.request.json').write_text(json.dumps(dict(payload,prompt=prompt)))
@@ -133,6 +133,36 @@ class WorldContinuity(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(save(old))
         self.assertNotEqual(refresh.motion_scope(s.cid,self.fields),
                             refresh.motion_scope(s.cid,dict(self.fields,active_action_silent=True)))
+
+    async def test_camera_cut_from_chat_idle_and_reuse_new_endpoint(self):
+        # Replay the beach failure with a valid wide latent tail and an explicit crop.
+        await self.submit(self.token)
+        await self.play(shot(), world=dict(op='exit'))
+        await self.submit('speech:2')
+        crop = shot(changes=[dict(field='framing', value='Tight frontal close-up.')])
+        await self.play(crop, count=2, user_camera=True)
+        head, successor = self.calls[-2:]
+        self.assertIsNone(head[0])
+        for key in ('_context', 'first_frame', 'refs', '_candidate'):
+            self.assertNotIn(key, head[1])
+        self.assertIsNone(head[1]['_refresh']['root'])
+        self.assertEqual(successor[0], (12, False))
+        for _, payload in (head, successor):
+            self.assertEqual(payload['prompt'].count('locked-off Tight frontal close-up.'), 1)
+        self.assertEqual(director.load(self.s)['fields']['camera']['target'], 'Tight frontal close-up.')
+
+    async def test_world_move_uses_previous_view_once(self):
+        await self.submit(self.token)
+        move = shot(camera='The camera pans right.', changes=[dict(field='framing', value='Right profile.')])
+        await self.play(move, count=2, user_camera=True)
+        head, successor = self.calls
+        self.assertEqual(head[0], (2, False))
+        self.assertNotIn('_refresh', head[1])
+        self.assertEqual(head[1]['prompt'].count('pans right'), 1)
+        self.assertEqual(successor[0], (11, False))
+        self.assertNotIn('pans right', successor[1]['prompt'])
+        self.assertIn('locked-off Right profile.', successor[1]['prompt'])
+        self.assertNotIn('path', director.load(self.s)['fields']['camera'])
 
     async def test_idle_ongoing_scene_and_overlap(self):
         self.s.playout.version=1

@@ -1,5 +1,6 @@
 """Bounded rendered/publishing/playing slots and CPU publication tasks."""
 import asyncio,time
+from . import camera as lens
 class EmptyAudio(ValueError):pass
 
 async def reserve(s,revision,capacity=2):
@@ -75,18 +76,14 @@ def shot_blocks(current, following, *, post_overlap=False):
         reasons.append('language')
     if following.get('conflicts_active'):
         reasons.append('conflict')
-    # World missions describe a new movement in each window. director.plan
-    # normalizes the rig. Check that the planned cue already matches it.
-    # A cue is local to the child. Never copy it from the previous window.
     fields = following['fields']
-    if (vocal == 'speech' and fields.get('world') and fields.get('camera_mode')
+    if lens.directed(following):
+        reasons.append('camera')
+    if (vocal == 'speech' and fields.get('world')
             and current.get('cutscene') and following.get('cutscene')
             and following['action_mode'] == 'once' and following.get('action')):
-        from . import worldcam
-        camera = following.get('camera', '')
-        if camera == worldcam.movement(fields, camera):
-            reasons.extend(k for k in ('edits','changed','reset') if following.get(k))
-            return reasons
+        reasons.extend(k for k in ('edits','changed','reset') if following.get(k))
+        return reasons
     # A one-window gesture in ordinary dialogue changes the child's prompt
     # only. Keep all checks on cast/set, cuts, camera and audio boundaries.
     gesture = (post_overlap and vocal == 'speech' and not fields.get('world')
@@ -94,13 +91,13 @@ def shot_blocks(current, following, *, post_overlap=False):
                and following['action_mode'] == 'once' and following.get('action'))
     if not gesture and following['action_mode'] != 'keep':
         reasons.append('action_mode')
-    reasons.extend(k for k in ('camera','action','edits','changed','reset')
+    reasons.extend(k for k in ('action','edits','changed','reset')
                    if following.get(k) and not (gesture and k == 'action'))
     if vocal != 'speech':
         from .latent import SONGS
         if (vocal not in SONGS
                 or current.get('action_mode') != 'keep'
-                or any(current.get(k) for k in ('camera','action','edits','changed','reset'))
+                or lens.directed(current) or any(current.get(k) for k in ('action','edits','changed','reset'))
                 or any(shot.get(k) for shot in (current, following)
                        for k in ('cutscene','entry_frames','sound','conflicts_active'))):
             reasons.append('song_boundary')

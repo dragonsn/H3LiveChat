@@ -1,5 +1,6 @@
 """Fit one spoken answer into separately published native H3 windows."""
 import re
+from . import camera
 
 # Mandarin syllables, decimal digits and approximate English word syllables.
 # Long dialogue delivers 119/24 s. Budget in whole frames, retaining seven
@@ -162,7 +163,7 @@ def compact_windows(parts):
         if (0<i<len(parts)-1 and 0<part.get('estimated_s',0)<=3.25
                 and shot.get('vocal','speech')=='speech'
                 and shot['action_mode']=='keep' and not shot['action']
-                and not shot['changed'] and not shot['camera'] and 'pose' not in shot.get('edits', {})):
+                and not shot['changed'] and not camera.directed(shot) and 'pose' not in shot.get('edits', {})):
             choices.append((part['estimated_s'],i))
     selected=set()
     for _,i in sorted(choices):
@@ -174,5 +175,5 @@ def compact_windows(parts):
 
 def continuation(fields):
     # Retain the effective state, never repeat a change, camera path or one-off.
-    return dict(fields=dict(fields), action='', camera='', action_mode='keep',
+    return dict(fields=camera.settled(fields), action='', action_mode='keep',
                 conflicts_active=False, changed=False, reset=False, edits={})

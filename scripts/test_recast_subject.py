@@ -51,7 +51,7 @@ class Recast(unittest.IsolatedAsyncioTestCase):
             call.assert_awaited_once()
             new = result['record']
             self.assertIsNone(new['tail'])
-            self.assertEqual(new['fields'], dict(SET, framing='Tight frontal close-up.', identity=target['identity']))
+            self.assertEqual(new['fields'], dict(SET, camera=dict(default=director.CHAT_CAMERA, locked=True, target='Tight frontal close-up.'), identity=target['identity']))
             head, follow = (p['shot'] for p in result['parts'])
             first = prompt(head, new['guest'])
             self.assertIn('Tight frontal close-up.', first)
@@ -71,14 +71,14 @@ class Recast(unittest.IsolatedAsyncioTestCase):
             guest = director.guest_profile(target)
             previous = fields['identity']
             fields = director.recast_fields(fields, guest)
-            self.assertEqual(fields, dict(SET, identity=target['identity'], framing='Tight frontal close-up.'))
+            self.assertEqual(fields, dict(SET, identity=target['identity'], camera=dict(default=director.CHAT_CAMERA, locked=True, target='Tight frontal close-up.')))
             text = prompt(dict(fields=fields), guest)
             self.assertNotIn(previous, text)
             self.assertNotIn('squirrel', text)
             self.assertEqual(text.count(target['identity']), 1)
-            fields['framing'] = "Tight frontal close-up of " + target['identity'] + " with long whiskers."
+            fields['camera']['target'] = "Tight frontal close-up of " + target['identity'] + " with long whiskers."
         legacy = director.recast_fields(dict(identity='Laozi', framing=CROP), director.CATALOG['einstein'])
-        self.assertEqual(legacy['framing'], 'Tight frontal close-up.')
+        self.assertEqual(legacy['camera']['target'], 'Tight frontal close-up.')
 
     def test_guest_to_each_catalogue_portrait(self):
         for cid, profile in director.CATALOG.items():
@@ -101,7 +101,7 @@ class Recast(unittest.IsolatedAsyncioTestCase):
                 ('The whiskered muzzle obscures the lens.', None)]:
             fields = director.recast_fields(dict(identity=ZHAO['identity'], framing=view,
                 outfit="Zhao Benshan's blue coat.", style='Anime.'), guest)
-            self.assertEqual(fields.get('framing'), expected)
+            self.assertEqual(fields['camera'].get('target'), expected)
             self.assertEqual(fields['outfit'], 'blue coat.')
             self.assertEqual(fields['style'], 'Anime.')
         keep = director.plan(OLD, shot(changes=[dict(field='outfit', value="Zhao Benshan's coat."),
@@ -119,8 +119,8 @@ class Recast(unittest.IsolatedAsyncioTestCase):
                         dict(field='pose', value=OLD['pose']), dict(field='hat', value='Blue cap.')])
         part, = conversation.decode(dict(shots=[item]), director.recast_fields(before, guest),
                                     message='镜头拉近', recast_from=before)
-        self.assertEqual(part['shot']['fields'], dict(identity=ZHAO['identity'], framing='Medium shot.',
-                                                      user_framing=True, hat='Blue cap.'))
+        self.assertEqual(part['shot']['fields'], dict(identity=ZHAO['identity'], camera=dict(default=director.CHAT_CAMERA,
+                                                      target='Medium shot.', path='Push in.'), hat='Blue cap.'))
         self.assertNotRegex(prompt(part['shot'], guest).lower(), 'squirrel|paws|tail')
         world = dict(before, world='Sky game', world_rules='Low gravity.',
                      camera_mode='Track squirrel from above.', world_return=dict(scene='A red squirrel sits.', style='Ink.'))

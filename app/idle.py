@@ -15,7 +15,7 @@ from .orientation import orient_prompt
 
 ROOT=Path(__file__).resolve().parents[1]
 CACHE=ROOT/'runtime/einstein-idle';CACHE.mkdir(parents=True,exist_ok=True)
-IDLE_POLICY = 'composition-v2'
+IDLE_POLICY = 'composition-v4'
 epoch=0
 active=False
 api_idle_runner=render_ahead=None
@@ -151,7 +151,7 @@ def prefetch(s, record, source, first, payload, result, duration, *, speech=Fals
             or flow.captures or flow.planning is not None or s.texts or s.closed
             or s.redraw_pending or s.anchor.get('enabled') or '_anchor' in payload
             or payload.get('_refresh', {}).get('n')
-            or (not record['fields'].get('world') and record['fields'].get('framing'))
+            or (not record['fields'].get('world') and director.lens.read(record['fields']).get('locked'))
             or getattr(s, 'idle_hold_until', 0) > time.time()):
         return
     now = time.monotonic()
@@ -255,7 +255,7 @@ def screen_tail(s, record, token):
  """
  scope=worldcam.scope(record['preset'],record['fields'])
  if not isinstance(token,str) or not token:return
- if not (scope or record['fields'].get('framing') or director.staged(record['fields'],record['preset'])):return
+ if not (scope or director.lens.read(record['fields']).get('locked') or director.staged(record['fields'],record['preset'])):return
  prior=None
  if token=='preview':
   path=director.tail(record)
@@ -314,7 +314,7 @@ def world_idle_prompt(fields, character):
 
 def idle_cue(record, character, requested_beat):
     """Construct the same visual instructions for rendering and cache validation."""
-    fields = record['fields']
+    fields = director.lens.settled(record['fields'])
     continuing = bool(record.get('tail'))
     if fields.get('world'):
         scene = director.screen_direction(dict(fields=fields), character, continuing=continuing, idle=True)

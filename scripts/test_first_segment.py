@@ -161,6 +161,7 @@ class FirstSegmentTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(sampler.task.done() for sampler in self.samplers))
 
     async def test_delayed_tail_publish_once(self):
+        self.s.debug = dict(prompt_version="v1")
         await self.run_worker(json.dumps(plan(),ensure_ascii=False))
         s=self.s
         self.assertEqual(len(self.payloads),2,s.events)

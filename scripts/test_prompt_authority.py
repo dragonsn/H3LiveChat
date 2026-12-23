@@ -13,9 +13,9 @@ LUNAR = dict(identity='Albert Einstein', outfit='White Hanfu robes.', scene='The
              ambient_light='Bright lunar moonlight illuminating the dance floor', active_action=DANCE)
 
 
-def plan(before, *, changes=None, **args):
+def plan(before, *, changes=None, user_camera=False, **args):
     edits = [dict(field=k, value=v) for k, v in (changes or {}).items()]
-    return director.plan(before, shot(changes=edits, **args))
+    return director.plan(before, shot(changes=edits, **args), user_camera=user_camera)
 
 
 def render(item, continuing=True):
@@ -25,13 +25,13 @@ def render(item, continuing=True):
 class Authority(unittest.TestCase):
     def test_lunar_snapshot_and_successors(self):
         item = plan(LUNAR)
-        self.assertEqual(item['fields']['framing'], director.FULL_VIEW)
+        self.assertEqual(item['fields']['camera']['target'], WAIST)
         self.assertNotIn('ambient_light', item['fields'])
         self.assertNotEqual(refresh.scope('x', LUNAR), refresh.scope('x', item['fields']))
         with patch.dict('os.environ', H3_ORIENTATION_PROMPT='1'):
             text = render(dict(item, vocal='sing'))
             self.assertEqual(text,
-                'Full-body view from head to feet with room for movement. Dancing. '
+                f'Throughout the take: Camera: locked-off {WAIST} {director.LOCK_VIEW}\nDancing. '
                 'The player sways as the feet step in a slow circle. One person. Albert Einstein. '
                 'White Hanfu robes. The surface of the moon. 1950s Technicolor. '
                 'Current environment: Daytime. Clear sunny weather with warm sunlight. '
@@ -42,9 +42,9 @@ class Authority(unittest.TestCase):
             self.assertEqual(orientation.orient_prompt(text, '384x640'), text)
         fields = item['fields']
         for prompt in (render(plan(fields)), idle.idle_cue(dict(fields=fields, tail='p'), {}, None)[3]):
-            self.assertEqual(prompt.count(director.FOLLOW_BODY), 1)
+            self.assertEqual(prompt.count('locked-off ' + WAIST), 1)
             self.assertEqual(prompt.count('feet step'), 1)
-            for cue in ('Singing', 'moonlight', WAIST, director.HOLD_VIEW, 'live-action'):
+            for cue in ('Singing', 'moonlight', director.FOLLOW_BODY, director.HOLD_VIEW, 'live-action'):
                 self.assertNotIn(cue, prompt)
         self.assertEqual(LUNAR['framing'], WAIST)
 
@@ -57,19 +57,19 @@ class Authority(unittest.TestCase):
             text = render(part['shot'])
             self.assertEqual(text.count('Dance with quick steps.'), 1)
             self.assertIn('folk song', text)
-            self.assertIn(director.FOLLOW_BODY if i else director.FULL_VIEW, text)
+            self.assertIn('locked-off ' + WAIST, text)
 
     def test_explicit_camera_and_pose_conflicts(self):
         for move in ('Kick the ball.', 'Jump up.', 'Walk forward.', 'Dance.', 'Run a sprint.'):
             item = plan(dict(active_action='Blink.', pose='Sitting still.'), action_mode='once',
                         action=move, camera='The camera zooms in.', changes=dict(framing=WAIST))
-            self.assertFalse(item['camera'])
+            self.assertFalse(director.lens.directed(item))
             self.assertNotIn('pose', item['fields'])
             text = render(item)
             self.assertIn(move, text)
-            self.assertIn(director.FULL_VIEW, text)
+            self.assertIn(director.CHAT_CAMERA, text)
             self.assertNotIn(director.HOLD_VIEW, text)
-        pan = plan(LUNAR, camera='Pan right.')
+        pan = plan(LUNAR, camera='Pan right.', user_camera=True)
         self.assertIn('Pan right.', render(pan))
         self.assertNotIn('Final composition', render(pan))
         self.assertNotIn('Pan right.', render(plan(pan['fields'])))
@@ -78,7 +78,7 @@ class Authority(unittest.TestCase):
         item = plan(dict(framing='Close-up.'), action_mode='once',
                     action='Same framing. Blink slowly. Maintain current framing.')
         text = render(item)
-        self.assertEqual(text.count(director.HOLD_VIEW), 1)
+        self.assertEqual(text.count('locked-off Close-up.'), 1)
         self.assertIn('Blink slowly', text)
         self.assertNotIn('framing', text)
         self.assertNotIn('Subtle facial', text)
@@ -119,7 +119,7 @@ class Authority(unittest.TestCase):
                          'Silver moonlight')
         path = 'The camera pulls back from a close-up to a full-body view.'
         item = plan(dict(framing='Close-up.'), action_mode='ongoing', action='Dancing.',
-                    camera=path, changes=dict(framing=director.FULL_VIEW))
+                    camera=path, user_camera=True, changes=dict(framing=director.FULL_VIEW))
         self.assertIn(path, render(item))
         self.assertNotIn(director.HOLD_VIEW, render(item))
 
@@ -128,10 +128,11 @@ class Authority(unittest.TestCase):
             world = director.plan(LUNAR, shot(camera='Zoom in.'), world=dict(GAME, camera_mode=mode))
             text = render(world)
             self.assertEqual(text.count('Camera:'), 1)
-            self.assertNotRegex(text.lower(), 'waist|zoom|close-up|tracking left|same view')
+            self.assertIn(mode.split(',')[0], text)
+            self.assertNotRegex(text.lower(), 'zoom|tracking left|same view')
             self.assertNotIn(director.HOLD_VIEW, text)
             if mode.startswith('Locked'):
-                self.assertFalse(world['camera'])
+                self.assertFalse(director.lens.directed(world))
             self.assertEqual(idle.world_idle_prompt(world['fields'], GUEST).count('Camera:'), 1)
 
 
@@ -194,8 +195,8 @@ class SemanticSummary(unittest.IsolatedAsyncioTestCase):
             part, = conversation.decode(dict(shots=[item]), LUNAR)
             self.assertEqual(part['text'], '原话。')
             text = render(part['shot'])
-            self.assertNotRegex(text, 'fixed|Daytime|waist|sunny')
-            self.assertIn(director.FULL_VIEW, text)
+            self.assertNotRegex(text, 'camera stays fixed|Daytime|sunny')
+            self.assertIn('locked-off ' + WAIST, text)
 
     def test_stream_semantics_and_no_camera_replay(self):
         import json
@@ -214,10 +215,10 @@ class SemanticSummary(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(stream.locked, parts[0])
         for part in parts:
             text = render(part['shot'])
-            self.assertNotRegex(text, 'frozen|Pan right|waist|fixed focal')
+            self.assertNotRegex(text, 'frozen|Pan right|Full-body view')
             self.assertIn('grand jete', text)
             self.assertIn('Courtyard', text)
-        self.assertIn(director.FULL_VIEW, render(parts[0]['shot']))
+        self.assertIn('locked-off ' + WAIST, render(parts[0]['shot']))
 
     async def test_provider_requests_summary_in_same_call(self):
         import httpx
@@ -245,14 +246,14 @@ class SemanticSummary(unittest.IsolatedAsyncioTestCase):
                               visual='Same framing, kick forward while the camera zooms in.',
                               persona=director.HOLD_VIEW, continuing=True)['prompt']
         self.assertIn('kick forward', text)
-        self.assertEqual(text.count(director.FULL_VIEW), 1)
-        self.assertNotRegex(text, 'Locked|Close-up|framing|folded|zooms|fixed focal|live-action')
+        self.assertEqual(text.count('locked-off Close-up.'), 1)
+        self.assertNotRegex(text, 'Locked camera|framing|folded|zooms|live-action')
 
-    def test_world_motion_relaxes_fixed_parent_only_during_activity(self):
+    def test_world_motion_preserves_fixed_parent(self):
         fields = dict(world='Island', camera_mode='Fixed side view', active_action='Run down the trail.')
         for text in (render(dict(fields=fields)), idle.world_idle_prompt(fields, GUEST)):
             self.assertEqual(text.count('Camera:'), 1)
-            self.assertNotRegex(text, '(?i)fixed|locked|preserve the opening')
+            self.assertIn('Camera: Fixed side view.', text)
             self.assertIn('Run down the trail', text)
         self.assertEqual(fields['camera_mode'], 'Fixed side view')
         self.assertIn('Fixed side view', render(dict(fields=dict(fields, active_action=''))))
@@ -260,11 +261,11 @@ class SemanticSummary(unittest.IsolatedAsyncioTestCase):
     def test_legacy_hold_cannot_freeze_a_new_shot_or_camera_path(self):
         old = dict(active_action='Remain perfectly still.', framing=WAIST)
         move = plan(old, action_mode='once', action='Run forward.',
-                    camera=director.HOLD_VIEW + ' Pan right. Maintain current framing.')
+                    user_camera=True, camera=director.HOLD_VIEW + ' Pan right. Maintain current framing.')
         self.assertTrue(move['conflicts_active'])
         self.assertNotIn('active_action', move['fields'])
-        self.assertEqual(move['camera'], 'Pan right.')
-        self.assertNotRegex(render(move), 'still|fixed|waist|Maintain')
+        self.assertEqual(move['fields']['camera']['path'], 'Pan right.')
+        self.assertNotRegex(render(move), 'still|fixed|Maintain')
         self.assertIn('Run forward', render(move))
         self.assertNotIn(director.HOLD_VIEW, render(dict(fields={}, camera=director.HOLD_VIEW), False))
 
@@ -289,11 +290,11 @@ class FinalDirection(unittest.TestCase):
         self.assertTrue(director.valid_fields(item['fields']))
         for text in (render(item), render(plan(item['fields'])), idle.world_idle_prompt(item['fields'], GUEST)):
             self.assertIn('grand jete', text)
-            self.assertNotRegex(text.lower(), 'fixed|close-up|hold the|preserve the opening')
+            self.assertIn('Fixed frontal close-up', text)
             self.assertEqual(text.count('Camera:'), 1)
         stopped = plan(item['fields'], action_mode='stop')
         self.assertNotIn('active_full_body', stopped['fields'])
-        self.assertIn('Locked', render(stopped))
+        self.assertIn('Fixed frontal close-up', render(stopped))
         self.assertNotIn('active_full_body', director.recast_fields(item['fields'], GUEST))
 
     def test_once_landing_is_an_endpoint(self):
@@ -337,6 +338,6 @@ class FinalDirection(unittest.TestCase):
         for part in parts:
             prompt = latent.request([part['text']], None, directions=[part['shot']], continuing=True)['prompt']
             self.assertEqual(prompt.count('grand jete'), 1)
-            self.assertIn(director.FOLLOW_BODY, prompt)
+            self.assertIn('locked-off Wide shot.', prompt)
             self.assertNotIn('While singing', prompt)
             self.assertIn(part['text'], prompt)

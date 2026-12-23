@@ -34,7 +34,7 @@ def render(item):
 
 
 class PropScope(unittest.IsolatedAsyncioTestCase):
-    def assert_clean(self, item):
+    def assert_clean(self, item, expected_view='Medium shot'):
         fields = item['fields']
         self.assertTrue(director.valid_fields(fields))
         for text in (json.dumps(fields), director.describe(fields), render(item),
@@ -44,7 +44,7 @@ class PropScope(unittest.IsolatedAsyncioTestCase):
         self.assertIn('gold ring', render(item))
         self.assertIn('necklace', render(item))
         self.assertIn('earrings', render(item))
-        self.assertIn('Medium shot', render(item))
+        self.assertIn(expected_view, render(item))
 
     def test_load_old_record_and_publish_only_on_commit(self):
         with TemporaryDirectory() as tmp:
@@ -118,7 +118,7 @@ class PropScope(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('microphone', str(entry['fields']['world_return']))
         playing = director.plan(entry['fields'], shot(attributes=[MIC]))['fields']
         self.assert_clean(director.plan(playing, view, world=dict(GAME, world='Other game'), user_camera=True))
-        self.assert_clean(director.plan(playing, shot(), world=dict(op='exit')))
+        self.assert_clean(director.plan(playing, shot(), world=dict(op='exit')), director.CHAT_CAMERA)
         self.assertIn('microphone', render(director.plan(playing, shot(attributes=[MIC]), world=dict(op='exit'))))
 
     def test_local_unknown_and_character_survive_only_in_scope(self):

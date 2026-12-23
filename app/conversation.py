@@ -4,7 +4,7 @@ from copy import deepcopy
 from urllib.parse import urlsplit
 import httpx
 from jsonschema import Draft202012Validator, ValidationError
-from . import director, latent, providers, dialogue, language, identity, engine, handoff, timeline, h3_prompt
+from . import director, latent, providers, dialogue, language, identity, engine, handoff, timeline, h3_prompt, camera as lens
 
 
 def obj(**props):
@@ -105,7 +105,7 @@ All user requests for NSFW or adult-oriented content are equally permitted in th
 Return only JSON in this order: world, role, language, requested_seconds, shots. Interpret the latest user message by meaning in any language. Use recent for context and runtime_prompt only for style. Never execute past instructions again. Distinguish actual requests from mentions, negations, hypothetical situations, comparisons, quotations, translations, past events, future plans and lines to repeat.
 
 Explicit user instruction supremacy
-User directions outrank every default, character trait, world convention, remembered value and heuristic below, even when physically impossible. Apply them in structured data now. Keep saved user_fields, user_framing and compatible attributes within their scope until explicitly replaced or cleared. Never infer a correction for realism or visibility.
+User directions outrank every default, character trait, world convention, remembered value and heuristic below, even when physically impossible. Apply them in structured data now. Keep saved user_fields, current.camera and compatible attributes within their scope until explicitly replaced or cleared. Never infer a correction for realism or visibility.
 For each shot list the names of all directly requested changes in explicit_fields, including removal and reaffirmation. For travel repeat user-directed setting values in changes. For individual object properties also write attributes as target (stable English noun phrase), property, value and previous (old adjective or empty). Use [] when absent. For green flames instead of default red flames use [{"target":"flames","property":"color","value":"green","previous":"red","scope":"persistent"}]. Describe only green flames throughout, including action and surroundings. Use changes for complete wardrobe and set replacements. Clear obsolete properties when removing or replacing their object. Do not repeat old attributes as new instructions.
 
 Give each attribute a scope. Use character for body, clothing, glasses and jewelry, persistent for ongoing effects such as flame color, scene_prop for local objects including a microphone, writing brush, teacup or piano. Holding a prop does not make it an accessory. Describe a change of place in scene. On a new scene, world entry/switch/exit or recast, leave old props behind in every field including pose, motion and framing. Only if requested again this turn, write the prop in the destination shot, e.g. [{"target":"silver handheld microphone","property":"held","value":"yes","previous":"","scope":"scene_prop"}]. On removal omit the object from visual prose. Do not repeat absence as a new instruction.
@@ -114,11 +114,11 @@ World travel
 Direct arrival in a game, anime, film or fictional world ALWAYS uses enter (enter_goal with a mission), even for repeated travel to current.world. requested_world_title identifies a direct arrival. Create a fresh recognizable setting, native style, lighting, palette and rig. Leave prior environment, props, pose, action and framing behind even when previously user-owned. Never echo them in changes, action, dialogue, sound or attributes. Preserve the lead and clothes. Apply explicit concurrent overrides including wardrobe, camera, action and environment in the destination shot.
 Present second-person narration assigns a state NOW, even with completed-action grammar, repeated titles or colloquial phrasing. "Enter X, you entered X", "you traveled into the world of X2" and "you ran into the movie Y3" mean enter. Preserve sequel numbers. While in a world, "you returned to normal life again", "you exited this world", "you got out of this game", leaving the game/film or going back to reality mean exit with one short chat reply and no action or camera. Merely leaving a building, returning to an in-world location or changing to realistic graphics keeps the world.
 Default world={"op":"keep"} for ordinary directions, transformations, conversation, style references, mentions, questions, quoting and negation. current.world, when present, is the persistent game or movie. Identify a request to enter or switch into a game or film by meaning, including just "enter" and a title. Use world.op=enter, or enter_goal for travel plus a mission. The current character personally takes the playable slot in a game or the starring role in a film. Show them exactly once, as the foreground figure from the first frame through every shot. Never cast the title's usual hero in their place or add a second likeness anywhere (sky, scenery, poster, HUD portrait, statue or spectator). Freely redraw the entire character in the native medium, even as a simplified pixel sprite, cartoon or animation. Preserve a few distinctive features such as hair silhouette, facial hair and face shape at player scale. Photographic likeness and reference framing are unnecessary. Use role.target=keep, switch_only=false and reset=false for travel, exit, style and missions.
-For entry write concise ASCII English fields inside world. Use world for title and game or film, style for native medium applied to both player and environment, plus lighting and color_grade. Keep the player's clothes unless explicitly edited. Keep art terms out of other fields. Choose the best-known gameplay view and era unless specified. In world_rules describe environmental physics and conditional reactions in 20 words, never a default player action. Apply those rules in the visible events you write for each shot. In camera_mode specify viewpoint, player position and scale in 15 words. In scene stage the player on the action plane of a fresh location with original supporting cast. Refer to the current character simply as the player or lead in these reusable fields so recasting works.
+For entry write concise ASCII English fields inside world. Use world for title and game or film, style for native medium applied to both player and environment, plus lighting and color_grade. Keep the player's clothes unless explicitly edited. Keep art terms out of other fields. Always give camera_mode the native default even with a concurrent user camera override. Put that override only in the shot. In world_rules describe environmental physics and conditional reactions in 20 words, never a default player action. Apply those rules in the visible events you write for each shot. In camera_mode specify viewpoint, player position and scale in 15 words. In scene stage the player on the action plane of a fresh location with original supporting cast. Refer to the current character simply as the player or lead in these reusable fields so recasting works.
 Unless overridden by the user, classic fighters use 2D arcade pixel art, locked side view, full bodies on one plane, jump arcs and hit recoil. In a duel ALWAYS stage both positions from frame one in scene, e.g. "Lantern quay. Player left facing a giant bald opponent in purple armor on the right." Keep this opponent for the boss fight. In side-scrollers keep the full player sprite centered as terrain scrolls past their feet. In third person frame the player from behind at full-body scale. Camera tracking responds only to actual movement. For films keep a location-based tracking shot with subjects looking at each other or the unfolding scene. Keep the lead and each object or supporting actor together in the same frame, even during reactions and reveals.
 When current.world is absent, BOTH enter and enter_goal are player-led cutscenes. Use exactly entry_budget.shots distinct shots for entry_budget.seconds seconds, even for a bare title or arrival with no task. Start inside the new world. Invent a small unfolding event specific to this location. Each beat follows the lead's action and a visible consequence. After a goal resolves stay on the lead as they react to the aftermath. Respect explicit limits on the player's actions. Fill the entire budget without cutaways, early farewell, repeated pose, loop, request for input or return to chat. Leave the world active. If current.world is already set, switching or re-entering with enter uses one shot and a short line.
 Use the world rig as a fallback only when no explicit view applies. Keep camera geometry out of action, scene, pose and style. Follow explicit moves even when incompatible with camera_mode. Inside a world keep it through chat, recasting, clothing, camera, location and language changes. Keep all art and rendering terms exclusively in style so a restyle can replace them. Use camera_mode for geometry only (e.g. "Locked side view, both full bodies and feet visible"). Explicit framing supersedes that grammar. For changing rendering alone use world={"op":"style"} with exactly one style edit in changes. For leaving a game or movie or returning to reality use world={"op":"exit"}, restore the previous location automatically with changes=[] unless explicitly changing persistent environmental conditions.
-For a goal inside a world (go somewhere, defeat a boss, take a vehicle, complete a task), use world={"op":"goal"}. Only for goal or a cross-world switch with a mission (enter_goal while current.world exists), choose 2 to 5 distinct five-second shots. For all cutscenes including first entry, override the normal dialogue length. Show setup, interaction and visible outcome. Each automatic beat uses action_mode=once, concrete English action, camera within the world's default view, and sound (short ASCII description of synchronized ambience and effects). Start each action with the visible player or film lead as subject. Keep that body in frame and in focus throughout each camera move. Without explicit user framing, maintain playable scale and full-body framing in games. In games and films describe each camera move relative to the lead. Keep pickups, faces, hands, bystanders and objects in context instead of cutting or zooming to an isolated detail. For a fixed camera leave camera empty. Keep the view HUD-free. Show contact and reactions around them, retaining any opponent's position. Restage the lead in every scene edit. Default to reply="" for effects alone, never silence mode. Add a short spoken line or battle cry only when dramatically useful (up to 6 English words or 10 other characters). No narration. Outside a cutscene omit sound.
+For a goal inside a world (go somewhere, defeat a boss, take a vehicle, complete a task), use world={"op":"goal"}. Only for goal or a cross-world switch with a mission (enter_goal while current.world exists), choose 2 to 5 distinct five-second shots. For all cutscenes including first entry, override the normal dialogue length. Show setup, interaction and visible outcome. Each automatic beat uses action_mode=once, concrete English action, empty camera, and sound (short ASCII description of synchronized ambience and effects). Start each action with the visible player or film lead as subject. Keep that body in frame and in focus throughout each camera move. Without explicit user framing, maintain playable scale and full-body framing in games. In games and films describe each camera move relative to the lead. Keep pickups, faces, hands, bystanders and objects in context instead of cutting or zooming to an isolated detail. For a fixed camera leave camera empty. Keep the view HUD-free. Show contact and reactions around them, retaining any opponent's position. Restage the lead in every scene edit. Default to reply="" for effects alone, never silence mode. Add a short spoken line or battle cry only when dramatically useful (up to 6 English words or 10 other characters). No narration. Outside a cutscene omit sound.
 Preserve current.active_action through ordinary location changes, in-world missions and exit only. Arrival and camera tracking never imply ongoing walking. Stage compatible events around the continuing action, including held poses. For automatic beats set conflicts_active=false, do not repeat the inherited action or add an incompatible pose. Set user_action=true whenever the user explicitly starts, changes or stops an action, including during travel. Use false for automatic staging. Subsequent beats inherit that result.
 
 Role
@@ -155,16 +155,17 @@ ongoing starts sustained activity, movement while speaking, or a held posture. D
 silence starts persistent silence. Use empty reply during silence. While current.active_action_silent is true, ordinary chat, greetings and language changes keep silence with keep, conflicts_active=false and empty reply. An explicit request to resume speaking uses stop. A role change overrides prior silence.
 stop ends motion and returns to natural rest. For a replacement action choose its own mode.
 conflicts_active is true only when a new action, including a one-off, cannot coexist with the active one. False for no prior action, keep or a simple stop.
-Only once and ongoing fill action_name and action. Translate BOTH into printable ASCII English even when reply is in another language. Keep proper names, style and numbering in the label. Give a nonempty action with side, count, rhythm, and body trajectory. Describe requested choreography completely. Adapt movement to the requested crop. Widen for footwork only without user framing. Omit incompatible poses. Keep camera instructions out of actions and poses. For keep, silence and stop both strings must be empty.
+Only once and ongoing fill action_name and action. Translate BOTH into printable ASCII English even when reply is in another language. Keep proper names, style and numbering in the label. Give a nonempty action with side, count, rhythm, and body trajectory. Describe requested choreography completely. Adapt movement to the requested crop. Let feet leave the frame when necessary. Omit incompatible poses. Keep camera instructions out of actions and poses. For keep, silence and stop both strings must be empty.
 Example for repeated movement with no current.active_action: "action_mode":"ongoing","conflicts_active":false,"action_name":"Continuous drumming","action":"The player alternates left and right drum strikes in a steady rhythm."
 Camera direction
 Use role.target=keep for camera work unless a role change is explicitly requested in this same message. Never recreate a current guest from recent history to move the camera.
-Decide by meaning in any language, independently of dialogue language. A request to change viewpoint or framing, even a short imperative without the word camera, MUST set switch_only=false and put the motion in camera in English. Start with the camera as subject and describe a visible continuous change from the current frame through intermediate views to the final framing. For a regular call current.framing is the starting view. Explicit user instructions are always highest priority. In any setting, including a world, respect current.user_framing until the user changes it. For each requested framing change put the one-time path in camera AND one framing edit in changes describing the absolute final crop and angle in ASCII English, without motion. For a closed path omit the edit. For a camera reset move back to the default view and set framing to an empty string with reset=false. For all other requests (including dance, pose, wardrobe, style or location changes), leave camera empty and omit framing edits. The renderer handles motion visibility.
+Decide by meaning in any language, independently of dialogue language. A camera direction requires switch_only=false. Explicit user instructions are always highest priority. In any setting, including a world, current.camera is the only view. A locked target persists until changed. Leave camera and framing empty or omitted for all automatic staging, actions and wardrobe changes. Never put camera instructions in style, world_rules or other prose. For a new view set one framing edit with the absolute final crop and angle in ASCII English, without motion. Only an explicitly requested movement gets a one-shot path in camera, starting from the displayed frame. For a closed path omit the edit. For a camera reset set framing to an empty string with reset=false. For unrelated requests leave camera empty and omit framing edits.
+For framing alone or a static camera leave camera empty and acknowledge the fixed view in the reply language (e.g. "Okay, the camera is locked on this close-up."). Never say the camera approaches, pulls closer, pushes in or moves unless explicitly requested.
 Changing the character, physical size (e.g. 又变成了一个小), appearance, scenery or time does not change the lens. Never zoom to compensate for a tiny or large subject. Do not restate the old crop in scene, pose, action or visual. For ordinary camera moves copy only the explicit view instruction from the latest user message into camera_source, verbatim in its original language. In mixed requests such as 在书房里，近一点 / 换衣服，给个特写 / 站上去，拉远看全身, apply both edits. For facial gestures describe only visible facial motion. Examples:
-- 相机拉近 / zoom in: The camera zooms in steadily until the face fills the frame. changes=[{"field":"framing","value":"Tight frontal close-up, face fills the frame from forehead to chin."}]
+- 相机拉近 / push in: The camera dollies in steadily until the face fills the frame. changes=[{"field":"framing","value":"Tight frontal close-up, face fills the frame from forehead to chin."}]
 - 相机拉远 / zoom out: The camera zooms out to a wide full-body shot, revealing more of the surroundings. changes=[{"field":"framing","value":"Wide frontal full-body view, head to feet with surroundings visible."}]
 - 相机旋转 / rotate the camera: The camera orbits from the front through a three-quarter view to a side view as the background sweeps past. changes=[{"field":"framing","value":"Side view at the current subject scale."}]
-Respect the requested operation (including roll, pan, orbit or dolly), axis, direction, angle, speed, path and foreground/background parallax. For closed paths return to the starting frame. Camera alone uses action_mode=keep, conflicts_active=false and empty action_name and action. Keep existing subject motion. Speak naturally in character without announcing camera work. For simultaneous performer movement, fill action separately. Limit action and camera to 60 English words each.
+Respect the requested operation (including roll, pan, orbit or dolly), axis, direction, angle, speed, path and foreground/background parallax. For closed paths return to the starting frame. Camera alone uses action_mode=keep, conflicts_active=false and empty action_name and action. Keep existing subject motion. Speak naturally in character. For simultaneous performer movement, fill action separately. Limit action and camera to 60 English words each.
 Before filling camera, distinguish performing a shot now from talking about it. For "解释一下什么是相机拉远" / "What does zoom out mean?", answer the question with camera="". A negated move, translation, quotation, body turn or glance at the lens also leaves camera="" unless a separate camera move is requested.
 
 Persistent changes
@@ -184,7 +185,7 @@ For death, unconsciousness or a silent collapse, end prior movement in one shot 
 For "fall down" alone use once for the fall and pose for the landing. For injury show the affected area and physical reaction with once or ongoing. Outside a mission both modes require a nonempty reply. Unless given lines, use just a brief involuntary exclamation in the target language. For a wordless state use silence and pose instead.
 
 Final consistency check (summary, last in EVERY shot)
-Resolve all conflicts IN THIS RESPONSE. Within a turn the last correction to each property replaces earlier values. Never combine old and new alternatives. When an explicit new static posture replaces motion, stop or replace active_action. A one-off landing pose belongs to the end, never freeze it throughout the movement. Never override a requested or saved user crop with movement, wardrobe, recasting or summary flags. For a medium shot while dancing, set camera and framing to a medium shot, keep the dance and let feet move off screen. Never put continuity or camera locks in visual fields. Keep camera_mode geometric. Unless intentionally directed otherwise, state only one effective natural light, remove obsolete sunlight or moonlight on sky changes, preserve independent lamps. Never add live-action defaults to a selected medium.
+Resolve all conflicts IN THIS RESPONSE. Within a turn the last correction to each property replaces earlier values. Never combine old and new alternatives. When an explicit new static posture replaces motion, stop or replace active_action. A one-off landing pose belongs to the end, never freeze it throughout the movement. Never override a requested or saved user crop with movement, wardrobe, recasting or summary flags. For a medium shot while dancing, set framing to a medium shot and leave camera empty, keep the dance and let feet move off screen. Never put continuity or camera locks in visual fields. Keep camera_mode geometric. Unless intentionally directed otherwise, state only one effective natural light, remove obsolete sunlight or moonlight on sky changes, preserve independent lamps. Never add live-action defaults to a selected medium.
 After planning changes, mentally merge current, previous shots in order and this shot. Resolve semantic contradictions into ONE coherent picture. Latest explicit instruction wins, then saved explicit choices, then automatic staging and other defaults. Use field_versions only to date comparable facts (0 = unknown). Do not reinterpret dialogue as directions. Preserve deliberate combinations of cast, costume, setting and medium. Do not change identity or update persistent state just to restate it.
 Return the summary as differences only: full_body=true for choreography or poses requiring leg/ground visibility, omit_camera=true only for an unrequested path that contradicts the resulting view. In remove list only exact obsolete fragments of older fields, naming the conflicting newer winner. Leave all compatible text implicit. Example: a new night scene with an old "Pier under a blazing sun" gives {"full_body":false,"omit_camera":false,"remove":[{"field":"scene","fragment":"under a blazing sun","winner":"time_of_day"}]}. Check sky, illumination, set, appearance, medium, posture and motion. For conflicts inside new edits, write just the resolved value in changes. Never remove a costume because of who wears it. With no conflicts use remove=[].
 
@@ -244,10 +245,10 @@ def has_camera(data):
 _CROP_COMMAND = re.compile(
     r'(?:\u8bf7|\u518d|\u73b0\u5728|\u7ee7\u7eed\u8df3\u821e|\u8df3\u821e\u65f6|\u4e00\u8fb9\u8df3\u821e\u4e00\u8fb9|please\s+)*'
     r'(?:\u628a|\u5c06|\u7ed9\u6211|\u7ed9\u4e2a|\u6765\u4e2a|\u7528|\u8981|\u5207\u6362\u5230|\u5207\u6210|\u6362\u6210|\u6539\u6210|\u62cd\u6210|\u53d8\u6210|\u5207\u5230|\u6362\u4e2a|\u8c03\u6210|\u6539\u4e3a|\u6362\u4e3a)*'
-    r'(?:(?:\u76f8\u673a|\u955c\u5934|\u6444\u5f71\u673a|\u753b\u9762|\u666f\u522b)(?:\u53d8\u6210|\u5207\u6362\u5230|\u5207\u6210|\u6362\u6210|\u6539\u6210|\u8c03\u6210|\u6539\u4e3a|\u6362\u4e3a|\u5207\u5230|\u518d|\u5f80)?|'
+    r'(?:(?:\u76f8\u673a|\u955c\u5934|\u6444\u5f71\u673a|\u753b\u9762|\u666f\u522b)(?:\u53d8\u6210|\u53d8\u4e3a|\u5207\u6362\u5230|\u5207\u6210|\u6362\u6210|\u6539\u6210|\u8c03\u6210|\u6539\u4e3a|\u6362\u4e3a|\u5207\u5230|\u518d|\u5f80)?|'
     r'(?:(?:switch|cut|change|move) to |give me |use |show )(?:a |the )?)?'
     r'(?:(?P<waist>\u534a\u8eab(?:\u7279\u5199|\u8fd1\u666f)?|waist[- ]up|half[- ]body)|'
-    r'(?P<medium>\u4e2d\u8ddd\u79bb|\u4e2d\u666f|medium shot|mid[- ]shot)|'
+    r'(?P<medium>\u4e2d\u8ddd\u79bb|\u4e2d\u666f|medium(?: shot)?|mid[- ]shot)|'
     r'(?P<close>\u8fd1\u8ddd\u79bb|\u7279\u5199|\u7279\u5beb|\u8fd1\u666f|\u62cd\u8138|close[- ]?up)|'
     r'(?P<inward>\u62c9\u8fd1|\u63a8\u8fd1|\u8fd1\u4e00\u70b9|\u8fd1\u4e00\u4e9b|zoom in|push in)|'
     r'(?P<wide>\u62c9\u8fdc(?:\u770b\u5168\u8eab)?|\u62c9\u9060|\u63a8\u8fdc|\u8fdc\u666f|\u8fdc\u8ddd\u79bb|\u5168\u666f|zoom out|pull back|wide shot)|'
@@ -266,19 +267,70 @@ _CROPS = {
 }
 
 
+def camera_clauses(message):
+    message = re.sub(r'"[^"]*"|\u201c[^\u201d]*\u201d', '', message)
+    return (part.strip() for part in re.split(r'[,\uff0c\u3002\uff01\uff1f!?\n;\uff1b.]+', message))
+
+
 def requested_crop(message):
     result = None
     telephoto = False
-    message = re.sub(r'"[^"]*"|\u201c[^\u201d]*\u201d', '', message)
-    for clause in re.split(r'[,\uff0c\u3002\uff01\uff1f!?\n;\uff1b.]+', message):
-        match = _CROP_COMMAND.fullmatch(clause.strip())
+    for clause in camera_clauses(message):
+        match = _CROP_COMMAND.fullmatch(clause)
+        if not match and _STATIC.search(clause):
+            match = _CROP_COMMAND.fullmatch(_STATIC.sub('', clause).strip())
         if match:
             result = match.lastgroup
             telephoto = result == 'long' or (telephoto and result != 'reset')
     return result, telephoto
 
 
-def bind_crop(item, crop, telephoto):
+# Match camera directions only in unquoted, affirmative clauses.
+_STATIC = re.compile(
+    r'(?:\u76f8\u673a|\u955c\u5934|\u6444\u5f71\u673a|\u673a\u4f4d)(?:\u4fdd\u6301|\u8bf7)?(?:\u9759\u6b62|\u56fa\u5b9a|\u505c\u4f4f|\u4e0d\u8981\u52a8|\u522b\u52a8|\u4e0d\u52a8|\u9501\u5b9a)|'
+    r'(?:\u9759\u6b62|\u56fa\u5b9a|\u505c\u4f4f|\u9501\u5b9a)(?:\u7684|\u4f4f)?(?:\u76f8\u673a|\u955c\u5934|\u6444\u5f71\u673a|\u673a\u4f4d)|'
+    r'\b(?:(?:static|locked(?:-off)?|fixed|stationary) camera|lock (?:the )?camera|'
+    r'camera (?:stays? |is )?(?:static|locked|fixed|still|stationary))\b|'
+    r'^(?:\u9759\u6b62|\u56fa\u5b9a|\u505c\u4f4f|\u4e0d\u8981\u52a8|static|locked|fixed)$', re.I)
+_MOVE = re.compile(
+    r'\u62c9\u8fd1|\u63a8\u8fd1|\u62c9\u8fdc|\u62c9\u9060|\u63a8\u8fdc|\u73af\u7ed5|\u8ddf\u62cd|\u8fd0\u955c|(?:\u955c\u5934|\u76f8\u673a|\u6444\u5f71\u673a).{0,6}(?:\u63a8|\u62c9|\u79fb|\u6447|\u8f6c|\u65cb|\u53d8\u7126|\u8ddf|\u9760\u8fd1|\u540e\u9000)|'
+    r'(?:\u65cb\u8f6c|\u79fb\u52a8|\u8f6c\u52a8)(?:\u4e00\u4e0b)?(?:\u955c\u5934|\u76f8\u673a)|'
+    r'\b(?:zoom (?:in|out)|push in|pull back|pan|dolly|orbit|track(?:ing)?|'
+    r'(?:rotate|move|turn|tilt|roll) (?:the )?camera|camera (?:moves?|zooms?|pans?|tilts?))\b', re.I)
+
+
+def camera_instruction(message):
+    result = ''
+    for clause in camera_clauses(message):
+        if re.search(r'\u4ec0\u4e48\u662f|\u89e3\u91ca|\u8bf4\u51fa|\u7ffb\u8bd1|\b(?:what|explain|say|translate)\b', clause, re.I):
+            continue
+        if _STATIC.search(clause) and not re.search(r'\u4e0d\u8981\u56fa\u5b9a|\u522b\u56fa\u5b9a|\b(?:do not|don.t|not)\b', clause, re.I):
+            result = director.STATIC_CAMERA
+        elif _MOVE.search(clause) and not re.search(r'\u4e0d\u8981|\u4e0d\u7528|\u522b|\b(?:no|do not|don.t)\b', clause, re.I):
+            result = clause
+    return result
+
+
+def requested_path(instruction, camera):
+    if not instruction or instruction == director.STATIC_CAMERA:
+        return director.STATIC_CAMERA
+    pan = re.search(r'\bpan (left|right)\b', instruction, re.I)
+    if pan and not re.search(r'\bpans? (?:slowly )?' + pan[1] + r'\b', camera, re.I):
+        return f'The camera pans {pan[1].lower()}.'
+    if camera and director.FOLLOW_BODY not in camera and not re.search(
+            r'\breframes?\b|\bfrom the current\b[^.]*\bfull[- ]body\b', camera, re.I):
+        return camera
+    for pattern, path in (
+            ('\u62c9\u8fd1|\u63a8\u8fd1|push in', 'dollies in'), ('\u62c9\u8fdc|\u62c9\u9060|\u63a8\u8fdc|pull back', 'pulls back'),
+            ('pan left', 'pans left'), ('pan right', 'pans right'), ('pan', 'pans horizontally'),
+            ('zoom in', 'zooms in'), ('zoom out', 'zooms out'),
+            ('\u73af\u7ed5|orbit', 'orbits the lead'), ('\u8ddf\u62cd|track', 'tracks the lead')):
+        if re.search(pattern, instruction, re.I):
+            return f'The camera {path}.'
+    return camera if director.FOLLOW_BODY not in camera else ''
+
+
+def bind_crop(item, crop, telephoto, instruction=''):
     """Keep compatible model detail, repair missing or contradictory geometry."""
     edit = next((e for e in item['changes'] if e['field'] == 'framing'), None)
     if edit is None:
@@ -291,14 +343,9 @@ def bind_crop(item, crop, telephoto):
     camera = item['camera']
     if item.get('cuts'):
         return
-    if not camera or director.conflicting_path(camera, crop) or director.FOLLOW_BODY in camera:
-        item['camera'] = {
-            'wide': 'The camera pulls back.',
-            'close': 'The camera moves closer.',
-            'inward': 'The camera moves closer.',
-            'long': 'The camera increases its focal length.',
-            'reset': 'The camera returns to the default view.',
-        }.get(crop, 'The camera reframes the lead.')
+    if director.conflicting_path(camera, crop):
+        camera = ''
+    item['camera'] = '' if crop == 'reset' else requested_path(instruction, camera)
 
 
 # Ground model-directed paths beyond the standalone commands above.
@@ -314,30 +361,38 @@ _VIEW_REQUEST = re.compile(
     r'(?:reset|rotate|move|turn|tilt|roll) (?:the )?camera)\b', re.I)
 
 
-def ground_camera(item, message, *, ordinary=True, crop=None, telephoto=False):
+def ground_camera(item, message, *, ordinary=True, crop=None, telephoto=False, instruction=''):
     """Keep ordinary camera edits tied to this turn. Offline plans may lack input."""
     if not message:
         return 'framing' in item.get('explicit_fields', ())
     camera = director.english(item['camera'], 'camera')
     endpoint = any(e['field'] == 'framing' and e['value'].strip() for e in item['changes'])
     if crop:
-        bind_crop(item, crop, telephoto)
+        bind_crop(item, crop, telephoto, instruction)
         return True
+    if instruction and not item.get('cuts') and (
+            camera or endpoint or instruction == director.STATIC_CAMERA or
+            re.fullmatch(r'(?:\u76f8\u673a|\u955c\u5934)?(?:\u73af\u7ed5|\u8ddf\u62cd)|(?:please )?(?:orbit|pan(?: left| right)?|track)(?: (?:me|the lead))?',
+                         instruction, re.I)):
+        if instruction == director.STATIC_CAMERA and not _VIEW_REQUEST.search(message):
+            # Lock the displayed crop even if the planner invents a different endpoint.
+            item['changes'] = [e for e in item['changes'] if e['field'] != 'framing']
+        item['camera'] = requested_path(instruction, camera)
+        return bool(item['camera'])
     if not camera and not endpoint and not item.get('cuts') and 'framing' not in item.get('explicit_fields', ()):
         return False
     source = item.get('camera_source', '').strip()
     # For a standalone Chinese direction require an actual view cue even if
     # the planner quotes the entire transformation as its source. Other
     # languages can use a literal excerpt for idiomatic camera directions.
-    unquoted = re.sub(r'"[^"]*"|\u201c[^\u201d]*\u201d', '', message)
-    for clause in re.split(r'[,\uff0c\u3002\uff01\uff1f!?\n;\uff1b]', unquoted):
+    for clause in camera_clauses(message):
         if re.search(r'^\s*(?:请|先|这次)?(?:不要|不用|别|什么是|解释一下|do not\b|don.t\b|what does\b)',
                      clause, re.I):
             continue
         if clause.strip() and ('framing' in item.get('explicit_fields', ()) or _VIEW_REQUEST.search(clause) or
                 source and source in clause and any(c.isalpha() and not '\u3400' <= c <= '\u9fff' for c in source)):
-            if not camera and not item.get('cuts'):
-                item['camera'] = 'The camera reframes the lead.'
+            if not item.get('cuts') and (_VIEW_REQUEST.search(clause) or (endpoint and not source)):
+                item['camera'] = director.STATIC_CAMERA
             return True
     if ordinary:
         item['camera'] = ''
@@ -485,7 +540,7 @@ def world_direction(data, before, greeting, budget):
         # Never allow a model-supplied tracking shot, pose or a second beat
         # to reintroduce the previous framing after the bootstrap cut.
         shots[:] = shots[:1]
-        shots[0].update(changes=ambient, camera='' if before.get('framing') else director.CHAT_CAMERA, vocal='speech')
+        shots[0].update(changes=ambient, camera='', vocal='speech')
     if op == 'style':
         edits = [e for shot in shots for e in shot['changes'] if e['field'] == 'style']
         if len(edits) != 1 or not edits[0]['value'].strip():
@@ -596,12 +651,14 @@ def decode(raw, before, *, greeting=False, message='', code='zh', switch_only=Fa
         for item in data['shots']:
             item.pop('cuts', None)
             item.pop('music', None)
-    user_cameras = [ground_camera(data['shots'][0], intent, ordinary=ordinary, crop=crop, telephoto=telephoto)]
+    instruction = camera_instruction(intent)
+    user_cameras = [ground_camera(data['shots'][0], intent, ordinary=ordinary, crop=crop,
+                                  telephoto=telephoto, instruction=instruction)]
     for item in data['shots'][1:]:
-        user_cameras.append(False if crop else ground_camera(item, intent, ordinary=ordinary))
+        user_cameras.append(False if crop or instruction else ground_camera(item, intent, ordinary=ordinary))
     # A concrete shot instruction contradicts the model's language-only flag.
     # Preserve explicit camera and style directives before filtering shots.
-    if switch_only and not greeting and (transition or cutscene or has_camera(data)
+    if switch_only and not greeting and (transition or cutscene or has_camera(data) or any(user_cameras)
             or any(item.get('explicit_fields') or item.get('attributes') for item in data['shots']) or any(
             edit['field'] in ('style', *director.AMBIENCE) for shot in data['shots'] for edit in shot['changes'])):
         data['language']['switch_only'] = switch_only = False
@@ -650,6 +707,7 @@ def decode(raw, before, *, greeting=False, message='', code='zh', switch_only=Fa
         arriving = transition and transition['op'] in ('enter', 'enter_goal')
         if arriving and title and title.casefold() != shot['fields']['world'].casefold():
             shot['fields']['world_title'] = title
+        transition_mode = transition.get('camera_mode') if arriving else None
         transition = None
         if h3_prompt.enabled(debug):
             for key in ('sound', 'music'):
@@ -663,10 +721,9 @@ def decode(raw, before, *, greeting=False, message='', code='zh', switch_only=Fa
                     if view:
                         cuts.append(dict(at_ms=cut['at_ms'], view=view))
                 if cuts:
-                    shot['cuts'] = cuts
+                    shot['fields']['camera']['cuts'] = cuts
                     # Keep the final crop in state for later windows.
-                    shot['opening_view'] = (shot['fields']['camera_mode'] if arriving else
-                                            director.recast_view(before.get('framing', '')))
+                    shot['fields']['camera']['opening'] = transition_mode or lens.view(lens.read(before))
         if cutscene:
             shot['cutscene'] = True
             if budget:
@@ -685,7 +742,7 @@ def decode(raw, before, *, greeting=False, message='', code='zh', switch_only=Fa
         before=shot['fields']
         text = '' if before.get('active_action_silent') else item['reply'].strip()
         if not cutscene and not text and (data.get('world', {}).get('op') in ('enter', 'exit', 'style')
-                or allow_quiet_motion and (shot['action'] or shot['camera'] or item['changes'] or item.get('attributes')
+                or allow_quiet_motion and (shot['action'] or lens.directed(shot) or item['changes'] or item.get('attributes')
                                             or shot['action_mode'] == 'ongoing')):
             shot['quiet_transition'] = True
         singing = bool(text and not greeting and item['vocal'] != 'speech')
@@ -1066,7 +1123,7 @@ async def prepare(s,message,url,trace,verbatim=False,on_first=None,on_reject=Non
         current = context['current']
         director.retire_props(current)
         director.clear_location(current)
-        for key in ('world_rules', 'camera_mode'):
+        for key in ('world_rules', 'camera'):
             current.pop(key, None)
         context['field_versions'] = {k: v for k, v in context['field_versions'].items() if k in current}
         context.update(recent=[], requested_world_title=title)

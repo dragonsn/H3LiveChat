@@ -125,7 +125,7 @@ class Playout:
         if not self.matches(result['record']['version']):
             return
         shot = result['parts'][0]['shot']
-        directed = director.motion(shot) or shot['camera'] or shot['changed']
+        directed = director.motion(shot) or director.lens.directed(shot) or shot['changed']
         budget = 5.68 if directed or result.get('multi_shot') or len(result['parts']) > 1 or not result['parts'][0]['text'] else 4.55
         start = time.monotonic()
         lead = (self.ready[-1][1] if self.ready else self.deadline or start) - start

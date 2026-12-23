@@ -36,17 +36,17 @@ class CameraPriority(unittest.IsolatedAsyncioTestCase):
                 parts = (await conversation.prepare(s, '\u76f8\u673a\u53d8\u6210\u4e2d\u8ddd\u79bb\u6444\u5f71', 'unused', Trace()))['parts']
             call.assert_awaited_once()
             self.assertGreater(len(parts), 1)
-            self.assertEqual(director.load(s)['fields']['framing'], director.FULL_VIEW)
+            self.assertEqual(director.load(s)['fields']['camera']['target'], director.FULL_VIEW)
             for version, part in enumerate(parts, 1):
                 item = part['shot']
-                self.assertEqual(bool(item['camera']), version == 1)
+                self.assertEqual(director.lens.directed(item), version == 1)
                 self.assertFalse(item['changed'])
                 self.assertIn('Medium shot.', render(item))
                 director.commit(s, version, s.cid, item['fields'], None)
             record = director.load(s)
-            self.assertTrue(record['fields']['user_framing'])
-            self.assertEqual(record['field_versions']['framing'], 2)
-            self.assertEqual(record['field_versions']['user_framing'], 2)
+            self.assertTrue(record['fields']['camera']['locked'])
+            self.assertEqual(record['field_versions']['camera'], 2)
+            self.assertNotIn('user_framing', record['field_versions'])
             self.assertEqual(record['field_versions']['active_action'], 1)
             self.assertEqual(record['fields']['active_action'], DANCE['active_action'])
             self.assertNotEqual(refresh.scope(s.cid, DANCE), refresh.scope(s.cid, record['fields']))
@@ -56,7 +56,7 @@ class CameraPriority(unittest.IsolatedAsyncioTestCase):
             for prompt in (idle_text, render(follow), render(follow, False)):
                 self.assertIn('Medium shot.', prompt)
                 self.assertNotIn(director.FOLLOW_BODY, prompt)
-                self.assertNotIn(parts[0]['shot']['camera'], prompt)
+                self.assertEqual(prompt.count('Camera: locked-off'), 1)
 
     def test_crops_override_wrong_path_and_summary(self):
         for message, expected in (
@@ -68,9 +68,9 @@ class CameraPriority(unittest.IsolatedAsyncioTestCase):
             with self.subTest(message=message):
                 item = decode(message, camera='The camera pulls back to a wide shot.',
                               changes=[dict(field='framing', value='Wide shot.')], summary=SUMMARY)
-                self.assertTrue(item['camera'])
-                self.assertTrue(item['fields']['user_framing'])
-                self.assertIn(expected, item['fields']['framing'])
+                self.assertTrue(director.lens.directed(item))
+                self.assertTrue(director.lens.settled(item['fields'])['camera']['locked'])
+                self.assertIn(expected, item['fields']['camera']['target'])
                 for prompt in (render(item), render(decode('Continue.', item['fields'])),
                                idle.idle_cue(dict(fields=item['fields'], tail='p'), {}, None)[3]):
                     self.assertIn(expected.lower(), prompt.lower())
@@ -91,8 +91,8 @@ class CameraPriority(unittest.IsolatedAsyncioTestCase):
                 head = decode(message, before, summary=SUMMARY)
                 director.commit(s, version - 1, director.PRESET, head['fields'], None)
                 record = director.load(s)
-                self.assertEqual(record['field_versions']['framing'], version)
-                self.assertIn(expected, record['fields']['framing'])
+                self.assertEqual(record['field_versions']['camera'], version)
+                self.assertIn(expected, record['fields']['camera']['target'])
                 follow = decode('Keep dancing.', record['fields'], summary=SUMMARY)
                 payload = latent.request(['Okay.'], None, directions=[follow], continuing=True)
                 old = refresh.motion_scope(director.PRESET, before)
@@ -110,7 +110,7 @@ class CameraPriority(unittest.IsolatedAsyncioTestCase):
     def test_structured_endpoint_without_path(self):
         item = decode('A different viewpoint.', changes=[dict(field='framing', value='Overhead medium shot.')],
                       explicit_fields=['framing'], summary=SUMMARY)
-        self.assertTrue(item['fields']['user_framing'])
+        self.assertTrue(director.lens.settled(item['fields'])['camera']['locked'])
         self.assertIn('Overhead medium shot.', render(item))
         self.assertEqual(item['explicit_fields'], ['framing'])
 
@@ -120,18 +120,18 @@ class CameraPriority(unittest.IsolatedAsyncioTestCase):
         edited = decode('Wear a cap.', fields, changes=[dict(field='hat', value='Red cap.')])
         self.assertIn('Close-up', render(edited))
         cast = director.recast_fields(edited['fields'], GUEST)
-        self.assertTrue(cast['user_framing'])
+        self.assertTrue(cast['camera']['locked'])
         self.assertIn('Close-up', render(decode('Walk.', cast, action_mode='once', action='Walk.')))
         reset = decode('reset camera', fields)
         self.assertNotIn('user_framing', reset['fields'])
-        self.assertEqual(reset['fields']['framing'], director.FULL_VIEW)
+        self.assertEqual(reset['fields']['camera'], dict(default=director.CHAT_CAMERA))
 
     def test_legacy_motion_and_non_directions(self):
         for message in ('Continue.', '\u4e0d\u8981\u7279\u5199', '\u89e3\u91ca\u4e00\u4e0b\u4ec0\u4e48\u662f\u76f8\u673a\u62c9\u8fdc', 'Say "zoom in"', '\u5168\u8eab\u8df3\u821e'):
             item = decode(message, dict(active_action='Dancing.', framing='Close-up.'))
             self.assertNotIn('user_framing', item['fields'])
-            self.assertIn(director.FULL_VIEW, render(item))
-            self.assertIn(director.FOLLOW_BODY, render(decode('Continue.', item['fields'])))
+            self.assertIn('locked-off Close-up.', render(item))
+            self.assertNotIn(director.FOLLOW_BODY, render(decode('Continue.', item['fields'])))
 
     def test_world_and_independent_shots(self):
         item = conversation.decode(plan(GAME, shot('Okay.')), DANCE, message='\u4e2d\u8ddd\u79bb')[0]['shot']
@@ -139,7 +139,7 @@ class CameraPriority(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('Full figures', render(item))
         parts = conversation.decode(dict(shots=[shot('Okay.'), shot('Still here.', camera='Pull back.',
             changes=[dict(field='framing', value=director.FULL_VIEW)])]), DANCE, message='\u534a\u8eab')
-        self.assertFalse(parts[-1]['shot']['camera'])
+        self.assertFalse(director.lens.directed(parts[-1]['shot']))
         self.assertIn('Waist-up', render(parts[-1]['shot']))
 
 

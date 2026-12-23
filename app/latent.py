@@ -150,10 +150,11 @@ def request(texts, reference, visual='', persona='', seed=43, size=None, subject
             if effects:
                 sound += ' Only ambience and synchronized effects, no speech.'
         projected = shot
-        if structured and shot.get('cuts'):
+        cam = fields.get('camera', {})
+        if structured and cam.get('cuts'):
             budget = min(shot.get('entry_frames', WINDOW), STRIDE if i else WINDOW)
-            if not any(h3_prompt.valid_time(c['at_ms'], 0, budget, 24) for c in shot['cuts']):
-                projected = dict(shot, cuts=[])
+            if not any(h3_prompt.valid_time(c['at_ms'], 0, budget, 24) for c in cam['cuts']):
+                projected = dict(shot, fields=director.lens.settled(fields))
         scene = director.screen_direction(projected, character, continuing=continuing or i > 0,
                                           subject=subject_text, structured=structured, supplements=(visual, persona))
         # Realism and fluid motion are defaults, including for a catalogue

@@ -95,9 +95,9 @@ class WorldReset(IsolatedAsyncioTestCase):
             part, = conversation.decode(data, previous, message=COMMAND + ', wear a jacket, medium shot')
             fields = part['shot']['fields']
             self.assertEqual(fields['world'], 'Star Wars')
-            self.assertTrue(fields['user_framing'])
+            self.assertTrue(fields['camera']['locked'])
             for key, value in values.items():
-                self.assertEqual(fields[key], value)
+                self.assertEqual(fields['camera']['target'] if key == 'framing' else fields[key], value)
             self.assertIn('Dance', fields['active_action'])
             self.assertIn('microphone', director.describe(fields))
 
@@ -113,7 +113,7 @@ class WorldReset(IsolatedAsyncioTestCase):
         self.assertIsNone(stream.locked)
         part, = conversation.decode(raw, before, message=message)
         self.assertTrue(part['shot']['reset'])
-        self.assertEqual(part['shot']['fields']['framing'], 'Medium shot.')
+        self.assertEqual(part['shot']['fields']['camera']['target'], 'Medium shot.')
 
     def test_localized_repeat_and_ordinary_turns(self):
         command = COMMAND.replace('\u661f\u7403\u5927\u6218', '\u4e91\u7aef')
@@ -135,7 +135,7 @@ class WorldReset(IsolatedAsyncioTestCase):
         item = shot(changes=director.model_changes(edits), explicit_fields=list(edits))
         fields = conversation.decode(plan(KEEP, item), OLD)[0]['shot']['fields']
         for key in ('scene', 'active_action', 'framing', 'ambient_light', 'surroundings'):
-            self.assertEqual(fields[key], OLD[key])
+            self.assertEqual(fields['camera']['target'] if key == 'framing' else fields[key], OLD[key])
         self.assertEqual(fields['outfit'], 'New coat.')
         self.assertEqual(fields['weather'], 'Snow.')
 

@@ -128,23 +128,26 @@ async def worker(s):
                     deferred.append((name,values))
             with trace.span('h3_prompt_assembly',sequence=seq):
                 edits=shot.get('edits', {})
-                new_crop='framing' in edits
+                new_crop=director.lens.directed(shot)
                 wardrobe=director.wardrobe_edit(edits)
-                directed=director.motion(shot) or bool(shot['camera']) or shot['changed'] or new_crop
-                # Pose and sustained-action changes still get the full window.
-                # Only a real appearance/set change resets the source.
-                cut=changing or shot['reset'] or shot['changed']
+                directed=director.motion(shot) or shot['changed'] or new_crop
+                previous = chunks[index-1][0]['shot']['fields'] if index else record['fields']
+                camera_cut = director.lens.needs_cut(previous, shot)
+                moving_camera = director.lens.moving(shot['fields'])
+                cut=changing or shot['reset'] or shot['changed'] or camera_cut
                 reference=None if cut else anchor
                 world_scope = worldcam.scope(cid, shot['fields'])
-                if wardrobe:
+                if wardrobe or camera_cut:
                     # Both the displayed tail and the catalogue portrait can
                     # pin the old clothes. Bootstrap this shot from text.
                     reference=None
                 elif world_scope:
-                    if changing or (candidate is None and not worldcam.trusted(reference, world_scope, engine.size())):
+                    # A requested move starts at the verified previous view.
+                    source_scope = worldcam.scope(cid, previous) if moving_camera and not cut else world_scope
+                    if changing or (candidate is None and not worldcam.trusted(reference, source_scope, engine.size())):
                         reference = None
                 elif (kind=='latent' and cut and anchor and not changing and not shot['reset']
-                      and not new_crop and not shot['camera'] and shot['fields'].get('framing')):
+                      and not new_crop and director.lens.read(shot['fields']).get('locked')):
                     # A fresh cut still needs the current crop. Use the displayed
                     # image as a reference only, never carry the old latent history.
                     reference=anchor
@@ -161,7 +164,7 @@ async def worker(s):
                     seed=s.seed if s.seed is not None else int.from_bytes(os.urandom(4),'big') % 2147483647,
                     directions=[shot],character=c,debug=dbg,defer_structure=True,
                     continuing=bool(anchor and not cut and (use_context or getattr(handoff, 'DWD', False) or not directed)))
-                if cut and world_scope and not wardrobe and not changing and index == 0 and kind == 'latent' and candidate is None:
+                if cut and world_scope and not camera_cut and not wardrobe and not changing and index == 0 and kind == 'latent' and candidate is None:
                     worldcam.edit_layout(payload, cid, record['fields'], shot, anchor)
                 if not directed and not silent:
                     # The short head discards two fresh frames and provides
@@ -185,8 +188,10 @@ async def worker(s):
                         # A complete 124-frame render minus the handoff
                         # prefix. Keep every new frame at its original fps.
                         payload['frames'],payload['_publish_frames']=handoff.WINDOWS[102]
-                    handoff.plan_anchor(s,payload)
-                    if refresh.active(payload):
+                    # Never seed a persistent anchor from a transitional view.
+                    if not moving_camera:
+                        handoff.plan_anchor(s,payload)
+                    if not moving_camera and refresh.active(payload):
                         await asyncio.to_thread(refresh.plan, s, payload,
                             pending=pending if candidate is not None else None,
                             scope=refresh.motion_scope(cid,shot['fields']))
@@ -317,9 +322,9 @@ async def worker(s):
                     ahead=asyncio.create_task(render(index+1,seq+1,tail_path,(result['tail_bytes'],ref,
                         refresh.successor(payload,tail_path,result['tail_bytes']))))
                 if (len(chunks)==1 and not cutscene and not changing and not silent
-                        and not shot['reset'] and not shot['changed'] and not shot['camera']
+                        and not shot['reset'] and not shot['changed'] and not director.lens.directed(shot)
                         and not shot.get('edits') and not s.closed and s.revision==revision):
-                    expected=dict(record,version=version+1,fields=shot['fields'],
+                    expected=dict(record,version=version+1,fields=director.lens.settled(shot['fields']),
                                   tail=tail_path.relative_to(ROOT/'runtime').as_posix())
                     idle_ahead=idle.prefetch(s,expected,'speech:'+str(seq),tail_path,
                                              payload,result,frames/24,speech=True)
@@ -397,7 +402,8 @@ async def worker(s):
                 uncommitted=None
                 promoted.clear()
                 if use_context:
-                    handoff.remember_anchor(s,payload,tail_path,result)
+                    if not director.lens.moving(shot['fields']):
+                        handoff.remember_anchor(s,payload,tail_path,result)
                     refresh.commit(s,payload,tail_path,seq,result['job'].get('id'))
                 if changing:
                     previous=s.cid

@@ -43,11 +43,11 @@ class Direction(unittest.TestCase):
             recast = director.recast_fields(before, GUEST)
             for message in ('又变成了一个小。', '换上蓝裙子', '天黑了。', 'Move into the study.'):
                 result = decode(message, recast, CLOSE)
-                self.assertEqual(result['fields'].get('framing'), view)
-                self.assertFalse(result['camera'])
+                self.assertEqual(result['fields']['camera'].get('target'), view)
+                self.assertFalse(director.lens.directed(result))
                 self.assertNotIn('framing', result['edits'])
         for mention in ('不要特写', '解释一下什么是相机拉远', "Don't zoom in"):
-            self.assertFalse(decode(mention, FIELDS, CLOSE)['camera'])
+            self.assertFalse(director.lens.directed(decode(mention, FIELDS, CLOSE)))
         for source in ('拉近', '变成了一个小'):
             item = decode('又变成了一个小。', FIELDS, CLOSE, camera_source=source)
             self.assertNotIn('framing', item['fields'])
@@ -62,12 +62,12 @@ class Direction(unittest.TestCase):
     def test_cue_and_cut(self):
         for cue in ('近一点', '特写', '拉近', 'zoom in', 'close-up'):
             shot = decode('在书房里，' + cue, dict(FIELDS, scene='Garden.'), CLOSE)
-            self.assertEqual(shot['fields']['framing'], CLOSE)
+            self.assertEqual(shot['fields']['camera']['target'], CLOSE)
             moving = latent.request(['好。'], 'parent.png', directions=[shot], continuing=True)['prompt']
             self.assertIn(CLOSE, moving)
             self.assertNotIn(director.HOLD_VIEW, moving)
             self.assertNotIn('desk', moving)
-        self.assertTrue(decode('もっと寄って', FIELDS, CLOSE, camera_source='寄って')['camera'])
+        self.assertTrue(decode('もっと寄って', FIELDS, CLOSE, camera_source='寄って')['fields']['camera']['path'])
         cut = dict(fields=shot['fields'], changed=False)
         text = latent.request(['好。'], None, character=GUEST, directions=[cut])['prompt']
         self.assertIn(CLOSE, text)
@@ -83,7 +83,7 @@ class Direction(unittest.TestCase):
             self.assertIn(POSE, prompt)
             self.assertNotIn(CLOSE, prompt)
 
-    def test_legacy_narrow_crop_yields_to_motion(self):
+    def test_legacy_narrow_crop_persists_through_motion(self):
         for view in (CLOSE, 'Tight close up.', 'ECU', 'Face fills the frame.'):
             fields = dict(FIELDS, framing=view, active_action='Walk across the room. Blink slowly.')
             record = dict(fields=fields, tail='reply.png')
@@ -91,10 +91,9 @@ class Direction(unittest.TestCase):
             for prompt in (latent.request(['好。'], 'reply.png', directions=[shot], continuing=True)['prompt'],
                            idle.idle_request(record, GUEST, 'reply.png', None)[2]['prompt']):
                 self.assertIn('Blink slowly', prompt)
-                self.assertEqual(prompt.count(director.FULL_VIEW), 1)
-                self.assertIn('Walk', prompt)
-                self.assertEqual('Jump' in prompt, '<d>' in prompt)
-                for cue in (view, director.HOLD_VIEW, 'first frame'):
+                self.assertEqual(prompt.count('locked-off ' + view), 1)
+                self.assertIn('Head and shoulders follow the movement.', prompt)
+                for cue in (director.FULL_VIEW, director.HOLD_VIEW, 'Walk across', 'Jump off'):
                     self.assertNotIn(cue, prompt)
             self.assertEqual(fields['pose'], POSE)
             self.assertIn('Walk', fields['active_action'])
@@ -129,8 +128,8 @@ class Chain(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(result['record']['tail'])
             self.assertTrue(result['record']['preset'].startswith('guest-'))
             shot = result['parts'][0]['shot']
-            self.assertEqual(shot['fields']['framing'], expected)
-            self.assertEqual(bool(shot['camera']), bool(cue))
+            self.assertEqual(shot['fields']['camera']['target'], expected)
+            self.assertEqual(director.lens.directed(shot), bool(cue))
 
     async def test_four_idle_windows(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -198,11 +197,11 @@ class Chain(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(prompts), i+1)
             parent = item['id']
         self.assertEqual(len(set(prompts)), 1)
-        self.assertIn(director.HOLD_VIEW, prompts[0])
-        self.assertNotIn(CLOSE, prompts[0])
+        self.assertNotIn(director.HOLD_VIEW, prompts[0])
+        self.assertIn('locked-off ' + CLOSE, prompts[0])
         self.assertNotIn('desk', prompts[0])
         path = cache/s.cid/parent
-        old = dict(record, fields=dict(record['fields'], framing=WIDE))
+        old = dict(record, fields=dict(record['fields'], camera=director.lens.direct(record['fields']['camera'], WIDE)))
         self.assertIsNone(idle.published_child(s, old, item['parent']))
         request = path.with_suffix('.request.json')
         data = json.loads(request.read_bytes())
