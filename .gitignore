@@ -23,6 +23,8 @@ state/
 qa-records/
 characters/motion/*
 !characters/motion/.gitkeep
+# Private character packs (likeness/voice assets): never commit or publish
+/characters/custom/
 mobile-candidate/
 
 # Local playback asset and scratch builds
