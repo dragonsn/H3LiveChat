@@ -1,0 +1,195 @@
+/* Keep the cast in view alongside the picture when the standard page has room. */
+.director-cast[hidden], .command-notice[hidden] { display:none!important }
+.director-cast {
+  --ink:#164a41; --shade:#61746c; --accent:#116c54; --line:#d5e1db;
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px;
+  color:var(--ink); background:#ffffffed; border:1px solid var(--line);
+  border-radius:14px; padding:9px 12px; margin:0 0 10px; font-size:13px; line-height:1.4;
+}
+.cast-title { min-width:0; max-width:100%; font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums }
+.cast-title:has(.cast-you) { display:flex; align-items:center; gap:6px }
+.cast-list {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 14px;
+  flex:1 1 260px; list-style:none; padding:0; margin:0; min-width:0;
+}
+.cast-list li { display:flex; align-items:center; gap:6px; min-width:0; margin:0 }
+.cast-list li[role=button] { cursor:pointer; border-radius:4px }
+.cast-list li[role=button]:is(:hover,:focus-visible) { outline:1px solid var(--accent); outline-offset:2px }
+.prop-dialog select.actor-field { width:100%; padding:10px; border:1px solid #c3d2ca; color:#15372f; background:white; border-radius:8px; font:inherit; margin-top:6px }
+.actor-examples { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 }
+.prop-dialog .actor-remove { margin-top:8px; color:#96282c; background:#fff0ef; width:100% }
+.cast-slot { flex:none; color:var(--accent); font-size:12px; font-weight:650 }
+.cast-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.cast-you {
+  border-radius:5px; padding:1px 5px; background:var(--accent); color:white;
+  flex:none; font-size:11px; font-weight:650;
+}
+.cast-empty, .cast-empty .cast-slot { color:var(--shade) }
+.cast-vacant { width:100%; margin:1px 0 0; color:var(--shade); font-size:12px }
+.command-notice {
+  pointer-events:none; max-width:min(540px,calc(100vw - 28px)); border-radius:12px;
+  color:white; background:#174d40f5; font-size:14px; line-height:1.5; font-weight:500;
+  padding:10px 15px; text-align:center; text-wrap:balance; overflow-wrap:anywhere; box-shadow:0 4px 16px #0002;
+}
+.command-notice[data-result=error] { background:#853828f5 }
+.command-notice:lang(zh) { word-break:keep-all }
+body > .command-notice { position:fixed; bottom:calc(22px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); width:max-content; z-index:130 }
+#overlay .director-cast {
+  --ink:#f6fffa; --shade:#c3cbc8; --accent:var(--mint); --line:#ffffff30;
+  position:absolute; top:calc(var(--top) + 91px); left:var(--left);
+  margin:0; background:#131b1cd9; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  width:min(100% - var(--left) - var(--right) - 52px,400px); pointer-events:auto;
+}
+#overlay:has(#characterButton:not([hidden])) .director-cast { top:calc(var(--top) + 112px) }
+#overlay .cast-you { color:#0c372a }
+#overlay .command-notice { background:#133d35f2; border:1px solid #8af2cd75 }
+#overlay .command-notice[data-result=error] { background:#65291ef5; border-color:#fcaa8f88 }
+@media (min-width:1180px) and (min-height:450px) {
+  main > .director-cast {
+    position:fixed; top:clamp(70px,13dvh,150px); right:calc(50% + 372px);
+    width:min(252px,calc(50% - 396px)); padding:14px 16px; display:block;
+  }
+  main > .director-cast .cast-title { padding-bottom:10px; border-bottom:1px solid var(--line) }
+  main > .director-cast .cast-list { grid-template-columns:1fr; gap:10px; margin-top:12px }
+  main > .director-cast .cast-vacant { margin-top:10px }
+}
+@media (min-width:860px) {
+  #overlay .director-cast { display:block; width:clamp(185px,calc((100vw - 60dvh) / 2 - 44px),260px); padding:14px 16px }
+  #overlay .cast-list { grid-template-columns:1fr; gap:10px; margin-top:12px }
+  #overlay .cast-title { padding-bottom:10px; border-bottom:1px solid var(--line) }
+  #overlay .cast-vacant { margin-top:10px }
+}
+@media (min-width:640px) and (max-height:480px) {
+  #overlay { --cast-width:clamp(176px,calc((100vw - 60dvh) / 2 - var(--left) - 12px),310px) }
+  #overlay .director-cast {
+    display:block; width:var(--cast-width);
+    padding:8px 10px; font-size:12px;
+  }
+  #overlay .cast-list { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-top:6px }
+  #overlay .cast-title { padding-bottom:0; border:none }
+  #overlay .cast-list li { gap:4px }
+  #overlay:has(.director-cast:not([hidden])) .command-notice {
+    max-width:min(calc(100% - var(--cast-width) - 10px),540px); margin-left:var(--cast-width);
+  }
+}
+@media (max-width:520px) {
+  .director-cast { padding:7px 9px; gap:4px 9px; font-size:12px }
+  .cast-list { gap:4px 9px; flex-basis:200px }
+  .cast-list li { gap:4px }
+  .cast-slot { font-size:11px }
+  #overlay .identity .status { width:max-content; max-width:calc(100vw - var(--left) - var(--right) - 56px) }
+  #overlay:has(#hdRecord[aria-pressed=true]) .director-cast { top:calc(var(--top) + 118px) }
+}
+/* In a phone portrait the cast would sit across the eyes just below the picker. */
+@media (max-width:859px) and (orientation:portrait) and (min-height:540px) {
+  html:not(.keyboard) #overlay .director-cast {
+    position:static; margin:auto auto 8px; flex:none; width:min(100%,400px);
+  }
+}
+/* Keep the accessible button name while fitting the full set of controls on narrow screens. */
+@media (max-width:375px) {
+  #overlay .top:has(#characterButton:not([hidden])), #overlay .top #stageActions { gap:4px }
+  #overlay .top #libraryButton { padding-inline:5px }
+  #overlay .top #characterButton { padding-inline:5px }
+  #overlay .top #characterName { font-size:13px; padding-right:12px }
+  #overlay .top #characterButton:has(#characterStatus:empty) :is(#characterCaption,#characterStatus) { display:none }
+  #overlay .top #stageFullscreen { width:38px; padding:0; font-size:0 }
+  #overlay .top #stageFullscreen::before {
+    content:""; width:19px; height:19px; background:currentColor;
+    mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='none' stroke='black' stroke-width='2' d='M2 8V2H8M12 2H18V8M18 12V18H12M8 18H2V12'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+}
+.prop-list { display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin-top:5px; max-width:100% }
+.director-cast .take-length { width:auto; max-width:100%; height:28px; padding:2px 4px; border:1px solid var(--line); border-radius:7px; font:600 12px system-ui; background:transparent; color:var(--ink); cursor:pointer }
+.take-length option { color:#142824; background:white }
+.take-plan { font-size:12px; color:var(--shade) }
+.director-cast .prop-list button { cursor:pointer; width:auto; height:auto; min-height:26px; max-width:100%; padding:3px 8px; border-radius:7px; font:inherit; font-size:12px; color:var(--ink); border:1px solid var(--line); background:transparent; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.director-cast .prop-list .prop-open { font-weight:650; color:var(--accent) }
+.prop-dialog { box-sizing:border-box; width:min(390px,92vw); max-height:88dvh; border:0; border-radius:18px; padding:22px; color:#15372f; background:#fcfffd; font:14px/1.45 system-ui,sans-serif; box-shadow:0 16px 64px #0004 }
+.prop-dialog::backdrop { background:#0c202678; backdrop-filter:blur(4px) }
+.prop-dialog h2 { margin:0; font:650 21px/1.3 system-ui }
+.prop-dialog p { color:#526760; margin:6px 0 15px }
+.prop-dialog label { display:block; margin-top:14px; font-weight:600 }
+.prop-dialog input { box-sizing:border-box; display:block; width:100%; margin:5px 0 0; padding:10px; border:1px solid #c3d2ca; border-radius:8px; font:inherit; font-weight:400; color:#162e27; background:white }
+.prop-dialog button { border:0; border-radius:8px; padding:8px 12px; background:#e5f2ec; color:#115544; cursor:pointer; font:inherit }
+.prop-dialog .prop-close { float:right; padding:2px 9px; font-size:20px }
+.prop-dialog .prop-save { width:100%; padding:11px; background:#11664d; color:white; font-weight:600 }
+.prop-dialog .prop-error { color:#903023 }
+.prop-card { display:flex; gap:12px; align-items:center; margin:8px 0 }
+.prop-card img { width:60px; height:60px; object-fit:contain; border-radius:8px; background:#eef4ef }
+.prop-card span { flex:1; min-width:0; overflow-wrap:anywhere }
+.pose-preview{display:block;width:108px;max-height:28vh;object-fit:contain;margin:0 auto 10px}
+.pose-angles{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-block:10px}
+.pose-angles button[aria-pressed=true]{background:#16665e;color:white}
+@media(max-height:680px){
+ .prop-dialog:has(#poseFile){padding:14px;max-height:95dvh;font-size:13px}
+ .prop-dialog:has(#poseFile) h2{font-size:17px}
+ .prop-dialog:has(#poseFile) p{margin:5px 0}
+ .prop-dialog:has(#poseFile) button{padding:7px}
+ .pose-preview{width:78px;max-height:21vh;margin-bottom:5px}
+}
+
+.camera-dialog {
+ box-sizing:border-box; width:min(460px,94vw); max-height:92dvh; color:#123f39;
+ background:#f9fcfb; border:1px solid #ffffff60; border-radius:20px; padding:20px;
+ box-shadow:0 24px 80px #00191244; font:14px/1.4 system-ui,sans-serif; text-align:left;
+}
+.camera-dialog::backdrop { background:#051f29a3 }
+.camera-dialog h2,.camera-dialog h3 { margin:0; color:inherit; font:680 21px/1.3 system-ui }
+.camera-dialog h3 { font-size:15px; margin-right:auto }
+.cam-row { display:flex; gap:8px; align-items:center }
+.cam-badge { margin-right:auto; color:#4f6f68; font:600 11px system-ui; letter-spacing:.05em }
+.camera-dialog button {
+ box-sizing:border-box; height:auto; width:auto; min-width:0; background:white; color:#174c43;
+ border:1px solid #d2e2dc; border-radius:10px; padding:9px 6px; cursor:pointer;
+ font:600 14px/1.35 system-ui; white-space:normal; transition:background .12s;
+}
+.camera-dialog button:enabled:hover { border-color:#157b65; background:#e9f4f0 }
+.camera-dialog button[aria-pressed=true]:enabled { background:#096553; border-color:#096553; color:white }
+.camera-dialog button:disabled { cursor:default; color:#60736e; background:#edf2f0; opacity:1 }
+.camera-dialog button:focus-visible,.cam-recipe:focus-visible { outline:3px solid #51c6ae; outline-offset:1px }
+.camera-dialog #cameraClose { padding:0; font-size:21px; width:32px; height:32px; border-radius:50% }
+.cam-summary { margin:11px 0; padding:9px 12px; background:#e3f2ec; color:#145a49; border-radius:9px; font-size:13px; overflow-wrap:anywhere }
+.cam-presets #camera-keep { grid-column:1/-1; padding:7px }
+.cam-presets,.cam-effects { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px }
+.cam-effects { grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:9px }
+.cam-effects button { text-align:left; padding-inline:12px }
+.camera-dialog small { display:block; font:400 11px/1.35 system-ui; opacity:.85; margin-top:3px }
+.cam-focus {
+ display:grid; grid-template-columns:1fr 1fr 1.25fr; gap:6px; margin:12px 0 0;
+ min-width:0; padding:0; border:0; color:#174c43;
+}
+.cam-focus legend { font-weight:700; padding:0; margin-bottom:4px }
+.cam-focus label { display:flex; flex-direction:column; gap:3px; min-width:0; font-size:12px }
+.cam-focus select {
+ width:100%; min-width:0; height:36px; margin-top:auto; padding:0 4px;
+ background:white; border:1px solid #b3cec6; color:#123f39; border-radius:8px;
+ font:600 13px system-ui; text-overflow:ellipsis; appearance:auto;
+}
+.cam-focus select:focus-visible { outline:2px solid #157b65 }
+.cam-focus select:disabled { opacity:.6 }
+.cam-focus-summary { font-weight:600; margin-top:3px }
+.cam-tools { margin-top:9px }
+.cam-tools button { flex:1 }
+.cam-tools button:first-child { flex:1.45 }
+.cam-note { margin:8px 0 0; font:12px/1.5 system-ui; color:#506863 }
+.cam-note + .cam-row { margin-top:15px; border-top:1px solid #d5e1db; padding-top:12px }
+.camera-dialog #camera-off { font-size:12px; padding:5px 10px }
+.cam-recipe,.cam-cmd { display:block; margin-top:7px; color:#086152; font-size:13px }
+.cam-cmd { font:11px/1.5 monospace; overflow-wrap:anywhere; user-select:all }
+.cam-result:not(:empty) { margin-top:10px; font-weight:600; color:#0c624d }
+@media (max-height:700px),(max-width:375px) {
+ .camera-dialog { padding:12px; max-height:96dvh }
+ .camera-dialog button { padding:6px 4px; font-size:13px }
+ .cam-summary,.cam-tools,.cam-effects,.cam-note + .cam-row { margin-top:6px }
+ .cam-effects button { padding-inline:7px }
+}
+@media (min-width:540px) and (max-height:480px) {
+  #joinForm .identity:has(#poseStudioEntry) { display:flex; flex-direction:row; align-items:center; gap:7px }
+  #joinForm .identity #poseStudioEntry { margin:0 }
+  body > .command-notice { bottom:5px; padding:6px 12px; font-size:12px }
+}
+#stageRefresh[data-held] { opacity:.35; cursor:not-allowed }
+@media (max-width:375px) and (orientation:portrait) {
+  #overlay .director-cast { padding-block:5px }
+}

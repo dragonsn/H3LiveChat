@@ -1,5 +1,6 @@
 """Fit one spoken answer into separately published native H3 windows."""
 import re
+from typing import Literal, get_args
 from . import camera
 
 # Mandarin syllables, decimal digits and approximate English word syllables.
@@ -171,6 +172,58 @@ def compact_windows(parts):
         if all(abs(i-j)>=3 for j in selected):
             selected.add(i)
     return selected
+
+
+# One visual beat per spoken shot. Never interpolate model prose into H3.
+EXPRESSIONS = {
+    'delight': 'The eyes brighten on the first words, then the cheeks lift into a small smile that softens at the end.',
+    'surprise': 'The shot opens with raised brows and slightly wider eyes. '
+                'The brows settle within the first second as the eyes soften.',
+    'puzzlement': 'The eyes focus as the inner brows draw together. A slight squint eases as the question ends.',
+    'teasing': 'One eyebrow rises while the other stays still. The brow relaxes into a hint of a smile.',
+    'empathy': 'The inner brows lift slightly and the eyes soften.',
+    'thought': 'The gaze dips briefly under relaxed brows, then returns to the listener as the eyes soften.',
+    'refusal': 'The gaze steadies and the chin dips slightly on the emphasis.',
+    'comfort': 'The eyes soften with one small reassuring nod.',
+}
+
+ExpressionTier = Literal['reserved', 'natural', 'expressive']
+EXPRESSION_TIERS = get_args(ExpressionTier)
+
+_RESERVED = {
+    'delight': 'delighted micro expressions as the eyes crinkle softly and the cheeks barely lift',
+    'surprise': 'surprised micro expressions as the eyes open a fraction and the brows barely lift',
+    'puzzlement': 'puzzled micro expressions as the gaze focuses and the inner brows draw slightly together',
+    'teasing': 'playful micro expressions as the gaze steadies and a hint of a smile reaches the eyes',
+    'empathy': 'sympathetic micro expressions as the eyes soften beneath relaxed brows',
+    'thought': 'thoughtful micro expressions as the gaze lowers a fraction and returns',
+    'refusal': 'resolute micro expressions as the gaze briefly steadies',
+    'comfort': 'reassuring micro expressions as the eyes soften slightly',
+}
+
+_EXPRESSIVE = {
+    'delight': 'The eyes brighten and the cheeks lift into a warm smile. A small nod settles as the smile softens.',
+    'surprise': 'Both brows lift as the eyes open wider on the first word. '
+                'The brows settle within a second and a slight head tilt eases.',
+    'puzzlement': 'The eyes focus and the inner brows draw together with a small questioning tilt. '
+                  'The brows relax as the head straightens.',
+    'teasing': 'One brow lifts higher than the other. A slight head tilt settles as a playful smile reaches the eyes.',
+    'empathy': 'The inner brows rise in concern on the first words, then the eyes soften with a small nod.',
+    'thought': 'The gaze drops with a small chin dip. The eyes lift back to the listener as the brows relax.',
+    'refusal': 'The gaze firms on the first words, then the brows lower with a small decisive chin dip.',
+    'comfort': 'The eyes soften on the first words, then a warm smile follows with a gentle nod.',
+}
+
+
+def expression_cue(name, tier='natural'):
+    if name not in EXPRESSIONS:
+        return ''
+    if tier == 'reserved':
+        return ('The head stays level and still. Subdued, nearly neutral delivery with only faint '
+                f'{_RESERVED[name]} on the first words, then relax.')
+    if tier == 'expressive':
+        return _EXPRESSIVE[name]
+    return EXPRESSIONS[name]
 
 
 def continuation(fields):

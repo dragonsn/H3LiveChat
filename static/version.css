@@ -1,0 +1,50 @@
+/* The existing live call labels move together, including in stage-only view. */
+#callStatus {
+ display:flex;align-items:center;gap:5px;flex-wrap:nowrap;min-width:0;
+ width:100%;height:20px;white-space:nowrap;font:500 12px/18px system-ui,sans-serif;
+}
+#callStatus::before {
+ content:"";flex:none;width:6px;height:6px;border-radius:50%;background:#41b899;
+}
+#overlay #callStatus::before {background:#eeb66f}
+[data-online=true] #overlay #callStatus::before {background:var(--mint)}
+#joinForm .identity:has(#callStatus) {display:block;flex:1;min-width:0}
+#joinForm:has(#callStatus) #join {flex:none}
+#joinForm #callStatus {color:#49685d}
+#overlay .top .identity:has(#callStatus) {flex:1;min-width:0;max-width:none;width:auto}
+#overlay .top .identity #callStatus {
+ width:100%;max-width:440px;flex-wrap:nowrap;gap:5px;margin:0;
+}
+#callStatus :is(#roleName,#phase,#connection) {
+ display:block;position:static;min-width:0;white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis;padding:0;margin:0;
+ font:inherit;color:inherit;background:none;letter-spacing:normal;
+}
+#callStatus #connection,#overlay .identity #callStatus #connection {flex:none;max-width:27%}
+#callStatus #phase {flex:none;max-width:30%}
+#callStatus #connection::after {content:none}
+#callStatus #roleName {
+ display:block;flex:0 1 auto;max-width:46%;min-width:3em;
+ font-weight:650;unicode-bidi:isolate;
+}
+#callStatus #roleName::before,#callStatus #phase::before {
+ content:"·";margin-right:5px;font-weight:500;opacity:.8;
+}
+#callStatus #appVersion {
+ flex:none;display:block;margin-left:auto;padding:1px 4px;pointer-events:auto;
+ border-radius:5px;font:600 9.5px/14px system-ui,sans-serif;
+ font-variant-numeric:tabular-nums;letter-spacing:-.12px;
+ color:#e6f6f2;background:#253837d6;text-shadow:none;
+}
+#joinForm #callStatus #appVersion {background:#e1ebe3;color:#375d4d}
+@media(max-width:730px) {
+ #joinForm #callStatus {font-size:11px;gap:3px}
+ #joinForm #callStatus :is(#roleName,#phase)::before {margin-right:3px}
+}
+@media(max-width:389px) {
+ #joinForm #callStatus :is(#connection,#phase) {flex-shrink:1}
+ #overlay .top .identity #callStatus {font-size:11px;gap:3px}
+}
+html.stage-only .stage #stageActions #callStatus {
+ order:10;flex:1 0 100%;width:0;color:white;text-shadow:0 1px 4px #000;
+}

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="@lang"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>H3 Live Chat · API Key</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 25% 0%,#1d3540,#0b1018 70%);color:#f6fafc;font:16px/1.5 system-ui}
+main{width:min(390px,92%);background:#121d29;border:1px solid #364759;border-radius:20px;padding:clamp(22px,7vw,36px);box-shadow:0 22px 70px #0005}
+small{font-weight:bold;color:#98e7df;letter-spacing:.12em}
+h1{font-size:24px;margin:10px 0 26px}label{font-size:14px;color:#cedee6}
+input,button{font:inherit;width:100%;padding:12px;border:1px solid #455665;border-radius:10px}
+input{background:#08121c;color:inherit;margin:8px 0 18px}button{background:#99e7da;color:#102829;font-weight:bold;cursor:pointer}
+p{color:#ffb8a7;font-size:14px;overflow-wrap:anywhere;margin:0 0 16px}p:empty,:lang(zh) .en,:lang(en) .zh{display:none}
+</style></head><body>
+<main><small>H3 LIVE CHAT</small>
+<h1><span class="zh">使用密钥登录</span><span class="en">Sign in with a key</span></h1>
+<form action="/_gate_login" method="post" autocomplete="off">
+<input type="hidden" name="next" value="@next">
+<label for="key">API Key</label>
+<input id="key" name="key" required type="password" maxlength="128" autocomplete="off" spellcheck="false" autocapitalize="none">
+<p role="alert">@error</p>
+<button><span class="zh">登录</span><span class="en">Sign in</span></button>
+</form></main></body></html>

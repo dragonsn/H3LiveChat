@@ -34,6 +34,7 @@ function renderMic() {
     : connection.state.voice !== 'open' ? translate('麦克风重连中')
     : recognitionPending ? translate('正在识别…')
     : micBlocked() ? translate('麦克风暂停')
+    : gameVoice.enabled ? translate('说出指令…','Say a command…','指示をどうぞ…','명령을 말하세요…')
     : translate('正在听…','Listening…','聞いています…','듣고 있어요…');
   if (field.placeholder !== hint) field.placeholder = hint;
 }

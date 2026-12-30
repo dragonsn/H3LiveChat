@@ -1,9 +1,11 @@
 <!doctype html>
 <html lang="en" data-speech="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261222-rtx2"><script type="module" src="/static/app.js?v=20261222-dir1"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script><link rel="stylesheet" href="/static/perf-panel.css?v=20261222b"><script defer src="/static/perf-panel.js?v=20261222-rtx2"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>H3 角色通话</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/static/app.css?v=20261227-base-refresh"><script type="module" src="/static/app.js?v=09113"></script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script><link rel="stylesheet" href="/static/perf-panel.css?v=20261222b"><script defer src="/static/perf-panel.js?v=20261222-rtx3"></script><link rel="stylesheet" href="/static/library.css?v=20261229-text-lead">
+<link rel="stylesheet" href="/static/fullscreen.css?v=0915"><link rel="stylesheet" href="/static/activity-hud.css?v=0917"><link rel="stylesheet" href="/static/production.css?v=20261229-merge"><link rel="stylesheet" href="/static/director-cast.css?v=038"><link rel="stylesheet" href="/static/director-edit.css?v=036">
+<link rel="stylesheet" href="/static/toolbar.css?v=0912"><link rel="stylesheet" href="/static/version.css?v=0911b"><script type="module" src="/static/toolbar.js?v=0915"></script><script defer src="/static/version.js"></script></head>
 <body>
 <main>
-  <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">
+  <header><span class="mark">家</span><div class="appTitle"><h1>H3 角色通话</h1><span id="appVersion" translate="no" title="H3LiveChat 版本">v0.9.1.13</span><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">
     <option value="zh" data-locale="zh" data-command="说普通话">普通话</option>
     <option selected value="en" data-locale="en" data-command="Switch to English">English</option>
     <option value="ja" data-locale="ja" data-command="日本語で話して">日本語</option>
@@ -13,7 +15,7 @@
     <option value="en-GB" data-locale="en" data-command="Speak English with a British accent">英式英语</option>
     <option value="en-US" data-locale="en" data-command="Speak English with an American accent">美式英语</option>
     <option value="ko" data-locale="ko" data-command="한국어로 말해 주세요">한국어</option>
-  </select><span id="connection" role="status">未加入</span></header>
+  </select><span id="connection" role="status">正在连接…</span></header>
   <aside id="embeddedBrowserHint" hidden aria-label="浏览器建议" style="margin:8px 0;padding:10px 12px;border:1px solid #dcb66a;border-radius:10px;background:#fff7df;color:#553b16">
     当前是<span id="embeddedBrowserName"></span>内置浏览器，通话可能卡顿。建议复制链接，用 Chrome 或 Safari 打开。
     <button id="embeddedCopyLink" type="button">复制链接</button>
@@ -27,8 +29,8 @@
     <p id="modelBusyText">这台机器正忙，请 5 分钟后再试。</p>
     <form method="dialog"><button autofocus>知道了</button></form>
   </dialog>
-  <form id="joinForm"><strong id="roleName">Albert Einstein · AI</strong><button id="join">加入通话</button><p id="joinHint">可直接在下方输入文字；麦克风需单独启用。</p></form>
-  
+  <form id="joinForm"><div class="identity"><button id="performanceMode" type="button" disabled aria-live="polite">对话模式</button><strong id="roleName">H3</strong></div><button id="join">加入通话</button><p id="joinHint">可直接在下方输入文字；麦克风需单独启用。</p></form>
+
   <section id="call">
     <aside hidden id="networkQuality" data-grade="measuring" aria-label="通话网络质量">
       <div class="net-title" role="status">
@@ -41,7 +43,7 @@
       </details>
       <p id="networkAdvice" hidden>画面可能会糊，建议换 Wi‑Fi 或换个位置。</p>
     </aside>
-    <div class="stage" style="background:transparent"><canvas id="scene" style="visibility:hidden" width="384" height="640" aria-label="实时角色画面"></canvas><div id="roomWait" hidden>
+    <div class="stage" style="background:transparent"><canvas id="scene" style="visibility:hidden" width="320" height="512" aria-label="实时角色画面"></canvas><div id="roomWait" hidden>
         <div class="room-wait-card">
           <span class="room-wait-spinner" aria-hidden="true"></span>
           <p id="roomWaitTitle" role="status"></p>
@@ -58,7 +60,7 @@
         <dl class="chat-turn" id="conversationEarlier" hidden><dt>识别</dt><dd>—</dd><dt>回复</dt><dd>—</dd></dl>
       </div>
     </section>
-        <div class="controls"><button id="mute" type="button" aria-pressed="false">麦克风未接入</button><button id="stop" type="button" disabled>停止朗读</button><button id="redraw" type="button" disabled aria-live="polite" title="立即重绘">立即重绘</button><button id="hangup" type="button" class="danger">挂断</button></div>
+        <div class="controls"><button id="mute" type="button" aria-pressed="false">麦克风未接入</button><button id="stop" type="button" disabled>停止朗读</button><button id="hangup" type="button" class="danger">挂断</button></div>
     <section id="audioOptions" hidden style="font-size:13px;line-height:1.6;margin:4px 0 8px">
       <label id="outputLabel" hidden>对白输出<select id="audioOutput"></select></label>
       <div id="audioNotice" role="status"></div>
@@ -69,25 +71,73 @@
     <p id="networkPath" role="status" aria-live="polite">网络路径：正在检测…</p>
     <p id="session"></p><label for="prompt">即时提示词</label><textarea id="prompt" rows="3"></textarea><button id="apply">应用到下一段</button><p id="change-state"></p><details><summary>提示词修改前后</summary><p id="before">默认人设</p><p id="after">默认人设</p></details><button id="record">录制画面</button><p id="recordStatus"></p>
   </section>
-<details id="debugPanel"><summary>生成选项（自动保存，下一段生效）</summary>
-<section class="anchor-control">
-  <label class="reserve-line"><strong>显示性能数据（调试）</strong>
+<details id="snapshotPanel"><summary>Scene Snapshot</summary>
+  <div style="display:flex;flex-wrap:wrap;gap:5px;margin:6px 0">
+    <button type="button" id="snapshotSave">保存 Snapshot</button>
+    <button type="button" id="snapshotCopy">拷贝 Snapshot</button>
+    <button type="button" id="snapshotLoad">加载 Snapshot</button>
+  </div>
+  <textarea id="snapshotText" rows="2" placeholder="粘贴 Snapshot JSON" style="box-sizing:border-box;width:100%;min-height:3em"></textarea>
+  <input id="snapshotFile" type="file" accept=".json,application/json" hidden>
+  <small id="snapshotStatus" role="status"></small>
+</details>
+<section id="quickSettingsPanel" style="margin:8px 0 12px;padding:12px;border:1px solid var(--line,#dce3d7);border-radius:14px;background:var(--glass,#fff)">
+  <strong id="quickSettingsTitle" style="display:block;font-size:15px;margin-bottom:8px">常用设置</strong>
+  <label class="reserve-line" style="margin:0 0 10px"><strong>显示性能数据（调试）</strong>
     <input id="dbgPerf" type="checkbox" role="switch" autocomplete="off" aria-controls="perfPanel">
   </label>
+  <label class="reserve-line" style="margin:0 0 10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px"><strong id="dbgEncodeQualityLabel">视频压缩编码</strong>
+    <select id="dbgEncodeQuality" autocomplete="off" aria-describedby="encodeQualityHint">
+      <option value="">快速省流（默认）</option>
+      <option value="quality">高质量（1M 带宽）</option>
+    </select>
+  </label>
+  <p class="lora-roots" id="encodeQualityHint" style="margin:0 0 10px">快速省流：480k 上限、veryfast；高质量：850k 上限、x264 medium，适配网站 1M 带宽，较慢但马赛克更少。下一段生效。</p>
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+    <button id="engRestart" type="button" style="font-size:16px;font-weight:700;padding:12px 20px;min-height:48px">应用并重启引擎</button>
+    <span id="engStatus" role="status" style="margin:0;flex:1 1 200px"></span>
+  </div>
+</section>
+<details id="renderPresetPanel"><summary>渲染设置预设</summary><div id="renderPresetControls"></div></details>
+<details id="debugPanel"><summary>生成选项（自动保存，下一段生效）</summary>
+<section class="anchor-control">
   <label class="reserve-line"><strong>AI 说话时释放麦克风（iOS 音量正常，但每轮需权限）</strong>
     <input id="dbgReleaseMic" type="checkbox" role="switch" autocomplete="off">
   </label>
   <label class="reserve-line volume-line"><strong>输出音量</strong>
-    <input id="dbgVolume" type="range" min="0" max="100" step="5" value="50" style="flex:1;min-width:120px" aria-describedby="volumeHint">
+    <input id="dbgVolume" type="range" min="0" max="100" step="1" value="50" style="flex:1;min-width:120px" aria-describedby="volumeHint">
     <output id="dbgVolumeValue" for="dbgVolume">50%</output>
   </label>
   <p id="volumeHint">内部调整发布音频的音量（不动系统音量）；100% 为原始音量，50% 约 -6 dB。下一段对白生效。</p>
+  <label class="reserve-line"><strong id="dialogueBalanceTitle">长回答音量平衡</strong>
+    <input id="dbgDialogueBalance" type="checkbox" role="switch" disabled autocomplete="off" aria-describedby="dialogueBalanceHint">
+  </label>
+  <p id="dialogueBalanceHint">仅本次通话，从下一条单人长回答起减小分段音量差。唱歌和运镜不受影响。</p>
+  <small id="dialogueBalanceStatus" role="status"></small>
+  <div id="ownerVoice">
+    <strong id="ownerTitle"></strong>
+    <p id="ownerStatus" role="status"></p>
+    <button type="button" id="ownerRecord" disabled></button>
+    <button type="button" id="ownerDelete" hidden></button>
+  </div>
     <label class="reserve-line"><strong>提示词版本</strong>
       <select id="dbgPromptVersion" autocomplete="off">
         <option value="v1">v1（原版）</option>
         <option value="v2">v2（H3 结构化）</option>
       </select>
     </label>
+  <label class="reserve-line"><strong>人像质感</strong>
+    <select id="portraitTone" autocomplete="off" aria-describedby="portraitToneStatus">
+      <option value="off">关闭</option>
+      <option value="matte">柔化油光</option>
+      <option value="texture">柔光与细节</option>
+    </select>
+  </label>
+  <p id="portraitToneStatus" role="status" style="overflow-wrap:anywhere">仅调整通话显示，保留原片</p>
+  <label class="reserve-line"><strong>实时 DLSS 5 增强</strong>
+    <input id="liveDLSS5" type="checkbox" role="switch" autocomplete="off" aria-describedby="liveDLSS5Status">
+  </label>
+  <p id="liveDLSS5Status" role="status" style="overflow-wrap:anywhere">关闭</p>
   <label class="reserve-line upscale-line"><strong>实验：2× RTX 超分（可能变慢，仅试用）</strong>
     <select id="dbgRtx" aria-describedby="rtxHint" autocomplete="off">
       <option value="off">关闭</option>
@@ -109,15 +159,23 @@
     <input id="dbgReserve" type="checkbox" role="switch" autocomplete="off" aria-describedby="reserveHint">
   </label>
   <p id="reserveHint">长歌播放更连贯，但开播会更晚。下次回复生效。</p>
+  <label class="reserve-line"><strong id="talkAnchorTitle">Talk Mode 待机照片锚点（实验）</strong>
+    <input id="dbgTalkAnchor" type="checkbox" role="switch" autocomplete="off" aria-describedby="talkAnchorHint">
+  </label>
+  <p id="talkAnchorHint">仅对临时单图角色的普通 Talk 待机（Idle）生效（无世界、无动作、无运镜）；不改变语音段，默认关闭。</p>
+  <small id="talkAnchorStatus" role="status"></small>
 </section>
 <p class="lora-roots" id="dbgSparkStatus" role="status">Spark …</p>
 <div class="dbg-grid">
 <label>step-cache <select id="dbgStep"><option value="">默认</option><option value="off">off</option><option value="reuse">reuse</option><option value="tea">tea</option></select></label>
 <label>ref-cache <select id="dbgRef"><option value="">默认</option><option value="off">off</option><option value="on">on</option></select></label>
-<label>steps <input id="dbgSteps" placeholder="4" min="1" max="16" type="number" step="1"></label>
+<label>steps <input id="dbgSteps" min="1" max="16" type="number" step="1"></label>
 <label>sampler <select id="dbgSampler"><option value="">默认</option><option value="euler_ancestral">euler_ancestral</option><option value="euler">euler</option><option value="piflow">piflow</option></select></label>
 <label>CFG <input id="dbgCfg" type="number" min="0" step="any" placeholder="1.0"></label>
 <label>SwiGLU quant <select id="dbgSwiglu"><option value="">默认</option><option value="on">on</option><option value="off">off</option></select></label>
+<label class="wide">对话刷新（Dialog Refresh） <select id="dialogRefresh" aria-describedby="dialogRefreshHint"><option value="timed">按时长刷新</option><option value="every_turn">每轮刷新</option></select></label>
+<label class="wide" id="dialogSecondsRow">刷新间隔（秒） <input id="dialogSeconds" type="number" required min="30" max="300" step="1" value="180" aria-describedby="dialogRefreshHint"></label>
+<p class="wide lora-roots" id="dialogRefreshHint">仅对话模式。默认按时长刷新，30–300 秒，默认 180 秒。下一轮开始时生效，不打断播放。静默期间不会自动刷新。</p>
 <label class="wide">世界过场时长（秒） <input id="dbgWorldSeconds" type="number" required min="5" max="60" step="1" value="30" aria-describedby="worldSecondsHint"></label>
 <p class="wide lora-roots" id="worldSecondsHint">5–60 秒，默认 30 秒。下次从通话进入游戏或电影时生效。</p>
 <label class="wide">负向提示词 <input id="dbgNegative" type="text" autocomplete="off" placeholder="prompt-neg"></label>
@@ -159,16 +217,26 @@
 </details>
 <details id="enginePanel"><summary>引擎启动参数（改动后需重启）</summary>
 <div class="dbg-grid">
+<div class="wide base-row">
+  <label for="engBase">底模</label>
+  <select id="engBase"></select>
+  <button id="engBaseRefresh" type="button" title="刷新底模列表" aria-label="刷新底模列表" aria-controls="engBase engBaseScan" disabled>↻</button>
+</div>
+<small class="wide" id="engBaseStatus" role="status"></small>
+<small class="wide" id="engBaseScan" role="status" hidden></small>
 <label>分辨率 <select id="engSize">
   <option value="320x512">320 × 512</option><option value="320x576">320 × 576</option><option value="352x544">352 × 544</option>
-  <option value="384x640" selected>384 × 640</option><option value="384x672">384 × 672</option>
+  <option value="384x640">384 × 640</option><option value="384x672">384 × 672</option>
+  <option value="416x672">416 × 672</option>
   <option value="416x704">416 × 704</option><option value="416x736">416 × 736</option><option value="448x800">448 × 800</option>
-  <option value="448x640">448 × 640</option><option value="512x640">512 × 640</option>
+  <option value="448x640">448 × 640</option><option value="448x736">448 × 736</option>
+  <option value="512x640">512 × 640</option><option value="768x1024">768 × 1024</option>
   <option value="">自定义</option>
 </select></label>
 <small>默认 384 × 640，宽高须为 32 的倍数。提高分辨率可能导致段间停顿。</small>
-<label>宽度 (px) <input id="engWidth" value="384" required type="number" min="256" max="1280" step="32"></label>
-<label>高度 (px) <input id="engHeight" value="640" required type="number" min="256" max="1280" step="32"></label>
+<label>宽度 (px) <input id="engWidth" required type="number" min="256" max="1280" step="32"></label>
+<label>高度 (px) <input id="engHeight" required type="number" min="256" max="1280" step="32"></label>
+<small id="engSizeStatus" class="wide" role="status"></small>
 <label class="wide">视频解码器（VAE）
   <select id="engDecoder" aria-describedby="engDecoderHint">
     <option value="standard">现用 · 36 层（默认，画质优先）</option>
@@ -186,6 +254,11 @@
 </div>
 <p class="lora-roots" id="engSparkStatus" role="status">Spark …</p>
 <section class="lora-section">
+  <label><strong id="loraProfile"></strong>
+    <span>Shift</span>
+    <input id="engShift" type="text" required pattern="[0-9]+(\.[0-9]+)?/[0-9]+(\.[0-9]+)?" style="width:7em">
+  </label>
+  <div id="loraNotice" class="lora-roots" role="status"></div>
   <div class="comfy-head">
     <label for="comfyPath"><strong>ComfyUI 路径</strong></label>
     <select id="comfyChoices" aria-label="本机安装"><option value="">本机安装</option></select>
@@ -206,6 +279,11 @@
       <input type="number" min="-10" max="10" step="any" required>
       <select><option>fold</option><option>branch</option><option>ref</option></select>
       <button type="button" class="remove-layer">×</button>
+      <div style="grid-column:1/-1;display:flex;align-items:center;gap:8px">
+        <label><input type="checkbox" checked style="width:18px;height:18px"><span class="layer-state"></span></label>
+        <button type="button" class="layer-up">↑</button>
+        <button type="button" class="layer-down">↓</button>
+      </div>
       <div class="lora-menu" hidden></div>
     </div>
   </template>
@@ -213,9 +291,7 @@
 <div id="engKeepRow" hidden>
   <label><span id="engKeepLabel"></span><input type="checkbox" style="width:auto" id="engKeep"></label>
 </div>
-<button id="engRestart" type="button">应用并重启</button>
 <button id="engReset" type="button" style="background:#7a7f78">重置为默认</button>
-<span id="engStatus" role="status"></span>
 </details>
   <p id="error" role="alert"></p>
 </main>
@@ -230,7 +306,7 @@
 <button id="lpRefresh" type="button">刷新</button> <span id="lpStatus"></span>
 </div>
 </details>
-<script src="/static/i18n.js?v=20261222-h3v2"></script>
+<script src="/static/i18n.js?v=0915b"></script><script src="/static/live-dlss5.js?v=20261227-tune"></script>
 <script>
 (function(){
   const {label,translate}=window.callUI;
@@ -285,5 +361,5 @@
   },200);
 })();
 </script>
-<script src="/static/settings.js?v=20261223-defaults"></script>
+<script src="/static/settings.js?v=0918"></script>
 </body></html>

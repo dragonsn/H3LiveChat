@@ -1,9 +1,11 @@
-"""Half-duplex input. Receive controls even while ASR is busy; reject old PCM epochs."""
+"""Epoch-scoped input. Game microphones can capture during ASR and playback."""
 import asyncio,json,os,re,struct,unicodedata
+from .performance import Mode, set_performance_mode
 import numpy as np
 from scipy.signal import resample_poly
 from fastapi import WebSocket,WebSocketDisconnect,HTTPException
 from .audio_input import MeetingVAD
+from . import command_voiceprint, lead_switch, state_reset
 
 # Input only. Leave typed messages and the independent output ASR untouched.
 _FILLERS=re.compile(r'(?:[嗯恩啊阿哦噢唔呃额诶哎唉欸呀哼]|哈[喽啰罗]|hello|hi|hey|you|uh+|um+|hm+|ah+)+')
@@ -36,6 +38,35 @@ from .mic_asr import MicrophoneASR
 
 mic=MicrophoneASR()
 lock=asyncio.Lock()
+
+VOICE_LIMIT=64
+_PAUSES='。！？；，、：…,.!?;:'
+
+def voice_cut(text):
+ """Return a complete prefix only when this cumulative ASR result reaches the limit."""
+ count=boundary=pause=0
+ for end,char in enumerate(text or '',1):
+  if char in _PAUSES:
+   if count:pause=end
+  elif (char.isdecimal() or 'a'<=char<='z' or 'A'<=char<='Z'
+        or 'Ａ'<=char<='Ｚ' or 'ａ'<=char<='ｚ'
+        or unicodedata.name(char,'').startswith(('CJK UNIFIED IDEOGRAPH-', 'CJK COMPATIBILITY IDEOGRAPH-'))):
+   if count==VOICE_LIMIT:break
+   count+=1
+   boundary=end
+ if count==VOICE_LIMIT:return text[:pause or boundary]
+
+def performance_command(text):
+ normalized=unicodedata.normalize('NFKC',text).strip().rstrip('.!?\u3002')
+ normalized=re.sub(r'^(?:\u8bf7)?(?:\u5207\u6362\u5230|\u5207\u5230|\u5207\u56de|\u5207\u6362\u56de)', '\u8fdb\u5165', normalized.replace(' ', ''))
+ return {'\u8fdb\u5165\u5bfc\u6f14\u6a21\u5f0f':'director',
+         '\u8fdb\u5165\u6e38\u620f\u6a21\u5f0f':'game',
+         '\u8fdb\u5165\u5bf9\u8bdd\u6a21\u5f0f':'dialogue'}.get(normalized)
+
+def exit_fullscreen(text):
+ return bool(re.fullmatch(r'\s*(?:\u9000\u51fa\u5168\u5c4f|exit\s+full\s*screen)[\s\u3002\uff01\uff1f!?.,\uff0c\u3001\u2026\uff1b;\uff1a:]*',
+                          text or '',re.IGNORECASE))
+
 async def transcribe(samples,recognizer=mic):
  async with lock:
   pcm=resample_poly(samples,1,3).astype(np.float32)
@@ -47,11 +78,16 @@ async def transcribe(samples,recognizer=mic):
    await asyncio.gather(task,return_exceptions=True)
    raise
 
-def install(app,get_session,message,Message):
+def install(app,get_session,message,Message,*,game_message=None):
+ command_voiceprint.install(app)
  async def warm_microphone():
   if os.getenv('H3_MIC_ENABLED','0')=='1':await mic.warmup()
  app.router.add_event_handler('startup',warm_microphone)
  app.router.add_event_handler('shutdown',mic.close)
+
+ @app.post('/api/sessions/{sid}/performance-mode')
+ async def performance_mode(sid:str,mode:Mode):
+  return set_performance_mode(get_session(sid,activity=True),mode)
 
  @app.websocket('/api/sessions/{sid}/voice')
  async def voice(ws:WebSocket,sid:str):
@@ -66,45 +102,105 @@ def install(app,get_session,message,Message):
    await ws.close(code=4404);return
   s.sockets.add(ws)
   vad=await asyncio.to_thread(MeetingVAD)
+  default_quiet=getattr(vad,'silence_blocks',8)
+  game=None
+  fullscreen=0
   blocked=True;epoch=-1;busy=False;pending=None;cancel_generation=0
   stats={'accepted_blocks':0,'discarded_blocks':0,'submitted':0}
-  # Only the v2 client opts in. Preview the current VAD buffer on the same
-  # CPU recognizer. Never queue partials behind another session or publish
-  # them to the conversation. The normal final pass owns submission.
+  # Both clients need cumulative recognition. Only v2 displays partials.
   dictation=ws.query_params.get('dictation')=='1'
+  vad_lock=asyncio.Lock()
   preview=None
+  preview_parts=None
   screen=None
   capture_flow=None
   def release_idle():
    nonlocal capture_flow
+   if hasattr(s, 'voice_captures'):
+    s.voice_captures.discard(ws)
    if capture_flow is not None:
     capture_flow.captures.discard(ws)
     capture_flow=None
-  async def show_partial(parts,gate,revision):
+  def finish_capture(samples,text=None,*,in_flight=None):
+   nonlocal screen,busy,pending
+   screen=getattr(s,'displayed',None)
+   busy=True;vad.reset()
+   pending=s.track(recognize_utterance(samples,cancel_generation,getattr(s,'revision',0),fullscreen,text,in_flight))
+  async def check_partial(samples,parts,gate,revision):
+   nonlocal preview_parts
    try:
-    text=await transcribe(np.concatenate(parts))
-    if (text and not blocked and not busy and gate==epoch and not s.closed
-        and vad.active and vad.parts is parts and s.revision==revision):
-     await ws.send_json({'partial':text,'epoch':gate,'revision':revision})
+    text=await transcribe(samples)
+    cut=voice_cut(text)
+    # Never reset the detector while the receive thread is feeding it.
+    async with vad_lock:
+     if not text or s.closed or getattr(s,'revision',0)!=revision:return
+     if busy:return text if cut is not None else None
+     if blocked or gate!=epoch or not vad.active or vad.parts is not parts:return
+     if cut is not None:
+      finish_capture(samples,text)
+      return
+    if dictation:await ws.send_json({'partial':text,'epoch':gate,'revision':revision})
    except Exception:
     # Best effort only. Final recognition still reports its normal errors.
     pass
-  async def recognize_utterance(samples,generation,revision):
+   finally:
+    preview_parts=None
+  async def recognize_utterance(samples,generation,revision,mode,text,in_flight):
    nonlocal busy,blocked
+   from . import camera_panel
+   # This short-lived task owns the context copied into the planner task.
+   camera_panel.origin.set('voice')
    try:
     await ws.send_json({'phase':'transcribing'})
-    text=await transcribe(samples)
+    # VAD may finish during a decode. Reuse a limit result from this buffer
+    # only, instead of decoding the longer recording a second time.
+    if in_flight is not None:text=await in_flight
+    if text is None:text=await transcribe(samples)
     if generation!=cancel_generation or getattr(s,'revision',0)!=revision:return
+    # Snapshot the UI at VAD end. A late result must not exit a newer session.
+    reset=state_reset.command(text)
+    requested=None if reset else performance_command(text or "")
+    # Both routes retain the microphone permission check. Only explicit roles can skip planning.
+    switch_request=not reset and lead_switch.voice_request(text)
+    if switch_request or reset or requested or (mode and exit_fullscreen(text)):
+     allowed=await asyncio.to_thread(command_voiceprint.allows,samples)
+     if generation!=cancel_generation or getattr(s,'revision',0)!=revision or s.closed:return
+     reply={'phase':'listening','ignored':True}
+     if allowed and (reset=='world' or switch_request or (reset=='camera' and camera_panel.match(s,text))):
+      result=await message(sid,Message(text=text))
+      if result.get('control')=='state_reset':
+       await ws.send_json(dict(phase='listening',**result))
+       return
+      blocked=True;stats['submitted']+=1
+      s.emit('transcript',text=text)
+      await ws.send_json({'phase':'thinking','text':text,**result})
+      return
+     if allowed and reset:
+      try:reply.update(state_reset.apply(s,reset))
+      except HTTPException as exc:
+       await ws.send_json({'error':exc.detail})
+       return
+     elif allowed and requested:reply.update(set_performance_mode(s,requested))
+     elif allowed and fullscreen==mode:reply.update(control='exit_fullscreen',fullscreen=mode)
+     await ws.send_json(reply)
+     return
+    # Match commands on the whole utterance, never on a shortened prefix.
+    original=text
+    text=voice_cut(text) or text
     if not meaningful(text,getattr(s,'history',()),getattr(s,'language','zh')):
      await ws.send_json({'phase':'listening','ignored':True})
      return
     body=Message(text=text)
+    if original!=text:body._voice_truncated=True
     if screen:body.screen=screen
     result=await message(sid,body);blocked=True;stats['submitted']+=1
     if s.closed:return
     s.emit('transcript',text=text)
     await ws.send_json({'phase':'thinking','text':text,**result})
    except asyncio.CancelledError:raise
+   except HTTPException as exc:
+    if exc.status_code!=409:raise
+    await ws.send_json({'deferred':text})
    except Exception as e:
     s.emit('voice_error',error=type(e).__name__,detail=str(e))
     await ws.send_json({'error':'语音识别暂时未完成，请再说一次；也可输入文字。'})
@@ -119,10 +215,36 @@ def install(app,get_session,message,Message):
     if data.get('text'):
      try:
       control=json.loads(data['text'])
+      if isinstance(control,dict) and 'fullscreen' in control:
+       mode=control['fullscreen']
+       if type(mode) is not int or mode<0:raise ValueError()
+       fullscreen=mode
+       continue
+      if isinstance(control,dict) and 'game_clip' in control:
+       if game and game.current() and control.get('epoch')==epoch:
+        await game.select(control['game_clip'],control.get('wait_for_end',False),control.get('tail_ready',False))
+       continue
       if not isinstance(control,dict) or not isinstance(control.get('blocked'),bool):raise ValueError()
       new_epoch=control.get('epoch')
       if type(new_epoch) is not int or not 0<=new_epoch<=0xffffffff:raise ValueError()
       if new_epoch<epoch:continue
+      use_game=control.get('game') is True and not control['blocked']
+      if use_game and (not game_message or getattr(s,'performance_mode',None)!='game'
+                       or s.attachment!=control.get('attachment')):
+       control['blocked']=True
+       use_game=False
+      if game and (not use_game or new_epoch!=epoch or not game.current()):
+       game.close(control.get('reason') or 'gate')
+       game=None
+      if use_game and game is None:
+       from .game_voice import GameInput
+       cancel_generation+=1
+       if pending and not pending.done():pending.cancel()
+       release_idle()
+       game_vad=await asyncio.to_thread(MeetingVAD,silence_blocks=6,pre_roll_blocks=4)
+       if not s.closed and s.performance_mode=='game' and s.attachment==control.get('attachment'):
+        game=GameInput(s,ws,new_epoch,game_vad,lambda:fullscreen,message,game_message,Message,stats)
+       else:control['blocked']=True
       if control['blocked']!=blocked or new_epoch!=epoch:
        vad.reset()
        if not busy:release_idle()
@@ -132,25 +254,42 @@ def install(app,get_session,message,Message):
       if blocked and control.get('reason') in ('playback','muted'):
        cancel_generation+=1
        if pending and not pending.done():pending.cancel()
-      s.emit('voice_gate',blocked=blocked,epoch=epoch,reason=control.get('reason'),**stats)
-      await ws.send_json({'control':'blocked','blocked':blocked,'epoch':epoch,**stats})
+      s.emit('voice_gate',blocked=blocked,epoch=epoch,game=bool(game),reason=control.get('reason'),**stats)
+      await ws.send_json({'control':'blocked','blocked':blocked,'epoch':epoch,'game_open':bool(game),**stats})
      except (json.JSONDecodeError,ValueError):
       await ws.send_json({'error':'收到无效的语音控制消息，已忽略；通话保持连接。'})
      continue
     raw=data.get('bytes',b'')
     if len(raw) not in (1600*2+4,4800*4+4):stats['discarded_blocks']+=1;continue
     capture_epoch=struct.unpack_from('<I',raw)[0]
-    if blocked or busy or capture_epoch!=epoch:
-     stats['discarded_blocks']+=1;continue
-    stats['accepted_blocks']+=1;was_active=vad.active
-    pcm=np.frombuffer(raw,dtype='<i2',offset=4).astype(np.float32)/32768 if len(raw)==3204 else np.frombuffer(raw,dtype=np.float32,offset=4)
-    if len(raw)==3204:pcm=resample_poly(pcm,3,1).astype(np.float32)
-    samples=await asyncio.to_thread(vad.feed,pcm)
+    if game:
+     if blocked or not game.current() or capture_epoch!=epoch:
+      stats['discarded_blocks']+=1;continue
+     pcm=np.frombuffer(raw,dtype='<i2',offset=4).astype(np.float32)/32768 if len(raw)==3204 else np.frombuffer(raw,dtype='<f4',offset=4)
+     if not np.all(np.isfinite(pcm)):
+      stats['discarded_blocks']+=1;continue
+     stats['accepted_blocks']+=1
+     await game.feed(pcm)
+     continue
+    async with vad_lock:
+     if blocked or busy or capture_epoch!=epoch:
+      stats['discarded_blocks']+=1;continue
+     stats['accepted_blocks']+=1;was_active=vad.active
+     # A director may pause between sentences in one instruction. Sample
+     # the mode before onset and keep that endpoint until this take ends.
+     if not was_active:
+      vad.silence_blocks=10 if getattr(s,'performance_mode',None)=='director' else default_quiet
+     pcm=np.frombuffer(raw,dtype='<i2',offset=4).astype(np.float32)/32768 if len(raw)==3204 else np.frombuffer(raw,dtype=np.float32,offset=4)
+     if len(raw)==3204:pcm=resample_poly(pcm,3,1).astype(np.float32)
+     ending_preview=preview if preview_parts is not None and preview_parts is vad.parts else None
+     samples=await asyncio.to_thread(vad.feed,pcm)
     if s.closed:break
     if vad.active and not was_active:
      from . import idle
      import time
      s.last_seen=time.monotonic()
+     if not hasattr(s, 'voice_captures'):s.voice_captures=set()
+     s.voice_captures.add(ws)
      if getattr(getattr(s,'playout',None),'version',None):
       capture_flow=s.playout
       capture_flow.captures.add(ws)
@@ -159,16 +298,19 @@ def install(app,get_session,message,Message):
       idle.interrupt('voice_onset');s.idle_hold_until=time.time()+25
      await ws.send_json({'phase':'capturing'})
     if samples is None:
-     if (dictation and vad.active and not vad.silence and len(vad.parts)%7==0
+     parts=getattr(vad,'parts',None)
+     if (vad.active and parts and not vad.silence and len(parts)%7==0
          and not lock.locked() and (preview is None or preview.done())):
-      preview=asyncio.create_task(show_partial(vad.parts,epoch,s.revision))
+      preview_parts=parts
+      preview=asyncio.create_task(check_partial(np.concatenate(parts),parts,epoch,getattr(s,'revision',0)))
      continue
-    screen=getattr(s,'displayed',None)
-    busy=True;vad.reset()
-    pending=s.track(recognize_utterance(samples,cancel_generation,getattr(s,'revision',0)))
+    finish_capture(samples,in_flight=ending_preview)
   except WebSocketDisconnect:pass
   finally:
    release_idle()
+   if game and not s.closed:
+    game.close('disconnected')
+    await asyncio.gather(*game.tasks,return_exceptions=True)
    if preview is not None and not preview.done():
     preview.cancel()
     await asyncio.gather(preview,return_exceptions=True)

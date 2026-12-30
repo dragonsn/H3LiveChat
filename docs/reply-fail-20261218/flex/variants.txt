@@ -1,1 +1,0 @@
-plans 384 failures 0 {'director_normalized': 77, 'reaction': 26, 'dialogue': 247, 'direct': 34}

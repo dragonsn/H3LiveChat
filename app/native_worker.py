@@ -5,7 +5,7 @@ from . import refresh,language,media,latent,native_asr,idle,director,storage,dia
 from .gpu_guard import guard
 from .gpu_perf import GpuSampler
 from .profiling import record_history, segment_perf
-from . import worldcam, engine, h3_prompt
+from . import worldcam, engine, h3_prompt, performance, character_pack
 
 def inspect_native(path,count,overlap=latent.OVERLAP):
     start=time.perf_counter();frames=media.frames_from(path);decoded=time.perf_counter()
@@ -55,17 +55,59 @@ async def record_diagnostics(s,trace,stem,out,texts,prepared,result,seq,revision
 
 async def worker(s):
     from .server import ROOT,TELA,gpu_lock,character,stamp
-    from . import pipeline,timeline
+    from . import pipeline,timeline,visuals,recordings,lifecycle,game_turn,orientation,command_continuation
+    notify=os.getenv('H3_WORKER_NOTIFY','1')=='1'
     while not s.closed:
+        if (s.root_pending or s.mode_cut_pending) and not recordings.busy(s):
+            try:
+                if s.root_pending:
+                    s.root_pending = False
+                    recordings.request_root(s, settings=True)
+                elif s.mode_cut_pending:
+                    s.mode_cut_pending = False
+                    visuals.clear_tail(s, director.load(s), force=True, reason='mode_change')
+            except (OSError, ValueError) as exc:
+                s.mode_cut_pending = False
+                s.emit('error', stage='visual_reset', message=str(exc))
+        wait = .2
+        if getattr(s, 'control_pending', None):
+            try:
+                wait = command_continuation.dispatch(s)
+            except (OSError, KeyError, ValueError) as exc:
+                s.emit('error', stage='control_render', message=str(exc))
         if (not s.texts or len(s.pipeline_outstanding)>=2 or
                 (not s.done and 'first_segment_final' not in (s.shot_record or {}))):
-            await asyncio.sleep(.02);continue
+            if notify:
+                # Queue changes and played ACKs run on this loop. No producer
+                # can interleave the readiness check and the clear above await.
+                s.pipeline_signal.clear()
+                try:await asyncio.wait_for(s.pipeline_signal.wait(),wait)
+                except asyncio.TimeoutError:pass
+            else:
+                await asyncio.sleep(.02)
+            continue
         revision,text=s.texts.popleft()
         if revision!=s.revision:continue
         trace=s.trace;trace.mark('worker_dequeued')
         parts=s.directed_parts
         record=s.shot_record
+        take=getattr(s,'recording',None)
+        opening=record.get('recording_opening',False)
+        control=record.get('control_render')
+        if control and not opening:
+            # A live adjustment is not another directed take in the recording.
+            take = None
+        take_seconds = record.get('take_seconds')
+        take_info = {'take_seconds': take_seconds} if take_seconds else {}
         s.directed_parts=s.shot_record=None
+        preview = opening and record.get('director_preview', False)
+        preview_owner = take if preview else None
+        if preview:
+            if s.performance_mode != 'director' or not take:
+                continue
+            # Publish a visible window without admitting it to the archive.
+            take_info['director_preview'] = True
+            take = None
         gate=record.get('first_segment_final')
         if gate is not None and gate.done() and gate.result() is None:
             continue
@@ -79,6 +121,8 @@ async def worker(s):
         changing=cid!=s.cid
         c=record.get('guest') or character(cid)
         s.active_render=True
+        if parts[0]['shot']['fields'].get('world') and not record['fields'].get('world'):
+            s.entering_world = revision
         s.pipeline_error=None
         published=[]
         anchor=director.tail(record)
@@ -90,13 +134,16 @@ async def worker(s):
         early_tail=os.getenv('H3_EARLY_TAIL',
             '1' if post_overlap and os.getenv('H3_SPLIT_HISTORY')=='1' else '0')=='1'
         use_context=kind!='off'
-        if not changing and (anchor or use_context) and s.idle_anchor and getattr(s,'anchor_version',None)==record['version']:
+        if not take_seconds and not take and not changing and (anchor or use_context) and s.idle_anchor and getattr(s,'anchor_version',None)==record['version']:
             anchor=s.idle_anchor
-        if not changing and getattr(s,'reply_parent',None):
+        if not take_seconds and not take and not changing and getattr(s,'reply_parent',None):
             anchor=s.reply_parent
             s.reply_parent=None
+        initial_image = anchor
         version=record['version']
         multi=gate is not None or len(chunks)>1
+        level_speech = (multi and not take and not changing and not cutscene
+                        and getattr(s, 'dialogue_balance', False) and s.performance_mode == 'dialogue')
         # The first window is never compacted. Tail scheduling needs the full plan.
         compact=set()
         overlap=False
@@ -105,8 +152,16 @@ async def worker(s):
         gpu_samplers={}
         work=s.directory
 
+        def replaced():
+            # A directed recast can still be rendering when the slot changes.
+            return c.get('temporary') and character(cid) is not c
+
+        def preview_ended():
+            return preview and (s.recording is not preview_owner or s.performance_mode != 'director')
+
         def cancelled():
-            return (s.closed or s.revision!=revision or
+            return (s.closed or s.revision!=revision or replaced() or
+                    preview_ended() or
                     (gate is not None and gate.done() and gate.result() is None) or
                     director.load(s)['version']!=version)
 
@@ -115,6 +170,10 @@ async def worker(s):
             # transition accepted while it runs is our own synchronous commit.
             chunk=chunks[index]
             shot=chunk[0]['shot']
+            if shot.get('fields', {}).get('pose_view'):
+                from . import pose_view
+                shot=pose_view.direct(shot)
+                chunk[0]['shot']=shot
             texts=[p['text'] for p in chunk]
             silent=director.is_silent(shot,texts[0])
             stem=work/f'{seq:04d}'
@@ -134,16 +193,34 @@ async def worker(s):
                 previous = chunks[index-1][0]['shot']['fields'] if index else record['fields']
                 camera_cut = director.lens.needs_cut(previous, shot)
                 moving_camera = director.lens.moving(shot['fields'])
-                cut=changing or shot['reset'] or shot['changed'] or camera_cut
+                new_look = visuals.style_change(previous, shot)
+                if new_look:
+                    # This also covers a private streaming head before the reset commits.
+                    anchor = None
+                cut=changing or shot['reset'] or shot['changed'] or camera_cut or new_look
                 reference=None if cut else anchor
                 world_scope = worldcam.scope(cid, shot['fields'])
-                if wardrobe or camera_cut:
-                    # Both the displayed tail and the catalogue portrait can
-                    # pin the old clothes. Bootstrap this shot from text.
+                # The loop has already removed parents at real boundaries.
+                # An edit such as moving a prop must not break a continuous take.
+                reframe = (shot.get('camera_reset') and not new_look and not camera_cut
+                           and not changing and not shot.get('reset'))
+                frame_parent = anchor if take_seconds or reframe else None
+                if reframe and not frame_parent and not c.get('ref') and c.get('image') and not shot['fields'].get('actors'):
+                    # Only the current catalogue entry may supply a fallback image.
+                    portrait = ROOT / 'characters/images' / c['image']
+                    if portrait.is_file():
+                        frame_parent = await asyncio.to_thread(latent.portrait_path, portrait, engine.resolution)
+                if frame_parent:
+                    reference = None
+                    cut = False
+                elif new_look or wardrobe or camera_cut:
+                    # Drop scene guidance. Pack identity is bound separately.
                     reference=None
                 elif world_scope:
                     # A requested move starts at the verified previous view.
                     source_scope = worldcam.scope(cid, previous) if moving_camera and not cut else world_scope
+                    if control and control['op'] == 'camera' and not cut:
+                        source_scope = record.get('control_source') or source_scope
                     if changing or (candidate is None and not worldcam.trusted(reference, source_scope, engine.size())):
                         reference = None
                 elif (kind=='latent' and cut and anchor and not changing and not shot['reset']
@@ -151,33 +228,54 @@ async def worker(s):
                     # A fresh cut still needs the current crop. Use the displayed
                     # image as a reference only, never carry the old latent history.
                     reference=anchor
-                elif not reference and c.get('image'):
+                elif not reframe and not reference and not c.get('ref') and c.get('image') and 'actors' not in shot['fields']:
                     reference=latent.portrait_path(ROOT/'characters/images'/c['image'])
                 subject=c.get('h3_subject','person')
                 delivery = ''
-                if not world_scope and multi and not cutscene and not silent and shot.get('vocal','speech')=='speech':
+                if not take_seconds and not world_scope and multi and not cutscene and not silent and not shot.get('supporting_speaker') and shot.get('vocal','speech')=='speech':
                     delivery = (f"Calm measured {language.SPOKEN[shot.get('language','zh')]}, same voice and tone, precise lip sync. "
                                 'Speaking continuously from the opening frame through the very end, '
                                 'with even syllable spacing and natural phrasing.')
                 dbg=getattr(s,'debug',{}) or {}
+                # A prop has a fixed picture ordinal. Retain its cast prefix even on a
+                # long take: the published frame is a separate keyframe input.
+                frame_only = bool(frame_parent and not (shot['fields'].get('prop_refs') or shot['fields'].get('pose_view')))
+                if reframe and engine.REF2VA:
+                    frame_only = False  # Rebind the current visible pack even on a silent reset.
+                if frame_only and not silent and engine.REF2VA:
+                    # A validated speaker portrait and voice can accompany the published frame.
+                    _, speaker = character_pack.cast_bindings(c, shot, speaking=True)
+                    if speaker or (c.get('ref') and 'actors' not in shot['fields'] and character_pack.has_voice(c)):
+                        frame_only = False
+                # No pack is certified style-neutral. Keep the identity in the
+                # shot text and omit the coupled portrait/timbre on this root.
+                bind_portraits = not frame_only and not new_look
                 payload=latent.request(texts,reference,subject=subject,visual=delivery,
                     seed=s.seed if s.seed is not None else int.from_bytes(os.urandom(4),'big') % 2147483647,
-                    directions=[shot],character=c,debug=dbg,defer_structure=True,
-                    continuing=bool(anchor and not cut and (use_context or getattr(handoff, 'DWD', False) or not directed)))
-                if cut and world_scope and not camera_cut and not wardrobe and not changing and index == 0 and kind == 'latent' and candidate is None:
+                    directions=[dict(shot, director_lead=True) if take_seconds else shot],
+                    character=c if bind_portraits else dict(c, ref=None),debug=dbg,defer_structure=True,
+                    allow_portrait=bind_portraits,
+                    continuing=bool(frame_parent or (anchor and not cut and (use_context or getattr(handoff, 'DWD', False) or not directed))))
+                if not new_look and not take_seconds and cut and world_scope and not camera_cut and not wardrobe and not changing and index == 0 and kind == 'latent' and candidate is None:
                     worldcam.edit_layout(payload, cid, record['fields'], shot, anchor)
-                if not directed and not silent:
-                    # The short head discards two fresh frames and provides
-                    # less playback time than the next render + publication.
-                    # Use the existing full window for a sustained answer.
-                    payload['frames']=latent.WINDOW if multi else latent.head_frames()
+                payload['frames'] = latent.WINDOW if take_seconds else latent.window_frames(shot, silent=silent, multi=multi)
+                if 'panel' in shot['fields'].get('camera', {}):
+                    from . import camera_panel
+                    if s.performance_mode == 'director':
+                        camera_panel.archive(payload, shot, version)
                 transcript_hash=latent.validate(payload,texts,[shot.get('language','zh')],
                     effects=cutscene and not silent and not any(texts))
-                if not world_scope and anchor and (not cut if handoff.DWD else not directed):
+                if frame_parent:
+                    payload['first_frame'] = str(frame_parent)
+                elif not take_seconds and not c.get('ref') and not world_scope and anchor and (not cut if handoff.DWD else not directed):
                     payload['first_frame']=str(anchor)
                 if not payload['refs']:
                     payload.pop('refs')
-                if use_context:
+                if (take_seconds or reframe) and use_context:
+                    # Export the output sidecar for normal publication and archival.
+                    # Never import a temporal prefix or re-anchor into a director take.
+                    continuity = handoff.condition(payload, None, kind)
+                elif use_context:
                     parent=anchor if reference and not cut else None
                     if candidate is None:
                         continuity=await storage.run(handoff.condition,payload,parent,kind)
@@ -198,8 +296,37 @@ async def worker(s):
                     if candidate is not None and '_anchor' in payload:
                         payload['_anchor']['reference']=ref
                     if continuity!='bootstrap':reference=None
+                # Preserve a same-lead starting image on an edit without importing the old
+                # latent history. Explicit discontinuities and pack bindings take priority.
+                if (not new_look and not changing and not camera_cut and not opening and not candidate
+                        and not any(payload.get(k) for k in ('refs', 'first_frame', '_context'))
+                        and not any(shot.get(k) for k in ('camera_cut', 'reset', 'teleport', 'location_jump', 'world_exit'))
+                        and previous.get('world') == shot['fields'].get('world')
+                        and previous.get('actors') == shot['fields'].get('actors')
+                        and (set(edits).intersection(director.WARDROBE) or
+                             previous.get('scene') != shot['fields'].get('scene'))):
+                    parent = initial_image if not index else s.directory / f'{seq-1:04d}.tail.png'
+                    if parent and await asyncio.to_thread(media.portrait_parent, parent, payload['size']):
+                        payload['first_frame'] = str(parent)
                 # Reference type and the visible frame budget are now final.
                 h3_prompt.compose(payload, [shot], dbg)
+                if bind_portraits and engine.REF2VA and 'actors' in shot['fields']:
+                    expected = {}
+                    character_pack.bind_cast(expected, c, shot, speaking=any(texts))
+                    if ((payload.get('refs') or []) != expected['refs']
+                            or payload.get('ref_audio') != expected.get('ref_audio')
+                            or payload.get('_cast_refs') != expected.get('_cast_refs')
+                            or (expected['refs'] and not payload['prompt'].startswith('subject_definitions:'))):
+                        raise ValueError('Cast reference binding lost during conditioning')
+                elif bind_portraits and c.get('ref') and not (c.get('temporary') and shot.get('reference_mode') == 'none'):
+                    # Check the final conditioned request, after any parent rebinding.
+                    reference = character_pack.portrait_ref(c)
+                    timbre = f'pack:{cid}/voice.wav' if c['ref'].voice and any(texts) and not shot.get('supporting_speaker') else None
+                    if (payload.get('refs') != [reference] or payload.get('ref_audio') != timbre
+                            or not payload['prompt'].startswith('subject_definitions:')):
+                        raise ValueError('Pack identity binding lost during conditioning')
+                report('orientation_decision', sequence=seq, camera_reset=bool(shot.get('camera_reset')),
+                       **orientation.decision(payload))
                 report('speech_anchor',sequence=seq,first_frame=payload.get('first_frame'),
                        portrait=str(reference) if reference else None)
             out=stem.with_suffix('.attempt0.h3.mp4')
@@ -207,7 +334,7 @@ async def worker(s):
             queued=time.perf_counter()
             async with gpu_lock:
                 trace.add('app_gpu_queue',queued,time.perf_counter(),sequence=seq)
-                if s.closed or s.revision!=revision:raise media.Superseded()
+                if s.closed or s.revision!=revision or replaced():raise media.Superseded()
                 if director.load(s)['version']!=version:
                     raise ValueError('其他会话已更改画面。')
                 with trace.span('gpu_guard_preflight',sequence=seq):snapshot=await guard.ensure()
@@ -216,6 +343,9 @@ async def worker(s):
                     gpu_samplers[seq]=GpuSampler()
                 rendered=time.perf_counter()
                 options={}
+                if (getattr(s, 'performance_mode', None) == 'game'
+                        and shot.get('mode_change', ('game',))[0] == 'game'):
+                    options['game_session'] = s
                 if (overlap and early_tail and index+1<len(chunks)
                         and not boundaries[index]):
                     options['early']=True
@@ -245,12 +375,36 @@ async def worker(s):
                 s.emit('publish_serial',reason=type(exc).__name__)
 
         try:
+            if opening or control:
+                if opening and not record.get('camera_reset'):
+                    anchor = None
+                if take and take.status == 'armed':
+                    await take.boundary.wait()
+                await lifecycle.ensure(s)
+                if cancelled():
+                    continue
+            # A streaming head is private until the complete plan validates.
+            # Withhold the parent now, but don't mutate the shot on rejection.
+            boundary = visuals.take_boundary if take_seconds else visuals.discontinuity
+            head = parts[0]['shot']
+            if take_seconds:
+                reason = ('opening' if opening else 'lead_recast' if changing else
+                          'mode_change' if s.mode_cut_pending else visuals.take_boundary(record['fields'], head))
+                fresh = bool(reason and not opening)
+                trace.mark(reason or ('continuity_keep' if anchor else 'no_parent'),
+                           parent=Path(anchor).name if anchor else None, version=record['version'])
+            else:
+                fresh = not opening and (s.mode_cut_pending or (s.turn_refresh and not head.get('camera_reset'))
+                                         or boundary(record['fields'], head))
+            if fresh:
+                anchor = None
             if gate is not None:
                 if not gate.done():
                     start_stage()
                     if stage and await pipeline.reserve(s,revision):
                         # This worker owns the next sequence. Keep its files private
                         # and join/cancel the task in finally on any plan failure.
+                        if take:take.admit(revision,s.sequence+1)
                         ahead=asyncio.create_task(render(0,s.sequence+1,anchor))
                 parts=await asyncio.shield(gate)
                 if parts is None or s.closed or s.revision!=revision:
@@ -258,24 +412,61 @@ async def worker(s):
                 if len(parts)<2 or parts[0]!=chunks[0][0]:
                     raise ValueError('First segment changed before publication')
                 chunks=batches(parts,window_mode)
+            # No prediction from a partial head, an active recording or a recast.
+            if not opening and not take and not changing and getattr(s, 'game_input', None):
+                try:
+                    s.game_end = game_turn.predict_end(s, record, chunks)
+                except Exception as exc:
+                    # Projection cannot veto or delay an already validated performance.
+                    s.game_end = None
+                    trace.mark('game_prediction_unavailable', reason=type(exc).__name__)
             continuous_audio=len(chunks)>1 and all(p['text'] or (
                 p['shot'].get('cutscene') and not director.is_silent(p['shot'],p['text'])) for p in parts)
-            capacity=len(chunks) if continuous_audio or cutscene else 2
-            compact=dialogue.compact_windows(parts) if continuous_audio and kind=='latent' else set()
+            capacity=len(chunks) if take_seconds or continuous_audio or cutscene else 2
+            audio_options = {}
+            if level_speech and continuous_audio:
+                from . import dialogue_balance
+                if dialogue_balance.eligible(parts):
+                    audio_options['balance'] = dialogue_balance.Balance()
+            compact=dialogue.compact_windows(parts) if not take_seconds and continuous_audio and kind=='latent' else set()
             blocked=[]
+            if take_seconds:blocked.append('published_frame')
             if not continuous_audio:blocked.append('continuous_audio')
             if kind!='latent':blocked.append('handoff')
             if changing:blocked.append('character')
             if os.getenv('H3_PUBLISH_OVERLAP','1')!='1':blocked.append('disabled')
             boundaries=[blocked+pipeline.shot_blocks(x[0]['shot'],y[0]['shot'],post_overlap=post_overlap)
                         for x,y in zip(chunks,chunks[1:])]+[['end']]
+            decisions = [reason if take_seconds else fresh] + [
+                boundary(x[0]['shot']['fields'], y[0]['shot']) for x, y in zip(chunks, chunks[1:])]
+            cuts = [fresh] + [bool(decision) for decision in decisions[1:]]
+            for i in range(1, len(cuts)):
+                if cuts[i]:
+                    boundaries[i-1].append('discontinuity')
             overlap=any(not reasons for reasons in boundaries)
             if (overlap or post_overlap) and not stage:
                 start_stage()
                 overlap=overlap and stage is not None
             for index,chunk in enumerate(chunks):
                 if not await pipeline.reserve(s,revision,capacity):break
+                if s.mode_cut_pending and ahead is None:
+                    # An already submitted window may finish. Cut before the next submission.
+                    s.mode_cut_pending = False
+                    cuts[index] = not opening
+                    decisions[index] = 'mode_change'
+                if cuts[index]:
+                    current = director.load(s)
+                    if current['version'] != version or s.closed or s.revision != revision:
+                        raise media.Superseded()
+                    trigger = decisions[index] if take_seconds else visuals.reset_reason(
+                        current['fields'], chunk[0]['shot'], changing, s.turn_refresh and index == 0,
+                        decisions[index] == 'mode_change')
+                    style_reset = trigger == 'style_change'
+                    version = visuals.clear_tail(s, current, force=style_reset, notify=not style_reset,
+                                                 reason=trigger)['version']
+                    anchor = None
                 s.sequence+=1;seq=s.sequence;s.pipeline_outstanding.add(seq)
+                if take:take.admit(revision,seq)
                 stem=s.directory/f'{seq:04d}';texts=[p['text'] for p in chunk]
                 shot=chunk[0]['shot']
                 silent=director.is_silent(shot, texts[0])
@@ -287,13 +478,14 @@ async def worker(s):
                 s.emit('generating',sequence=seq,text=''.join(texts),character=cid,audio=audio,tts_calls=0,
                     segment_index=index+1,segment_count=len(chunks),
                     **({'cutscene':True} if cutscene else {}),
-                    continuous_audio=continuous_audio,compact_count=len(compact),
+                    continuous_audio=continuous_audio,compact_count=len(compact),**take_info,
                     role='head' if index==0 else 'continuation',quality_policy='observe_only')
                 prefetched=ahead is not None
                 start,payload,result,transcript_hash,reference,directed,continuity,deferred=await (
                     ahead if prefetched else render(index,seq,anchor))
                 ahead=None
                 if s.closed or s.revision!=revision:break
+                if preview_ended():break
                 if director.load(s)['version']!=version:raise media.Superseded()
                 for name,values in deferred:s.emit(name,**values)
                 raw=work/stem.name
@@ -310,6 +502,8 @@ async def worker(s):
                 if entry:
                     frames = min(frames, shot['entry_frames'])
                 reasons=list(boundaries[index])
+                if s.mode_cut_pending:
+                    reasons.append('mode_change')
                 if not reasons:
                     if not overlap:reasons.append('staging')
                     if len(s.pipeline_outstanding)>=capacity:reasons.append('capacity')
@@ -321,7 +515,7 @@ async def worker(s):
                     ref=result.get('anchor_reference',s.anchor_refs.get(payload.get('_context')))
                     ahead=asyncio.create_task(render(index+1,seq+1,tail_path,(result['tail_bytes'],ref,
                         refresh.successor(payload,tail_path,result['tail_bytes']))))
-                if (len(chunks)==1 and not cutscene and not changing and not silent
+                if (idle.enabled(s) and not take_seconds and len(chunks)==1 and not cutscene and not changing and not silent
                         and not shot['reset'] and not shot['changed'] and not director.lens.directed(shot)
                         and not shot.get('edits') and not s.closed and s.revision==revision):
                     expected=dict(record,version=version+1,fields=director.lens.settled(shot['fields']),
@@ -355,12 +549,24 @@ async def worker(s):
                         worldcam.scope(cid,shot['fields']),staged,sequence=seq))
                 elif stage:
                     uncommitted=tail_path
+                image=raw.with_suffix('.tail.png')
+                reuse=not take_seconds and bool(post) and os.getenv('H3_REUSE_TAIL','1')=='1'
+                if reuse:
+                    post=postprocess.with_tail(post,image)
+                elif not take_seconds:
+                    extra.append(pipeline.cpu(trace,'anchor_decode',idle.tail,out,image,sequence=seq))
                 completed=await pipeline.settle(
-                    pipeline.cpu(trace,'anchor_decode',idle.tail,out,raw.with_suffix('.tail.png'),sequence=seq),
                     pipeline.publish(s,trace,seq,revision,out,final,target=frames,skip=skip,silent=silent,entry=entry,
-                                     post=post,crf=payload['crf']),*extra)
-                prepared=completed[1]
+                                     post=post,crf=payload['crf'],encode_quality=payload.get('encode_quality'),
+                                     **audio_options),*extra)
+                prepared=completed[0]
                 if prepared is None or s.closed or s.revision!=revision:break
+                if reuse:
+                    timing=prepared.get('postprocess',{}).get('raw_tail_ms')
+                    if timing is None or not image.is_file():
+                        await pipeline.settle(pipeline.cpu(trace,'anchor_decode',idle.tail,out,image,sequence=seq))
+                    else:
+                        trace.mark('raw_tail_saved',sequence=seq,elapsed_ms=timing)
                 scaling = dict(upscale_mode=mode, upscaled=False, upscale_ms=0, output_size=payload.get('size'))
                 if mode != 'off':
                     scaling.update((await pipeline.settle(pipeline.cpu(
@@ -370,6 +576,10 @@ async def worker(s):
                         s.emit('upscale_fallback', sequence=seq, revision=revision, **scaling)
                         scaling.pop('upscale_error')
                         scaling['upscale_fallback'] = True
+                if take_seconds:
+                    # Sample the last published frame after trimming, color correction
+                    # and any scaling. A failed tail read aborts before commit.
+                    await pipeline.settle(pipeline.cpu(trace,'published_tail',idle.tail,final,image,sequence=seq))
                 sampler=gpu_samplers.get(seq)
                 if sampler:
                     sampler.stop.set()  # overlap the final reading with handoff I/O
@@ -381,7 +591,8 @@ async def worker(s):
                     del gpu_samplers[seq]
                     trace.mark('gpu_perf',sequence=seq,**gpu_perf)
                 if s.closed or s.revision!=revision:break
-                if director.load(s)['version']!=version:raise media.Superseded()
+                if preview_ended():break
+                if replaced() or director.load(s)['version']!=version:raise media.Superseded()
                 if s.pipeline_error:raise s.pipeline_error
                 if stage:
                     # No await from promotion through version commit.
@@ -398,14 +609,19 @@ async def worker(s):
                         promoted.append(file.rename(s.directory/file.name))
                     out=s.directory/out.name
                     final=s.directory/final.name
-                saved=director.commit(s,version,cid,shot['fields'],tail_path,record.get('guest'))
+                # A preview cannot become the parent, seed or visual state of
+                # the first directed shot. The recording still has a fresh root.
+                saved=record if preview else director.commit(s,version,cid,shot['fields'],tail_path,record.get('guest'))
                 uncommitted=None
                 promoted.clear()
-                if use_context:
+                if not preview:
+                    performance.publish(s,shot)
+                if use_context and not take_seconds and not preview:
                     if not director.lens.moving(shot['fields']):
                         handoff.remember_anchor(s,payload,tail_path,result)
                     refresh.commit(s,payload,tail_path,seq,result['job'].get('id'))
                 if changing:
+                    s.lineage_start = time.monotonic()
                     previous=s.cid
                     s.cid=cid
                     s.role_name=c['prompt_name']
@@ -415,17 +631,16 @@ async def worker(s):
                     s.apply_language(record['pending_language'])
                     changing=False
                 version=saved['version']
-                s.idle_anchor=str(tail_path)
-                s.anchor_version=version
+                if not preview:
+                    s.idle_anchor=str(tail_path)
+                    s.anchor_version=version
                 ready=stamp()
-                delta = ''.join(texts)
-                if published and language.needs_space(published[-1], delta):
-                    delta = ' ' + delta
+                delta = language.published_delta(shot, texts, published)
                 published.append(delta)
-                # A visual edit (including silence) keeps the same speaker's dialogue.
                 # The role-change branch above is the context boundary.
-                s.emit('reply_delta',text=delta)
+                if not (opening or control) or shot.get('acknowledgement'):s.emit('reply_delta',text=delta)
                 event=dict(sequence=seq,character=cid,role_name=c['prompt_name'],text=''.join(texts),texts=texts,revision=revision,
+                    cast=director.cast.public(saved),
                     url=f'/media/{s.id}/{final.name}',duration=frames/24,frames=frames,native_frames=prepared.get('native_frames',frames),transcript_sha256=transcript_hash,
                     audio=audio,tts_calls=0,attempts=1,quality_policy='observe_only',diagnostics_pending=True,
                     director_prompt=director.prompt_info(payload,shot['fields'],seq,'head' if index==0 else 'continuation',shot),
@@ -441,13 +656,21 @@ async def worker(s):
                     segment_index=index+1,segment_count=len(chunks),estimated_s=chunk[0].get('estimated_s'),
                     final_segment=index+1==len(chunks),
                     shot_version=version,hold_visual=bool(shot['fields'].keys() - {'identity'}) or index+1<len(chunks),pipeline_depth=2 if ahead else 1,prefetched=prefetched)
+                if 'game_accel' in result:
+                    event['game_accel'] = result['game_accel']
+                if 'dialogue_balance' in prepared:
+                    event['dialogue_balance'] = prepared['dialogue_balance']
                 if handoff.DWD:
                     event.update(dwd=True,window_mode='single_pass',video_vae_decode_passes_per_attempt=0,
                                  decoded_frame_feedback_encodes=int('first_frame' in payload))
+                if shot.get('supporting_speaker'):
+                    event['supporting_speaker']=shot['supporting_speaker']
                 if shot['fields'].get('world'):
                     event['world_shot']=True
                 elif director.staged(shot['fields'],cid) and kind=='latent':
                     event['scene_shot']=True
+                elif idle.dialogue_idle(shot):
+                    event['dialogue_idle']=True
                 if (index==0 and continuity=='latent' and (event.get('world_shot') or event.get('scene_shot'))
                         and Path(anchor).parent!=s.directory):
                     event['idle_parent']=Path(anchor).name.split('.')[0]
@@ -459,6 +682,12 @@ async def worker(s):
                     if continuity!='bootstrap':
                         event.update(continuity=continuity,cross_chunk_continuity=continuity,
                                      decoded_frame_feedback_encodes=int(kind=='video'))
+                if take_seconds:
+                    event.update(take_info, decoded_frame_feedback_encodes=int('first_frame' in payload),
+                                 continuity_reason=decisions[index] or ('continuity_keep' if payload.get('first_frame') else 'no_parent'))
+                    if payload.get('first_frame'):
+                        event.update(handoff_input='first_frame', continuity='first_frame',
+                                     cross_chunk_continuity='first_frame')
                 if 'crf' in prepared:event['crf']=prepared['crf']
                 if 'postprocess' in prepared:event['postprocess']=prepared['postprocess']
                 if 'subtitle_repair' in prepared:
@@ -471,12 +700,30 @@ async def worker(s):
                 if private:
                     event['perf']['post_overlap']=True
                 record_history(event,cid)
+                # Preserve the actual random draw separately from the caller's seed override.
+                if preview:
+                    event['director_preview'] = True
+                else:
+                    s.last_segment_seed = (payload or {}).get('seed')
+                if take_seconds:
+                    from . import director_review
+                    director_review.publish(s,event,s.last_segment_seed)
                 s.pending[seq]=event;s.emit('segment',**event)
+                if control:
+                    s.emit('control_rendered', sequence=seq, **control)
+                if shot.get('camera_reset') and payload.get('first_frame') == str(anchor):
+                    s.emit('camera_reframed', trigger='camera_reset')
+                if event.get('replaces_revision') is not None and event['final_segment']:
+                    s.emit('retake_ready', trigger='retake')
+                if take:take.publish(event,final,tail_path,payload,entry,c)
                 await storage.run(storage.atomic_json,stem.with_suffix('.profile.json'),event['profile'])
                 task=asyncio.create_task(record_diagnostics(s,trace,stem,final if skip or entry else out,texts,prepared,result,seq,revision));s.diagnostic_tasks.add(task);task.add_done_callback(s.diagnostic_tasks.discard)
                 anchor=tail_path
-            if published and s.revision==revision:
-                s.history=(s.history+[{'role':'user','content':s.last_user},
+            if published and s.revision==revision and (opening or control):
+                s.history_version=version
+            elif published and s.revision==revision:
+                prior = s.history[:-2] if event.get('replaces_revision') else s.history
+                s.history=(prior+[{'role':'user','content':s.last_user},
                                       {'role':'assistant','content':''.join(published)}])[-12:]
                 s.history_version=version
         except media.Superseded:
@@ -490,6 +737,7 @@ async def worker(s):
                 s.emit('error',stage='native_render',revision=revision,message=detail,
                        error_type=type(e).__name__,automatic_retry=False)
         finally:
+            if take:take.end_work(revision)
             if ahead is not None:
                 ahead.cancel()
                 await asyncio.gather(ahead,return_exceptions=True)
@@ -512,7 +760,10 @@ async def worker(s):
                         idle_ahead.adopt(event['duration'])
                     else:
                         await idle_ahead.discard()
-                elif published and not s.closed and s.revision==revision and event['final_segment']:
+                elif idle.enabled(s) and published and not s.closed and s.revision==revision and event['final_segment']:
                     idle.after_speech(s,event)
             finally:
+                if s.revision == revision:
+                    s.game_end = None
+                s.entering_world = None
                 s.pipeline_signal.set();s.active_render=False

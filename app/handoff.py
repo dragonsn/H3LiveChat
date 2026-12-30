@@ -3,14 +3,15 @@ import base64
 import hashlib
 import json
 import os
+
+DWD = os.getenv('H3_DWD') == '1'
 from pathlib import Path
 import struct
 import subprocess
 
 import numpy as np
-from . import storage, refresh, h3_prompt
+from . import character_pack, storage, refresh, h3_prompt
 
-DWD = os.getenv('H3_DWD') == '1'
 PREFIX_STEPS = 7
 OVERLAP = 22
 # Original request -> (native frames, delivered frames). Short dialogue
@@ -36,8 +37,6 @@ def publication(payload):
 
 
 def mode():
-    if DWD:
-        return 'off'
     value = os.getenv('H3_HANDOFF', 'latent')
     if value not in ('off', 'latent', 'video'):
         raise ValueError('H3_HANDOFF must be off, latent or video')
@@ -121,8 +120,9 @@ def canvas(data, size, frames, *, speech=False, anchor=None):
         raise ValueError('unsupported handoff window')
     tail = read_tail(data, size)
     positions = PREFIX_STEPS + (frames - OVERLAP) // 17 * 5
-    grid = np.zeros((24, positions, *tail.shape[2:]), '<f4')
-    grid[:, :PREFIX_STEPS] = tail
+    shape = (len(tail), positions, *tail.shape[2:])
+    padding = bytes((positions - PREFIX_STEPS) * tail[0, 0].nbytes)
+    nbytes = tail.nbytes + len(tail) * len(padding)
     metadata = {'h3_live_prefix_v1': str(PREFIX_STEPS)}
     # Only opt in on a live canvas whose first 22 pictures are discarded.
     decode = os.getenv('H3_LIVE_DECODE', 'off')
@@ -133,17 +133,24 @@ def canvas(data, size, frames, *, speech=False, anchor=None):
     if speech:
         metadata['h3_live_quiet_v1'] = str(OVERLAP)
     header = json.dumps(dict(__metadata__=metadata,
-                             video=dict(dtype='F32', shape=grid.shape,
-                                        data_offsets=[0, grid.nbytes]))).encode()
+                             video=dict(dtype='F32', shape=shape,
+                                        data_offsets=[0, nbytes]))).encode()
     header += b' ' * (-len(header) % 8)
-    return struct.pack('<Q', len(header)) + header + grid.tobytes()
+    # H3 stores one contiguous prefix per channel. Reuse its zero padding
+    # while joining the channel views directly into the final request.
+    parts = [struct.pack('<Q', len(header)), header]
+    for channel in tail:
+        parts.extend((channel, padding))
+    return b''.join(parts)
 
 
 def context_path(anchor, kind):
-    # The whole runtime tree is mounted as /media. Keep model inputs private.
+    # Ordinary media needs a separate cache. The private runtime subtree is
+    # excluded from /media, so a replaceable idle can own all its sidecars.
     root = Path(__file__).resolve().parents[1]
     relative = Path(anchor).resolve().relative_to((root/'runtime').resolve())
-    return (root/'handoff-cache'/relative).with_suffix(
+    base = 'runtime' if relative.parent == Path('private/temp-idle') else 'handoff-cache'
+    return (root/base/relative).with_suffix(
         '.safetensors' if kind == 'latent' else '.mp4')
 
 
@@ -194,6 +201,9 @@ def condition(payload, anchor, kind):
         _, _, rows, cols = json.loads(data[8:8+length])['video']['shape']
         previous = f'{cols*16}x{rows*16}'
     if previous and previous != payload['size']:
+        if character_pack.portrait_id(payload):
+            payload.pop('first_frame', None)
+            return 'bootstrap'
         from .latent import portrait_path
         ref = str(portrait_path(anchor, tuple(map(int, payload['size'].split('x')))))
         payload['refs'] = [ref]
@@ -213,9 +223,20 @@ def candidate(payload, anchor, data):
 
 
 def _continue(payload, path, kind, digest):
+    # A video would replace the only picture slot. Start a fresh pack shot.
+    if kind == 'video' and (character_pack.portrait_id(payload) or payload.get('_prop_refs')):
+        payload.pop('first_frame', None)
+        return 'bootstrap'
     payload['_context'] = str(path)
     payload['_digest'] = digest
     payload.pop('first_frame', None)
+    # A pack portrait conditions identity independently of the seven-slot tail.
+    # Video continuation instead occupies the reference slot itself.
+    if kind == 'latent' and (character_pack.portrait_id(payload) or payload.get('_prop_refs')):
+        payload['frames'], payload['_publish_frames'] = WINDOWS[payload['frames']]
+        return kind
+    if kind == 'video':
+        payload.pop('ref_audio', None)
     if h3_prompt.structured(payload['prompt']):
         payload['prompt'] = h3_prompt.continuation(payload['prompt'], kind)
     if kind == 'video':

@@ -16,9 +16,11 @@ class Scheme(NamedTuple):
     target: str
 
 
-WORLD_CAMERA = 6
-CHAT_CAMERA_VERSION = 3
+WORLD_CAMERA = 7
+CHAT_CAMERA_VERSION = 4
 DEFAULT = 'near80'
+# The installed split-history Tela build accepts only [24, 7, 40, 24].
+SPLIT_SIZE = '384x640'
 SCHEMES = {
     'current': Scheme(8, .90, 'root'),
     'frequent': Scheme(4, .80, 'root'),
@@ -49,14 +51,18 @@ def enabled():
 
 def active(p):
     return (enabled() and p.get('_handoff') == 'latent'
-            and p.get('size') == '384x640' and p.get('steps') in (4, 8)
+            and p.get('size') == SPLIT_SIZE and p.get('steps') in (4, 8)
             and p.get('denoise', 1) == 1 and not p.get('sigmas'))
 
 
 def scope(cid, fields):
     # Actions don't change the set. Never cross casts, outfits or sets.
+    from . import director
     held = {k: v for k, v in camera.settled(fields).items() if k not in
-            ('active_action', 'active_action_silent', 'active_full_body', 'pose')}
+            ('active_action', 'active_action_silent', 'pose')}
+    actor = director.active_catalog().get(cid, {})
+    if actor.get('temporary'):
+        held['portrait_hash'] = actor['portrait_hash']
     if fields.get('world'):
         held['camera_policy'] = f'world-v{WORLD_CAMERA}'
     else:
@@ -73,7 +79,7 @@ def motion_scope(cid, fields):
     if not fields.get('active_action'):
         return base
     return digest(json.dumps([base, fields['active_action'],
-                              bool(fields.get('active_action_silent')), bool(fields.get('active_full_body'))]).encode())
+                              bool(fields.get('active_action_silent'))]).encode())
 
 
 def digest(data):
@@ -225,7 +231,7 @@ def append_read(grid, x, r, mix=.90):
     header['h3_read_v1'] = dict(dtype='F32', shape=read.shape, data_offsets=[offset,offset+read.nbytes])
     buf = json.dumps(header).encode()
     buf += b' ' * (-len(buf) % 8)
-    return struct.pack('<Q', len(buf)) + buf + grid[8+n:] + read.tobytes()
+    return b''.join((struct.pack('<Q', len(buf)), buf, memoryview(grid)[8+n:], read))
 
 
 def condition_grid(raw, data, size, state):

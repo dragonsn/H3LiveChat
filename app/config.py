@@ -1,9 +1,21 @@
 """Load project-local settings without executing shell or printing secrets."""
+import functools
 import os
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 VIDEO_DEFAULTS = dict(width=384, height=640, steps=4)
+
+
+@functools.cache
+def ref2va():
+    """Resolve once, after the launcher has populated the process environment."""
+    mode = (os.getenv('H3_REF_MODE') or 'fl2va').strip().lower()
+    if mode not in ('fl2va', 'ref2va'):
+        raise ValueError('H3_REF_MODE must be fl2va or ref2va')
+    if mode == 'ref2va' and os.getenv('H3_DWD') == '1':
+        raise ValueError('Ref2VA requires the ref2v four-step adapter, incompatible with H3_DWD')
+    return mode == 'ref2va'
 
 
 def video_overrides():
@@ -28,7 +40,10 @@ def load():
             if not line or line.startswith('#') or '=' not in line:continue
             name,value=line.split('=',1);name=name.strip();value=value.strip()
             if not (name.startswith('H3_') or name in ('HTTPS_PROXY','HTTP_PROXY','NO_PROXY')):continue
-            if len(value)>=2 and value[0]==value[-1] and value[0] in ('"',"'"):value=value[1:-1]
+            # Preserve separate quotes around individual character repositories.
+            if (len(value)>=2 and value[0]==value[-1] and value[0] in ('"',"'")
+                    and (name != 'H3_CHARACTER_PATHS' or value.count(value[0]) == 2)):
+                value=value[1:-1]
             os.environ.setdefault(name,value)
     if not os.getenv('H3_LLM_KEY') and os.getenv('H3_LLM_KEY_FILE'):
         os.environ['H3_LLM_KEY']=Path(os.environ['H3_LLM_KEY_FILE']).read_text('utf-8-sig').strip()

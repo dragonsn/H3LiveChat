@@ -39,6 +39,7 @@ def configure(args):
                      H3_ASR_MIC='sensevoice', H3_ENGINE_START_TIMEOUT_S='600').items():
         env.setdefault(k, v)
     dwd = env.get('H3_DWD') == '1'
+    ref = config.ref2va()
     port = args.tela_port or int(env.get('H3_TELA_PORT') or (8767 if dwd else 8766))
     if port == args.port or not 1 <= port <= 65535:
         raise ValueError('Choose two different valid TCP ports.')
@@ -69,7 +70,8 @@ def configure(args):
     required = [engine.TELA, ROOT / 'tools/ffmpeg.exe', RUN / 'asr/model.int8.onnx',
                 RUN / 'asr/tokens.txt', ROOT / 'app/data/silero_vad.onnx',
                 Path(engine.CHECKPOINT), Path(engine.TEXT_ENCODER)]
-    required.extend(models / x.path for x in COMMON[1:] if not (dwd and x.path.startswith('loras/')))
+    required.extend(models / x.path for x in COMMON[1:] if not ((dwd or ref) and x.path.startswith('loras/')))
+    engine.check_assets()
     if env.get('H3_VAE_ENCODER') == 'fp16':
         from scripts.download_models import FP16
         required.append(models / FP16.path)

@@ -8,8 +8,8 @@ idle/held-state tail as the first-frame anchor for a new response.
 import hashlib, os
 import re
 from .utterance import bounded_text, sentences
-from .orientation import orient_prompt
-from . import director, dialogue, language, h3_prompt
+from . import orientation
+from . import character_pack, director, dialogue, language, h3_prompt
 
 WINDOW = 124
 OVERLAP = 22
@@ -32,7 +32,14 @@ def vocal_cue(shot, silent, speaker='person', *, structured=False):
     code = shot.get('language', 'zh')
     if style == 'speech':
         spoken = 'Chinese' if code == 'zh' else language.SPOKEN[code]
-        return f'The {speaker} speaks in {spoken}:'
+        if shot.get('supporting_speaker'):
+            extra = director.english(shot['supporting_speaker'])
+            if shot.get('fields', {}).get('cast_focus'):
+                return f'{extra} (S1) speaks in {spoken}:'
+            return (f'The lead listens with closed lips. Only the supporting character, {extra}, '
+                    f'speaks in {spoken} with a distinct voice:')
+        cue = 'Articulate each word once, with a brief natural pause at punctuation. ' if shot.get('literal_line') else ''
+        return cue + f'The {speaker} speaks in {spoken}:'
     solo = 'Solo singing' if structured and shot.get('music') else 'Solo a cappella singing'
     if shot.get('fields', {}).get('world'):
         return (f'The {speaker} sings {SONGS[style]} within the scene. {solo}. '
@@ -48,6 +55,13 @@ def head_frames():
     if frames not in (100,124):
         raise ValueError('H3_HEAD_FRAMES must be 100 or 124')
     return frames
+
+def window_frames(shot, *, silent, multi):
+    """Keep a full window for movement, silent pictures and multi-window plans."""
+    if multi or silent or director.motion(shot) or shot['changed'] or director.lens.directed(shot):
+        return WINDOW
+    return head_frames()
+
 
 def plan(text):
     original = text
@@ -103,7 +117,7 @@ def portrait_path(reference, size=None):
     media.write_png(dst, fit_reference(img, size))
     return dst
 
-def request(texts, reference, visual='', persona='', seed=43, size=None, subject='person', directions=None, character=None, *, debug=None, continuing=False, defer_structure=False):
+def request(texts, reference, visual='', persona='', seed=43, size=None, subject='person', directions=None, character=None, *, debug=None, continuing=False, defer_structure=False, allow_portrait=True):
     from . import engine, handoff
     if handoff.DWD and len(texts) != 1:
         raise ValueError('DWD 单遍每次只接受一个片段，请逐段提交')
@@ -130,12 +144,25 @@ def request(texts, reference, visual='', persona='', seed=43, size=None, subject
     codes = [shot.get('language', 'zh') for shot in shots]
     if any(code not in language.TAGS for code in codes):
         raise ValueError('Unknown speech language')
+    voice = None
+    if not engine.REF2VA and any(s.get('reference_mode') == 'identity_voice' for s in shots):
+        raise ValueError('Voice references require H3_REF_MODE=ref2va')
+    pack = (character or {}).get('ref') if allow_portrait else None
+    if pack:
+        # Preserve installed pack identity and allow the temporary slot to be explicitly omitted.
+        # A cut invalidates only the scene parent.
+        cid = character['id']
+        reference = character_pack.portrait_ref(character)
+        if character.get('temporary') and shots[0].get('reference_mode') == 'none':
+            reference = None
+        if character_pack.has_voice(character) and not silent and not effects and not shots[0].get('supporting_speaker'):
+            voice = f'pack:{cid}/voice.wav'
     if any(s.get('fields', {}).get('world') for s in shots):
-        # A world never bootstraps from a portrait; history is attached separately.
-        reference = None
+        if not pack:
+            reference = None
         visual = persona = ''
     size = size or engine.size()
-    structured = h3_prompt.enabled(debug)
+    structured = bool(pack) or h3_prompt.enabled(debug) or (engine.REF2VA and bool(shots[0].get('fields', {}).get('actors')))
     prompts=[]
     for i,t in enumerate(texts):
         shot=shots[i]
@@ -143,7 +170,7 @@ def request(texts, reference, visual='', persona='', seed=43, size=None, subject
         if reference:
             subject_text=f'The {speaker} in <Picture 1>.'
         else:
-            subject_text=f'One {subject}.'
+            subject_text='One lead.' if shot.get('supporting_speaker') else f'One {subject}.'
         sound = ''
         if shot.get('cutscene') and not silent and not structured:
             sound = 'Sound: ' + director.english(shot['sound']).rstrip(' .') + '.'
@@ -160,24 +187,34 @@ def request(texts, reference, visual='', persona='', seed=43, size=None, subject
         # Realism and fluid motion are defaults, including for a catalogue
         # portrait. They can contradict explicit styles or impossible action.
         owned = fields.get('user_fields', ())
-        if (fields.get('attributes') or 'action' in shot.get('explicit_fields', ())
+        if (director.holds_still(shot)
+                or fields.get('attributes') or 'action' in shot.get('explicit_fields', ())
                 or any(k in owned for k in ('style', 'pose', 'active_action'))):
             finish = 'Unobstructed picture.'
         elif fields.get('world') or fields.get('style'):
             finish = 'Fluid motion, unobstructed picture.'
         else:
             finish = 'Clean live-action footage, natural realistic movement, unobstructed picture.'
-        description = ' '.join(filter(None, (scene, finish)))
-        description = ' '.join(filter(None, (orient_prompt(description, size), sound,
+        reaction = ''
+        if not (silent or effects or (character or {}).get('temporary') or (character or {}).get('photo')):
+            reaction = dialogue.expression_cue(shot.get('expression'), (character or {}).get('expression_tier'))
+        description = ' '.join(filter(None, (scene, reaction, finish)))
+        description = ' '.join(filter(None, (description, sound,
                                              vocal_cue(shot, silent or effects, speaker, structured=structured))))
         prompts.append(description if silent or effects else description+f' <d>[{language.TAGS[codes[i]]}] {t}</d>')
     payload = {'prompt': ' || '.join(prompts), 'refs': [str(reference)] if reference else [],
                'audio': 'none' if silent else 'generate', 'size': size, 'frames': WINDOW+STRIDE*(len(texts)-1),
                'seed': seed, **engine.generation_options(debug)}
+    if voice:
+        payload['ref_audio'] = voice
+    if allow_portrait:
+        character_pack.bind_cast(payload, character, shots[0], speaking=not silent and not effects)
     if len(texts)>1:
         payload.update(window_frames=WINDOW, window_overlap=OVERLAP, window_blend='warmup:2:22')
     if not defer_structure:
         h3_prompt.compose(payload, shots, debug)
+    else:
+        orientation.prepare(payload)
     validate(payload, texts, codes, effects=effects)
     return engine.resolve_spark(payload)
 
@@ -187,8 +224,7 @@ def validate(payload, texts, codes=None, *, effects=False):
         raise ValueError('Effects-only windows cannot contain dialogue')
     if payload.get('audio') != ('none' if silent and not effects else 'generate') or 'audio_file' in payload:
         raise ValueError('此链路只允许 H3 原生生成音频')
-    if any(str(r).startswith('data:audio') for r in payload.get('refs', [])):
-        raise ValueError('此链路不接受参考音频')
+    character_pack.check_references(payload)
     if 'first_frame' in payload or 'last_frame' in payload:
         raise ValueError('潜空间续写禁止像素首尾锚点')
     actual = re.findall(r'<d>\[([A-Za-z]+)\] (.*?)</d>', payload['prompt'], re.S)

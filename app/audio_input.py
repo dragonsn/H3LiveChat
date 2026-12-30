@@ -1,8 +1,7 @@
 """Meeting receive path only. Local neural VAD and bounded utterance gain.
 
 No network, device setters, playback, or transcript corrections. Silero's
-512-sample/64-context ONNX protocol follows the pinned upstream reference
-recorded in Saved/FeishuCall/stt_repair/vad_provenance.json.
+512-sample/64-context ONNX protocol follows the upstream reference.
 """
 from pathlib import Path
 import hashlib

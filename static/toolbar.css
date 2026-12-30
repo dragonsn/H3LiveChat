@@ -1,0 +1,171 @@
+/* Shared secondary controls. The call and recording docks stay independent. */
+#callTools {
+ --inset-top:env(safe-area-inset-top,0px);--inset-left:env(safe-area-inset-left,0px);
+ --inset-bottom:env(safe-area-inset-bottom,0px);--inset-right:env(safe-area-inset-right,0px);
+ /* Reserve the grip, picker, gaps and safe areas before sizing seven icon buttons. */
+ --available:calc(100vw - max(16px,var(--inset-left)) - max(16px,var(--inset-right)));
+ --cell:clamp(22px,calc((var(--available) - 92px)/7),34px);
+ --picker:52px;
+ display:flex;align-items:center;gap:1px;width:max-content;pointer-events:auto;
+ position:fixed;top:max(8px,var(--inset-top));left:max(12px,var(--inset-left));z-index:170;
+ color:#f0f8f6;background:rgba(19,32,34,.9);border:1px solid #ffffff32;
+ border-radius:11px;padding:1px 2px;box-shadow:0 3px 14px #08181924;
+}
+header:has(#callTools:not(.moved)) {position:relative;padding-top:46px}
+header #callTools:not(.moved) {position:absolute;top:0;left:max(4px,var(--inset-left))}
+#overlay .top:has(#callTools:not(.moved)) {padding-top:39px}
+#overlay #callTools:not(.moved) {left:var(--left);top:calc(var(--view-y) + var(--top) - 4px)}
+#toolHint {
+ position:fixed;z-index:2000;padding:6px 10px;border-radius:9px;
+ max-width:min(260px,90vw);pointer-events:none;overflow-wrap:anywhere;
+ background:#192827;color:#f6fffa;font:13px/1.4 system-ui;box-shadow:0 2px 10px #0004
+}
+#callTools button,#appVersion {-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#appVersion[role=button] {cursor:help}
+#appVersion:focus-visible {outline:2px solid #99f4d5}
+html #callTools #stageActions {display:flex;position:static;gap:1px;order:0;flex:none!important}
+#callTools #stageActions :is(#stageRole,#stageLibrary) {display:none}
+#callTools #stageActions #stageFullscreen::before {content:none}
+#callTools .toolSlot {position:relative;display:grid;place-items:center}
+#callTools #dialogueCamera:has([data-queued=true]) {color:#88f6d2;background:#176050;border-radius:8px}
+#callTools .toolSlot[hidden],
+#callTools .toolSlot:has(button[hidden]),
+html[data-access=guest] #callTools .toolSlot:has(#libraryButton) {display:none}
+html #callTools :is(button,#performanceMode,#gear,#libraryButton,#stageRefresh,#stageFullscreen,#regenerateTake),
+html #callTools #stageActions :is(#stageRefresh,#stageFullscreen,#regenerateTake),
+#perfFloat button {
+ display:grid;place-items:center;position:static;margin:0;padding:0;width:var(--cell,34px);
+ height:32px;min-width:0;min-height:0;flex:none;font-size:0;line-height:0;
+ border:0;border-radius:8px;box-shadow:none;background:transparent;
+ color:inherit;cursor:pointer;pointer-events:auto;backdrop-filter:none;
+}
+html #callTools #characterButton {
+ display:flex;align-items:center;justify-content:center;gap:0;width:var(--picker);
+ background:#ffffff12;font:600 12px/1 system-ui;white-space:nowrap;color:#edfffb;
+}
+#callTools #characterButton > :not(.toolCharacter) {display:none}
+#callTools #characterButton[aria-expanded=true] {background:#226356}
+#callTools #characterButton:lang(ja) {font-size:11px}
+#callTools svg,#perfFloat button svg {
+ display:block;width:18px;height:18px;fill:none;stroke:currentColor;
+ stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;pointer-events:none;
+}
+#callTools .toolSlot svg {position:absolute;inset:0;margin:auto}
+#callTools .toolSlot:has(:disabled) svg {opacity:.38}
+#callTools button:disabled {cursor:not-allowed}
+html #callTools #performanceMode {background:#8af2cd}
+#callTools .toolSlot:has(#performanceMode) {color:#103d31}
+#callTools #performanceMode[data-mode=game] {background:#ffd79a}
+#callTools #performanceMode[data-mode=director] {background:#b9d9ff}
+#callTools .toolSlot:has(#performanceMode) svg {width:20px;height:20px}
+#callTools :is(button:enabled:hover,button:focus-visible),#perfFloat button:hover {background-color:#ffffff21}
+#callTools button[aria-pressed=true] {background-color:#22705f}
+#callTools button:focus-visible,#perfFloat button:focus-visible {outline:2px solid #99f4d5;outline-offset:1px}
+#callTools.compact > :not(#toolsGrip) {display:none!important}
+#callTools #toolsGrip,#perfFloat #perfGrip,#perfFloat #perfResize {
+ touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab;
+}
+html #callTools #toolsGrip {width:25px;color:#c7d9d5}
+#callTools #toolsGrip::before,#perfGrip::before {
+ content:"";width:14px;height:21px;
+ background:radial-gradient(circle,currentColor 1.6px,transparent 2px) 0 0 / 7px 7px;
+}
+#callTools #toolsGrip:active,#perfFloat #perfGrip:active {cursor:grabbing}
+#callTools #stageActions #takeStatus,#callTools #stageRefreshStatus {
+ position:fixed;top:max(52px,calc(var(--inset-top) + 44px));right:12px;
+}
+#overlay #callTools #stageActions #takeStatus {
+ top:calc(var(--view-y) + var(--top) + 39px);right:calc(var(--right) + 52px);
+ max-width:min(224px,calc(100vw - var(--left) - var(--right) - 508px));overflow-wrap:anywhere;
+}
+@media(max-width:730px) {
+ #overlay #callTools #stageActions #takeStatus {
+  top:calc(var(--view-y) + var(--top) + 65px);
+  max-width:min(200px,41vw);font-size:11px;
+ }
+}
+html.director header:has(#callTools:not(.moved,.compact)) {padding-top:74px}
+header #callTools #stageActions #takeStatus {
+ position:absolute;top:calc(100% + 4px);left:0;right:auto;max-width:min(88vw,390px);
+}
+@media(min-width:640px) {
+ html header:has(#callTools:not(.moved)),html.director header:has(#callTools:not(.moved,.compact)) {padding-top:0}
+ header #callTools:not(.moved) {position:relative;order:-1;left:0;flex:none}
+ html.director header:has(#callTools:not(.moved,.compact)) {padding-bottom:28px}
+ header:has(#callTools) #language {max-width:112px}
+}
+@media(min-width:640px) and (max-width:760px) {
+ header:has(#callTools) .mark {display:none}
+}
+.stage #stageActions .toolSlot {display:contents}
+.stage #stageActions .toolSlot svg {display:none}
+.stage #stageActions .toolSlot:has(#stageFullscreen) {display:grid;position:relative;place-items:center}
+.stage #stageActions .toolSlot #stageFullscreen {font-size:0;width:38px;padding:0}
+.stage #stageActions #stageFullscreen + svg {
+ position:absolute;display:block;width:21px;height:21px;stroke:white;stroke-width:1.8;
+ stroke-linecap:round;stroke-linejoin:round;fill:none;pointer-events:none
+}
+#perfFloat {
+ position:fixed;z-index:165;pointer-events:auto;box-sizing:border-box;
+ width:var(--panel-width);container-type:inline-size;
+ background:rgba(12,28,29,.89);color:#dcece8;border-radius:14px;
+ box-shadow:0 4px 22px #031b2033;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+}
+#perfFloat #perfPanel {
+ position:relative!important;inset:auto!important;width:100%;height:auto;
+ max-height:100dvh;overflow-x:hidden;padding:0;margin:0;border:1px solid #ffffff30;
+ box-shadow:none;opacity:1;background:none;backdrop-filter:none;border-radius:14px;
+ scrollbar-width:thin;scrollbar-color:#a2c6c055 transparent;
+}
+#perfFloat #perfPanel[open] {height:var(--panel-height)}
+#perfFloat #perfPanel:not([open]) > div {display:none}
+#perfFloat #perfPanel summary {
+ display:block;position:sticky;top:0;z-index:1;min-height:38px;
+ background:#1b3634;padding:8px 21px 8px 32px;font:600 11px/1.45 system-ui;
+}
+#perfFloat summary::-webkit-details-marker {display:none}
+#perfFloat #perfPanel summary::after {
+ content:"";position:absolute;right:10px;top:14px;width:6px;height:6px;
+ border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);
+}
+#perfFloat #perfPanel[open] summary::after {transform:rotate(225deg)}
+#perfFloat #perfPanel > div {padding:4px 10px 28px}
+#perfFloat #perfGrip,#perfFloat #perfResize {position:absolute;z-index:2;top:2px;left:1px;width:30px}
+#perfFloat #perfResize {inset:auto 2px 2px auto;cursor:nwse-resize;width:32px;height:32px;background:#254744}
+#perfFloat:has(details:not([open])) #perfResize,#perfFloat:not(.minimized) #perfGrip span {display:none}
+#perfFloat.minimized {width:96px;height:32px;border-radius:11px}
+#perfFloat.minimized :is(#perfPanel,#perfResize) {display:none}
+#perfFloat.minimized #perfGrip {
+ inset:0;width:100%;height:100%;border:1px solid #ffffff30;border-radius:inherit;
+ display:flex;align-items:center;justify-content:center;gap:9px;font:600 12px/1 system-ui;
+}
+#perfFloat.minimized #perfGrip::after {
+ content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+ transform:rotate(45deg);margin-top:-3px;
+}
+/* Leave a separate summary hit target between the grip and corner. */
+@container (max-width:230px) {
+ #perfFloat #perfPanel summary {padding-block:6px}
+ #perfFloat #perfPanel summary span {
+  display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ }
+ #perfFloat #perfPanel article {overflow-wrap:anywhere}
+}
+@container (max-width:152px) {
+ #perfFloat #perfPanel summary {padding-inline:30px 16px;font-size:10px}
+ #perfFloat #perfPanel summary::after {right:6px}
+ #perfFloat #perfPanel > div {padding-inline:6px}
+}
+#perfFloat.shallow #perfPanel[open] summary {
+ padding:0 44px 0 29px;line-height:32px;min-height:32px;
+}
+#perfFloat.shallow #perfPanel[open] summary span {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#perfFloat.shallow #perfPanel[open] summary span + span {display:none}
+#perfFloat.shallow #perfPanel[open] summary::after {right:32px;top:14px}
+#perfFloat.shallow:not(.minimized) #perfGrip {width:26px;height:30px}
+#perfFloat.shallow #perfResize {width:26px;height:30px}
+@media(max-width:359px) {
+ #callTools {--cell:clamp(22px,calc((var(--available) - 80px)/7),30px);--picker:45px;gap:0}
+ html #callTools #stageActions {gap:0}
+ html #callTools #toolsGrip {width:22px}
+}

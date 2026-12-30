@@ -84,7 +84,7 @@ header h1{font-size:15px!important}header p{display:none}
 #joinForm strong{font-size:14px;color:#284d3b}
 #joinForm button{min-height:40px!important;padding:8px 14px!important;font-size:14px}
 #joinHint{display:none}
-.stage{aspect-ratio:var(--video-ratio,.6)!important;width:min(97vw, calc(93vh * var(--video-ratio,.6)))!important;max-width:100%!important;margin:0 auto!important;border-radius:14px!important;max-height:none!important}
+.stage{aspect-ratio:var(--video-ratio,.625)!important;width:min(97vw, calc(93vh * var(--video-ratio,.625)))!important;max-width:100%!important;margin:0 auto!important;border-radius:14px!important;max-height:none!important}
 #scene{width:100%!important;height:100%!important;object-fit:contain!important}
 #conversation{margin-top:8px!important;padding-top:6px!important;font-size:11px!important}
 #conversation h2{font-size:11px!important;font-weight:400;color:#8b9a95}
@@ -113,7 +113,11 @@ label[for=prompt],#apply,#change-state,#record,#recordStatus,details{font-size:1
 #debugPanel .crf-line label{margin-right:auto}
 #debugPanel #dbgNegative{flex:1;min-width:0;max-width:none}
 #debugPanel .dbg-grid label{min-width:0;overflow-wrap:anywhere}
-#debugPanel .dbg-grid select{min-width:0}
+#debugPanel .dbg-grid select{min-width:0;width:126px}
+@media(max-width:600px){
+  #debugPanel .dbg-grid label:has(select){display:grid;grid-template-columns:minmax(0,1fr)}
+  #debugPanel .dbg-grid label select{width:100%;max-width:none}
+}
 #debugPanel #dbgReset{background:transparent;color:#285641}
 #debugPanel .anchor-control{background:#f2f6f1;border-radius:12px;padding:10px 12px;margin:12px 0}
 #debugPanel .anchor-line{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:13px}
@@ -143,6 +147,10 @@ header #connection{margin-left:0}
 #enginePanel .dbg-grid label.wide{display:block}
 #enginePanel #engDecoder{width:100%;margin-top:4px}
 #enginePanel button{min-height:36px;padding:8px 14px;border-radius:9px}
+#enginePanel .base-row{display:flex;align-items:center;gap:8px;min-width:0}
+#enginePanel .base-row label{max-width:35%;overflow-wrap:anywhere}
+#enginePanel #engBase{flex:1;min-width:0}
+#enginePanel #engBaseRefresh{flex:none;width:38px;padding:0;font-size:22px;line-height:1}
 #engStatus{display:block;color:#53665c;overflow-wrap:anywhere;margin-top:8px}
 .lora-section{margin:18px 0;padding:14px;background:#f2f6f1;border-radius:14px}
 .comfy-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}

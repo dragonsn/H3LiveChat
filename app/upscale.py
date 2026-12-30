@@ -16,6 +16,16 @@ MODES = ('off', 'bicubic', 'low', 'medium', 'high', 'ultra',
          'dlss_reset', 'dlss_history')
 
 
+def python_packages(python, names):
+    """Inspect standard Windows venv and embedded layouts without starting Python."""
+    root = python.parent
+    if root.name.lower() == 'scripts':
+        root = root.parent
+    packages = root / 'Lib/site-packages'
+    return (python.is_file() and python.stat().st_size > 0
+            and all((packages / name / '__init__.py').is_file() for name in names))
+
+
 def normalize(value):
     if type(value) is bool:
         return 'ultra' if value else 'off'
@@ -182,7 +192,7 @@ def _dlss(mode):
     return effect
 
 
-def _convert(src, dst, expected, av, torch, effect):
+def _convert(src, dst, expected, av, torch, effect, progress=None, *, exact_clock=False):
     from concurrent.futures import ThreadPoolExecutor
     begin = clock()
     decode = vsr = convert = encode = write = 0.
@@ -194,11 +204,18 @@ def _convert(src, dst, expected, av, torch, effect):
         w, h = video.width * 2, video.height * 2
         sr = effect(w, h)
         load = clock() - begin
-        with av.open(dst, 'w', options={'movflags': '+faststart'}) as out, ThreadPoolExecutor(1) as pool:
+        options = {'movflags': '+faststart'}
+        if exact_clock:
+            options['movie_timescale'] = '48000'  # Keep sub-millisecond AAC edit boundaries.
+        with av.open(dst, 'w', options=options) as out, ThreadPoolExecutor(1) as pool:
             v = out.add_stream('libx264', rate=24)
             v.width, v.height, v.pix_fmt = w, h, 'yuv420p'
             v.options = dict(preset='veryfast', crf='20', maxrate='2400k',
                              bufsize='2400k', profile='main', g='24')
+            if progress is not None:
+                # The offline writer targets a local master, independent of
+                # the live relay bitrate and the live publication timeout.
+                v.options = dict(preset='veryfast', crf='17', g='48')
             a = out.add_stream_from_template(audio)
             out.start_encoding()
             decoder = av.video.reformatter.VideoReformatter()
@@ -253,6 +270,8 @@ def _convert(src, dst, expected, av, torch, effect):
                     scaled = av.VideoFrame.from_numpy_buffer(buf, format=fmt)
                     scaled.pts = count
                     count += 1
+                    if progress is not None and count % 8 == 0:
+                        progress(count)
                     e = clock()
                     convert += u - t + e - z
                     if pending is not None:
@@ -281,7 +300,12 @@ def _serve():
         os.dup2(2, 1)
         try:
             import av
-            mode, size = sys.argv[1:]
+            mode, size = sys.argv[1:3]
+            progress = None
+            exact_clock = sys.argv[3:] == ['--offline-exact']
+            if exact_clock or sys.argv[3:] == ['--offline']:
+                def progress(count):
+                    print(json.dumps(dict(progress=count)), file=pipe, flush=True)
             with contextlib.ExitStack() as stack:
                 if mode.startswith('dlss_'):
                     torch = None
@@ -308,7 +332,8 @@ def _serve():
                     w, h = map(int, size.split('x'))
                     effect(w * 2, h * 2)
                 for line in sys.stdin:
-                    result = _convert(*json.loads(line), av, torch, effect)
+                    result = _convert(*json.loads(line), av, torch, effect, progress=progress,
+                                      exact_clock=exact_clock)
                     print(json.dumps(result), file=pipe, flush=True)
         except Exception as exc:
             print(json.dumps(dict(error=f'{type(exc).__name__}: {exc}')), file=pipe, flush=True)

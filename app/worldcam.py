@@ -24,10 +24,8 @@ def trusted(path, expected, size):
 
 
 def framing(fields):
-    # The native mode already specifies scale, axis and any follow behavior.
-    # Do not infer a second rule from an action or an axis keyword.
-    mode = lens.view(lens.read(fields)).strip().rstrip('.')
-    return f'Camera: {mode}.'
+    mode = lens.geometry(lens.view(lens.read(fields)))
+    return f'Camera: {mode}. Fixed viewpoint and focal length throughout.'
 
 
 def edit_layout(payload, cid, before, shot, tail):

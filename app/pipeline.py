@@ -20,7 +20,8 @@ async def cpu(trace,stage,fn,*args,**meta):
         finally:trace.add(stage,begin,time.perf_counter(),device='cpu',**meta)
     return await asyncio.to_thread(run)
 
-async def publish(s,trace,seq,revision,out,final,predecessor=None,*,target=None,plate=None,silent=False,skip=0,post=None,crf=None,entry=False):
+async def publish(s,trace,seq,revision,out,final,predecessor=None,*,target=None,plate=None,silent=False,skip=0,
+                  post=None,crf=None,entry=False,encode_quality=None,balance=None):
     from . import media,native_asr
     async def audio():
         if silent:return {'audio_onset_s':None}
@@ -29,6 +30,8 @@ async def publish(s,trace,seq,revision,out,final,predecessor=None,*,target=None,
     encode=partial(media.publish_video,out,final,target if entry or skip or target==100 else None,plate=plate,skip=skip)
     if entry:encode=partial(encode,entry=True)
     if crf is not None:encode=partial(encode,crf=crf)
+    if encode_quality:encode=partial(encode,encode_quality=encode_quality)
+    if balance is not None:encode=partial(encode,balance=balance)
     if post:encode=partial(encode,post=post)
     publication_task=cpu(trace,'publish_transcode',encode,sequence=seq)
     if skip or entry:
@@ -40,6 +43,7 @@ async def publish(s,trace,seq,revision,out,final,predecessor=None,*,target=None,
     if entry or target==100:prepared['native_frames']=publication['native_frames']
     if 'crf' in publication:prepared['crf']=publication['crf']
     if 'postprocess' in publication:prepared['postprocess']=publication['postprocess']
+    if 'dialogue_balance' in publication:prepared['dialogue_balance']=publication['dialogue_balance']
     if 'subtitle_repair' in publication:
         prepared['subtitle_repair']=publication['subtitle_repair']
     if predecessor:await predecessor

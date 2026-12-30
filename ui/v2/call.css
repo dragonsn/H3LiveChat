@@ -78,7 +78,6 @@ button:not(:disabled):active {filter:brightness(.8)}
 #hangup {background:#f34855}
 #hangup::before {width:28px;height:28px}
 #stop {background:#fff;color:#222}
-#redraw:disabled {opacity:.7}
 #chat {padding:5px 6px 5px 19px;border-radius:99px;display:flex;gap:8px;align-items:center;width:100%}
 #chat:focus-within {box-shadow:inset 0 0 0 1px #8af2cda8}
 #input {flex:1;font-size:16px;border:0;outline:0;background:none;padding:6px 0;line-height:1.4}
@@ -100,7 +99,7 @@ button:not(:disabled):active {filter:brightness(.8)}
   padding:7px 13px;margin:0;max-width:min(100%,550px);border-radius:14px;
   background:#101416c9;font-size:14px;overflow-wrap:anywhere;text-align:center;
 }
-#connectionNotice {height:auto;pointer-events:none;top:calc(var(--view-y) + var(--top) + 60px);
+#connectionNotice {height:auto;pointer-events:none;top:calc(var(--view-y) + var(--top) + 102px);
   display:flex;justify-content:center;padding-inline:16px;z-index:1}
 #error {color:#ffe6c2}
 #roomWait,#roomSpeak {position:absolute;inset:0;display:grid;place-items:center;text-align:center}
@@ -162,16 +161,18 @@ dialog::backdrop {background:#0007}
   display:flex;align-items:center;justify-content:space-between;gap:8px;
 }
 .language-row,.caption-row,summary {font-size:15px;font-weight:600;min-height:58px;padding-block:9px}
+#debugPanel .upscale-line{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin-bottom:10px}
+#debugPanel #dbgRtx{width:100%;min-width:0}
 .reserve-line {display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;margin-bottom:6px}
 #reserveHint {margin-bottom:0}
 .caption-row,.reserve-line,#showCaptions {cursor:pointer}
-:is(#showCaptions,#dbgReserve) {
+:is(#showCaptions,#dbgReserve,#dbgPerf) {
   appearance:none;-webkit-appearance:none;width:44px;height:26px;border-radius:20px;
   margin:0;padding:3px;background:#535a63;flex:none;
 }
-:is(#showCaptions,#dbgReserve)::before {content:"";display:block;background:white;border-radius:50%;width:20px;height:20px}
-:is(#showCaptions,#dbgReserve):checked {background:var(--mint)}
-:is(#showCaptions,#dbgReserve):checked::before {transform:translateX(18px);background:#10362b}
+:is(#showCaptions,#dbgReserve,#dbgPerf)::before {content:"";display:block;background:white;border-radius:50%;width:20px;height:20px}
+:is(#showCaptions,#dbgReserve,#dbgPerf):checked {background:var(--mint)}
+:is(#showCaptions,#dbgReserve,#dbgPerf):checked::before {transform:translateX(18px);background:#10362b}
 summary {list-style:none}
 summary::-webkit-details-marker {display:none}
 summary::after {content:"";flex:none;width:8px;height:8px;border:solid #9ca6af;border-width:0 1.8px 1.8px 0;
@@ -190,7 +191,10 @@ summary label {pointer-events:none}
 .dbg-grid :is(label,small) {min-width:0;align-self:end;color:#dce1e4;font-size:13px}
 .dbg-grid :is(input,select) {margin-top:4px}
 .dbg-grid :is(.wide,small),#engSize {grid-column:1/-1}
-#enginePanel .dbg-grid label:first-child {grid-column:1/-1}
+.base-row {display:grid;grid-template-columns:minmax(0,1fr) 42px;gap:4px 8px;align-items:center}
+.base-row label {grid-column:1/-1}
+#engBase {min-width:0;margin:0}
+#engBaseRefresh {padding:0;font-size:23px;line-height:1}
 #promptPanel .dbg-grid {gap:6px}
 .sheet-body :is(small,.lora-roots,.anchor-control p,#session,#networkPath,#conversationEmpty,#audioOptions div) {
   font-size:12px;color:var(--muted-text)!important;line-height:1.55;margin:0 0 10px;

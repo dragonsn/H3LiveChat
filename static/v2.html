@@ -81,7 +81,6 @@ button:not(:disabled):active {filter:brightness(.8)}
 #hangup {background:#f34855}
 #hangup::before {width:28px;height:28px}
 #stop {background:#fff;color:#222}
-#redraw:disabled {opacity:.7}
 #chat {padding:5px 6px 5px 19px;border-radius:99px;display:flex;gap:8px;align-items:center;width:100%}
 #chat:focus-within {box-shadow:inset 0 0 0 1px #8af2cda8}
 #input {flex:1;font-size:16px;border:0;outline:0;background:none;padding:6px 0;line-height:1.4}
@@ -103,7 +102,7 @@ button:not(:disabled):active {filter:brightness(.8)}
   padding:7px 13px;margin:0;max-width:min(100%,550px);border-radius:14px;
   background:#101416c9;font-size:14px;overflow-wrap:anywhere;text-align:center;
 }
-#connectionNotice {height:auto;pointer-events:none;top:calc(var(--view-y) + var(--top) + 60px);
+#connectionNotice {height:auto;pointer-events:none;top:calc(var(--view-y) + var(--top) + 102px);
   display:flex;justify-content:center;padding-inline:16px;z-index:1}
 #error {color:#ffe6c2}
 #roomWait,#roomSpeak {position:absolute;inset:0;display:grid;place-items:center;text-align:center}
@@ -195,7 +194,10 @@ summary label {pointer-events:none}
 .dbg-grid :is(label,small) {min-width:0;align-self:end;color:#dce1e4;font-size:13px}
 .dbg-grid :is(input,select) {margin-top:4px}
 .dbg-grid :is(.wide,small),#engSize {grid-column:1/-1}
-#enginePanel .dbg-grid label:first-child {grid-column:1/-1}
+.base-row {display:grid;grid-template-columns:minmax(0,1fr) 42px;gap:4px 8px;align-items:center}
+.base-row label {grid-column:1/-1}
+#engBase {min-width:0;margin:0}
+#engBaseRefresh {padding:0;font-size:23px;line-height:1}
 #promptPanel .dbg-grid {gap:6px}
 .sheet-body :is(small,.lora-roots,.anchor-control p,#session,#networkPath,#conversationEmpty,#audioOptions div) {
   font-size:12px;color:var(--muted-text)!important;line-height:1.55;margin:0 0 10px;
@@ -237,30 +239,45 @@ summary label {pointer-events:none}
 }
 
 </style><script type="module">
-import {CharacterPlayer} from '/static/player.js?v=20261222-micfix1';
-import {ConnectionState} from '/static/connection.js?v=20261215-close1';
+import {installActivity,resetLabels} from '/static/activity-hud.js?v=09113';
+const activity=installActivity();
+import {installReview} from '/static/director-edit.js?v=038';
+let review;
+import {installFullscreen,redrawDisplayed} from '/static/fullscreen.js?v=09111';
+import {installLibrary} from '/static/library.js?v=0910';
+import {installPortraitTone} from '/static/portrait-tone.js?v=20261228-portrait';
+import {CharacterPlayer} from '/static/player.js?v=0915';
+import {GameVoice,installPerformanceMode} from '/static/performance.js?v=20261228-tail';
+import {installCast} from '/static/director-cast.js?v=0915';
+import {installProduction} from '/static/production.js?v=0910';
+let previewPlaying=false;
+import {ConnectionState,SessionEvents} from '/static/connection.js?v=20261226-recovery';
 const {label,translate,setLanguage}=window.callUI;
 const $=id=>document.getElementById(id);
 const idlePrefetch=new URLSearchParams(location.search).get('idlePrefetch')!=='0';
 // Keep only verified silent continuations of the visible shot during input.
 let continuousIdle=false,rendering=false;
 let cutscene=null, cancelledScene=null;
-// The head opens playback. Keep validating the rest of this revision even
-// after playback has started, including duplicate deliveries on reconnect.
+// A cutscene is scoped to one revision, including the time after release.
+// Use approved server publication times, not the burst of events on reconnect.
 function queueCutscene(clip){
  const plan=cutscene;
  if(!plan||clip.revision!==plan.revision)return;
- const index=clip.sequence-plan.first+1;
- if(clip.sequence!==plan.last+1||clip.segment_index!==index||clip.segment_count!==plan.count||
-    index>plan.count||!!clip.final_segment!==(index===plan.count)){
+ if(clip.sequence<=plan.last)return;
+ if(clip.sequence!==plan.last+1||clip.segment_index!==plan.ready+1){
   mark('event_dropped',{reason:'cutscene_gap',sequence:clip.sequence});
   stop().catch(report);
-  report(Error('回复片段不完整，请重新发起。'));
+  report(Error('过场片段不完整，请重新发起。'));
   return;
  }
  plan.last=clip.sequence;
- if(index===1&&plan.directed)mark('cutscene_release',{revision:plan.revision,approved:index,count:plan.count});
- player.enqueue(clip).catch(report);
+ plan.ready++;
+ if(plan.released){player.enqueue(clip).catch(report);return}
+ plan.pending.push(clip);
+ const n=plan.ready, count=clip.segment_count;
+ plan.released=true;
+ mark('cutscene_release',{revision:plan.revision,approved:n,count});
+ for(const item of plan.pending.splice(0))player.enqueue(item).catch(report);
 }
 function discardCutscene(){
  const plan=cutscene;
@@ -275,21 +292,24 @@ function discardCutscene(){
  }
 }
 function screenEndpoint(){
+ if(player.directorMode||player.commandHold)return;
  const item=player.current?.item;
  if(!item?.world_shot&&!(continuousIdle&&item?.scene_shot))return;
  if(item.kind==='tail-breathe'&&item.url)return 'preview';
  return item.id||player.lastEndpoint||undefined;
 }
 function rolling(){
+ if(player.directorMode||player.commandHold)return false;
  const m=player.current?.item;
  return !!(continuousIdle&&m?.shot_version&&
   (m.kind==='h3idle'&&m.audible===false||m.kind==='tail-breathe'||m.final_segment));
 }
 const phases={listening:'对方正在听',capturing:'对方正在听',transcribing:'正在识别…',thinking:'对方正在想',buffering:'正在准备回应…',speaking:'对方正在说',error:'本轮未完成，可以继续说话'};
-const sessionKey='h3-einstein-session';
+let library=null,changingLibrary=false;
+let sessionKey='h3-text-session';
 function rememberedSession(){
- // Migrate an open tab from either earlier client. Never guess another visitor's ID.
- for(const [store,key] of [['localStorage',sessionKey],['sessionStorage',sessionKey],['sessionStorage','h3-session']]){
+ // Keep earlier preset-based calls archived under their original keys.
+ for(const [store,key] of [['localStorage',sessionKey],['sessionStorage',sessionKey]]){
   try{const id=window[store].getItem(key);if(/^[a-f0-9]{12}$/.test(id))return id}catch{}
  }
  return null;
@@ -298,34 +318,57 @@ function rememberSession(id){
  try{localStorage.setItem(sessionKey,id)}catch{}
  try{sessionStorage.setItem(sessionKey,id)}catch{}
 }
-let remembered=rememberedSession(),attachment=null,eventCursor=0;
-let sid=null,events,ws,mic,ctx,node,source,muted=false,locked=false,revision=0,characters=[],recording=false,active=false,capturing=false;
+let remembered=rememberedSession(),attachment=null;
+let sid=null,ws,mic,ctx,node,source,muted=false,locked=false,revision=0,characters=[],recording=false,active=false,capturing=false;
 let ended=false,callEpoch=0,resumeOnReturn=false;
+let pickEpoch=0;
 let ensurePromise,initPromise,initialized=false,lastCaptureSound=null,waiting=null,timer12,timerDeadline,turnToken=0,joining=false;
+const gameVoice=new GameVoice();
 let voiceEpoch=0,voiceAck=-1,gateBlocked=true,gateTimer,speechPending=false,echoUntil=0;
 const voiceStats={sent:0,discarded:0};
 const observations={devices:[],errors:[],states:[],marks:[]};window.callDiagnostics=observations;
 const mediaTelemetry=[];let telemetryBusy=false;
 const rejectedRevisions=new Set();
-function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','world_wait_loop','world_wait_child','cutscene_release','audio_session','input_submit','snapshot_failed','media_grace','played_retry','connection_retry','connection_restored','media','clip_start','speech_end','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','speech_retry','speech_resume','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
+function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','world_wait_loop','world_wait_child','cutscene_release','audio_session','input_submit','snapshot_failed','sse_repair','media_grace','played_retry','connection_retry','connection_restored','media','clip_start','speech_end','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','speech_retry','speech_resume','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','speech_cancelled','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
 // Diagnostic delivery cannot change the call's connection state or block media.
-setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:'20261217-reanchor',items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
+setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:CharacterPlayer.build,items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
 const noticeBar=document.createElement('aside');noticeBar.id='connectionNotice';noticeBar.append($('error'));document.querySelector('main').prepend(noticeBar);$('error').setAttribute('role','status');
 function chineseError(e){
  const m=e?.message||String(e);
  if(e?.name==='AbortError'||e?.name==='TimeoutError'||/abort|fetch|network|connection|load failed/i.test(m))return '连接暂时中断，正在自动恢复；文字已保留。';
  return /[\u3400-\u9fff]/.test(m)&&!/[a-z]{3}/i.test(m)?m:'本轮暂时未完成，可以继续输入文字或稍后再试。';
 }
-function report(e,stage){if(ended)return;const message=chineseError(e);observations.errors.push({at:Date.now(),message,detail:e?.message});if(stage==='reply')return;window.callUI.errorLabel($('error'),message);mark('notice',{message})}
+function report(e,stage){if(ended)return;const message=chineseError(e);observations.errors.push({at:Date.now(),message,detail:e?.message});window.callUI.errorLabel($('error'),message);mark('notice',{message});if(stage==='reply')dismissNotice()}
 function phase(p){if(p==='capturing')capturing=true;else if(['transcribing','thinking','speaking','error'].includes(p)||!active)capturing=false;if(p==='listening'&&capturing)return;player.setListening(p==='capturing');label($('phase'),phases[p]||'正在连接…');observations.states.push({at:Date.now(),phase:p});$('stop').disabled=!locked&&player.state!=='speech'}
-function micBlocked(){return !active||!mic||reopening||muted||locked||speechPending||player.state==='speech'||performance.now()<echoUntil||connection.state.voice!=='open'}
+let enrollingOwner=false;
+window.callUI.ownerCapture=value=>{
+ enrollingOwner=value;
+ syncBlocked();
+ return value && mic?.active ? mic.clone() : null;
+};
+function micBlocked(){
+ const quiet=locked||speechPending||player.state==='speech'||performance.now()<echoUntil;
+ return !!player.pickEvents||enrollingOwner||previewPlaying||review?.reviewing||player.recordBoundary||
+  (changingLibrary&&!capturing)||!active||!mic||reopening||muted||connection.state.voice!=='open'||
+  (gameVoice.enabled?!!player.rolePending:quiet);
+}
 function syncBlocked(force=false){
  if(active)syncCapture();
  const value=micBlocked();
- if(!force&&value===gateBlocked&&ws?.lastBlocked===value)return;
+ if(!force&&value===gateBlocked&&ws?.lastBlocked===value){
+  if(!value)gameVoice.observe(ws,voiceEpoch,player.current,cutscene);
+  return;
+ }
+ gameVoice.reset();
  gateBlocked=value;voiceEpoch++;voiceAck=-1;lastCaptureSound=null;
  node?.port.postMessage({enabled:false,epoch:voiceEpoch});
- if(ws?.readyState===WebSocket.OPEN){ws.lastBlocked=value;ws.send(JSON.stringify({blocked:value,epoch:voiceEpoch,screen:screenEndpoint(),reason:speechPending||player.state==='speech'?'playback':muted?'muted':'waiting'}));}
+ if(ws?.readyState===WebSocket.OPEN){
+  ws.lastBlocked=value;
+  const reason=muted?'muted':speechPending||player.state==='speech'?'playback':'waiting';
+  ws.send(JSON.stringify({blocked:value,epoch:voiceEpoch,screen:screenEndpoint(),reason,
+   ...(gameVoice.enabled?{game:true,attachment}:{})}));
+  if(!value)gameVoice.observe(ws,voiceEpoch,player.current,cutscene);
+ }
  mark('microphone_gate',{blocked:value,epoch:voiceEpoch,sent:voiceStats.sent});
 }
 function lock(value){locked=value;syncBlocked();$('stop').disabled=!value&&!cutscene&&player.state!=='speech'}
@@ -335,9 +378,10 @@ const player=new CharacterPlayer($('scene'),(type,d)=>{
  if(type==='speech_end'||type==='speech_interrupted'||type==='player_revision'||
     (type==='speech_gate'&&!d.blocked&&!player.current))window.callUI.showCaption(null);
  if(ended)return;
- if(['boundary','clip_start','first_frame','first_sound','buffered','heartbeat','world_wait_loop','player_error','media','speech_end','buffer_slow','preparing','audio_route','enqueue_received','enqueue_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','speech_retry','speech_resume','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','play_deferred','play_abandoned','revision_sync','recording_start','held_visual_fallback'].includes(type))mark(type,d);
+ if(['boundary','clip_start','first_frame','first_sound','buffered','heartbeat','world_wait_loop','player_error','media','speech_end','buffer_slow','preparing','audio_route','enqueue_received','enqueue_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','speech_retry','speech_resume','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','speech_cancelled','play_deferred','play_abandoned','revision_sync','recording_start','held_visual_fallback'].includes(type))mark(type,d);
 
  if(type==='preparing'){phase('buffering');lock(true)}
+ if(type==='speech_download'&&d.stream)player.portraitTone?.prepare(player.queue.find(q=>q.sequence===d.sequence));
  if(type==='speech_reserve'&&player.buffering?.item.sequence===d.sequence){
   if(d.approved)label($('phase'),'正在缓冲长回复，已就绪 '+d.approved+' 段…',
     'Buffering long reply · '+d.approved+' ready','長い返答を準備中 · '+d.approved+' 区間','긴 답변 버퍼링 중 · '+d.approved+'개 준비됨');
@@ -349,7 +393,7 @@ const player=new CharacterPlayer($('scene'),(type,d)=>{
   if(d.final_segment??player.drained){cutscene=null;lock(false);phase('listening')}
   else{lock(true);phase('thinking')}
  }
- if(type==='buffer_slow'){phase('buffering');label($('error'),'缓冲较慢，正在继续加载。')}
+ if(type==='buffer_slow'&&d.sequence)phase('buffering');
  if(type==='speech_gate'){if(speechPending&&!d.blocked){echoUntil=performance.now()+350;clearTimeout(gateTimer);gateTimer=setTimeout(()=>syncBlocked(),360)}speechPending=d.blocked;syncBlocked()}
  if(type==='clip_start'){
   if(d.kind==='speech')audioMark('speech',{sequence:d.sequence});
@@ -360,7 +404,7 @@ const player=new CharacterPlayer($('scene'),(type,d)=>{
    queueMicrotask(prefetchIdle);
   }
   if(d.kind!=='speech'&&gateBlocked){echoUntil=performance.now()+350;clearTimeout(gateTimer);gateTimer=setTimeout(()=>syncBlocked(),360)}
-  syncBlocked();if(d.kind==='speech'){if($('error').textContent===translate('缓冲较慢，正在继续加载。'))label($('error'),'');api(`/api/sessions/${sid}/played/${d.sequence}`,{}).catch(report);phase('speaking')}
+  syncBlocked();if(d.kind==='speech'){api(`/api/sessions/${sid}/played/${d.sequence}`,{}).catch(report);phase('speaking')}
  }
  if(type==='player_error'){
   if(cutscene&&d.sequence&&d.revision===revision)stop().catch(report);
@@ -368,14 +412,9 @@ const player=new CharacterPlayer($('scene'),(type,d)=>{
   if(d.sequence&&d.revision===revision&&!player.queue.length){clearWait();lock(false);phase('listening')}
   report(Error(d.message));
  }
+ if(gameVoice.enabled&&(type==='heartbeat'||type==='speech_download'&&d.stream))queueMicrotask(()=>syncBlocked());
  if(type==='heartbeat')label($('networkPath'),'本机 H3 · 缓冲 '+d.buffer_s.toFixed(1)+' 秒','Local H3 · buffer '+d.buffer_s.toFixed(1)+' s','ローカル H3 · バッファ '+d.buffer_s.toFixed(1)+' 秒','로컬 H3 · 버퍼 '+d.buffer_s.toFixed(1)+'초');
 });
-let redrawBusy=false,redrawQueued=false;
-function redrawLabel(pending=false){
- redrawQueued=pending;
- $('redraw').disabled=pending||redrawBusy||ended||!sid||connection.state.status!=='online';
- label($('redraw'),...(pending?['已排队','Queued','予約済み','대기 중']:['立即重绘','Redraw now','今すぐ再描画','다시 그리기']));
-}
 // A transport reconnect does not invalidate already-approved media.
 let grace=null;
 function clearGrace(){
@@ -409,20 +448,24 @@ let noticeTimer=0;
 const dismissNotice=()=>{clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{if(connection.state.status==='online'&&connection.state.service!=='down')label($('error'),'');},4500);};
 const connection=new ConnectionState({recover:recoverConnection,mark,changed:(s,notice)=>{
  const serviceDown=s.service==='down';
- $('redraw').disabled=redrawQueued||redrawBusy||ended||!sid||s.status!=='online';
+ const reconnecting=serviceDown||(s.status==='recovering'&&s.events==='closed');
+ const networkMessage='连接暂时中断，正在自动恢复；文字已保留。';
  if(s.status!=='online'&&idlePool.length)cancelIdle('disconnect',true);
  if(!serviceDown&&s.events==='open')clearGrace();
  if(!grace&&!!player.disconnected!==serviceDown)player.setDisconnected(serviceDown);
  if(player.interrupted||cutscene)$('stop').disabled=false;
- label($('connection'),ended?'已挂断':serviceDown?'正在自动重连':s.microphone==='requesting'?'正在接入麦克风':active?(s.voice==='open'?'麦克风已开':'麦克风重连中'):'文字对话');
+ label($('connection'),ended?'已挂断':reconnecting?'正在自动重连':s.microphone==='requesting'?'正在接入麦克风':active?(s.voice==='open'?'麦克风已开':'麦克风重连中'):'文字对话');
  renderMic();
  if(notice){label($('error'),notice);mark('notice',{message:notice});dismissNotice()}
- else if(serviceDown)label($('error'),'连接暂时中断，正在自动恢复；文字已保留。');
+ else if(serviceDown)label($('error'),networkMessage);
+ else if($('error').textContent===translate(networkMessage))label($('error'),'');
  syncBlocked();
 }});
-redrawLabel();
-window.h3={get language(){return window.callUI.code},idlePrefetch,build:'20261217-reanchor',player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
-mark('app_build',{build:window.h3.build,direct_audio:player.directAudio});
+
+window.h3={get language(){return window.callUI.code},idlePrefetch,build:CharacterPlayer.build,player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
+window.installLiveDLSS?.(player,()=>({sid,attachment}));
+installPortraitTone(player,()=>({sid,attachment}));
+mark('app_build',{build:window.h3.build,direct_audio:player.directAudio,endpoint:CharacterPlayer.endpoint});
 const audioPlatform=/Android/.test(navigator.userAgent)?'android':
  /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'ios':'other';
 // Native iOS playback still shares the audio session with a live mic.
@@ -432,51 +475,114 @@ audioMark('load',{platform:audioPlatform});
 // All server revisions pass through this one monotonic update. Local text
 // history is not a session revision; a restored player must adopt the snapshot.
 // HTTP and microphone acknowledgements can arrive after the director's SSE event.
+const roster=installCast(()=>({sid,attachment}));
+let commandRevision=-1, controlVersion=-1;
+function finishCommand(d){
+ const change=d.ok&&['add_prop','remove_prop','pose_view','camera','replace_actor','add_actor','remove_actor'].includes(d.op);
+ if(d.render_pending===undefined&&d.revision===commandRevision&&(!change||d.shot_version===controlVersion))return;
+ controlVersion=change?d.shot_version:-1;
+ commandRevision=d.revision;
+ clearWait();capturing=false;player.thinking=false;
+ player.commandHold=d.render_pending??true;
+ if(player.commandHold)cancelIdle('system_command');
+ // Let the displayed clip finish while the updated view is being generated.
+ if(d.render_pending===undefined){
+  player.clearStandby();
+  if(player.current?.state==='idle'&&!player.current.held)player.hold();
+ }
+ if(d.ok&&d.op==='language')syncLanguage({...d,code:d.target});
+ if(d.ok&&d.character){
+  if(player.character!==d.character)activePortrait=null;
+  player.character=d.character;player.lastEndpoint=null;
+  if(typeof d.prompt==='string')$('prompt').value=appliedPrompt=d.prompt;
+  if(d.cast.lead)showRole(d.character,d.role_name);
+  else{
+   $('prompt').value=appliedPrompt='';
+   showRole(null);
+  }
+ }
+ roster.command(d);
+ lock(false);phase('listening');syncBlocked(true);
+ mark('system_command',{revision:d.revision,op:d.op,ok:d.ok});
+}
+const showMode=installPerformanceMode(()=>ended?null:sid,rawApi,report,mode=>{
+ roster.mode(mode);
+ review?.mode(mode==='director');
+ const updateRecorder=player.directorMode||mode==='director';
+ if(player.directorMode&&mode!=='director')player.commandHold=false;
+ player.directorMode=mode==='director';
+ if(updateRecorder)production?.paint();
+ if(player.directorMode){
+  cancelIdle('director');
+  player.clearStandby();
+  if(player.current?.state==='idle')player.hold();
+ }
+ if(gameVoice.mode(mode))syncBlocked(true);
+});
 let languageRevision=-1;
 function syncLanguage(data){
  const version=data.language_revision??data.revision;
  if(!Number.isInteger(version)||version<languageRevision||!(data.code||data.language))return;
  languageRevision=version;
  setLanguage(data.code||data.language,data.ui_language);
+ roster.draw();
 }
-function adoptRevision(next,source,{reset=false}={}){
+function adoptRevision(next,source,{reset=false,gameTail=0}={}){
  if(!Number.isInteger(next)||next<0){mark('event_dropped',{reason:'invalid_revision',source,next});return false}
  if(!reset&&next<revision){mark('event_dropped',{reason:'stale_acknowledgement',source,event_revision:next,app_revision:revision});return false}
  if(reset){stoppedRevision=-1;languageRevision=-1}
  const changed=revision!==next||player.revision!==next||reset;
+ if(changed)review?.stop();
  if(changed&&!reset)window.h3Perf?.({event:'revision',revision:next},sid);
- if(changed){cancelledScene=null;discardCutscene();clearGrace()}
+ if(changed){
+  cancelledScene=null;
+  // Continuous speech shares the ordered publication queue with cutscenes.
+  // Retire only that queue when the last player clock belongs to a game handoff.
+  if(!reset&&gameTail&&cutscene?.continuous&&cutscene.last===gameTail)cutscene=null;
+  else discardCutscene();
+  clearGrace();
+ }
  // A voice acknowledgement can win the race with SSE and clears the
  // transcribing timer first. It still belongs to the same visible shot.
  const carry=changed&&!reset&&rolling()&&(!!waiting||source==='voice_ack'||capturing);
  if(carry){for(const t of idlePool)t.rev=next}
  else if(changed)cancelIdle('revision');
  if(changed)mark('revision_sync',{source,previous:revision,player_previous:player.revision,next,reset});
- revision=next;player.beginRevision(next,{reset,carry});
+ revision=next;player.beginRevision(next,{reset,carry,gameTail});
+ if(changed&&['http_ack','voice_ack','temp_ack','poll'].includes(source))events.expect(next);
  if(waiting)waiting.revision=next;
  return true;
 }
-function closeVoice(){const old=ws;ws=null;voiceAck=-1;node?.port.postMessage({enabled:false,epoch:++voiceEpoch});if(old){old.cancelOpen?.();old.onclose=old.onerror=old.onmessage=null;old.close()}}
-function closeEvents(){events?.close();events=null;connection.update({events:'closed'})}
+function closeVoice(){gameVoice.reset();const old=ws;ws=null;voiceAck=-1;node?.port.postMessage({enabled:false,epoch:++voiceEpoch});if(old){old.cancelOpen?.();old.onclose=old.onerror=old.onmessage=null;old.close()}}
+function closeEvents(){events.close();connection.update({events:'closed'})}
 function failConnection(channel){
  if(ended)return;
  if(capturing||recognitionPending)abandonRecognition();
- if(channel!=='voice'){closeEvents();closeVoice();connection.update({voice:active?'connecting':'off'});capturing=false;clearWait();lock(false)}
+ if(channel!=='voice'){closeEvents();closeVoice();connection.update({voice:active?'connecting':'off'});capturing=false;if(channel!=='sse')clearWait();lock(false)}
  else closeVoice();
  connection.failure(channel);
 }
 async function rawApi(path,data,method='POST',cache='default'){
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);let r;
- try{r=await fetch(path,{method,cache,headers:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),signal:controller.signal});}
- catch(e){const err=Error('连接暂时中断，正在自动恢复；文字已保留。');err.network=true;throw err}
- finally{clearTimeout(timeout)}
- if(!r.ok){const e=Error(({400:'请求未能完成，请检查输入。',404:'会话需要恢复。',409:'会话状态已变化，请再试一次。',422:'输入格式不正确，请检查后再试。',429:'当前通话较多，正在等待服务恢复。'})[r.status]||'服务暂时无法连接，正在自动恢复。');e.status=r.status;e.network=r.status>=500||r.status===429;throw e}
- return r.json();
+ try{
+  r=await fetch(path,{method,cache,headers:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),signal:controller.signal});
+  // A stalled body must not keep the periodic snapshot reader busy forever.
+  if(r.ok)return await r.json();
+ }catch(e){
+  if(e instanceof SyntaxError)throw e;
+  const err=Error('连接暂时中断，正在自动恢复；文字已保留。');err.network=true;throw err
+ }finally{clearTimeout(timeout)}
+ if(r.status===403&&window.h3Account==='guest'){
+  const e=Error(path.includes('/messages')||path.includes('/settings')?'访客仅可选择公开预设角色。':'访客无法使用此功能。');
+  e.status=403;throw e;
+ }
+ const e=Error(({400:'请求未能完成，请检查输入。',404:'会话需要恢复。',409:'会话状态已变化，请再试一次。',422:'输入格式不正确，请检查后再试。',429:'当前通话较多，正在等待服务恢复。'})[r.status]||'服务暂时无法连接，正在自动恢复。');e.status=r.status;e.network=r.status>=500||r.status===429;throw e
 }
 // A closed SID can become live again. Bypass both browser and intermediary
 // caches, including negative responses for the previous attachment.
-function readSnapshot(id){
- return rawApi(`/api/sessions/${id}?lite=1&_=${Date.now()}`,undefined,'GET','no-store');
+function readSnapshot(id,seen,after){
+ const recovery=seen===undefined?'':'&seen='+seen+'&after='+after;
+ return rawApi(`/api/sessions/${id}?lite=1${recovery}&_=${Date.now()}`,undefined,'GET','no-store');
 }
 async function api(path,data,method='POST'){
  const match=path.match(/^\/api\/sessions\/([a-f0-9]{12})(.*)$/);
@@ -518,29 +624,119 @@ function restoreTurns(turns){
  const ds=$('conversationPrevious').querySelectorAll('dd');
  ds[0].textContent=previous?.user||'';ds[1].textContent=previous?.reply||'';
 }
-const character='einstein';
+let character='text-lead';
+function emptyRole(){label($('roleName'),'未选角色','No character','未選択','역할 미선택')}
+emptyRole();
 function showRole(cid,name){
+ libraryControl.showRole(cid,name);
+ if(!cid){emptyRole();return}
  const role=characters.find(c=>c.id===cid);
+ if(role?.temporary){label($('roleName'),'临时角色');return}
  if(!role){
-  const title=(name||'Guest')+' · AI';
-  label($('roleName'),title,title,title,title);
+  if(name)label($('roleName'),name,name,name,name);
+  else emptyRole();
   return;
  }
- const title=(cid==='einstein'?'Albert Einstein':role.prompt_name)+' · AI';
- label($('roleName'),role.name,title,title,title);
+ const title=role.prompt_name||role.name;
+ label($('roleName'),role.name||title,title,title,title);
 }
 function receiveRole(cid,name){
  if(!cid||cid===player.character)return;
  // Keep the prefetched speech stream and old frame until the new head plays.
  player.discardIdle();player.lastEndpoint=null;
+ activePortrait=null;
  player.character=cid;
  showRole(cid,name);
  mark('role_changed',{character:cid,revision});
 }
+let activePortrait=null;
+function interrupt(libraryChange=false){
+ ++pickEpoch;
+ player.pickEvents=libraryChange?null:[];
+ rejectedRevisions.add(revision);
+ player.rolePending=true;
+ capturing=speechPending=false;
+ cutscene=cancelledScene=null;
+ clearWait();clearGrace();turnToken++;
+ cancelIdle('switch');
+ player.clearRole();player.thinking=false;
+ activePortrait=null;
+ lock(false);syncBlocked(true);
+ phase('listening');
+}
+function selected(d){
+ if(d?.queued&&d.revision>=revision)activity.update({event:'control',op:'switch_lead',revision:d.revision});
+ const buffered=player.pickEvents||[];
+ player.pickEvents=null;player.rolePending=false;
+ lock(false);syncBlocked(true);
+ if(d&&!d.queued)rejectedRevisions.delete(d.revision);
+ if(!d||!adoptRevision(d.revision,'temp_ack')){
+  phase('listening');return;
+ }
+ restoreTurns([]);
+ $('prompt').value=appliedPrompt=d.prompt??'';
+ if(d.performance_mode)showMode(d.performance_mode);
+ player.commandHold=false;roster.draw(d.cast);
+ if(d.entry){libraryControl.putTemp(d.entry);mark('temp_selected',{revision})}
+ activePortrait=d.portrait_hash||null;
+ showRole(d.character,d.role_name);
+ player.thinking=true;phase('thinking');idleRetryAt=0;
+ player.setCharacter(d.character,d.preview,d.shot_version).catch(report);
+ for(const event of buffered)if(event.revision===revision&&event.event!=='temp_selected')handleEvent(event,sid,'selection');
+}
+function applyTemp(d,previewOnly=false){
+ if(library!=='private'||!(d.entry?.temporary||d.entry?.photo)||d.revision<revision||rejectedRevisions.has(d.revision))return;
+ libraryControl.putTemp(d.entry);
+ if(player.character===d.character&&activePortrait===d.portrait_hash)return;
+ if(!adoptRevision(d.revision,'temp_ack'))return;
+ if(!previewOnly){player.commandHold=false;roster.draw(d.cast)}
+ activePortrait=d.portrait_hash;
+ showRole(d.character,d.role_name);
+ // A peer may have changed the photo just before our newer message.
+ // Repair only the old preview, without interrupting that turn or its media.
+ if(previewOnly&&(player.startedReply||player.buffering||player.queue.length||
+                 player.current?.item.revision===revision))return;
+ cancelIdle('temp_character');idleRetryAt=0;
+ if(!previewOnly){
+  clearWait();lock(false);restoreTurns([]);
+  player.thinking=true;phase('thinking');
+ }
+ player.replacePortrait(d.character,d.preview,d.shot_version).catch(report);
+ mark(previewOnly?'temp_preview_recovered':'temp_selected',{revision});
+}
+window.callUI.sceneLoaded=function(d){
+ if(d.revision!==revision&&!adoptRevision(d.revision,'snapshot_loaded'))return;
+ player.commandHold=false;roster.draw(d.cast);
+ finishStop();
+ $('prompt').value=appliedPrompt=d.prompt;
+ syncLanguage(d);showMode(d.performance_mode);
+ idleRetryAt=0;
+};
+function finishReset(d){
+ if(d.revision!==revision&&!adoptRevision(d.revision,'state_reset'))return;
+ if(d.kind==='home'){
+  clearWait();player.thinking=false;lock(false);phase('listening');
+ }else finishStop();
+ if(d.kind==='fresh'||d.kind==='all'){
+  showMode('dialogue');restoreTurns([]);
+  $('prompt').value=appliedPrompt='';
+  review?.stop();
+  if(d.kind==='fresh'){
+   $('input').value='';$('input').dispatchEvent(new Event('input',{bubbles:true}));
+  }
+ }
+ label($('toolStatus'),...(resetLabels[d.kind]||resetLabels.character));
+}
+window.callUI.fullResetDone=finishReset;
+function showTypedTurn(){
+ if(waiting?.typedText){
+  if(player.directorMode&&waiting.replacing)$('transcript').textContent='';
+  showTurn(waiting.typedText);delete waiting.typedText;
+ }
+}
 function showTurn(text){if($('transcript').textContent&&$('transcript').textContent!=='—'){$('conversationPrevious').hidden=false;const ds=$('conversationPrevious').querySelectorAll('dd');ds[0].textContent=$('transcript').textContent;ds[1].textContent=$('reply').textContent;}
  $('conversationCurrent').hidden=false;$('conversationEmpty').hidden=true;$('transcript').textContent=text;$('reply').textContent='';}
-const delayNotice='这一段还没准备好，可以直接说下一句。';
-function clearWait(){player.worldWaiting=false;rendering=false;if($('error').textContent===translate(delayNotice))label($('error'),'');clearTimeout(timer12);clearTimeout(timerDeadline);waiting=null}
+function clearWait(){player.deciding=player.worldWaiting=false;rendering=false;clearTimeout(timer12);clearTimeout(timerDeadline);waiting=null}
 // Only a fully downloaded, decoded direct child can become part of a
 // typed turn. Never wait for a speculative fetch or commit a grandchild.
 // Voice already sent its screen token with the microphone gate.
@@ -560,20 +756,27 @@ function takeWaitChild(){
 }
 function startWait(typed=false){clearWait();
  const screen=screenEndpoint(), child=typed&&screen&&takeWaitChild();
- player.worldWaiting=true;
+ player.worldWaiting=!!screen;
  if(screen)cancelIdle('world_input');
  if(child){
   player.dynamicIdle=child;
   mark('world_wait_child',{parent:screen,id:child.id});
  }
+ player.deciding=true;
  const token=++turnToken;waiting={token,revision,started:performance.now()};mark('wait_started',{token,revision});
- timer12=setTimeout(()=>{if(waiting?.token!==token)return;lock(false);player.thinking=true;phase('thinking');mark('wait_released_12s',{revision});report(Error(delayNotice))},12000);
- timerDeadline=setTimeout(async()=>{if(waiting?.token!==token)return;const old=waiting.revision;rejectedRevisions.add(old);clearWait();lock(false);if(cutscene)finishStop();mark('segment_timeout_160s',{revision:old});report(Error('这一段等待超时，可以直接说下一句。'));
-  try{const r=await api(`/api/sessions/${sid}/cancel`,{revision:old});if(revision===old){adoptRevision(r.revision,'http_ack')}}catch(e){report(e)}
+ timer12=setTimeout(()=>{if(waiting?.token!==token)return;lock(false);player.thinking=true;phase('thinking');mark('wait_released_12s',{revision})},12000);
+ timerDeadline=setTimeout(()=>{
+  if(waiting?.token!==token)return;
+  mark('segment_recheck_160s',{revision});
+  events.repair('wait_deadline');
  },160000);
  return child?.id||screen;
 }
 function serverClosed(reason){
+ if(window.h3Account==='guest'&&reason==='profile_changed'){location.reload();return}
+ if(window.h3Account && ['admin_takeover','access_ended'].includes(reason)){
+  location.replace('/_gate_login?reason='+reason);return;
+ }
  // A different page can close our shared SID. Only a command or a real
  // inactivity timeout ends this attachment. Local hangup already stopped it.
  if(ended)return;
@@ -582,24 +785,45 @@ function serverClosed(reason){
  }
  failConnection('sse');
 }
-function handleEvent(e,session){
+function handleEvent(d,session,origin){
  if(session!==sid){mark('event_dropped',{reason:'obsolete_session',event_session:session,current_session:sid});return;}
- const cursor=Number(e.lastEventId||0);
- if(cursor&&cursor<=eventCursor)return;
- if(cursor)eventCursor=cursor;
- let d;try{d=JSON.parse(e.data)}catch{mark('event_dropped',{reason:'invalid_json'});return;}
- if(d.event==='reanchor'&&d.mode==='manual'){
-  redrawLabel();
-  label($('toolStatus'),'已重绘，新片段即将播放。','Redrawn. The new clip will play shortly.','再描画しました。まもなく再生します。','다시 그렸습니다. 곧 재생됩니다.');
+ // Reset receipts can precede the settings revision which supersedes them.
+ if(['clip_reset','visual_reset'].includes(d.event)&&d.revision>=revision-1)activity.update(d);
+ if(/^(idle_refresh|retake_|redraw_(queued|ready|continuation_scheduled)|camera_reframed|clip_reset)/.test(d.event)){
+  if(d.event==='clip_reset'&&d.reason==='style_change'&&d.revision>=revision)cancelIdle('style_change');
+  if(d.event!=='clip_reset'&&d.revision>=revision)activity.update(d);
   return;
  }
+ if(!['library','catalog_changed','session_closed'].includes(d.event)){
+  if(player.pickEvents){if(d.revision>revision&&player.pickEvents.length<128)player.pickEvents.push(d);return}
+  if(player.rolePending)return;
+ }
+ if(d.event!=='visual_reset'&&d.revision>=revision&&!rejectedRevisions.has(d.revision))activity.update(d);
+ if(d.event==='redraw_started'){
+  if(d.revision===revision&&player.displayRedraw?.clip===d.clip)player.displayRedraw.status('drawing');
+  return;
+ }
+ if(d.event==='non_english_visual_warning'||d.event==='voice_error'||d.event==='world_exited')return;
+ if(d.event==='performance_mode'){if(d.revision>=revision)showMode(d.mode);return}
+ if(d.event==='library'){libraryControl.followLibrary(d);return}
+ if(d.event==='catalog_changed'){libraryControl.putTemp(d.character);return}
+ if(d.event==='temp_selected'){applyTemp(d);return}
  if(d.event==='quality_diagnostic'){window.h3Perf?.(d,session);return}
  if(d.event==='session_closed'){serverClosed(d.reason);return}
- if(['settings','segment','generating','reply_delta'].includes(d.event))mark('event_received',{event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});
+ if(['settings','segment','generating','reply_delta'].includes(d.event))mark('event_received',{origin,event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});
  if(d.revision<revision||rejectedRevisions.has(d.revision)){mark('event_dropped',{reason:rejectedRevisions.has(d.revision)?'rejected_revision':'stale_revision',event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});return;}
- if(Number.isInteger(d.revision))adoptRevision(d.revision,'sse:'+d.event);
+ if(Number.isInteger(d.revision))adoptRevision(d.revision,origin+':'+d.event,{gameTail:d.game_tail});
  window.h3Perf?.(d,session);
+ if(d.event==='user')review?.clearPlanNotice();
+ if(d.event==='system_command'||d.event==='error'||d.event==='segment'&&d.final_segment)review?.update();
+ if(d.event==='system_command'){finishCommand(d);return}
+ if(d.event==='direction'||d.event==='segment')roster.planned(d.take_seconds||d.requested_seconds);
+ if(d.cast)roster.draw(d.cast);
+ if(['direction','generating','segment'].includes(d.event))player.commandHold=player.deciding=false;
+ if(d.event==='visual_reset'){cancelIdle('visual_reset');return}
  if(d.event==='language')syncLanguage(d);
+ if(d.event==='snapshot_loaded')return window.callUI.sceneLoaded(d);
+ if(d.event==='state_reset')return finishReset(d);
  if(d.event==='cancelled'&&d.reason==='playback'){finishStop();return}
  if(d.event==='direction'&&waiting&&locked&&d.revision===revision){
   const status={camera:'正在调整镜头',scene:'正在准备画面',action:'正在准备动作',reply:'正在准备回答'}[d.intent];
@@ -608,49 +832,62 @@ function handleEvent(e,session){
    mark('direction_feedback',{revision,intent:d.intent});
   }
  }
+ // A cancelled preview has no segment. Do not lock the next cue or prefetch its URL.
+ if(player.directorMode&&d.event==='generating'&&d.director_preview)return true;
  if(d.event==='generating'){
-  if(d.role==='head'&&(d.cutscene||(d.continuous_audio&&d.segment_count>1))){
+  if(!d.take_seconds&&d.cutscene&&d.role==='head'){
    if(cutscene)return;
-   cutscene={revision,first:d.sequence,last:d.sequence-1,count:d.segment_count,directed:!!d.cutscene};
+   cutscene={revision,continuous:!!d.continuous_audio&&!d.cutscene,first:d.sequence,last:d.sequence-1,ready:0,released:false,pending:[]};
    lock(true);
   }
   if(cutscene&&d.sequence<=cutscene.last)return;
   rendering=true;
   if(!rolling()||d.role!=='head')cancelIdle('foreground');
  }
+ if(d.event==='segment'){cancelIdle('foreground');receiveRole(d.character,d.role_name)}
  if(d.event==='segment'){
-  // A replayed approval must not clear the next segment's timeout.
-  if(cutscene&&d.sequence<=cutscene.last)return;
-  cancelIdle('foreground');receiveRole(d.character,d.role_name);
-  d.continuousHead=continuousIdle&&d.final_segment&&!!d.shot_version;
+  d.continuousHead=!player.directorMode&&continuousIdle&&d.final_segment&&!!d.shot_version;
   clearWait();mark('segment_received',{sequence:d.sequence,role:d.role,frames:d.frames});
   if(cutscene)queueCutscene(d);
   else player.enqueue(d).catch(report);
+  return true;
  }
  if(d.event==='generating'){
   const item={...d,adaptiveReserve:$('dbgReserve')?.checked===true,url:`/api/sessions/${sid}/segments/${d.sequence}.mp4?revision=${d.revision}`,duration:124/24};
-  mark('media_prefetch',{sequence:d.sequence});player.prepareSegment(item)?.catch(e=>{mark('player_error',{sequence:d.sequence,message:e.message,stage:'prefetch'});report(e)});
+  // The published segment gets a fresh attempt if speculative loading failed.
+  mark('media_prefetch',{sequence:d.sequence});
+  player.prepareSegment(item)?.catch(e=>mark('player_error',{sequence:d.sequence,message:e.message,stage:'prefetch'}));
  }
  if(d.event==='generating'&&d.role==='continuation')startWait();
- if(d.event==='reply_delta'){$('reply').textContent+=d.text;}
+ if(d.event==='reply_delta'){showTypedTurn();$('reply').textContent+=d.text;}
  if(d.event==='transcript' && !recognitionPending){$('transcript').textContent=d.text;}
  if(d.event==='error'){
+  libraryControl.finishSwitch();
+  if(player.directorMode&&player.thinking){
+   player.thinking=false;
+   if(player.state!=='speech'&&!player.buffering)phase('listening');
+  }
   if(cutscene)stop().catch(report);
   else player.speechStream?.finish();
-  clearWait();report(Error(d.message),d.stage);lock(false);mark('backend_failure',{stage:d.stage,reason:d.message})
+  clearWait();
+  if(review&&d.code&&d.stage==='reply'&&d.message){
+   clearTimeout(noticeTimer);
+   review.rejected(d);
+   observations.errors.push({at:Date.now(),message:d.message,code:d.code});
+   mark('notice',{message:d.message,code:d.code});
+  }else report(Error(d.message),d.stage);
+  lock(false);mark('backend_failure',{stage:d.stage,reason:d.message})
  }
  if(d.event==='session_resumed'){mark('session_resumed',{session:sid});clearWait();lock(false);connection.noticePending=true;}
 }
+const events=new SessionEvents({
+ receive:handleEvent,read:readSnapshot,mark,
+ opened:()=>connection.update({events:'open',service:'up'}),
+ failed:()=>{if(!connection.httpRecovery)bridgeMedia();failConnection('sse')}
+});
+setInterval(()=>events.watch(),2000);
 async function openEvents(){
- if(ended||!sid)return;
- if(events?.readyState===EventSource.OPEN)return;
- closeEvents();const session=sid,stream=new EventSource(`/api/sessions/${session}/events?after=${eventCursor}`);events=stream;
- await new Promise((resolve,reject)=>{
-  const timer=setTimeout(()=>{stream.close();reject(Error('事件连接超时，正在自动恢复。'))},8000);
-  stream.onopen=()=>{clearTimeout(timer);if(events!==stream)return;connection.update({events:'open',service:'up'});mark('sse_open',{session});resolve()};
-  stream.onerror=()=>{clearTimeout(timer);if(events!==stream)return;bridgeMedia();failConnection('sse');reject(Error('事件连接中断，正在自动恢复。'))};
-  stream.onmessage=e=>{if(events===stream)handleEvent(e,session)};
- });
+ if(!ended&&sid)await events.open();
 }
 async function attachCall(epoch){
  const id=rememberedSession()||remembered;
@@ -658,7 +895,7 @@ async function attachCall(epoch){
  if(id){
   // A pagehide beacon may still be flushing the previous event log.
   for(let attempt=0;epoch===callEpoch;attempt++){
-   try{s=await rawApi('/api/sessions/'+id+'/resume',{});break}
+   try{s=await rawApi('/api/sessions/'+id+'/resume?library='+library,{});break}
    catch(e){
     if([404,410].includes(e.status))break;
     if(e.status!==409||attempt>=5)throw e;
@@ -670,24 +907,42 @@ async function attachCall(epoch){
   if(s)notifyClose(s.id,false,s.attachment);
   return;
  }
- if(!s)s=await rawApi('/api/sessions',{character,prompt:$('prompt').value});
+ if(!s)s=await rawApi('/api/sessions',{library,character,prompt:$('prompt').value});
  rememberSession(s.id);remembered=s.id;
  if(epoch!==callEpoch){notifyClose(s.id,false,s.attachment);return}
- attachment=s.attachment;eventCursor=s.cursor;
- redrawLabel(s.redraw_pending);
+ attachment=s.attachment;events.attach(s);
+
  label($('toolStatus'),'');
+ commandRevision=controlVersion=-1;player.commandHold=!!s.command_hold;roster.attach(s.cast,s.preferred_take);
  adoptRevision(s.revision,'call_attach',{reset:true});syncLanguage(s);
+ showMode(s.performance_mode);
  continuousIdle=idlePrefetch&&s.continuous_idle===true;
  $('prompt').value=appliedPrompt=s.prompt;
  restoreTurns(s.turns);
- showRole(s.preset,s.role_name);
- await player.setCharacter(s.preset,s.preview,s.shot_version,!!s.fields?.world,!!s.scene_shot);
+ activePortrait=characters.find(c=>c.id===s.preset&&(c.temporary||c.photo))?.portrait_hash||null;
+ if(s.cast&&!s.cast.lead)showRole(null);
+ else showRole(s.preset,s.role_name);
+ const selecting=library==='private'&&libraryControl.pendingTemp;
+ const replacing=selecting&&s.preset!==selecting.id;
+ // A large preview is optional. Its decode ticket already yields to
+ // newer portraits and video, so the first render can start immediately.
+ const deferPreview=!!(activePortrait&&s.preview?.startsWith('/api/characters/'));
+ await player.setCharacter(s.preset,replacing?null:s.preview,s.shot_version,!!s.fields?.world,!!s.scene_shot,{deferPreview,dialogueIdle:s.dialogue_idle});
  if(epoch!==callEpoch){notifyClose(s.id,false,s.attachment);return}
- sid=s.id;window.h3Perf?.({event:'revision',revision},sid);
+ sid=s.id;activity.attach(sid);window.h3Perf?.({event:'revision',revision},sid);
+ if(player.directorMode&&s.performance_mode==='director')review.update();
+ production.attach();
  player.thinking=false;phase('listening');
  window.callUI.attachReanchor?.(s);
- window.callUI.engineWait?.(s.engine_loading);
  mark(id===sid?'session_resumed':'session_created',{session:sid});
+ // A pending photo selection queues its own opening. Avoid rendering
+ // the default private character just to replace it on the same attachment.
+ if(replacing||s.command_hold||player.directorMode)return;
+ // The attach cursor covers events published before EventSource opens.
+ const token=attachment;
+ rawApi('/api/sessions/'+sid+'/render-next?attachment='+encodeURIComponent(token),{}).catch(e=>{
+  if(epoch===callEpoch&&token===attachment&&e.status!==409)report(e);
+ });
 }
 async function ensure(invalid=null){
  if(ended)throw Error('通话已结束');
@@ -696,11 +951,13 @@ async function ensure(invalid=null){
  ensurePromise=(async()=>{
   if(sid&&invalid!==sid){
    // Joining voice or getting an online event on a live stream needs no reattach.
-   if(events?.readyState===EventSource.OPEN)return;
+   if(events.healthy)return;
    try{
-    const s=await readSnapshot(sid);
-    if(epoch!==callEpoch||s.id!==sid||!adoptRevision(s.revision,'session_snapshot'))return;
+    const token=attachment;
+    const s=await events.snapshot();
+    if(epoch!==callEpoch||token!==attachment||s.id!==sid||!adoptRevision(s.revision,'session_snapshot',{gameTail:s.game_tail}))return;
     syncLanguage(s);
+    if(library==='private')receiveRole(s.character,s.role_name);
     // The stop request may have been lost. Only retry against the same
     // attachment and a snapshot that still owns the cancelled revision.
     if(cancelledScene===revision&&rejectedRevisions.has(revision)){
@@ -710,6 +967,12 @@ async function ensure(invalid=null){
       adoptRevision(r.revision,'cancel_recovered');
       if(!r.superseded)finishStop();
      }
+    }else if(!rejectedRevisions.has(revision)){
+     // The HTTP path can serve approved media before SSE is able to open.
+     // Restore any paused items first, then append just the missing ones.
+     clearGrace();
+     connection.update({service:'up'});
+     events.reconcile(s,true);
     }
     return;
    }catch(e){if(![404,410].includes(e.status))throw e}
@@ -728,20 +991,76 @@ async function recoverConnection(){
  try{await initialize();if(epoch!==callEpoch)return;await ensure();if(epoch!==callEpoch||ended||!sid)return;connection.update({service:'up'});await openEvents();if(epoch!==callEpoch)return;if(active)await openVoice();else connection.update({voice:'off'});}
  catch(e){if(e.network)failConnection('http');throw e}
 }
-async function submit(text){if(!text?.trim())return;if(cutscene){rejectedRevisions.add(revision);finishStop()}const epoch=callEpoch;player.interrupted=null;const restarting=resumeCall();idleInput(true);player.inputAt=mark('input_submit',{source:'typed'}).at_ms;await player.unlock();await restarting;await initialize();if(epoch!==callEpoch)return;if(!sid||connection.state.service!=='up')await ensure();await openEvents();if(epoch!==callEpoch||!sid)return;clearWait();player.queue=[];player.thinking=true;showTurn(text);lock(true);phase('thinking');const screen=startWait(true);
- try{const r=await api(`/api/sessions/${sid}/messages`,{text,screen,idle_anchor:player.current?.item.id,idle_fallback:player.current?.item.kind});
- if(epoch!==callEpoch)return;
+function submit(text){
+ if(player.directorMode)return review.submit(text,sendText,libraryControl.submit);
+ return libraryControl.submit(text);
+}
+async function sendText(text,retake={}){const target=revision;const pick=pickEpoch;if(cutscene){rejectedRevisions.add(revision);finishStop()}const epoch=callEpoch;player.interrupted=null;const restarting=resumeCall();idleInput(true);player.inputAt=mark('input_submit',{source:'typed'}).at_ms;await player.unlock();await restarting;await initialize();if(epoch!==callEpoch)return false;if(!sid||connection.state.service!=='up')await ensure();await openEvents();if(epoch!==callEpoch||pick!==pickEpoch||!sid)return false;
+ if(retake.replace_revision!=null&&(!player.directorMode||target!==revision||!review.editing))return false;
+ // beginRevision will retire superseded clips. Local controls can keep this revision.
+ clearWait();player.thinking=true;lock(true);phase('thinking');const screen=startWait(true);waiting.typedText=text;
+ if(retake.replace_revision!=null)waiting.replacing=true;
+ const cue=player.directorMode?review.submitted(text):null;
+ // SSE may deliver the receipt before fetch resolves. A camera edit can share the speaking revision.
+ const submitted=revision+1;
+ activity.update({event:'user',text,revision:submitted});
+ try{const r=await api(`/api/sessions/${sid}/messages`,{text,...retake,screen,base_revision:revision,attachment,idle_anchor:player.current?.item.id,idle_fallback:player.current?.item.kind});
+ if(epoch!==callEpoch||pick!==pickEpoch)return;
+ if(r.superseded){activity.update({event:'cancelled',revision:submitted});return}
+ if(cue)cue.revision=r.revision;
+ if(r.control==='camera'){
+  activity.update({event:'cancelled',revision:submitted});
+  clearWait();player.thinking=false;lock(false);return;
+ }
+ if(r.control==='state_reset'){
+   if(r.kind==='home')activity.update({event:'cancelled',revision:submitted});
+   return finishReset(r);
+  }
+ if(r.control==='performance_mode'){showMode(r.mode);clearWait();player.thinking=false;lock(false);phase('listening');return}
  if(r.control==='hangup')return hangup('server');
  if(adoptRevision(r.revision,'http_ack')){
   syncLanguage(r);
   if(r.control==='playback')return finishStop();
+  showTypedTurn();
  }
- if(waiting)waiting.revision=revision}catch(e){clearWait();lock(false);if(e.network)failConnection('http');throw e}}
+ if(waiting)waiting.revision=revision}catch(e){if(pick!==pickEpoch)return;clearWait();lock(false);
+ if(epoch===callEpoch)activity.update({event:'request_failed',revision:submitted,status:e.status});
+ if(player.directorMode&&epoch===callEpoch&&target===revision){player.thinking=false;phase('listening')}
+ if(e.network)failConnection('http');throw e}}
+const fullscreen = installFullscreen(() => ws,refreshIdle);
 function voiceMessage(e){
+ if(player.rolePending)return;
  let d;try{d=JSON.parse(e.data)}catch{return}
+ if((!d.game||gameVoice.enabled&&d.epoch===voiceEpoch)&&!(d.revision<revision))activity.voice(d);
+ if(d.revision===commandRevision&&d.text)return;
+ if(d.game){
+  if(!gameVoice.enabled||d.epoch!==voiceEpoch)return;
+  mark('game_voice',{state:d.game,queued:d.queued,number:d.number,sequence:d.sequence});
+  gameVoice.display(d);
+  if(d.game==='error'){report(Error('\u8bed\u97f3\u6307\u4ee4\u672a\u5b8c\u6210\uff0c\u8bf7\u91cd\u8bd5\u3002'));return}
+  if(d.game==='queued')echoDictation(d.heard,true);
+  if(d.game==='sent'){
+   if(d.revision<revision)return;
+   const started=d.revision===revision&&(rendering||player.buffering||player.queue.length||
+     player.current?.item.revision===revision&&player.state==='speech');
+   if(!adoptRevision(d.revision,'voice_ack',{gameTail:d.game_tail}))return;
+   syncLanguage(d);showTurn(d.text);
+   if(!started){
+    player.thinking=true;lock(true);startWait();
+    if(player.state!=='speech')phase('thinking');
+   }
+   return;
+  }
+  if(!d.control&&!d.deferred)return;
+ }
+ if(d.control==='state_reset')return finishReset(d);
+ if(d.control==='performance_mode')showMode(d.mode);
+ if(d.control==='exit_fullscreen')fullscreen.exit(d.fullscreen);
  if(d.control==='blocked'){
+  if(d.epoch===voiceEpoch&&d.game_open&&!d.blocked&&!gateBlocked)gameVoice.display({});
   if(d.epoch===voiceEpoch){voiceAck=d.epoch;node?.port.postMessage({enabled:!gateBlocked&&!micBlocked()&&!d.blocked,epoch:voiceEpoch});mark('microphone_gate_ack',{epoch:d.epoch,blocked:d.blocked})}return;
  }
+ if(d.deferred){abandonRecognition();clearWait();capturing=false;lock(false);libraryControl.deferInput(d.deferred,library);libraryControl.followLibrary();return}
  if(d.control==='ready')return;
  if(typeof d.partial==='string'){
   if(capturing && !gateBlocked && d.epoch===voiceEpoch && d.revision===revision)echoDictation(d.partial);
@@ -786,7 +1105,7 @@ async function openVoice(){
  await new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>{socket.close();reject(Error('麦克风连接超时，正在自动重连；文字对话可用。'))},8000);
   socket.cancelOpen=()=>{clearTimeout(timer);resolve()};
-  socket.onopen=()=>{clearTimeout(timer);if(ws!==socket)return;connection.update({voice:'open'});syncBlocked(true);mark('ws_open',{session});resolve()};
+  socket.onopen=()=>{clearTimeout(timer);if(ws!==socket)return;connection.update({voice:'open'});fullscreen.sync();syncBlocked(!gameVoice.enabled);mark('ws_open',{session});resolve()};
   socket.onmessage=e=>{if(ws===socket&&session===sid)voiceMessage(e)};
   socket.onerror=()=>{if(ws===socket)mark('ws_error',{session})};
   socket.onclose=e=>{
@@ -847,6 +1166,7 @@ async function openCapture(input,ticket=++captureTicket){
  if(!active)observations.devices.push({kind:'microphone',permission:'granted',label:track.label,settings:track.getSettings()});
  track.onended=()=>{
   if(mic!==stream)return;
+  activity.update({event:'mic_error'});
   audioMark('ended');releaseMic();report(deviceError({name:'NotFoundError'}));
  };
  source=input.createMediaStreamSource(stream);
@@ -859,11 +1179,12 @@ function syncCapture(){
  // volume chosen by the user applies consistently across replies and idle.
  const playing=speechPending||player.state==='speech'||player.state==='buffering';
  // iOS：AI 播放期间必须释放麦克风，音频类别才能回到 playback（系统媒体音量，可静音、可调小）。
- const release=playing&&isIOS()&&micReleaseEnabled();
+ const release=!gameVoice.enabled&&playing&&isIOS()&&micReleaseEnabled();
  if(release&&!playbackRequested)setSession('playback');
  if(muted||release){
   if(mic||reopening){stopCapture();audioMark(muted?'muted':'released');}
- }else if(!mic&&!reopening&&!locked&&!playing&&!document.hidden&&performance.now()>=echoUntil&&connection.state.voice==='open'){
+ }else if(!mic&&!reopening&&!document.hidden&&connection.state.voice==='open'&&
+   (gameVoice.enabled||(!locked&&!playing&&performance.now()>=echoUntil))){
   reopenCapture(ctx);
  }
  renderMic();
@@ -884,7 +1205,7 @@ async function reopenCapture(input){
   player.resumeOutput?.();
  }catch(e){
   if(ticket!==captureTicket)return;
-  releaseMic();report(e);
+  activity.update({event:'mic_error'});releaseMic();report(e);
  }finally{clearTimeout(timer)}
 }
 // Only list named, exposed outputs. Never infer a speaker from list order or override headphones.
@@ -937,7 +1258,7 @@ async function releaseMic(){
  await closed;
 }
 async function join(){
- if(active||joining)return;const epoch=callEpoch;const restarting=resumeCall();joining=true;connection.update({microphone:'requesting'});
+ if(changingLibrary||!library||active||joining)return;const epoch=callEpoch;const restarting=resumeCall();joining=true;connection.update({microphone:'requesting'});
  const attempt=++micAttempt;
  // Renew immediately, before health checks and the microphone permission prompt.
  notifyIdle(false,null,false);
@@ -958,7 +1279,7 @@ async function join(){
   node=new AudioWorkletNode(input,'pcm');
   node.port.onmessage=e=>{
    if(epoch!==callEpoch)return;
-   const d=e.data;if(d?.type==='level'){if(!micBlocked()&&d.epoch===voiceEpoch&&d.rms>.008){lastCaptureSound=performance.now();if(!rolling())idleInput()}return}
+   const d=e.data;if(d?.type==='level'){if(!micBlocked()&&d.epoch===voiceEpoch&&d.rms>.008){lastCaptureSound=performance.now();if(!gameVoice.enabled&&!rolling())idleInput()}return}
    if(d?.type!=='pcm')return;
    if(ws?.readyState!==WebSocket.OPEN||micBlocked()||gateBlocked||voiceAck!==voiceEpoch||d.epoch!==voiceEpoch){voiceStats.discarded++;return}
    const packet=new Uint8Array(d.buffer.byteLength+4);new DataView(packet.buffer).setUint32(0,voiceEpoch,true);packet.set(new Uint8Array(d.buffer),4);ws.send(packet);voiceStats.sent++;
@@ -972,11 +1293,12 @@ async function join(){
   if(attempt!==micAttempt)return;
   if(connection.state.voice==='open')label($('error'),'');
   if(!locked)phase('listening');
- }catch(e){if(attempt!==micAttempt)return;releaseMic();connection.update({microphone:'failed'});report(e)}
+ }catch(e){if(attempt!==micAttempt)return;releaseMic();activity.update({event:'mic_error'});connection.update({microphone:'failed'});report(e)}
  finally{if(attempt===micAttempt){joining=false;connection.update({})}}
 }
 let stoppedRevision=-1;
 function finishStop(){
+ libraryControl.finishSwitch();
  if(recognitionPending || capturing)abandonRecognition();
  if(stoppedRevision===revision)return;
  stoppedRevision=revision;
@@ -997,19 +1319,23 @@ async function stop(){
 function notifyClose(id,leaving=false,token=attachment){
  const url='/api/sessions/'+id,query='?attachment='+encodeURIComponent(token);
  if(leaving&&navigator.sendBeacon?.(url+'/hangup'+query))return;
- return fetch(url+query,{method:'DELETE',keepalive:true}).then(r=>{
+ const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),3000);
+ return fetch(url+query,{method:'DELETE',keepalive:true,signal:abort.signal}).then(r=>{
   if(!r.ok)throw Error('挂断请求失败');
- }).catch(()=>navigator.sendBeacon?.(url+'/hangup'+query));
+ }).catch(()=>navigator.sendBeacon?.(url+'/hangup'+query)).finally(()=>clearTimeout(timer));
 }
 async function hangup(reason='manual'){
+ review?.stop();
+ player.pickEvents=null;player.rolePending=false;
+ libraryControl.finishSwitch();
  const old=sid;
+ activity.attach('',reason!=='pagehide');
  resumeOnReturn=reason==='timeout'&&document.hidden;
  cutscene=null;cancelledScene=null;clearGrace();ended=true;callEpoch++;sid=null;
  window.h3Perf?.({event:'closed'},null);
  window.callUI.attachReanchor?.(null);
- window.callUI.engineWait?.(null);
  cancelIdle('hangup');
- redrawLabel();label($('toolStatus'),'');
+ label($('toolStatus'),'');
  connection.stop();closeEvents();clearWait();clearTimeout(gateTimer);
  const notification=old&&['manual','pagehide'].includes(reason)?notifyClose(old,reason==='pagehide'):null;
  const cleanup=releaseMic();
@@ -1018,8 +1344,9 @@ async function hangup(reason='manual'){
   player.stopRecording('call-'+Date.now()).catch(report);
  }
  player.hangup();lock(false);speechPending=false;
+ production.attach();
  mediaTelemetry.length=0;rejectedRevisions.clear();
- eventCursor=0;attachment=null;
+ attachment=null;
  connection.update({status:'closed',events:'closed',voice:'off',service:'unknown'});
  label($('phase'),reason==='server'?'通话已结束':'已挂断');
  label($('error'),'');
@@ -1028,7 +1355,7 @@ async function hangup(reason='manual'){
 }
 function resumeCall(){
  if(!ended)return;
- ended=false;resumeOnReturn=false;idleSilence=performance.now();idleEgg=false;
+ ended=false;resumeOnReturn=false;idleSilence=performance.now();idleIndex=0;
  player.resumeCall();phase('listening');
  return connection.connect();
 }
@@ -1036,20 +1363,25 @@ function resumeCall(){
 // api()'s command replay or tear down healthy SSE and voice transports.
 let pollBusy=false;setInterval(async()=>{
  if(!sid||pollBusy||connection.state.status!=='online'||connection.running)return;pollBusy=true;
- const session=sid,token=attachment,stream=events;
- const current=()=>!ended&&sid===session&&attachment===token&&events===stream&&connection.state.status==='online';
+ const session=sid,token=attachment,stream=events.source;
+ const pick=pickEpoch;
+ const current=()=>!player.rolePending&&pick===pickEpoch&&!ended&&sid===session&&attachment===token&&events.source===stream&&connection.state.status==='online';
  try{
-  const snapshot=await readSnapshot(session);
+  const snapshot=await events.snapshot();
   if(!current()||snapshot.id!==session)return;
+  if(snapshot.library)libraryControl.followLibrary(snapshot.library);
   window.callUI.engineWait?.(snapshot.engine_loading);
   window.callUI.restartAvailability?.(snapshot.restart_blocked);
-  if(snapshot.revision>=revision){syncLanguage(snapshot);receiveRole(snapshot.character,snapshot.role_name)}
-  if(snapshot.revision!==revision){
-   if(snapshot.revision>revision)adoptRevision(snapshot.revision,'poll');
-   return;
-  }
+  if(snapshot.revision>=revision&&!rejectedRevisions.has(snapshot.revision)){syncLanguage(snapshot);receiveRole(snapshot.character,snapshot.role_name)}
+  if(snapshot.revision>revision)adoptRevision(snapshot.revision,'poll',{gameTail:snapshot.game_tail});
+  if(snapshot.revision!==revision||rejectedRevisions.has(revision))return;
+  events.reconcile(snapshot);
+  if(!current()||snapshot.revision!==revision)return;
+  if(snapshot.active_temp&&(snapshot.active_temp.character!==player.character||
+     snapshot.active_temp.portrait_hash!==activePortrait))applyTemp(snapshot.active_temp,true);
   player.drained=snapshot.drained;
   if(!waiting&&snapshot.drained&&!snapshot.pending&&!player.queue.length&&!player.buffering&&player.state!=='speech'){
+   libraryControl.finishSwitch();
    lock(false);player.thinking=false;phase('listening');
   }
  }
@@ -1061,25 +1393,6 @@ $('language').onchange=async e=>{
  try{await submit(command)}catch(error){report(error)}
  finally{e.target.value=window.callUI.code}
 };
-$('redraw').onclick=async()=>{
- if(!sid||ended||redrawBusy||redrawQueued)return;
- const session=sid,token=attachment;
- redrawBusy=true;$('redraw').disabled=true;
- cancelIdle('redraw');
- try{
-  const result=await rawApi('/api/sessions/'+session+'/redraw?attachment='+encodeURIComponent(token),{});
-  if(session!==sid||token!==attachment)return;
-  redrawLabel(result.queued);
-  if(result.queued){
-   idleRetryAt=0;
-   label($('toolStatus'),'下一段续接时重绘。','Redrawing the next continuation.','次の続きで再描画します。','다음 구간을 다시 그립니다.');
-  }else label($('toolStatus'),'当前生成配置不支持重绘。','Redraw unavailable for this configuration.','現在の設定では再描画できません。','현재 설정에서 다시 그릴 수 없습니다.');
- }catch(e){if(session===sid&&token===attachment)report(e)}
- finally{
-  redrawBusy=false;
-  $('redraw').disabled=redrawQueued||ended||!sid||connection.state.status!=='online';
- }
-};
 $('stop').onclick=()=>stop().catch(report);$('hangup').onclick=()=>hangup().catch(report);
 async function settings(){
  changingSettings++;
@@ -1090,7 +1403,9 @@ let appliedPrompt='';
 async function applySettings(){
  await resumeCall();await ensure();if(ended||!sid)return;
  const old=appliedPrompt;
- const r=await api(`/api/sessions/${sid}/settings`,{prompt:$('prompt').value});
+ const pick=pickEpoch;
+ const r=await api(`/api/sessions/${sid}/settings?attachment=${encodeURIComponent(attachment)}`,{prompt:$('prompt').value,base_revision:revision});
+ if(pick!==pickEpoch)return;
  adoptRevision(r.revision,'http_ack');
 
  appliedPrompt=$('prompt').value;
@@ -1101,17 +1416,18 @@ async function applySettings(){
 $('apply').onclick=()=>settings().catch(report);
 $('record').onclick=async()=>{try{if(!recording){await player.startRecording();recording=true;label($('record'),'停止并保存录制')}else{const r=await player.stopRecording('call-'+Date.now());recording=false;label($('record'),'录制画面');label($('recordStatus'),'已保存 '+r.duration_s.toFixed(1)+' 秒','Saved '+r.duration_s.toFixed(1)+' s',r.duration_s.toFixed(1)+' 秒を保存しました',r.duration_s.toFixed(1)+'초 저장됨')}}catch(e){report(e)}};
 document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)events.watch();
  if(document.hidden)cancelIdle('hidden',true);
  else if(ended&&resumeOnReturn)resumeCall();
  else if(active)syncBlocked();
 });
-window.addEventListener('offline',()=>{cancelIdle('offline',true);bridgeMedia();failConnection('http')});window.addEventListener('online',()=>{if(!ended)connection.connect()});
+window.addEventListener('offline',()=>{cancelIdle('offline',true);bridgeMedia();failConnection('http')});window.addEventListener('online',()=>{if(!ended&&library&&!changingLibrary)connection.connect()});
 window.addEventListener('pagehide',()=>hangup('pagehide'));
 window.addEventListener('pageshow',e=>{if(e.persisted&&ended)resumeCall()});
 async function initialize(){
  if(initialized)return;if(initPromise)return initPromise;
  initPromise=(async()=>{
-  characters=await rawApi('/api/characters',undefined,'GET');const assets=await rawApi('/api/assets',undefined,'GET');
+  await libraryControl.loadCharacters();const assets=await rawApi('/api/assets',undefined,'GET','no-store');
   await player.setup(characters,assets);
   initialized=true;
  })();try{await initPromise}finally{initPromise=null}
@@ -1119,11 +1435,11 @@ async function initialize(){
 // One direct child and at most one metadata-only successor. A slot stays
 // occupied through POST, preload and play(), until clip_start confirms it.
 const idlePool=[];
-const idleBeats=['breathe','glance','hum','collar','hair','stretch','cup','smile'];
-let idleEpoch=0,idleIndex=0,idleSilence=performance.now(),idleEgg=false;
-let changingSettings=0,idleRetryAt=0,idleInputAt=-Infinity;
+let idleEpoch=0,idleIndex=0,idleSilence=performance.now();
+let changingSettings=0,idleRetryAt=0;
 
 function notifyIdle(interrupt,anchor,background=!interrupt){
+ if(player.directorMode||player.commandHold||player.deciding)return;
  if(ended||!sid)return;
  return fetch(`/api/sessions/${sid}/idle/activity`,{method:'POST',keepalive:interrupt,
   headers:{'Content-Type':'application/json','X-H3-Background':background?'1':'0'},
@@ -1131,7 +1447,7 @@ function notifyIdle(interrupt,anchor,background=!interrupt){
    remaining:rolling()&&!player.current.breath?player.current.item.duration-player.mediaTime(player.current):null})}).catch(()=>{});
 }
 function cancelIdle(reason,yieldServer=false){
- idleEpoch++;
+ idleEpoch++;idleProbeParent=null;
  const pending=idlePool.splice(0);
  // A published head may arrive before the committed child starts.
  if(reason!=='foreground'||!(player.dynamicIdle?.waitBridge||player.startingIdle?.waitBridge))
@@ -1145,19 +1461,19 @@ function cancelIdle(reason,yieldServer=false){
  // endpoint checks revision and bumps the server epoch for interruptions.
  if(yieldServer&&pending.some(t=>t.requesting))notifyIdle(true,null,true);
 }
-function idleInput(force=false){
- // Level samples must not refresh last_seen or defer every prefetch.
- // Confirmed VAD onset and the input field still signal real activity.
+function idleInput(submitting=false){
+ // Input POST and voice onset already interrupt work on the server.
+ // Only cancel a pending prefetch while editing a draft.
  const now=performance.now(),keep=rolling();
- const notify=force||now-idleInputAt>=300||(!keep&&idlePool.length>0);
- if(!keep){cancelIdle('input');idleRetryAt=now+300}
- idleSilence=now;idleEgg=false;
- if(notify){idleInputAt=now;notifyIdle(!keep,null,false)}
+ if(!keep){cancelIdle('input',!submitting);idleRetryAt=now+300}
+ idleSilence=now;
 }
 function idleAllowed(){
+ if(player.directorMode||player.commandHold)return false;
+ if(player.recordBoundary)return false;
  if(waiting&&screenEndpoint())return false;
  const current=player.current?.item;
- if(redrawBusy||ended||!current||!sid||changingSettings||connection.stopped||player.disconnected||player.buffering||player.queue.length||
+ if(changingLibrary||ended||!current||!sid||changingSettings||connection.stopped||player.disconnected||player.buffering||player.queue.length||
     connection.state.status!=='online'||document.hidden||navigator.onLine===false)return false;
  if(rolling())return true;
  if(capturing||waiting||player.listen||(!active&&$('input').value.trim()))return false;
@@ -1178,12 +1494,22 @@ function validChild(t,item,parent){
 function dropIdle(t,reason){
  const index=idlePool.indexOf(t);
  if(index<0)return;
- idleRetryAt=performance.now()+250;
+ const deferred=reason==='deferred'||reason==='request_error'||reason==='covered';
+ idleRetryAt=performance.now()+(deferred&&player.current?.item.dialogue_idle?1000:250);
  if(index===0)cancelIdle(reason,true);
  else{
   idlePool.pop();
   mark('idle_discarded',{reason,parent:t.parent});
  }
+}
+async function refreshIdle(status,controller){
+ const result=await redrawDisplayed(player,()=>({sid,attachment,revision,ended,busy:inReply(),continuous:continuousIdle}),
+                                    status,controller,()=>cancelIdle('stage-refresh'));
+ if(result==='ready'&&player.current?.redrawRoot){
+  idleRetryAt=0;
+  prefetchIdle();
+ }
+ return result;
 }
 async function postIdle(t,body){
  t.requesting=true;
@@ -1196,12 +1522,14 @@ async function postIdle(t,body){
   return await r.json();
  }finally{t.requesting=false}
 }
+let idleProbeParent=null;
 async function requestIdle(parent,version,fallback){
- // A published child may still preload, but don't request new GPU work during input.
- if(capturing||waiting)return;
- const egg=!version&&!idleEgg&&performance.now()-idleSilence>=30000;
- const beat=version?'breathe':egg?'egg':idleBeats[idleIndex%idleBeats.length];
- const t={parent,version,egg,session:sid,rev:revision,cid:player.character,epoch:idleEpoch,
+ if(player.directorMode||player.commandHold||player.deciding||capturing)return;
+ const cacheOnly=!!(player.current?.item.dialogue_idle&&(capturing||waiting||player.listen||rendering));
+ if(cacheOnly&&(!rolling()||idleProbeParent===parent))return;
+ idleProbeParent=cacheOnly?parent:null;
+ const beat='auto';
+ const t={parent,version,session:sid,rev:revision,cid:player.character,epoch:idleEpoch,
   controller:new AbortController()};
  idlePool.push(t);
  mark('idle_request',{parent,version,lookahead:idlePool.length===2});
@@ -1209,8 +1537,13 @@ async function requestIdle(parent,version,fallback){
   const current=player.current,v=current.entry.video;
   const remaining=current.held||current.breath?0:Math.max(0,(current.item.duration||0)-player.mediaTime(current));
   const lead=remaining+(t===idlePool[0]?0:idlePool[0].item.duration);
-  if(waiting&&rolling()&&lead>6.5)return dropIdle(t,'covered');
-  const item=await postIdle(t,{beat,parent,version,fallback,continuous:rolling(),lead});
+  if(!cacheOnly&&waiting&&rolling()&&lead>6.5)return dropIdle(t,'covered');
+  const item=await postIdle(t,{beat,beat_index:idleIndex,parent,version,fallback,continuous:rolling(),lead,cache_only:cacheOnly});
+  if(!item&&cacheOnly&&idlePool.at(-1)===t){
+   idlePool.pop();
+   mark('idle_cache_miss',{parent});
+   return;
+  }
   if(!item)return dropIdle(t,'deferred');
   if(!validTicket(t)||!validChild(t,item,parent))return dropIdle(t,'chain');
   onIdleJSON(t,item);
@@ -1232,18 +1565,10 @@ async function pumpPlayback(t){
  t.loading=true;
  const item=t.item;
  try{
-  if(t.egg){
-   // Legacy opening beat pair, outside the versioned lookahead path.
-   const follow=await postIdle(t,{beat:'breathe',parent:item.id});
-   if(!validTicket(t)||!validChild(t,follow,item.id))return dropIdle(t,'egg');
-   item.afterIdle=follow;
-   await player.preload(follow);
-   if(!validTicket(t))return dropIdle(t,'egg');
-  }
   await player.preload(item);
   if(!validTicket(t)||t!==idlePool[0]||item.parent!==player.lastEndpoint)return dropIdle(t,'stale');
   player.dynamicIdle=item;
-  if(t.egg){idleEgg=true;idleIndex=0}else if(!t.version)idleIndex++;
+  idleIndex++;
   mark('idle_ready',{id:item.id,parent:t.parent,beat:item.beat});
  }catch(e){
   if(t.controller.signal.aborted)return;
@@ -1252,13 +1577,16 @@ async function pumpPlayback(t){
  }
 }
 function prefetchIdle(){
+ if(player.displayRedraw||(player.state==='redraw'&&!player.current?.redrawRoot))return;
+ if(player.directorMode||player.commandHold||player.deciding)return false;
  const head=idlePool[0];
  if(head&&!validTicket(head))return cancelIdle('stale',true);
  if(!idleAllowed()||player.switching)return;
  const current=player.current.item,version=current.shot_version;
  if(!head){
   if(rendering||player.dynamicIdle||performance.now()<idleRetryAt)return;
-  if(!version&&(current.kind==='h3idle'||performance.now()-idleSilence<10000))return;
+  const replaying=current.dialogue_idle&&player.current.replay;
+  if(!version&&((current.kind==='h3idle'&&!replaying)||performance.now()-idleSilence<10000))return;
   return requestIdle(player.lastEndpoint,version,current.kind);
  }
  if(!head.item)return;
@@ -1272,10 +1600,10 @@ function prefetchIdle(){
  }
 }
 setInterval(prefetchIdle,250);
-$('input').addEventListener('input',()=>idleInput());
+$('input').addEventListener('input',()=>{if(!changingLibrary)idleInput()});
+$('chat').addEventListener('input',e=>{if(player.directorMode&&e.target===$('input')&&!changingLibrary)idleInput()});
 // Included inside v2's copy of the call module. Capture, playback gating,
 // voice acknowledgements and submission all remain owned by the call client.
-const field = $('input');
 const micButton = $('mute');
 let micAttempt = 0;
 let typedDraft = '';
@@ -1283,7 +1611,8 @@ let clearTimer;
 let recognitionPending = false;
 
 function renderMic() {
-  const enabled = active || joining;
+  const field = $('input');
+  const enabled = (active || joining) && !review?.editing;
   const starting = joining && !active;
   if (field.readOnly !== enabled) {
     if (enabled) {
@@ -1298,28 +1627,41 @@ function renderMic() {
     $('send').disabled = $('send').hidden = enabled;
     $('chat').classList.toggle('dictating', enabled);
   }
-  micButton.setAttribute('aria-pressed', String(enabled));
+  // Reviewing blocks recognition without disconnecting an open microphone.
+  const paused = player.directorMode && review?.reviewing && active &&
+    connection.state.voice==='open' && connection.state.status==='online';
+  if (paused || micButton.hasAttribute('data-review-paused')) {
+    micButton.toggleAttribute('data-review-paused', !!paused);
+    if (paused) label($('connection'),'麦克风暂停');
+    else if (active && connection.state.voice==='open' && connection.state.status==='online')
+      label($('connection'),'麦克风已开');
+  }
+  micButton.setAttribute('aria-pressed', String(!!paused||enabled));
   micButton.setAttribute('aria-busy', String(starting));
-  const name = enabled
+  const name = enabled || paused
     ? ['关闭麦克风','Turn microphone off','マイクをオフにする','마이크 끄기']
     : ['开启麦克风','Turn microphone on','マイクをオンにする','마이크 켜기'];
   if (micButton.textContent !== translate(...name)) label(micButton, ...name);
-  const hint = !enabled ? translate('说点什么…','Message…','メッセージ…','메시지…')
+  const hint = !enabled && player.directorMode ? translate('输入导演指令…','Enter a direction…','演出指示を入力…','연출 지시 입력…')
+    : !enabled ? translate('说点什么…','Message…','メッセージ…','메시지…')
     : starting ? translate('正在接入麦克风')
     : connection.state.voice !== 'open' ? translate('麦克风重连中')
     : recognitionPending ? translate('正在识别…')
     : micBlocked() ? translate('麦克风暂停')
+    : gameVoice.enabled ? translate('说出指令…','Say a command…','指示をどうぞ…','명령을 말하세요…')
     : translate('正在听…','Listening…','聞いています…','듣고 있어요…');
   if (field.placeholder !== hint) field.placeholder = hint;
 }
 new MutationObserver(renderMic).observe(document.documentElement, {attributes:true, attributeFilter:['lang']});
 
 function echoDictation(text, final = false) {
-  if (!active) return;
+  if (!active || review?.editing) return;
+  const field = $('input');
   clearTimeout(clearTimer);
   field.value = text;
-  field.scrollLeft = field.scrollWidth;
-  if (final) clearTimer = setTimeout(() => { field.value = ''; }, 4000);
+  if (player.directorMode) field.scrollTop = field.scrollHeight;
+  else field.scrollLeft = field.scrollWidth;
+  if (final) clearTimer = setTimeout(() => { $('input').value = ''; }, 4000);
 }
 
 // Disconnecting a microphone must not cancel an already submitted reply.
@@ -1342,10 +1684,13 @@ micButton.onclick = () => {
 
 $('chat').onsubmit = async event => {
   event.preventDefault();
+  const field = $('input');
   if (field.readOnly) return;
   const text = field.value;
   try {
-    await submit(text);
+    if(player.directorMode){
+      if(await submit(text)===false)return;
+    }else await submit(text);
     // A slow HTTP acknowledgement must not clear a later dictation or edit.
     if (field.readOnly) {
       if (typedDraft === text) typedDraft = '';
@@ -1357,12 +1702,65 @@ $('chat').onsubmit = async event => {
 };
 renderMic();
 
-connection.connect();
+function inReply(){
+ return locked||waiting||rendering||player.state==='speech'||player.queue.length||player.buffering||capturing;
+}
+async function attachLibrary(state){
+ if(library===state.mode&&sid&&!ended&&state.ready)return;
+ if(sid||ended){
+  await hangup('manual');
+  player.resumeCall();
+  ended=false;
+  $('prompt').value=appliedPrompt='';
+ }
+ if(library&&library!==state.mode){
+  characters.length=0;
+  emptyRole();
+  restoreTurns([]);
+ }
+ library=state.mode;
+ sessionKey=library==='public'?'h3-text-session':'h3-reference-session';
+ remembered=rememberedSession();
+ character=state.preset;
+ initialized=false;
+ if(window.h3Account!=='guest')window.callUI.reloadEngine?.();
+ if(!await connection.connect())throw Error(translate('正在重新连接','Reconnecting to the call'));
+}
 
-</script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script><link rel="stylesheet" href="/static/perf-panel.css?v=20261222b"><script defer src="/static/perf-panel.js?v=20261222-rtx2"></script></head>
+let production;
+const libraryControl=installLibrary({
+ player,connection,mark,rawApi,sendText,attachLibrary,inReply,characters,applyTemp,interrupt,selected,
+ get connecting(){return joining||!!connection.running},
+ get attachment(){return attachment},
+ get ended(){return ended},get sid(){return sid},get library(){return library},
+ get joining(){return joining||active},
+ setChanging(value){changingLibrary=value;if(!value&&!player.pickEvents)player.rolePending=false;syncBlocked();production?.paint()}
+});
+review=installReview(()=>({sid,revision,restoreTurns,exit:fullscreen.exit,busy:inReply()||previewPlaying||changingLibrary||ended}),()=>{syncBlocked(true);renderMic()},report);
+production=installProduction({
+ get director(){return player.directorMode},
+ get sid(){return sid},get changing(){return changingLibrary},get attachment(){return attachment},
+ boundary(){
+  cancelIdle('recording',true);clearGrace();clearWait();cutscene=null;
+  const end=player.finishForRecording();
+  lock(true);
+  return end;
+ },
+ adopt(next){adoptRevision(next,'recording');review.update()},
+ release(){lock(false);syncBlocked()},
+ preview(playing){previewPlaying=playing;syncBlocked()},
+ screen(fullscreen){
+  if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({fullscreen}));
+ }
+});
+
+
+</script><script src="/static/embedded-browser.js?v=20261215-roles" defer></script><link rel="stylesheet" href="/static/perf-panel.css?v=20261222b"><script defer src="/static/perf-panel.js?v=20261222-rtx3"></script><link rel="stylesheet" href="/static/library.css?v=20261229-text-lead">
+<link rel="stylesheet" href="/static/fullscreen.css?v=0915"><link rel="stylesheet" href="/static/activity-hud.css?v=0917"><link rel="stylesheet" href="/static/production.css?v=20261229-merge"><link rel="stylesheet" href="/static/director-cast.css?v=038"><link rel="stylesheet" href="/static/director-edit.css?v=036">
+<link rel="stylesheet" href="/static/toolbar.css?v=0912"><link rel="stylesheet" href="/static/version.css?v=0911b"><script type="module" src="/static/toolbar.js?v=0915"></script><script defer src="/static/version.js"></script></head>
 <body>
 <main>
-  <header><span class="mark">家</span><div><h1>H3 角色通话</h1><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">
+  <header><span class="mark">家</span><div class="appTitle"><h1>H3 角色通话</h1><span id="appVersion" translate="no" title="H3LiveChat 版本">v0.9.1.13</span><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">
     <option value="zh" data-locale="zh" data-command="说普通话">普通话</option>
     <option selected value="en" data-locale="en" data-command="Switch to English">English</option>
     <option value="ja" data-locale="ja" data-command="日本語で話して">日本語</option>
@@ -1386,8 +1784,7 @@ connection.connect();
     <p id="modelBusyText">这台机器正忙，请 5 分钟后再试。</p>
     <form method="dialog"><button autofocus>知道了</button></form>
   </dialog>
-  <strong id="roleName">Albert Einstein · AI</strong>
-  
+
   <section id="call">
     <aside hidden id="networkQuality" data-grade="measuring" aria-label="通话网络质量">
       <div class="net-title" role="status">
@@ -1400,7 +1797,7 @@ connection.connect();
       </details>
       <p id="networkAdvice" hidden>画面可能会糊，建议换 Wi‑Fi 或换个位置。</p>
     </aside>
-    <div class="stage" style="background:transparent"><canvas id="scene" style="visibility:hidden" width="384" height="640" aria-label="实时角色画面"></canvas><div id="roomWait" hidden>
+    <div class="stage" style="background:transparent"><canvas id="scene" style="visibility:hidden" width="320" height="512" aria-label="实时角色画面"></canvas><div id="roomWait" hidden>
         <div class="room-wait-card">
           <span class="room-wait-spinner" aria-hidden="true"></span>
           <p id="roomWaitTitle" role="status"></p>
@@ -1417,7 +1814,7 @@ connection.connect();
         <dl class="chat-turn" id="conversationEarlier" hidden><dt>识别</dt><dd>—</dd><dt>回复</dt><dd>—</dd></dl>
       </div>
     </section>
-        <div class="controls"><button id="mute" type="button" aria-pressed="false">麦克风未接入</button><button id="stop" type="button" disabled>停止朗读</button><button id="redraw" type="button" disabled aria-live="polite" title="立即重绘">立即重绘</button><button id="hangup" type="button" class="danger">挂断</button></div>
+        <div class="controls"><button id="mute" type="button" aria-pressed="false">麦克风未接入</button><button id="stop" type="button" disabled>停止朗读</button><button id="hangup" type="button" class="danger">挂断</button></div>
     <section id="audioOptions" hidden style="font-size:13px;line-height:1.6;margin:4px 0 8px">
       <label id="outputLabel" hidden>对白输出<select id="audioOutput"></select></label>
       <div id="audioNotice" role="status"></div>
@@ -1428,25 +1825,73 @@ connection.connect();
     <p id="networkPath" role="status" aria-live="polite">网络路径：正在检测…</p>
     <p id="session"></p><label for="prompt">即时提示词</label><textarea id="prompt" rows="3"></textarea><button id="apply">应用到下一段</button><p id="change-state"></p><details><summary>提示词修改前后</summary><p id="before">默认人设</p><p id="after">默认人设</p></details><button id="record">录制画面</button><p id="recordStatus"></p>
   </section>
-<details id="debugPanel"><summary>生成选项（自动保存，下一段生效）</summary>
-<section class="anchor-control">
-  <label class="reserve-line"><strong>显示性能数据（调试）</strong>
+<details id="snapshotPanel"><summary>Scene Snapshot</summary>
+  <div style="display:flex;flex-wrap:wrap;gap:5px;margin:6px 0">
+    <button type="button" id="snapshotSave">保存 Snapshot</button>
+    <button type="button" id="snapshotCopy">拷贝 Snapshot</button>
+    <button type="button" id="snapshotLoad">加载 Snapshot</button>
+  </div>
+  <textarea id="snapshotText" rows="2" placeholder="粘贴 Snapshot JSON" style="box-sizing:border-box;width:100%;min-height:3em"></textarea>
+  <input id="snapshotFile" type="file" accept=".json,application/json" hidden>
+  <small id="snapshotStatus" role="status"></small>
+</details>
+<section id="quickSettingsPanel" style="margin:8px 0 12px;padding:12px;border:1px solid var(--line,#dce3d7);border-radius:14px;background:var(--glass,#fff)">
+  <strong id="quickSettingsTitle" style="display:block;font-size:15px;margin-bottom:8px">常用设置</strong>
+  <label class="reserve-line" style="margin:0 0 10px"><strong>显示性能数据（调试）</strong>
     <input id="dbgPerf" type="checkbox" role="switch" autocomplete="off" aria-controls="perfPanel">
   </label>
+  <label class="reserve-line" style="margin:0 0 10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px"><strong id="dbgEncodeQualityLabel">视频压缩编码</strong>
+    <select id="dbgEncodeQuality" autocomplete="off" aria-describedby="encodeQualityHint">
+      <option value="">快速省流（默认）</option>
+      <option value="quality">高质量（1M 带宽）</option>
+    </select>
+  </label>
+  <p class="lora-roots" id="encodeQualityHint" style="margin:0 0 10px">快速省流：480k 上限、veryfast；高质量：850k 上限、x264 medium，适配网站 1M 带宽，较慢但马赛克更少。下一段生效。</p>
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+    <button id="engRestart" type="button" style="font-size:16px;font-weight:700;padding:12px 20px;min-height:48px">应用并重启引擎</button>
+    <span id="engStatus" role="status" style="margin:0;flex:1 1 200px"></span>
+  </div>
+</section>
+<details id="renderPresetPanel"><summary>渲染设置预设</summary><div id="renderPresetControls"></div></details>
+<details id="debugPanel"><summary>生成选项（自动保存，下一段生效）</summary>
+<section class="anchor-control">
   <label class="reserve-line"><strong>AI 说话时释放麦克风（iOS 音量正常，但每轮需权限）</strong>
     <input id="dbgReleaseMic" type="checkbox" role="switch" autocomplete="off">
   </label>
   <label class="reserve-line volume-line"><strong>输出音量</strong>
-    <input id="dbgVolume" type="range" min="0" max="100" step="5" value="50" style="flex:1;min-width:120px" aria-describedby="volumeHint">
+    <input id="dbgVolume" type="range" min="0" max="100" step="1" value="50" style="flex:1;min-width:120px" aria-describedby="volumeHint">
     <output id="dbgVolumeValue" for="dbgVolume">50%</output>
   </label>
   <p id="volumeHint">内部调整发布音频的音量（不动系统音量）；100% 为原始音量，50% 约 -6 dB。下一段对白生效。</p>
+  <label class="reserve-line"><strong id="dialogueBalanceTitle">长回答音量平衡</strong>
+    <input id="dbgDialogueBalance" type="checkbox" role="switch" disabled autocomplete="off" aria-describedby="dialogueBalanceHint">
+  </label>
+  <p id="dialogueBalanceHint">仅本次通话，从下一条单人长回答起减小分段音量差。唱歌和运镜不受影响。</p>
+  <small id="dialogueBalanceStatus" role="status"></small>
+  <div id="ownerVoice">
+    <strong id="ownerTitle"></strong>
+    <p id="ownerStatus" role="status"></p>
+    <button type="button" id="ownerRecord" disabled></button>
+    <button type="button" id="ownerDelete" hidden></button>
+  </div>
     <label class="reserve-line"><strong>提示词版本</strong>
       <select id="dbgPromptVersion" autocomplete="off">
         <option value="v1">v1（原版）</option>
         <option value="v2">v2（H3 结构化）</option>
       </select>
     </label>
+  <label class="reserve-line"><strong>人像质感</strong>
+    <select id="portraitTone" autocomplete="off" aria-describedby="portraitToneStatus">
+      <option value="off">关闭</option>
+      <option value="matte">柔化油光</option>
+      <option value="texture">柔光与细节</option>
+    </select>
+  </label>
+  <p id="portraitToneStatus" role="status" style="overflow-wrap:anywhere">仅调整通话显示，保留原片</p>
+  <label class="reserve-line"><strong>实时 DLSS 5 增强</strong>
+    <input id="liveDLSS5" type="checkbox" role="switch" autocomplete="off" aria-describedby="liveDLSS5Status">
+  </label>
+  <p id="liveDLSS5Status" role="status" style="overflow-wrap:anywhere">关闭</p>
   <label class="reserve-line upscale-line"><strong>实验：2× RTX 超分（可能变慢，仅试用）</strong>
     <select id="dbgRtx" aria-describedby="rtxHint" autocomplete="off">
       <option value="off">关闭</option>
@@ -1468,15 +1913,23 @@ connection.connect();
     <input id="dbgReserve" type="checkbox" role="switch" autocomplete="off" aria-describedby="reserveHint">
   </label>
   <p id="reserveHint">长歌播放更连贯，但开播会更晚。下次回复生效。</p>
+  <label class="reserve-line"><strong id="talkAnchorTitle">Talk Mode 待机照片锚点（实验）</strong>
+    <input id="dbgTalkAnchor" type="checkbox" role="switch" autocomplete="off" aria-describedby="talkAnchorHint">
+  </label>
+  <p id="talkAnchorHint">仅对临时单图角色的普通 Talk 待机（Idle）生效（无世界、无动作、无运镜）；不改变语音段，默认关闭。</p>
+  <small id="talkAnchorStatus" role="status"></small>
 </section>
 <p class="lora-roots" id="dbgSparkStatus" role="status">Spark …</p>
 <div class="dbg-grid">
 <label>step-cache <select id="dbgStep"><option value="">默认</option><option value="off">off</option><option value="reuse">reuse</option><option value="tea">tea</option></select></label>
 <label>ref-cache <select id="dbgRef"><option value="">默认</option><option value="off">off</option><option value="on">on</option></select></label>
-<label>steps <input id="dbgSteps" placeholder="4" min="1" max="16" type="number" step="1"></label>
+<label>steps <input id="dbgSteps" min="1" max="16" type="number" step="1"></label>
 <label>sampler <select id="dbgSampler"><option value="">默认</option><option value="euler_ancestral">euler_ancestral</option><option value="euler">euler</option><option value="piflow">piflow</option></select></label>
 <label>CFG <input id="dbgCfg" type="number" min="0" step="any" placeholder="1.0"></label>
 <label>SwiGLU quant <select id="dbgSwiglu"><option value="">默认</option><option value="on">on</option><option value="off">off</option></select></label>
+<label class="wide">对话刷新（Dialog Refresh） <select id="dialogRefresh" aria-describedby="dialogRefreshHint"><option value="timed">按时长刷新</option><option value="every_turn">每轮刷新</option></select></label>
+<label class="wide" id="dialogSecondsRow">刷新间隔（秒） <input id="dialogSeconds" type="number" required min="30" max="300" step="1" value="180" aria-describedby="dialogRefreshHint"></label>
+<p class="wide lora-roots" id="dialogRefreshHint">仅对话模式。默认按时长刷新，30–300 秒，默认 180 秒。下一轮开始时生效，不打断播放。静默期间不会自动刷新。</p>
 <label class="wide">世界过场时长（秒） <input id="dbgWorldSeconds" type="number" required min="5" max="60" step="1" value="30" aria-describedby="worldSecondsHint"></label>
 <p class="wide lora-roots" id="worldSecondsHint">5–60 秒，默认 30 秒。下次从通话进入游戏或电影时生效。</p>
 <label class="wide">负向提示词 <input id="dbgNegative" type="text" autocomplete="off" placeholder="prompt-neg"></label>
@@ -1518,16 +1971,26 @@ connection.connect();
 </details>
 <details id="enginePanel"><summary>引擎启动参数（改动后需重启）</summary>
 <div class="dbg-grid">
+<div class="wide base-row">
+  <label for="engBase">底模</label>
+  <select id="engBase"></select>
+  <button id="engBaseRefresh" type="button" title="刷新底模列表" aria-label="刷新底模列表" aria-controls="engBase engBaseScan" disabled>↻</button>
+</div>
+<small class="wide" id="engBaseStatus" role="status"></small>
+<small class="wide" id="engBaseScan" role="status" hidden></small>
 <label>分辨率 <select id="engSize">
   <option value="320x512">320 × 512</option><option value="320x576">320 × 576</option><option value="352x544">352 × 544</option>
-  <option value="384x640" selected>384 × 640</option><option value="384x672">384 × 672</option>
+  <option value="384x640">384 × 640</option><option value="384x672">384 × 672</option>
+  <option value="416x672">416 × 672</option>
   <option value="416x704">416 × 704</option><option value="416x736">416 × 736</option><option value="448x800">448 × 800</option>
-  <option value="448x640">448 × 640</option><option value="512x640">512 × 640</option>
+  <option value="448x640">448 × 640</option><option value="448x736">448 × 736</option>
+  <option value="512x640">512 × 640</option><option value="768x1024">768 × 1024</option>
   <option value="">自定义</option>
 </select></label>
 <small>默认 384 × 640，宽高须为 32 的倍数。提高分辨率可能导致段间停顿。</small>
-<label>宽度 (px) <input id="engWidth" value="384" required type="number" min="256" max="1280" step="32"></label>
-<label>高度 (px) <input id="engHeight" value="640" required type="number" min="256" max="1280" step="32"></label>
+<label>宽度 (px) <input id="engWidth" required type="number" min="256" max="1280" step="32"></label>
+<label>高度 (px) <input id="engHeight" required type="number" min="256" max="1280" step="32"></label>
+<small id="engSizeStatus" class="wide" role="status"></small>
 <label class="wide">视频解码器（VAE）
   <select id="engDecoder" aria-describedby="engDecoderHint">
     <option value="standard">现用 · 36 层（默认，画质优先）</option>
@@ -1545,6 +2008,11 @@ connection.connect();
 </div>
 <p class="lora-roots" id="engSparkStatus" role="status">Spark …</p>
 <section class="lora-section">
+  <label><strong id="loraProfile"></strong>
+    <span>Shift</span>
+    <input id="engShift" type="text" required pattern="[0-9]+(\.[0-9]+)?/[0-9]+(\.[0-9]+)?" style="width:7em">
+  </label>
+  <div id="loraNotice" class="lora-roots" role="status"></div>
   <div class="comfy-head">
     <label for="comfyPath"><strong>ComfyUI 路径</strong></label>
     <select id="comfyChoices" aria-label="本机安装"><option value="">本机安装</option></select>
@@ -1565,6 +2033,11 @@ connection.connect();
       <input type="number" min="-10" max="10" step="any" required>
       <select><option>fold</option><option>branch</option><option>ref</option></select>
       <button type="button" class="remove-layer">×</button>
+      <div style="grid-column:1/-1;display:flex;align-items:center;gap:8px">
+        <label><input type="checkbox" checked style="width:18px;height:18px"><span class="layer-state"></span></label>
+        <button type="button" class="layer-up">↑</button>
+        <button type="button" class="layer-down">↓</button>
+      </div>
       <div class="lora-menu" hidden></div>
     </div>
   </template>
@@ -1572,9 +2045,7 @@ connection.connect();
 <div id="engKeepRow" hidden>
   <label><span id="engKeepLabel"></span><input type="checkbox" style="width:auto" id="engKeep"></label>
 </div>
-<button id="engRestart" type="button">应用并重启</button>
 <button id="engReset" type="button" style="background:#7a7f78">重置为默认</button>
-<span id="engStatus" role="status"></span>
 </details>
   <p id="error" role="alert"></p>
 </main>
@@ -1589,7 +2060,8 @@ connection.connect();
 <button id="lpRefresh" type="button">刷新</button> <span id="lpStatus"></span>
 </div>
 </details>
-<script src="/static/i18n.js?v=20261222-h3v2"></script>
+<script src="/static/i18n.js?v=0915b"></script>
+<script src="/static/live-dlss5.js?v=20261227-tune"></script>
 <script>
 (function(){
   const {label,translate}=window.callUI;
@@ -1644,10 +2116,12 @@ connection.connect();
   },200);
 })();
 </script>
-<script src="/static/settings.js?v=20261223-defaults"></script>
+<script src="/static/settings.js?v=0918"></script>
 <div id="overlay">
   <div class="top">
     <div class="identity">
+      <button id="performanceMode" type="button" disabled aria-live="polite">对话模式</button>
+      <strong id="roleName">H3</strong>
       <div class="status"></div>
     </div>
     <button id="gear" class="glass icon" type="button" aria-haspopup="dialog" aria-controls="settings" aria-expanded="false">
@@ -1699,31 +2173,8 @@ connection.connect();
   // Move v1 nodes intact. Its form, media, translation and setting handlers
   // continue to own all session and engine changes.
   const controls = find('.controls');
-  find('.identity').prepend($('roleName'));
-  const engineWait = document.createElement('span');
-  engineWait.id = 'engineWait';
-  engineWait.hidden = true;
-  find('.status').append($('connection'), $('phase'), engineWait);
-  let countdown;
-  window.callUI.engineWait = loading => {
-    clearInterval(countdown);
-    const visible = !!loading && Number.isFinite(loading.elapsed_s) && loading.estimate_s > 0;
-    engineWait.hidden = !visible;
-    $('phase').hidden = visible;
-    if (!visible) return;
-    const started = performance.now() - loading.elapsed_s * 1000;
-    const tick = () => {
-      const elapsed = Math.max(0, Math.floor((performance.now() - started) / 1000));
-      const left = loading.estimate_s - elapsed;
-      const time = left > 0 ? `≈${left}s` : `${elapsed}s`;
-      label(engineWait, left > 0 ? '引擎加载中 ' + time : '引擎加载中 · 已等 ' + time,
-        left > 0 ? 'Loading engine ' + time : 'Loading engine · ' + time + ' elapsed',
-        'エンジン読込中 ' + time, '엔진 로딩 중 ' + time);
-    };
-    tick();
-    countdown = setInterval(tick, 1000);
-  };
-  controls.replaceChildren($('redraw'), $('stop'), $('mute'), $('hangup'));
+  find('.status').append($('connection'), $('roleName'), $('phase'), $('appVersion'));
+  controls.replaceChildren($('stop'), $('mute'), $('hangup'));
   find('.dock').append(controls, $('chat'));
   find('.language-row').append($('language'));
   // Both restored turns and streaming replies stay inside the modal.
@@ -1735,7 +2186,7 @@ connection.connect();
   livePrompt.querySelector('summary').append(find('label[for=prompt]'));
   livePrompt.append($('prompt'), $('apply'), $('change-state'), $('before').closest('details'));
   $('callInfo').append($('networkQuality'), $('networkPath'), $('session'), $('record'), $('recordStatus'));
-  find('.sheet-body').append($('audioOptions'), $('debugPanel'), $('enginePanel'), livePrompt,
+  find('.sheet-body').append($('audioOptions'), $('snapshotPanel'), $('quickSettingsPanel'), $('renderPresetPanel'), $('debugPanel'), $('enginePanel'), livePrompt,
     $('promptPanel'), $('callInfo'), $('searchPage'), $('sources'), $('embeddedBrowserHint'));
   find('.bottom').prepend($('modelStatus'), $('cancelPreparation'), $('toolStatus'));
   find('header').remove();
@@ -1802,11 +2253,10 @@ connection.connect();
     });
   }
 
-  // The app replaces button text (including for queued redraws). Keep that
+  // The app replaces button text. Keep that
   // accessible name and use CSS masks for artwork that survives relabeling.
   const icons = {
     hangup: 'M2 14v-1c0-6 20-6 20 0v1a1 1 0 0 1-1 1h-4l-1-3a17 17 0 0 0-8 0l-1 3H3a1 1 0 0 1-1-1Z',
-    redraw: 'M20 10a8.2 8.2 0 1 0-.8 6M20 4v6h-6',
     mute: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1M12 18v4M9 22h6',
     muted: 'M3 3l18 18M9 4a3.1 3.1 0 0 1 6 1v6M9 9v2a3 3 0 0 0 4 3M5 10v1a7 7 0 0 0 11 6M19 10v1l-.4 2M12 18v4M9 22h6',
     send: 'M12 20V4m-7 7 7-7 7 7',

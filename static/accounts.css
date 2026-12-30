@@ -1,0 +1,28 @@
+html[data-access=guest] :is(#enginePanel,#debugPanel,#snapshotPanel,#libraryButton,#stageLibrary,#choosePrivate,#photoLibrary,#actorPhoto,#libraryChooser){display:none!important}
+#accountMenu,#accountAdmin button{
+ color:#e2f6fa;background:#1d3343;border:1px solid #466177;padding:7px 11px;font:600 13px/18px system-ui;
+ border-radius:10px;cursor:pointer;min-height:34px;white-space:normal
+}
+body>#accountMenu{position:fixed;z-index:44;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));background:#101d2ae8}
+#overlay #productionTools #accountMenu{width:auto;min-width:42px;padding:0 10px}
+html[data-access=guest] #filmEdit :is(#filmRedraw,#filmKeep,.filmRow:not(#filmOriginal),#toneRow,#filmHelp,#filmUnavailable,#filmRefine){display:none!important}
+#accountAdmin{position:fixed;inset:0;margin:auto;padding:0;width:min(94vw,740px);max-height:88dvh;overflow:auto;
+ border-radius:18px;background:#101b27;border:1px solid #354858;color:#f1f6ff;font:14px/1.5 system-ui;
+ color-scheme:dark;text-align:left;overscroll-behavior:contain}
+#accountAdmin::backdrop{background:#020910b8;backdrop-filter:blur(4px)}
+#accountAdmin *{box-sizing:border-box}
+#accountAdmin [hidden]{display:none!important}
+#accountAdmin header{position:sticky;top:0;display:flex;align-items:center;gap:6px;background:#182937;padding:12px;z-index:1}
+#accountAdmin header strong{margin-right:auto;font-size:16px}
+#accountAdmin section{padding:14px 18px;border-top:1px solid #2e4150}
+#accountAdmin h3{margin:0 0 8px;font:600 15px system-ui;color:#8eead9}
+#accountAdmin article{padding:12px 0;border-bottom:1px solid #2e4150;overflow-wrap:anywhere}
+#accountAdmin p{margin:6px 0 10px;color:#bacbda;font-size:13px}
+#accountAdmin .keyEditor{display:flex;align-items:end;flex-wrap:wrap;gap:8px}
+#accountAdmin label{display:block;flex:1 1 106px;min-width:0;color:#b5c6d6;font:13px system-ui}
+#accountAdmin input,#accountAdmin select{display:block;margin-top:5px;font:16px system-ui;border-radius:8px;
+ border:1px solid #385164;padding:6px;background:#09131f;color:white;width:100%;min-height:36px}
+#accountAdmin button:disabled{opacity:.5}
+#accountAdmin section>button{margin:5px 6px 0 0}
+#accountAdmin #adminCreate,#accountAdmin button:hover{background:#98e6d9;color:#062c30}
+#accountAdmin [role=status]:not(:empty){position:sticky;top:58px;padding:10px 16px;background:#562c24;color:white}

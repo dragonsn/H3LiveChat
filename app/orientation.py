@@ -1,40 +1,161 @@
-"""H3 frame orientation belongs to the output window, never to director state."""
+"""Output geometry is determined solely by the requested canvas, never the viewer."""
 from math import gcd
-from .h3_prompt import structured
 import os
 import re
+
+_LEGACY_VERTICAL = ('Upright vertical column, level horizon, subject upright in the requested crop. '
+                    'Use vertical headroom. Fill only this aspect without rotation or letterboxing. Never turn the frame sideways.')
+_VERTICAL = ('Upright vertical column, level horizon, subject upright and centered vertically in the requested crop. '
+             'When the head is visible, place it in the upper third with vertical headroom. '
+             'Fill the frame edge to edge without rotation or letterboxing.')
+_HORIZONTAL = ('Upright horizontal frame, level horizon, subject upright in the requested crop. '
+               'Sky at the top, ground below. Compose laterally across the width without rotation or letterboxing.')
+_HOLD = ' Keep the frame upright edge to edge.'
+_CUE = re.compile(r'(?<!\S)(?:Vertical(?: portrait)?|Horizontal landscape) video, \d+:\d+\.(?=\s|$)')
+_HEADER = re.compile(r'^integrated_multimodal_description: (?:\[Shot 1\] )?|^summary:\n\[[^\]\n]+\] ', re.M)
+_CAMERA = re.compile(r'^Throughout the take: [^\n]+', re.M)
+_FORMATS = (
+    ('upright', r'\b(?:no|without) (?:letterbox(?:ing)?|black bars|sideways rotation|rotated frame)\b',
+     'edge-to-edge upright frame', 'edge-to-edge upright frame'),
+    ('rotation', r'\b(?:sideways|rotated|tilted 90 degrees?) (?:frame|video|image|camera)|'
+                 r'\b(?:roll|rotate)(?:s|d)? (?:the )?(?:frame|video|image) (?:by )?90 degrees?|'
+                 r'\b(?:camera roll|dutch angle|upside[- ]down frame)\b',
+     'level frame', 'level frame'),
+    ('bars', r'\bletterbox(?:ed|ing)?\b|\bblack bars\b', 'edge-to-edge frame', 'edge-to-edge frame'),
+    ('wide', r'\b(?:ultra[- ]?)?wide[- ](?:angle(?: lens| shot)?|(?:establishing )?(?:shot|view|framing|composition))\b|'
+             r'\bestablishing[- ](?:shot|view)\b', 'vertical full-body framing', None),
+    ('wide', r'\blandscape(?= (?:painting|photograph|art|scenery)\b)', 'scenic', None),
+    ('wide', r'\b(?:ultra[- ]?)?widescreen\b|\bpanoram(?:a|ic)\b|\bhorizontal (?:framing|composition|frame)\b|'
+             r'\blandscape (?:orientation|composition|format|video|framing|frame)\b|'
+             r'\b(?:horizontal|landscape)(?= \d+:\d+| (?:close-up|shot|view))',
+     'vertical composition', None),
+    ('wide', r'\blandscape\b', 'scenery', None),
+    ('sweep', r'\bwide lateral sweep\b|\bsweeping lateral pan\b', 'slight lateral pan', None),
+    ('vertical', r'\bvertical (?:column|framing|composition|frame|video|headroom)\b|\bportrait (?:orientation|format|video|framing|frame)\b|'
+                 r'\b(?:vertical|portrait)(?= \d+:\d+| (?:close-up|shot|view|full-body|medium|tight))',
+     None, 'horizontal composition'),
+)
+_FORMATS = [(key, re.compile(pattern, re.I), vertical, horizontal) for key, pattern, vertical, horizontal in _FORMATS]
+_RATIO = re.compile(r'\b(?:16:9|9:16|3:5|5:3|4:7|7:4|13:23|23:13|5:9|9:5|4:3|3:4|8:5|5:8|21:9)\b')
+_MOTION = re.compile(r'(?<!no )(?<!without )\b(?:pan|pann|tilt|push|pull(?! focus)|doll(?:y|ie)|sweep)(?:s|ing|es)?\b', re.I)
+
+
+def aspect(width, height):
+    divisor = gcd(width, height)
+    return f'{width // divisor}:{height // divisor}'
 
 
 def orientation_phrase(width, height):
     if width == height or min(width, height) <= 0 or os.getenv('H3_ORIENTATION_PROMPT', '1') == '0':
         return ''
     framing = 'Vertical portrait' if height > width else 'Horizontal landscape'
-    divisor = gcd(width, height)
-    return f'{framing} video, {width // divisor}:{height // divisor}.'
+    return f'{framing} video, {aspect(width, height)}.'
 
 
-# Only manage our own complete cue. Leave camera moves, subjects and dialogue alone.
-_CUE = re.compile(r'(?<!\S)(?:Vertical portrait|Horizontal landscape) video, \d+:\d+\.(?=\s|$)')
+def _clean(text, portrait, ratio, changes):
+    # Avoid reversing a negative instruction when rewriting a conflicting aspect.
+    excluded = (r'(?:16:9 |5:3 )?(?:landscape|horizontal|widescreen)' if portrait
+                else r'(?:9:16 |3:5 )?(?:portrait|vertical)')
+    text, count = re.subn(r'\b(?:no|without) ' + excluded + r'(?: composition| framing| format| frame)\b',
+                          'use the requested aspect', text, flags=re.I)
+    if count:
+        changes.add('aspect')
+    for code, pattern, vertical, horizontal in _FORMATS:
+        replacement = vertical if portrait else horizontal
+        if replacement and pattern.search(text):
+            changes.add(code)
+            text = pattern.sub(replacement, text)
+    if any(m[0] != ratio for m in _RATIO.finditer(text)):
+        changes.add('aspect')
+        text = _RATIO.sub(ratio, text)
+    return text
 
 
-def orient_prompt(prompt, size):
-    """Idempotent for assembled requests, including multiple Tela windows."""
+_MOVES = {
+    'vertical': ' Keep the move within the vertical frame.',
+    'horizontal': ' Use the horizontal space for the move.',
+    'tilt': ' Tilt along the upright column.',
+    'dolly': ' Keep the lead in the vertical column as the scale changes.',
+    'narrow_pan': ' Keep lateral travel slight within the column.',
+    'wide_pan': ' Pan across the width at a level horizon.',
+}
+
+
+def strip_scaffold(visual):
+    for template in (_VERTICAL, _LEGACY_VERTICAL, _HORIZONTAL):
+        visual = visual.replace(template + ' ', '').removesuffix(template)
+    for line in (_HOLD, *_MOVES.values()):
+        visual = visual.replace(line, '')
+    return re.sub(r' +\n|\n +', '\n', _CUE.sub('', visual)).strip(' ')
+
+
+def orient_prompt(prompt, size, changes=None):
+    """Orient each visual window immediately after its H3 syntax. Never edit a transcript."""
     width, height = map(int, size.split('x'))
     cue = orientation_phrase(width, height)
+    portrait = height > width
+    ratio = aspect(width, height) if cue else ''
+    if changes is None:
+        changes = set()
 
     def window(part):
-        # Structured windows are already oriented by the composer. Rejoining
-        # whitespace here would move section boundaries in silent windows.
-        if structured(part):
-            return part
         visual, tag, speech = part.partition('<d>')
-        pieces = _CUE.split(visual)
-        if len(pieces) > 1:
-            # Replace in place so the vocal cue stays next to the transcript.
-            parts = [pieces[0].rstrip(), cue, *(p.strip() for p in pieces[1:]), tag + speech]
-            return ' '.join(filter(None, parts))
+        suffix = tag + speech
+        # Strip our prior scaffold before composing, reconditioning or changing size.
+        visual = strip_scaffold(visual)
         if not cue:
-            return part
-        return f'{cue} {part}' if tag else f'{part} {cue}'
+            return visual + (' ' if visual and tag else '') + suffix
+        # Subject definitions, reference bindings, timing and sound are protocol data.
+        visual, audio, notes = visual.partition('\n\noverall_soundscape:')
+        header = _HEADER.search(visual)
+        pos = header.end() if header else 0
+        body = _clean(visual[pos:], portrait, ratio, changes)
+        # Timed cut views can follow the transcript. Never rewrite spoken text or audio notes.
+        if tag and '</d>' in speech:
+            words, end, tail = speech.partition('</d>')
+            tail = re.sub(r'^\[Shot \d+\] At [^\n]+', lambda m: _clean(m[0], portrait, ratio, changes), tail, flags=re.M)
+            suffix = tag + words + end + tail
+
+        def camera(match):
+            text = match[0].rstrip()
+            if portrait:
+                text = re.sub(r'\bhead to waist visible\b', 'head to waist fits the vertical frame', text, flags=re.I)
+            if motion := _MOTION.search(text):
+                verb = motion[0].lower()
+                if portrait:
+                    text += _MOVES['vertical']
+                    if verb.startswith('tilt'):
+                        text += _MOVES['tilt']
+                    elif verb.startswith(('push','pull','doll')) and 'pull focus' not in text.lower():
+                        text += _MOVES['dolly']
+                    elif verb.startswith(('pan','sweep')):
+                        text += _MOVES['narrow_pan']
+                else:
+                    text += _MOVES['wide_pan'] if verb.startswith('pan') else _MOVES['horizontal']
+            return text + _HOLD
+        body = body.lstrip(' ')
+        body = _CAMERA.sub(camera, body)
+        prefix = cue + ' ' + (_VERTICAL if portrait else _HORIZONTAL)
+        return (visual[:pos] + prefix + ' ' + body + audio + notes + (' ' if tag and body else '') + suffix).rstrip(' ')
 
     return ' || '.join(window(part) for part in prompt.split(' || '))
+
+
+def prepare(payload):
+    if payload.get('size'):
+        changes = set(payload.get('_orientation_terms', ()))
+        payload['prompt'] = orient_prompt(payload['prompt'], payload['size'], changes)
+        if changes:
+            payload['_orientation_terms'] = sorted(changes)
+
+
+def decision(payload):
+    from . import h3_prompt
+    w, h = map(int, payload['size'].split('x'))
+    return dict(orientation='portrait' if h > w else 'landscape' if w > h else 'square',
+                prompt_version='v2' if h3_prompt.structured(payload['prompt']) else 'v1',
+                bucket=payload['size'], first_frame_present=bool(payload.get('first_frame')),
+                refs_count=len(payload.get('refs') or ()),
+                size=payload['size'], aspect=aspect(w, h), first_frame=bool(payload.get('first_frame')),
+                refs=len(payload.get('refs') or ()), ref_audio=bool(payload.get('ref_audio')),
+                sanitized=payload.get('_orientation_terms', []))

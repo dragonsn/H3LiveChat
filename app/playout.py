@@ -6,6 +6,12 @@ from statistics import median
 from collections import deque
 from . import director
 
+LONG_REPLY_SECONDS = 5.68
+
+
+def silent_key(payload):
+    return payload['size'], payload['frames'], payload['steps'], payload.get('spark')
+
 
 def wait_policy(lead, budget, available, eta, uncertainty):
     """Do not extend the original wait cap. Only skip a predicted miss
@@ -35,10 +41,17 @@ class Playout:
     def rendering(self, payload, parent, *, started=None):
         if asyncio.current_task() is not self.pending:
             return
-        key = (payload['size'], payload['frames'], payload['steps'], payload.get('spark'))
+        key = silent_key(payload)
         valid = (parent == self.parent and payload.get('audio') == 'none'
                  and payload.get('_publish_fps') == 16 and bool(payload.get('_context')))
         self.candidate = (key, started if started is not None else time.monotonic(), valid)
+
+    def idle_reserve(self, payload):
+        """Reserve the long-reply budget and at least 50% over recent same-size work."""
+        if payload.get('audio') != 'none' or payload.get('_publish_fps') != 16:
+            return None
+        recent = self.samples.get(silent_key(payload))
+        return max(LONG_REPLY_SECONDS, 1.5 * max(recent)) if recent else None
 
     def estimate(self, now):
         if self.candidate is None:
@@ -126,7 +139,8 @@ class Playout:
             return
         shot = result['parts'][0]['shot']
         directed = director.motion(shot) or director.lens.directed(shot) or shot['changed']
-        budget = 5.68 if directed or result.get('multi_shot') or len(result['parts']) > 1 or not result['parts'][0]['text'] else 4.55
+        long = directed or result.get('multi_shot') or len(result['parts']) > 1 or not result['parts'][0]['text']
+        budget = LONG_REPLY_SECONDS if long else 4.55
         start = time.monotonic()
         lead = (self.ready[-1][1] if self.ready else self.deadline or start) - start
         task = self.pending

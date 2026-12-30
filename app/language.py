@@ -27,6 +27,21 @@ LOCALES = {code: profile[1] for code, profile in PROFILES.items()}
 SPOKEN = {code: profile[2] for code, profile in PROFILES.items()}
 
 
+def quoted_voice(text, target):
+    """Use a matching pronunciation tag for a literal line without changing the session."""
+    if target not in ('zh', 'en', 'en-US', 'en-GB'):
+        return target
+    letters = [ch for ch in text if ch.isalpha()]
+    if target.startswith('en') and len(letters) >= 2 and all(
+            unicodedata.name(ch, '').startswith(('CJK UNIFIED IDEOGRAPH-', 'CJK COMPATIBILITY IDEOGRAPH-'))
+            for ch in letters):
+        return 'zh'
+    if (target == 'zh' and all(ch.isascii() for ch in letters)
+            and len(re.findall(r"[A-Za-z]+(?:['\u2019-][A-Za-z]+)*", text)) >= 2):
+        return 'en'
+    return target
+
+
 def current(session):
     code = getattr(session, 'language', 'zh')
     return dict(target=code, ui_language=getattr(session, 'ui_language', LOCALES[code]),
@@ -54,6 +69,17 @@ _CONTROLS = {
 }
 
 
+_LANGUAGE_WORD = re.compile(
+    r'\u4e2d\u6587|\u6c49\u8bed|\u56fd\u8bed|\u666e\u901a\u8bdd|\u82f1\u6587|\u82f1\u8bed|\u65e5\u8bed|\u65e5\u6587|\u97e9\u8bed|\u97e9\u6587|\u7ca4\u8bed|\u5e7f\u4e1c\u8bdd|\u56db\u5ddd\u8bdd|\u4e1c\u5317\u8bdd|\u65b9\u8a00|\u53e3\u97f3|\u8bed\u8a00|'
+    r'\u6f22\u8a9e|\u570b\u8a9e|\u5ee3\u6771\u8a71|\u8a9e\u8a00|\u7cb5\u8a9e|\u4e2d\u56fd\u8a9e|\u65e5\u672c\u8a9e|\u82f1\u8a9e|\u97d3\u56fd\u8a9e|\u8a00\u8a9e|\uc911\uad6d\uc5b4|\ud55c\uad6d\uc5b4|\uc77c\ubcf8\uc5b4|\uc601\uc5b4|\uc5b8\uc5b4|'
+    r'\b(?:chinese|mandarin|cantonese|english|japanese|korean|dialect|accent|language|sichuanese)\b', re.I)
+
+
+def explicit_language(message):
+    """A language-only operation needs evidence in the user's words."""
+    return bool(_LANGUAGE_WORD.search(unicodedata.normalize('NFKC', message or '')))
+
+
 def intent(message):
     text = ' '.join(unicodedata.normalize('NFKC', message).casefold().split()).strip(' 。,.!?~')
     text = re.sub(r'^(?:请你?|麻烦你|please[, ]+)', '', text)
@@ -67,6 +93,14 @@ def intent(message):
 def needs_space(left, right):
     return bool(left and right and left[-1].isascii() and not left[-1].isspace()
                 and right[0].isascii() and right[0].isalnum())
+
+
+def published_delta(shot, texts, previous):
+    """Share exact speaker attribution and spacing between history and game planning."""
+    delta = ''.join(texts)
+    if shot.get('supporting_speaker'):
+        delta = f"[{shot['supporting_speaker']}] {delta}"
+    return ' ' + delta if previous and needs_space(previous[-1], delta) else delta
 
 
 def join(lines):

@@ -13,31 +13,9 @@
   // Move v1 nodes intact. Its form, media, translation and setting handlers
   // continue to own all session and engine changes.
   const controls = find('.controls');
-  find('.identity').prepend($('roleName'));
-  const engineWait = document.createElement('span');
-  engineWait.id = 'engineWait';
-  engineWait.hidden = true;
-  find('.status').append($('connection'), $('phase'), engineWait);
-  let countdown;
-  window.callUI.engineWait = loading => {
-    clearInterval(countdown);
-    const visible = !!loading && Number.isFinite(loading.elapsed_s) && loading.estimate_s > 0;
-    engineWait.hidden = !visible;
-    $('phase').hidden = visible;
-    if (!visible) return;
-    const started = performance.now() - loading.elapsed_s * 1000;
-    const tick = () => {
-      const elapsed = Math.max(0, Math.floor((performance.now() - started) / 1000));
-      const left = loading.estimate_s - elapsed;
-      const time = left > 0 ? `≈${left}s` : `${elapsed}s`;
-      label(engineWait, left > 0 ? '引擎加载中 ' + time : '引擎加载中 · 已等 ' + time,
-        left > 0 ? 'Loading engine ' + time : 'Loading engine · ' + time + ' elapsed',
-        'エンジン読込中 ' + time, '엔진 로딩 중 ' + time);
-    };
-    tick();
-    countdown = setInterval(tick, 1000);
-  };
-  controls.replaceChildren($('redraw'), $('stop'), $('mute'), $('hangup'));
+  if ($('appVersion')) $('performanceMode').after($('appVersion'));
+  find('.status').append($('connection'), $('phase'));
+  controls.replaceChildren($('stop'), $('mute'), $('hangup'));
   find('.dock').append(controls, $('chat'));
   find('.language-row').append($('language'));
   // Both restored turns and streaming replies stay inside the modal.
@@ -49,7 +27,7 @@
   livePrompt.querySelector('summary').append(find('label[for=prompt]'));
   livePrompt.append($('prompt'), $('apply'), $('change-state'), $('before').closest('details'));
   $('callInfo').append($('networkQuality'), $('networkPath'), $('session'), $('record'), $('recordStatus'));
-  find('.sheet-body').append($('audioOptions'), $('debugPanel'), $('enginePanel'), livePrompt,
+  find('.sheet-body').append($('audioOptions'), $('snapshotPanel'), $('quickSettingsPanel'), $('renderPresetPanel'), $('debugPanel'), $('enginePanel'), livePrompt,
     $('promptPanel'), $('callInfo'), $('searchPage'), $('sources'), $('embeddedBrowserHint'));
   find('.bottom').prepend($('modelStatus'), $('cancelPreparation'), $('toolStatus'));
   find('header').remove();
@@ -116,11 +94,10 @@
     });
   }
 
-  // The app replaces button text (including for queued redraws). Keep that
+  // The app replaces button text. Keep that
   // accessible name and use CSS masks for artwork that survives relabeling.
   const icons = {
     hangup: 'M2 14v-1c0-6 20-6 20 0v1a1 1 0 0 1-1 1h-4l-1-3a17 17 0 0 0-8 0l-1 3H3a1 1 0 0 1-1-1Z',
-    redraw: 'M20 10a8.2 8.2 0 1 0-.8 6M20 4v6h-6',
     mute: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1M12 18v4M9 22h6',
     muted: 'M3 3l18 18M9 4a3.1 3.1 0 0 1 6 1v6M9 9v2a3 3 0 0 0 4 3M5 10v1a7 7 0 0 0 11 6M19 10v1l-.4 2M12 18v4M9 22h6',
     send: 'M12 20V4m-7 7 7-7 7 7',

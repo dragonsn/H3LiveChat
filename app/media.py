@@ -1,6 +1,7 @@
 """Media preparation and measurable continuity gates; no GPU allocations here."""
 import asyncio
 import base64
+from functools import cache
 import json
 import logging
 import os
@@ -47,14 +48,16 @@ def read_image(path):
         return None
     return cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR) if data else None
 
+
 def write_png(path, frame):
     ok, data = cv2.imencode('.png', frame)
     if not ok:
         raise OSError('PNG encoding failed')
     storage.atomic_bytes(path, data.tobytes())
 
+
 def image_at(path,w,h):
-    a=read_image(path)
+    a=cv2.imread(str(path))
     if a is None:raise ValueError('Cannot read image: '+str(path))
     return cv2.resize(a,(w,h),interpolation=cv2.INTER_AREA)
 
@@ -189,63 +192,324 @@ def prepare(raw,first,anchor,dest,kind='speech',audio=None):
     if proc.returncode:raise RuntimeError(err.decode(errors='replace'))
     report['video_transcode_s']=time.perf_counter()-transcode_start
     report['mux_mode']='combined' if audio else 'separate'
-    write_png(dest.with_suffix('.tail.png'),frames[-1])
-    write_png(dest.with_suffix('.head.png'),frames[0])
+    cv2.imwrite(str(dest.with_suffix('.tail.png')),frames[-1])
+    cv2.imwrite(str(dest.with_suffix('.head.png')),frames[0])
     report['frames']=n;report['duration']=n/FPS
     return report
 
 class Superseded(Exception):pass
 
-async def render(tela,payload,out,on_health=None,cancelled=None,timeout_s=100,priority='dialogue',session_id=None,*,early=False,on_submit=None):
+class RefModUnavailable(Exception):
+    """Definitive rejection before enqueue or a terminal reference failure."""
+
+
+async def render(tela,payload,out,on_health=None,cancelled=None,timeout_s=100,priority='dialogue',session_id=None,*,early=False,on_submit=None,offline=None,game_session=None):
     prompt=payload['prompt']
-    visual=re.sub(r'<d>[^<>]*</d>','',prompt)
-    if not visual.isascii() or re.search(r'subtitle|quoted',prompt,re.I):
+    if re.search(r'subtitle|quoted',prompt,re.I):
         raise ValueError('Invalid video prompt')
     try:
         async with asyncio.timeout(timeout_s):
-            return await _render(tela,payload,out,on_health,cancelled,priority,session_id,early=early,on_submit=on_submit)
+            try:
+                return await _render(tela,payload,out,on_health,cancelled,priority,session_id,early=early,on_submit=on_submit,offline=offline,game_session=game_session)
+            except RefModUnavailable:
+                logging.getLogger(__name__).warning('Tela rejected RefMod, retrying with validated raw references')
+                return await _render(tela,payload,out,on_health,cancelled,priority,session_id,early=early,on_submit=on_submit,offline=offline,allow_refmod=False,game_session=game_session)
     except TimeoutError as e:
+        if offline:raise TimeoutError('Offline Tela timed out') from e
         raise TimeoutError('Tela 请求超过 100 秒，已放弃等待；可以重说或直接发送下一句。') from e
 
-async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialogue',session_id=None,*,early=False,on_submit=None):
-    from . import engine, handoff
+def portrait_parent(path, size):
+    """Only use an existing portrait image for a portrait edit. No content detection."""
+    w, h = map(int, size.split('x'))
+    if w >= h:
+        return False
+    image = read_image(path)
+    return image is not None and image.shape[0] > image.shape[1]
+
+
+def portrait_input(value):
+    """Fit a validated image to a 9:16 input canvas without rotating or losing subject edges."""
+    binary = isinstance(value, bytes)
+    if not binary and not value.startswith('data:image/'):
+        return value
+    raw = value if binary else base64.b64decode(value.partition(',')[2])
+    if not raw or (raw.startswith(b'RIFF') and raw[8:12] == b'WAVE'):
+        return value
+    image = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+    if image is None:
+        return value
+    height, width = image.shape[:2]
+    if width * 16 == height * 9:
+        return value
+    # Fit the entire reference, including off-centre cast members and props. A landscape
+    # source must not create a giant canvas. Bound new rasters to 1152x2048 and
+    # replicate edges instead of adding black bars. Original files remain untouched.
+    unit = min(128, (max(width, height) + 15) // 16)
+    w, h = 9 * unit, 16 * unit
+    scale = min(1., w / width, h / height)
+    if scale < 1:
+        width, height = max(1, round(width * scale)), max(1, round(height * scale))
+        image = cv2.resize(image, (width, height), interpolation=cv2.INTER_AREA)
+    x, y = (w - width) // 2, (h - height) // 2
+    image = cv2.copyMakeBorder(image, y, h-height-y, x, w-width-x, cv2.BORDER_REPLICATE)
+    data = cv2.imencode('.png', image, [cv2.IMWRITE_PNG_COMPRESSION, 1])[1].tobytes()
+    return data if binary else 'data:image/png;base64,' + base64.b64encode(data).decode()
+
+
+def portrait_inputs(wire):
+    """Only image slots change. Keep audio, video and latent handoffs intact."""
+    width, height = map(int, wire['size'].split('x'))
+    if width >= height:
+        return
+    if wire.get('refs'):
+        wire['refs'] = [portrait_input(ref) for ref in wire['refs']]
+    first = wire.get('first_frame')
+    if first:
+        wire['first_frame'] = portrait_input(first)
+    if last := wire.get('last_frame'):
+        wire['last_frame'] = wire['first_frame'] if last == first else portrait_input(last)
+
+
+def prepare_wire(payload, *, allow_refmod=True, offline=None, binary_photo=False, binary_pack=False):
+    from . import character_pack, engine, h3_prompt, handoff, refmod
+    pack = character_pack.check_references(payload)
+    cast_refs = pack if isinstance(pack, character_pack.CastReferences) else None
+    if cast_refs:
+        pack = None
+    if pack is not None and not isinstance(pack, character_pack.References):
+        raise ValueError('Resolve the character references before rendering')
+    wire=dict(payload, **offline.spark) if offline else engine.resolve_spark(dict(payload))
+    wire.pop('encode_quality', None)  # Live publication only, never a Tela option.
+    wire.pop('_orientation_terms', None)
+    wire.pop('_camera_control', None)  # Local request archive only.
+    # The pack switch only affects validated regular pairs. Silent requests
+    # and explicit portrait-only shots must still omit the WAV.
+    if payload.get('_prop_refs') or payload.get('_pose_view'):
+        allow_refmod = binary_pack = binary_photo = False
+    photo = bool(pack and not pack.extra_images and not pack.stack and (binary_pack if pack.voice else binary_photo) and not offline
+                 and not any(wire.get(k) for k in ('first_frame','last_frame','audio_file'))
+                 and wire.get('_handoff','latent') == 'latent'
+                 and all(type(v) in (str,int,float) for k,v in wire.items()
+                         if not k.startswith('_') and k != 'refs'))
+    if wire.get('size'):
+        wire['prompt']=orient_prompt(wire['prompt'],wire['size'])
+    if cast_refs:
+        wire.pop('_cast_refs')
+        wire.pop('ref_audio', None)
+        wire['refs'] = [p.portrait_uri for p in cast_refs.portraits]
+        if cast_refs.voice:
+            wire['refs'].append(cast_refs.voice.voice_uri)
+    elif pack:
+        module = refmod.select(payload, pack) if allow_refmod and pack.refmod_available else None
+        voice = wire.pop('ref_audio', None)
+        prompt = h3_prompt.module_prompt(wire['prompt'], pack) if module else None
+        if prompt is not None:
+            wire['prompt'] = prompt
+            photo = False
+            wire['refmod'] = module
+            # A v4 visual stack has no audio member. Keep the independently validated timbre.
+            if pack.stack and voice:
+                wire['refs'] = [pack.voice_uri]
+            else:
+                del wire['refs']
+        else:
+            wire['refs'] = [pack.portrait if photo else pack.portrait_uri]
+            if voice:
+                wire['refs'].append(pack.voice if photo else pack.voice_uri)
+    elif wire.get('refs'):
+        wire['refs']=[('data:image/png;base64,'+base64.b64encode(Path(ref).read_bytes()).decode()) if not ref.startswith(('data:','http:','https:')) else ref for ref in wire['refs']]
+    if '_prop_refs' in wire:
+        from . import prop_assets
+        prop_assets.append_wire(wire)
+    if '_pose_view' in wire:
+        from . import pose_view
+        pose_view.append_wire(wire)
+    # A photo loop pins both ends to one snapshot. Reuse only within this request.
+    first = wire.get('first_frame')
+    for name in ('first_frame', 'last_frame'):
+        path = wire.get(name)
+        if not path:
+            continue
+        if name == 'last_frame' and path == first:
+            wire[name] = wire['first_frame']
+        else:
+            wire[name] = 'data:image/png;base64,' + base64.b64encode(Path(path).read_bytes()).decode()
+    audio=wire.pop('audio_file',None)
+    if audio:
+        wire['refs']=['data:audio/wav;base64,'+base64.b64encode(Path(audio).read_bytes()).decode()]
+        wire['audio']='forced'
+    else:wire['audio']=wire.get('audio','generate')
+    if '_handoff' in wire:
+        silent = not offline and 'refmod' not in wire and wire.get('audio') == 'none' and os.getenv('H3_BINARY_SILENT', '1') == '1'
+        canvas = (os.getenv('H3_BINARY_CANVAS') == '1' and wire.get('_context')
+                  and wire['_handoff'] == 'latent' and (wire.get('audio') == 'generate' or silent)
+                  and not any(wire.get(k) for k in ('refs', 'first_frame', 'last_frame', 'audio_file'))
+                  and all(type(v) in (str, int, float) for k, v in wire.items() if not k.startswith('_')))
+        handoff.prepare(wire, binary=bool(photo or canvas))
+    if offline is None and wire.get('size'):
+        portrait_inputs(wire)
+    return wire
+
+
+def render_body(wire):
+    """Pass validated binary inputs through without encoding them as JSON strings."""
+    refs = wire.get('refs') or ()
+    files = {}
+    if refs and isinstance(refs[0], bytes):
+        if len(refs) > 2 or not all(isinstance(ref, bytes) and ref for ref in refs):
+            raise ValueError('Expected a portrait and optional voice')
+        files['refs'] = ('portrait.png', refs[0], 'image/png')
+    if isinstance(wire.get('canvas'), bytes):
+        files['canvas'] = ('canvas.safetensors', wire['canvas'], 'application/x-safetensors')
+    if not files:
+        return dict(json=wire)
+    fields = {k: str(v) for k, v in wire.items() if k not in files}
+    if 'refs' in files and len(refs) == 2:
+        # The split build preserves repeated refs in multipart insertion order.
+        portrait = files.pop('refs')
+        files = [('refs', portrait), ('refs', ('voice.wav', refs[1], 'audio/wav')), *files.items()]
+    return dict(data=fields, files=files)
+
+
+def _buffer_canvas(tela, wire):
+    from . import engine
+    return (tela == engine.LOCAL_URL and isinstance(wire.get('canvas'), bytes) and not wire.get('refs')
+            and os.getenv('H3_TELA_BUFFER_CANVAS', '1') == '1')
+
+
+async def _post_video(client, tela, wire, headers):
+    """Send a bounded local canvas in one HTTPX body, preserving all form fields."""
+    url = tela + '/v1/videos'
+    body = render_body(wire)
+    if _buffer_canvas(tela, wire):
+        request = client.build_request('POST', url, headers=headers, **body)
+        # The same multipart encoder otherwise issues many tiny writes. Stream
+        # larger and unknown-length bodies to bound the extra in-memory copy.
+        if 0 < int(request.headers.get('content-length', '0')) <= 4 * 1024 * 1024:
+            await request.aread()
+        return await client.send(request)
+    return await client.post(url, headers=headers, **body)
+
+
+# Exact milestones emitted by relay_progress in the local 0.5.19 fork.
+# Intermediate block percentages and coalesced events cannot fill missing marks.
+_NATIVE_MARKS = {5: 'encode_start', 15: 'encode_done', 18: 'sample_start',
+                 86: 'decode_start', 95: 'decode_done', 99: 'render_done'}
+
+
+async def native_notice(client, url, jid, early, marks=None):
+    """The local split server sends one complete job object per data line."""
+    try:
+        async with client.stream('GET', url + '/events') as response:
+            if response.status_code != 200 or not response.headers.get('content-type', '').startswith('text/event-stream'):
+                return None
+            async for line in response.aiter_lines():
+                if not line.startswith('data:'):
+                    continue
+                item = json.loads(line[5:])
+                if not isinstance(item, dict) or item.get('id') != jid:
+                    return None
+                status = item.get('status')
+                if marks is not None and status == 'in_progress':
+                    pct, elapsed = item.get('progress'), item.get('elapsed_s')
+                    if (type(pct) is int and pct in _NATIVE_MARKS and type(elapsed) in (int, float)
+                            and 0 <= elapsed < float('inf')):
+                        marks.setdefault(_NATIVE_MARKS[pct], round(elapsed * 1000))
+                if status in ('failed', 'cancelled'):
+                    return item
+                if early and status == 'encoding':
+                    native = item.get('tela')
+                    if isinstance(native, dict) and isinstance(native.get('io_ms'), (int, float)):
+                        return item
+                    return None
+                if status == 'completed':
+                    return item if isinstance(item.get('tela'), dict) else None
+    except (httpx.HTTPError, ValueError, RecursionError):
+        # Unsupported route, stale socket or incomplete event. Keep the job.
+        return None
+
+
+async def wait_video(client, url, job, *, early, notify, idle, cancelled, observe, fast_at,
+                     writer=False, marks=None):
+    """Race completion against bounded status checks, keeping cancellation responsive."""
+    listener = None
+    method, polls = 'poll', 0
+    checked = time.perf_counter()
+    try:
+        while job['status'] not in ('completed', 'failed', 'cancelled'):
+            if cancelled and cancelled():
+                raise Superseded('newer revision or foreground ready')
+            if (early and job['status'] == 'encoding') or (writer and job['status'] != 'encoding'):
+                break
+            # The file can already be ready after tail download. Check it once
+            # before reopening a stream. Never subscribe to a queued job.
+            if notify and (polls > 0 if writer else job['status'] == 'in_progress'):
+                notify = False
+                method = 'backup'
+                listener = asyncio.create_task(native_notice(client, url, job['id'], early, marks))
+            if writer:
+                # A new stream observes completion even if it raced the tail
+                # download. Keep the original 10 ms cadence on fallback.
+                delay = .05 if listener else .01
+            elif job['status'] == 'queued' and not idle:
+                delay = .005
+            else:
+                delay = .02 if idle or time.perf_counter() >= fast_at else .1
+            if listener is None:
+                if not writer or polls:
+                    await asyncio.sleep(delay)
+            else:
+                done, _ = await asyncio.wait((listener,), timeout=delay)
+                if done:
+                    event = listener.result()
+                    listener = None
+                    if event is not None:
+                        observe(event)
+                        return event, 'events', polls
+                    method = 'fallback'
+                elif not writer and time.perf_counter() - checked < .1:
+                    continue
+            response = await client.get(url)
+            response.raise_for_status()
+            job = response.json()
+            checked = time.perf_counter()
+            polls += 1
+            observe(job)
+        return job, method, polls
+    finally:
+        if listener is not None:
+            listener.cancel()
+            await asyncio.gather(listener, return_exceptions=True)
+
+
+@cache
+def _local_verify_context():
+    # HTTPX loads the CA bundle even for loopback HTTP. Keep its verification
+    # defaults and give each request its own connection pool and cookies.
+    return httpx.create_ssl_context(trust_env=False)
+
+
+def _tela_client(tela, timeout):
+    from . import engine
+    if tela == engine.LOCAL_URL and os.getenv('H3_TELA_CONTEXT_CACHE', '1') == '1':
+        return httpx.AsyncClient(timeout=timeout, trust_env=False, verify=_local_verify_context())
+    return httpx.AsyncClient(timeout=timeout, trust_env=False)
+
+
+async def _render(tela,payload,out,on_health=None,cancelled=None,timeout_s=100,priority='dialogue',session_id=None,*,early=False,on_submit=None,allow_refmod=True,offline=None,game_session=None):
+    from . import engine, handoff, h3_prompt
     timing={};entry=time.perf_counter()
     entry_epoch=time.time();stage_timestamps=[]
     def stage(name,a,b):
         stage_timestamps.append({'stage':name,'start_s':a-entry,'end_s':b-entry,'duration_s':b-a,
             'start_epoch':entry_epoch+a-entry,'end_epoch':entry_epoch+b-entry})
-    def prepare_wire():
-        wire=engine.resolve_spark(dict(payload))
-        if wire.get('size'):
-            wire['prompt']=orient_prompt(wire['prompt'],wire['size'])
-        if handoff.DWD:
-            if (any(k.startswith(('window_', 'window-')) for k in wire)
-                    or {'canvas', '_handoff', '_context', '_anchor', '_refresh', 'lora'} & wire.keys()):
-                raise ValueError('DWD 单遍不支持分窗、latent 续接或附加 LoRA')
-            wire.update(engine.DWD_OPTIONS)
-        if '_handoff' in wire:
-            if (os.getenv('H3_BINARY_CANVAS')=='1' and wire.get('_context')
-                    and wire['_handoff']=='latent' and wire.get('audio')=='generate'
-                    and not any(wire.get(k) for k in ('refs','first_frame','last_frame','audio_file'))
-                    and all(type(v) in (str,int,float) for k,v in wire.items() if not k.startswith('_'))):
-                handoff.prepare(wire,binary=True)
-            else:
-                handoff.prepare(wire)
-        if wire.get('refs'):
-            wire['refs']=[('data:image/png;base64,'+base64.b64encode(Path(ref).read_bytes()).decode()) if not ref.startswith(('data:','http:','https:')) else ref for ref in wire['refs']]
-        for name in ('first_frame','last_frame'):
-            if wire.get(name):wire[name]='data:image/png;base64,'+base64.b64encode(Path(wire[name]).read_bytes()).decode()
-        audio=wire.pop('audio_file',None)
-        if audio:
-            wire['refs']=['data:audio/wav;base64,'+base64.b64encode(Path(audio).read_bytes()).decode()]
-            wire['audio']='forced'
-        else:wire['audio']=wire.get('audio','generate')
-        return wire
-    wire=await storage.run(prepare_wire)
+    binary_photo = os.getenv('H3_BINARY_PORTRAIT', os.getenv('H3_BINARY_CANVAS')) == '1'
+    binary_pack = os.getenv('H3_BINARY_PACK') == '1'
+    wire=await storage.run(lambda: prepare_wire(payload, allow_refmod=allow_refmod, offline=offline, binary_photo=binary_photo, binary_pack=binary_pack))
     started=time.perf_counter()
     timing['request_prepare_s']=started-entry
     stage('wire_prepare',entry,started)
-    async with httpx.AsyncClient(timeout=httpx.Timeout(5,connect=2),trust_env=False,verify=False) as client:
+    async with _tela_client(tela, httpx.Timeout(5,connect=2)) as client:
         while True:
             if cancelled and cancelled():raise Superseded('newer revision')
             try:
@@ -256,14 +520,19 @@ async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialo
             await asyncio.sleep(.1)
         ready_at=time.perf_counter();timing['ready_wait_s']=ready_at-started
         stage('http_client_health_ready',started,ready_at)
+        if offline:offline.check_profile(tela,health_before)
+        else:engine.check_profile(health_before)
         if on_health:on_health('before',health_before)
-        engine.check_profile(health_before)
         degraded=health_before.get('residency',{}).get('degraded_reason','')
         if degraded:
             raise RuntimeError(f'Tela 已降级（{degraded}），空闲显存 {health_before.get("vram_free_mb","未测")} MiB；本段未提交，请检查其它进程占用。')
         export_tail=payload.get('_handoff')=='latent'
         anchor=payload.get('_anchor')
         capture=export_tail and anchor is not None and anchor['reference'] is None
+        attempt = None
+        if game_session is not None and offline is None:
+            from . import game_accel
+            attempt = await game_accel.plan(game_session, tela, health_before, payload)
         from . import lifecycle
         async def submit():
             if cancelled and cancelled():raise Superseded('session closed before submit')
@@ -272,11 +541,9 @@ async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialo
             headers={'X-H3-Tail':'7'} if export_tail else {}
             if early and export_tail:headers['X-H3-Early-Tail']='1'
             if capture:headers['X-H3-Anchor']='capture'
-            if isinstance(wire.get('canvas'),bytes):
-                fields={k:str(v) for k,v in wire.items() if k!='canvas'}
-                files={'canvas':('canvas.safetensors',wire['canvas'],'application/x-safetensors')}
-                return await client.post(tela+'/v1/videos',data=fields,files=files,headers=headers)
-            return await client.post(tela+'/v1/videos',json=wire,headers=headers)
+            if attempt:
+                headers.update(attempt.headers())
+            return await _post_video(client, tela, wire, headers)
 
         # Keep the acknowledgement alive long enough to DELETE our own job,
         # even when hangup arrives between POST and receipt of its id.
@@ -293,8 +560,13 @@ async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialo
             except Exception:pass
             raise
         timing['post_s']=time.perf_counter()-ready_at
+        if 'refmod' in wire and not r.is_success:
+            if r.status_code in (400, 422) and 'refmod' in r.text.lower():
+                raise RefModUnavailable()
+            raise RuntimeError(f'Tela HTTP {r.status_code} during reference submission')
         if not r.is_success:raise RuntimeError(f'Tela {r.status_code}: '+r.text[:1200])
         job=r.json()
+        from . import handoff
         published,skip=handoff.publication(payload)
         spark_config={k:wire[k] for k in engine.SPARK_KEYS}
         info=dict(attention=spark_config,job_id=job['id'], endpoint=tela+'/v1/videos',prompt=wire['prompt'],at=time.time(),
@@ -302,10 +574,17 @@ async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialo
                   prefix_steps=handoff.PREFIX_STEPS if skip else 0,
                   handoff=payload.get('_handoff','off'),tail_header=r.request.headers.get('X-H3-Tail'),
                   canvas='canvas' in wire,binary_canvas=isinstance(wire.get('canvas'),bytes),refs=bool(wire.get('refs')),first_frame='first_frame' in wire,
+                  bucket=wire.get('size'), prompt_version='v2' if h3_prompt.structured(wire['prompt']) else 'v1',
+                  first_frame_present=bool(wire.get('first_frame')),
+                  refs_count=sum(not ref.startswith(b'RIFF' if isinstance(ref, bytes) else 'data:audio/')
+                                 for ref in wire.get('refs') or ()),
+                  binary_portrait=isinstance((wire.get('refs') or [None])[0],bytes),
                   parent_sha256=payload.get('_digest'))
         info['generation']={k:wire[k] for k in sorted(engine.DEBUG_KEYS) if k in wire}
-        if handoff.DWD:
-            info['generation'].update(engine.DWD_OPTIONS)
+        if _buffer_canvas(tela, wire):
+            # Both the task and its response own the uploaded request. Drop
+            # them and the private wire copy before waiting for the render.
+            del r, submission, wire['canvas']
         if anchor:
             info['anchor']=dict(mode='capture' if capture else 'apply',strength=anchor['strength'])
         try:
@@ -323,14 +602,17 @@ async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialo
                 if status=='queued':queue_observation['lower_bound_s']=max(0,now-posted_at)
                 elif queue_observation['upper_bound_s'] is None:queue_observation['upper_bound_s']=now-ready_at
             observe(job)
-            while job['status'] not in ('completed','failed','cancelled'):
-                if cancelled and cancelled():raise Superseded('newer revision or foreground ready')
-                if early and job['status']=='encoding':break
-                # Poll more closely near the end of a warm short dialogue render.
-                fast_after=3.0 if skip and published==100 else 3.5
-                await asyncio.sleep(.02 if priority=='idle' else (.005 if job['status']=='queued' else (.1 if time.perf_counter()-ready_at<fast_after else .02)))
-                r=await client.get(tela+'/v1/videos/'+job['id']);r.raise_for_status();job=r.json()
-                observe(job)
+            notify = (not offline and export_tail and tela == engine.LOCAL_URL
+                      and health_before.get('version') == '0.5.19'
+                      and os.getenv('H3_TELA_EVENTS', '1') == '1')
+            marks = {}
+            job, method, polls = await wait_video(
+                client, tela+'/v1/videos/'+job['id'], job, early=early, notify=notify,
+                idle=priority=='idle', cancelled=cancelled, observe=observe, marks=marks,
+                fast_at=ready_at + (3.0 if skip and published==100 else 3.5))
+            queue_observation.update(completion=method, status_polls=polls)
+            if marks:
+                queue_observation['native_progress_ms'] = marks
         except BaseException:
             # Delete only the job created by this call, including task timeout.
             # DELETE erases its health counter before CUDA actually stops.
@@ -342,6 +624,10 @@ async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialo
             timeline.emit('tela_cancel_request',cancel_at,time.time(),'net',job=job['id'],priority=priority,http_status=status,ack_is_not_gpu_completion=True)
             raise
         encoding=early and job['status']=='encoding'
+        if 'refmod' in wire and job['status']=='failed':
+            if re.search(r'\brefmod(?:s[/\\]|(?![\w-]))', str(job.get('error')), re.I):
+                raise RefModUnavailable()
+            raise RuntimeError('Tela reference render failed. Check private engine diagnostics.')
         if not encoding and job['status']!='completed':raise RuntimeError(json.dumps(job,ensure_ascii=False)[:1500])
         native=job.setdefault('tela',{})
         native.setdefault('steps', wire['steps'])
@@ -353,6 +639,12 @@ async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialo
         done_at=time.perf_counter();timing['job_wait_s']=done_at-ready_at-timing['post_s']
         stage('job_queue_and_execution_observed',posted_at,done_at)
         extra={}
+        if attempt and attempt.current():
+            extra['game_accel'] = attempt.receipt(native)
+            game_session.last_game_accel = dict(job_id=job['id'], mode_version=attempt.version,
+                                                results=extra['game_accel'])
+        elif game_session is not None:
+            game_session.last_game_accel = None
         if encoding:
             extra['pending_media']=True
             native['early_io_ms']=native['io_ms']
@@ -384,18 +676,20 @@ async def _render(tela,payload,out,on_health=None,cancelled=None,priority='dialo
 
 async def finish_native_media(tela, result, out):
     """Called only on the owning worker, before any publication or commit."""
+    from . import engine
     from .pipeline import settle
     job = result['job']
     url = tela + '/v1/videos/' + job['id']
     start = time.perf_counter()
-    async with asyncio.timeout(30), httpx.AsyncClient(timeout=5, trust_env=False,verify=False) as client:
-        while True:
-            response = await client.get(url)
-            response.raise_for_status()
-            final = response.json()
-            if final['status'] != 'encoding':
-                break
-            await asyncio.sleep(.01)
+    async with asyncio.timeout(30), _tela_client(tela, 5) as client:
+        observation = result.get('queue_observation', {})
+        notify = (tela == engine.LOCAL_URL and observation.get('completion') == 'events'
+                  and os.getenv('H3_TELA_EVENTS', '1') == '1'
+                  and os.getenv('H3_TELA_WRITER_EVENTS', '1') == '1')
+        final, method, polls = await wait_video(
+            client, url, job, early=False, notify=notify, idle=False, cancelled=None,
+            observe=lambda _: None, fast_at=0, writer=True)
+        observation.update(writer_completion=method, writer_status_polls=polls)
         if final['status'] != 'completed' or final['id'] != job['id']:
             raise RuntimeError(f"Native writer failed: {final.get('error')}")
         response = await client.get(url+'/content')
@@ -445,13 +739,16 @@ def fragment_mp4(path, keyframes=False):
 _transcode_lock = threading.Lock()
 
 
-def publish_video(src, dst, target=None, *, plate=None, skip=0, fps=FPS, post=None, crf=None, entry=False):
+def publish_video(src, dst, target=None, *, plate=None, skip=0, fps=FPS, post=None, crf=None, entry=False,
+                  encode_quality=None, balance=None):
     """Preserve native frame geometry; cap bitrate and put MP4 metadata first."""
     import os
     temp=storage.temporary(dst)
     try:
         options={}
+        if balance is not None:options['balance']=balance
         if crf is not None:options['crf']=crf
+        if encode_quality:options['encode_quality']=encode_quality
         if post:options['post']=post
         if entry:options['entry']=True
         if target is not None:options['target']=target
@@ -468,10 +765,30 @@ def publish_video(src, dst, target=None, *, plate=None, skip=0, fps=FPS, post=No
         return result
     finally:temp.unlink(missing_ok=True)
 
-def _publish_video(src,dst,target=None,plate=None,skip=0,fps=FPS,post=None,crf=None,entry=False):
+def publication_options(width, height, quality='fast'):
+    """Opt-in LAN delivery or publication-only quality mode."""
+    if quality == 'quality':
+        # Keep video + audio under a 1 Mbps website link; env can override for LAN.
+        cap = os.getenv('H3_PUBLISH_QUALITY_MAXRATE') or '850k'
+        preset = os.getenv('H3_PUBLISH_QUALITY_PRESET', 'medium')
+        return cap, preset
+    lan = os.getenv('H3_PUBLISH_PROFILE') == 'lan'
+    # 1920k at 384x672, in 480k steps, bounded by the tested HD ceiling.
+    units = min(12, max(4, round(width * height / (384 * 672 / 4)))) if lan else 1
+    cap = os.getenv('H3_PUBLISH_MAXRATE', f'{480 * units}k')
+    preset = os.getenv('H3_PUBLISH_PRESET', 'faster' if lan else 'veryfast')
+    return cap, 'faster' if preset == 'faster' else 'veryfast'
+
+
+def _publish_video(src,dst,target=None,plate=None,skip=0,fps=FPS,post=None,crf=None,entry=False,encode_quality=None,
+                   *,offline_volume=None,balance=None,native_replay=False):
     import os, shutil, subprocess
     if (skip or fps!=FPS) and not target:raise ValueError('missing publication window')
-    if not target and os.getenv('H3_TRANSCODE', '1') != '1':
+    offline = offline_volume is not None
+    # A replacement segment needs the original H.264 sample description so
+    # StreamJoin can copy the untouched segments without a second encode.
+    master = offline and not native_replay
+    if not offline and not target and os.getenv('H3_TRANSCODE', '1') != '1':
         shutil.copyfile(src, dst)
         return {'transcoded': False}
     # Publish at the decoded size even if settings change during a render.
@@ -480,27 +797,39 @@ def _publish_video(src,dst,target=None,plate=None,skip=0,fps=FPS,post=None,crf=N
         stream = source.streams.video[0]
         w, h = stream.width, stream.height
         has_audio = bool(source.streams.audio)
+        # Tela's MP4 sample table already has the exact count. Do not open
+        # a second decoder just to read it. Retain the probe for unindexed input.
+        n = stream.frames if target and not offline and 'mp4' in source.format.name.split(',') else 0
     crf = os.getenv('H3_PUBLISH_CRF', '27') if crf is None else str(crf)
-    br = os.getenv('H3_PUBLISH_AUDIO_KBPS', '48')
+    br = '128' if master else os.getenv('H3_PUBLISH_AUDIO_KBPS', '48')
     vf='';audio=[];info={};drop=[]
     if target:
-        cap=cv2.VideoCapture(str(src))
-        n=int(cap.get(cv2.CAP_PROP_FRAME_COUNT));cap.release()
+        if not n:
+            cap = cv2.VideoCapture(str(src))
+            try:
+                n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+            finally:
+                cap.release()
         if fps!=FPS:
             from .handoff import IDLE_WINDOW, CONTINUOUS_WINDOW, FIRST_WINDOW, OVERLAP
-            allowed=(IDLE_WINDOW,CONTINUOUS_WINDOW,FIRST_WINDOW) if skip else (IDLE_WINDOW,)
+            # Seed refresh generates every native frame from scratch. Retiming
+            # preserves the displayed duration without cutting a latent prefix.
+            allowed=(IDLE_WINDOW,CONTINUOUS_WINDOW,FIRST_WINDOW) if skip or not has_audio else (IDLE_WINDOW,)
             if (n,target,fps) not in allowed or skip not in (0,OVERLAP):
                 raise ValueError('unexpected silent idle geometry')
         elif entry:
             from .handoff import OVERLAP, WINDOWS
             # One complete native window, then the existing synchronized
             # interior-frame / audio retime. Preserve both handoff endpoints.
-            if (n,skip) not in ((124,0),(WINDOWS[124][0],OVERLAP)) or not 72 <= target <= WINDOWS[124][1]:
+            limit = 120 if (n, skip) == (124, 0) else WINDOWS[124][1]
+            if (n,skip) not in ((124,0),(WINDOWS[124][0],OVERLAP)) or not 72 <= target <= limit:
                 raise ValueError(f'unexpected world entry geometry {n} - {skip} -> {target}')
         elif skip:
             from .handoff import OVERLAP, WINDOWS
             if skip!=OVERLAP or (n,target) not in WINDOWS.values():
                 raise ValueError(f'unexpected continuation geometry {n} - {skip} -> {target}')
+        elif not has_audio and n in (124,141) and 72<=target<=119:
+            pass  # Full replacement for a silent directed segment.
         elif target!=100 or n not in (100,107):raise ValueError(f'unexpected head geometry {n} -> {target}')
         info['native_frames']=n
         if n!=target:
@@ -529,26 +858,32 @@ def _publish_video(src,dst,target=None,plate=None,skip=0,fps=FPS,post=None,crf=N
     if has_audio and '-an' not in audio:
         try:
             from . import engine as _eng
-            _pct = _eng.public_config(_eng.load()).get('debug', {}).get('output_volume', 50)
+            _pct = offline_volume if offline else _eng.public_config(_eng.load()).get('debug', {}).get('output_volume', 50)
             _pct = float(_pct)
         except Exception:
             _pct = 50.0
         _pct = max(0.0, min(100.0, _pct))
+        gain = 0.
+        if balance is not None and not offline and not entry and fps == FPS and _pct > 0:
+            info['dialogue_balance'] = balance.process(src, skip, 100. if _pct >= 99.5 else _pct)
+            gain = info['dialogue_balance']['db']
+        elif balance is not None:
+            balance.reset()
         if _pct <= 0:
             _vol = 'volume=0'
         elif _pct >= 99.5:
-            _vol = ''
+            _vol = f'volume={gain:.2f}dB' if gain else ''
         else:
             import math
-            _vol = f'volume={20 * math.log10(_pct / 100.0):.2f}dB'
+            _vol = f'volume={20 * math.log10(_pct / 100.0)+gain:.2f}dB'
         if _vol:
             if audio and audio[0] == '-af':
                 audio = ['-af', audio[1] + ',' + _vol]
             elif not audio:
                 audio = ['-af', _vol]
-    maxrate = os.getenv('H3_PUBLISH_MAXRATE', '480k')
+    maxrate, live_preset = publication_options(w, h, encode_quality or 'fast')
     info.update(transcoded=True, width=int(w), height=int(h), crf=int(crf))
-    repair = fps==FPS and os.getenv('H3_SUBTITLE_REPAIR', '1') == '1'
+    repair = not offline and fps==FPS and os.getenv('H3_SUBTITLE_REPAIR', '1') == '1'
     if fps==FPS and not repair and (w,h)!=(320,512):
         info['subtitle_repair'] = {'skipped': 'disabled', 'size': f'{w}x{h}'}
     if repair and (w,h) != (512,320):
@@ -562,7 +897,7 @@ def _publish_video(src,dst,target=None,plate=None,skip=0,fps=FPS,post=None,crf=N
             decoded = time.perf_counter()
             ref = None
             if plate:
-                img = read_image(plate)
+                img = cv2.imread(str(plate))
                 if img is not None:
                     img = cv2.resize(img, (512, 320), interpolation=cv2.INTER_LANCZOS4)
                     ref = cv2.cvtColor(img, cv2.COLOR_BGR2YUV_I420)
@@ -577,20 +912,27 @@ def _publish_video(src,dst,target=None,plate=None,skip=0,fps=FPS,post=None,crf=N
                 'frames': changed, 'wide_frames': wide, 'decode_ms': (decoded-started)*1000,
                 'repair_ms': (time.perf_counter()-decoded)*1000,
             }
-            _encode_native(src, dst, frames, drop, audio, info, maxrate, br)
+            _encode_native(src, dst, frames, drop, audio, info, maxrate, br, live_preset)
             return info
 
     scale = f'scale={w}:{h}:flags=lanczos+accurate_rnd+full_chroma_int'
     # x264 lossless requires High 4:4:4 Predictive and cannot use VBV.
-    limits = [] if crf == '0' else ['-maxrate', maxrate, '-bufsize', maxrate, '-profile:v', 'main']
-    output = ['-c:v', 'libx264', '-preset', 'veryfast',
+    limits = [] if master or crf == '0' or not maxrate else ['-maxrate', maxrate, '-bufsize', maxrate, '-profile:v', 'main']
+    if master: preset = 'medium'
+    elif encode_quality == 'quality': preset = live_preset
+    else: preset = 'veryfast' if not limits else live_preset
+    output = ['-c:v', 'libx264', '-preset', preset,
             '-crf', crf, *limits, '-pix_fmt', 'yuv420p', '-g', '24',
             '-c:a', 'aac', '-b:a', f'{br}k', '-ac', '1', '-movflags', '+faststart', str(dst)]
+    if master:
+        output[2:2] = ['-threads', '4']
     if post:
         from . import postprocess
         try:
-            info['postprocess'] = postprocess.encode(src, post, set(drop), fps, target, audio,
-                                                     ['-vf', scale, *output])
+            encode = postprocess.encode_replay if offline else postprocess.encode
+            if native_replay:
+                encode = postprocess._encode  # CPU only, without the live worker lock.
+            info['postprocess'] = encode(src, post, set(drop), fps, target, audio, ['-vf', scale, *output])
             return info
         except Exception as exc:
             logging.getLogger('uvicorn.error').exception('postprocess_fallback %s', src)
@@ -627,7 +969,7 @@ def _head_audio(source, stream, output, filters):
     return packets
 
 
-def _encode_native(src, dst, frames, drop, audio, info, maxrate, br):
+def _encode_native(src, dst, frames, drop, audio, info, maxrate, br, preset='veryfast'):
     """Feed the decoded frames directly to FFmpeg's libx264 via PyAV."""
     import av
     from fractions import Fraction
@@ -642,8 +984,8 @@ def _encode_native(src, dst, frames, drop, audio, info, maxrate, br):
         video.thread_type = 'FRAME'
         video.width, video.height = info['width'], info['height']
         video.pix_fmt = 'yuv420p'
-        options = {'preset': 'veryfast', 'crf': str(info['crf']), 'g': '24'}
-        if info['crf'] != 0:
+        options = {'preset': preset, 'crf': str(info['crf']), 'g': '24'}
+        if info['crf'] != 0 and maxrate:
             options.update(maxrate=maxrate, bufsize=maxrate, profile='main')
         video.options = options
         track = next(iter(source.streams.audio), None)

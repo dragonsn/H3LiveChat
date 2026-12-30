@@ -1,0 +1,57 @@
+/* Scoped to the host dialog and its dedicated same-origin document. */
+#poseStudioEntry {
+  display:block; width:max-content; min-width:max-content; white-space:nowrap; margin:5px 0; padding:5px 9px;
+  border:1px solid #81b69c; border-radius:10px; color:#134c38; background:#def3e9;
+  pointer-events:auto; font:600 13px/1.5 system-ui; text-shadow:none; cursor:pointer;
+}
+#poseStudioEntry:hover,#poseStudioEntry:focus { outline:2px solid #46bd91 }
+#poseStudioEntry small { font:11px system-ui; color:#416756 }
+#overlay #poseStudioEntry { color:#edfff9; background:#123e38ed; border-color:#88d4bb }
+#overlay #poseStudioEntry small { color:#ace3cd }
+#joinForm .identity:has(#poseStudioEntry) { flex-wrap:wrap }
+html:has(#poseStudioPanel[open]) { overflow:hidden }
+#poseStudioPanel {
+  color-scheme:dark; background:#101416; color:#eef8f5; border:1px solid #394444;
+  border-radius:20px; box-sizing:border-box; padding:0; margin:auto; inset:0; position:fixed;
+  width:min(1180px,96vw); max-width:none; max-height:none; height:min(920px,94vh);
+  height:min(920px,94dvh); overflow:hidden; font:14px/1.4 system-ui;
+  box-shadow:0 24px 90px #0007; pointer-events:auto;
+}
+#poseStudioPanel[open] { display:flex; flex-direction:column }
+#poseStudioPanel::backdrop { background:rgba(6,14,15,.68) }
+#poseStudioPanel .pose-bar {
+  display:flex; align-items:center; padding:10px 22px; gap:12px;
+  background:#191f22; border-bottom:1px solid #323a40;
+}
+#poseStudioTitle { color:#f2f6f6; font-size:18px; white-space:nowrap }
+#poseStudioPanel small { color:#9ef3d2; background:#223e37; padding:3px 8px; border-radius:6px }
+#poseClose,#poseHistory {
+  height:40px; border:1px solid #405050; border-radius:10px; font:inherit;
+  padding:0 12px; background:#242d31; color:#f2f6f6; cursor:pointer; white-space:nowrap;
+}
+#poseHistory { margin-left:auto; width:248px; min-width:0; max-width:45%; text-overflow:ellipsis }
+#poseClose { display:flex; align-items:center; gap:9px; color:#a4f1d4; flex-shrink:0 }
+#poseClose span { font:22px system-ui }
+#poseWorkspace { display:block; width:100%; min-height:0; flex:1; border:0; background:#101416 }
+body:is(.running,.finished):has(#setup) #gpuState:not(.recovery) { display:none }
+body:has(#setup) #timer { white-space:nowrap }
+body:has(#setup) footer.wrap { margin:10px auto 14px }
+@media (max-width:700px) {
+  #poseStudioPanel { width:100vw; height:100vh; height:100dvh; border:0; border-radius:0;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom) }
+  #poseStudioPanel .pose-bar { gap:8px; padding:8px 12px }
+  #poseStudioTitle { font-size:16px }
+  #poseStudioPanel small { display:none }
+  #poseClose,#poseHistory { padding:0 8px; font-size:13px }
+  #poseHistory { max-width:36% }
+  #poseClose { gap:4px }
+}
+@media (max-width:840px) {
+  body:has(#setup) #gpuState { order:2 }
+  body:has(#setup) #go { min-height:46px }
+  body:not(.running,.finished):has(#setup) #go {
+    position:sticky; bottom:8px; z-index:1; box-shadow:0 5px 14px #101416cf;
+  }
+  body:has(#setup) .line select { max-width:75% }
+  body:has(#setup) #downloads a { padding:10px }
+}
