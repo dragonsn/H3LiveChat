@@ -30,6 +30,11 @@ SCHEMES = {
 }
 
 
+TWO = 'two'
+PLAIN = 'plain'
+MODES = {*SCHEMES, TWO, PLAIN}
+
+
 class Link(NamedTuple):
     root: str
     sha: str
@@ -49,8 +54,14 @@ def enabled():
             and handoff.mode() == 'latent' and handoff.PREFIX_STEPS == 7)
 
 
-def active(p):
-    return (enabled() and p.get('_handoff') == 'latent'
+def active(p, session=None):
+    from . import handoff
+    mode = getattr(session, 'reanchor', DEFAULT)
+    if mode == TWO:
+        return (handoff.PREFIX_STEPS == 7 and p.get('_handoff') == 'latent'
+                and p.get('steps') in (4, 8) and p.get('denoise', 1) == 1
+                and not p.get('sigmas'))
+    return (mode != PLAIN and enabled() and p.get('_handoff') == 'latent'
             and p.get('size') == SPLIT_SIZE and p.get('steps') in (4, 8)
             and p.get('denoise', 1) == 1 and not p.get('sigmas'))
 
@@ -65,6 +76,8 @@ def scope(cid, fields):
         held['portrait_hash'] = actor['portrait_hash']
     if fields.get('world'):
         held['camera_policy'] = f'world-v{WORLD_CAMERA}'
+        if camera.rear_player_view(fields):
+            held['camera_policy'] += '-rear-player-v1'
     else:
         # A saved pre-fix refresh root may carry a different actual crop
         # even when the stored framing string never changed.
@@ -112,10 +125,25 @@ def verified(path, expected):
 def plan(session, p, *, scope, pending=None):
     """Only read session state here. A cancelled render consumes nothing."""
     from .handoff import read_tail
-    if not active(p):
+    if not active(p, session):
         return
     parent = p.get('_context')
     ticket = getattr(session, 'redraw_pending', None)
+    if getattr(session, 'reanchor', DEFAULT) == TWO:
+        # The first two windows are unmodified. Age follows accepted parents,
+        # never the order in which speculative renders complete.
+        scope = digest(f'{TWO}:{p["size"]}:{scope}'.encode())
+        link = pending if '_candidate' in p else getattr(session, 'refresh_roots', {}).get(parent)
+        if parent and link and link.scope == scope and link.parent_sha == p['_digest']:
+            manual = ticket if ticket != link.ticket and enabled() and p['size'] == SPLIT_SIZE else None
+            p['_refresh'] = dict(root=link.root, sha=link.sha, age=link.age,
+                                 n=7 if manual else 2 if link.age >= 2 else 0,
+                                 auto=True, scope=scope, ticket=manual, reanchor=TWO)
+        else:
+            p['_refresh'] = dict(root=None, age=0, n=0, auto=True, scope=scope, reanchor=TWO)
+            if '_anchor' in p:
+                p['_anchor']['reference'] = None
+        return
     if not parent:
         p['_refresh'] = dict(root=None, age=0, n=0, auto=True, scope=scope)
         return
@@ -158,15 +186,19 @@ def plan(session, p, *, scope, pending=None):
         p['_refresh'].update(near=near, near_sha=near_sha)
 
 
-def successor(p, tail, data=None):
+def successor(p, tail, data=None, *, sha=None):
     from .handoff import context_path
     state = p.get('_refresh')
     if not state:
         return None
     path = context_path(tail, 'latent')
-    sha = digest(data if data is not None else path.read_bytes())
+    sha = sha or digest(data if data is not None else path.read_bytes())
+    return next_link(state, path, sha)
+
+
+def next_link(state, path, sha):
     return Link(state['root'] or str(path), state.get('sha', sha),
-                1 if state['n'] else state['age'] + 1, state['auto'],
+                1 if state['n'] == 7 else state['age'] + 1, state['auto'],
                 state['scope'], sha, state.get('ticket'),
                 None if state['n'] else state.get('near'),
                 None if state['n'] else state.get('near_sha'))
@@ -185,18 +217,22 @@ def restore(session):
                 and type(link.age) is int and link.age > 0 and type(link.auto) is bool
                 and isinstance(link.root, str) and isinstance(link.sha, str)):
             session.refresh_roots[saved['parent']] = link
+            if saved.get('reference') is not None and hasattr(session, 'anchor_refs'):
+                ref = np.asarray(saved['reference'], dtype=np.float32)
+                if ref.shape == (24, 2) and np.isfinite(ref).all() and (ref[:, 1] >= 0).all():
+                    session.anchor_refs[saved['parent']] = saved['reference']
     except (OSError, ValueError, KeyError, TypeError):
         pass
 
 
-def commit(session, p, tail, segment, job, *, idle=False):
+def commit(session, p, tail, segment, job, *, idle=False, sha=None):
     from . import handoff, storage
     state = p.get('_refresh')
     if not state:
         return
     path = str(handoff.context_path(tail, 'latent'))
     try:
-        link = successor(p, tail)
+        link = successor(p, tail, sha=sha)
     except OSError:
         return
     roots = session.refresh_roots
@@ -205,10 +241,13 @@ def commit(session, p, tail, segment, job, *, idle=False):
         del roots[next(iter(roots))]
     if not idle:
         try:
-            storage.atomic_json(snapshot(session), dict(parent=path, link=link))
+            saved = dict(parent=path, link=link)
+            if state.get('reanchor') == TWO:
+                saved['reference'] = getattr(session, 'anchor_refs', {}).get(path)
+            storage.atomic_json(snapshot(session), saved)
         except OSError:
             logging.getLogger('uvicorn.error').warning('Cannot save redraw lineage sid=%s', session.id)
-    if not state['n']:
+    if state['n'] != 7:
         return
     if link.ticket and session.redraw_pending == link.ticket:
         session.redraw_pending = None
@@ -234,8 +273,20 @@ def append_read(grid, x, r, mix=.90):
     return b''.join((struct.pack('<Q', len(buf)), buf, memoryview(grid)[8+n:], read))
 
 
+def early_slots(state, size):
+    from .handoff import read_tail
+    if state and state['n'] == 2 and state.get('reanchor') == TWO:
+        try:
+            return read_tail(verified(state['root'], state['sha']), size)[:, :2]
+        except (OSError, ValueError, KeyError, TypeError):
+            # A pruned optional root must not invalidate the actual parent.
+            state.update(root=None, age=0, n=0)
+            state.pop('sha', None)
+    return None
+
+
 def condition_grid(raw, data, size, state):
-    if not state or not state['n']:
+    if not state or state['n'] != 7:
         return raw
     from .handoff import read_tail
     # Explicit redraws always return to the original root at the usual strength.

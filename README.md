@@ -4,6 +4,8 @@ H3LiveChat runs a speech-driven video avatar with MiniMax H3 and Tela. Dialogue 
 
 Game and dialogue playback support progressive HTTP delivery with fragmented MP4 on browsers that expose Media Source Extensions, and keep whole-file MP4 fallback. Playback reports actual buffered state and can adapt rendition bitrate to measured throughput.
 
+Ref2VA uses a continuous two-slot latent history with automatic resolution-aware drift defaults; FL2VA keeps ordinary history at 0.25.
+
 This public source snapshot includes the application, two example reference packs, front ends, launch and setup scripts and a small offline test suite. The [examples](characters/SOURCES.md) are **Arthur Finch** and **Nella Vey**. The FL2VA library starts with a text lead. Select the reference library for the example portraits and synthetic voices. Local models, credentials, engine binaries, research evidence, recordings and deployment tools are separate.
 
 ## Developer setup on Windows

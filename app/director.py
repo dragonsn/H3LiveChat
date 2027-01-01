@@ -705,6 +705,9 @@ def _camera_geometry(fields, action, *, moving_lead):
         return move.rstrip(' .') + '. ' + SETTLE
     if vehicle:
         return f'Camera: {target} Hold this framing relative to the vehicle.'
+    if rear := lens.rear_player_view(fields):
+        return (f'Camera: {rear}. Keep the same distance behind the player through each turn, '
+                'with the path ahead in view.')
     if cam.get('locked'):
         target = re.split(r'[,;.]?\s+(?:tracking|following|panning|zooming)\b', target, 1, flags=re.I)[0].rstrip('.') + '.'
         if engine.REF2VA and moving_lead:
@@ -1790,7 +1793,7 @@ def hud_requested(fields):
                for k in ('style', 'scene', 'surroundings', 'active_action'))
 
 
-def describe(fields, character=None, *, idle=False, label=''):
+def describe(fields, character=None, *, idle=False, label='', rear_player=False):
     """Use the effective cast for this shot, including silent successors."""
     fields = visible_fields(fields)
     if game_player.occupied(fields):
@@ -1854,6 +1857,8 @@ def describe(fields, character=None, *, idle=False, label=''):
                                             fields['outfit'], 1, flags=re.I)[0]
     if appearance:
         visual = appearance
+    if rear_player:
+        visual = game_player.rear_appearance(visual)
     introduction = ''
     if label:
         introduction = f'{label} is {cast}'
@@ -1874,7 +1879,8 @@ def describe(fields, character=None, *, idle=False, label=''):
         setting.append(fields.get('style'))
         cast = f"The foreground player and on-screen protagonist is {cast or 'the current character'}"
         details = [f"Show {label or 'this lead'} exactly once as a clearly visible figure in the same style as the world",
-                   'Keep distinctive features readable at player scale, simplifying freely']
+                   ('Keep the silhouette recognizable at player scale, simplifying freely' if rear_player
+                    else 'Keep distinctive features readable at player scale, simplifying freely')]
         if not hud_requested(fields):
             details.append('Clean full-bleed view without HUD or overlays')
         details.append('Scenery alone fills the background')
@@ -1992,7 +1998,12 @@ def screen_direction(shot, character=None, *, continuing=False, idle=False, subj
     fields = dict(shot.get('fields', {}))
     if game_player.occupied(fields):
         return vehicle_direction(shot, character)
+    if shot.get('performance_mode') in ('dialogue', 'director') or shot.get('director_scene'):
+        fields.pop('occupancy', None)  # Projection only. Retain the player's saved state.
     camera = lens.read(fields)
+    rear = lens.rear_player_view(fields)
+    if rear and camera['default'] == CHAT_CAMERA:
+        camera = fields['camera'] = dict(camera, default=rear)
     reset = shot.get('camera_reset') and not lens.moving(fields)
     chained = continuing and shot.get('director_lead') and not lens.moving(fields) and not reset
     if reset:
@@ -2035,6 +2046,14 @@ def screen_direction(shot, character=None, *, continuing=False, idle=False, subj
     moving_lead = engine.REF2VA and physical_motion(held, extra)
     lead = cast.lead_slot(character) if fields.get('actors') and character else ''
     cue = camera_line(fields, extra, moving_lead=moving_lead, lead=lead)
+    rear_player = bool(rear and not game_player.directed_facing(fields, extra))
+    if rear and not rear_player:
+        # Eye contact is a player direction. Do not pin the lens behind the
+        # head and force a neck twist. Directed rigs already bypass this path.
+        cue = 'Camera: Full-body view aligned with the requested sightline. Natural head and torso alignment.'
+    if rear_player:
+        cue += (' The player is seen from the back, looking along the route toward the in-world target. '
+                'Head, shoulders and hips stay aligned and turn together with the feet.')
     cam = lens.read(fields)
     subject_line = '<Subject 1>.'
     if character and character.get('ref') and cam.get('locked') and not lens.moving(fields):
@@ -2074,9 +2093,9 @@ def screen_direction(shot, character=None, *, continuing=False, idle=False, subj
         movement.append('The lead stays in place with subtle breathing.')
     if character and 'actors' in fields:
         from . import cast_direction
-        return cast_direction.compose(character, fields, view, movement, notes, edits=edits)
+        return cast_direction.compose(character, fields, view, movement, notes, edits=edits, rear_player=rear_player)
     label = actor_label(shot, character)
-    context = describe(fields, character, idle=idle and continuing and not cut, label=label)
+    context = describe(fields, character, idle=idle and continuing and not cut, label=label, rear_player=rear_player)
     if not label and character and shot.get('director_lead') and (slot := cast.lead_slot(character)):
         context = f'{slot} (you, the lead) is ' + context
     if label:

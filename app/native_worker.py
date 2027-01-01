@@ -315,13 +315,11 @@ async def worker(s):
                         payload['frames'],payload['_publish_frames']=handoff.WINDOWS[102]
                     # Never seed a persistent anchor from a transitional view.
                     if not moving_camera:
-                        handoff.plan_anchor(s,payload)
-                    if not moving_camera and refresh.active(payload):
+                        handoff.plan_anchor(s,payload,pending=ref if candidate is not None else None)
+                    if not moving_camera and refresh.active(payload,s):
                         await asyncio.to_thread(refresh.plan, s, payload,
                             pending=pending if candidate is not None else None,
                             scope=refresh.motion_scope(cid,shot['fields']))
-                    if candidate is not None and '_anchor' in payload:
-                        payload['_anchor']['reference']=ref
                     if continuity!='bootstrap':reference=None
                 # Preserve a same-lead starting image on an edit without importing the old
                 # latent history. Explicit discontinuities and pack bindings take priority.
@@ -650,17 +648,18 @@ async def worker(s):
                 promoted.clear()
                 if not preview and not game_job:
                     performance.publish(s,shot)
+                if changing:
+                    s.anchor_refs.clear()
                 if use_context and not take_seconds and not preview:
                     if not director.lens.moving(shot['fields']):
                         handoff.remember_anchor(s,payload,tail_path,result)
-                    refresh.commit(s,payload,tail_path,seq,result['job'].get('id'))
+                    refresh.commit(s,payload,tail_path,seq,result['job'].get('id'),sha=result.get('tail_sha256'))
                 if changing:
                     s.lineage_start = time.monotonic()
                     previous=s.cid
                     s.cid=cid
                     s.role_name=c['prompt_name']
                     s.history.clear()
-                    s.anchor_refs.clear()
                     s.emit('role_changed',previous=previous,character=cid)
                     s.apply_language(record['pending_language'])
                     changing=False

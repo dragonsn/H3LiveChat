@@ -148,6 +148,8 @@
   };
   crf.onchange=()=>{if(crf.validity.valid)syncCrf();};
   const grid = $('loraRows'), status = $('engStatus'), dbgStatus = $('dbgStatus');
+  let anchorAuto=true;
+  const historyDefault=()=>configLibrary==='private'?'two':'plain';
   const toggle = $('dbgAnchor'), strength = $('dbgAnchorStrength');
   const panels = [$('debugPanel'),$('enginePanel')];
   const record=$('ownerRecord'), remove=$('ownerDelete'), state=$('ownerStatus');
@@ -359,7 +361,7 @@
                      talk_photo_anchor:!!session.talk_photo_anchor, dialogue_balance:!!session.dialogue_balance};
     syncGame();
     savingReanchor=false;
-    reanchor.value=call?.reanchor ?? 'near80';
+    reanchor.value=call?.reanchor ?? historyDefault();
     reanchor.disabled=!call;
     talkAnchor.checked=call?.talk_photo_anchor ?? false;
     talkAnchor.disabled=!call;
@@ -476,7 +478,7 @@
       label(reanchorStatus,'已保存到本次通话','Saved for this call');
     }catch{
       if(call!==session)return;
-      reanchor.value=session.reanchor ?? 'near80';
+      reanchor.value=session.reanchor ?? historyDefault();
       label(reanchorStatus,'保存未确认，请重试','Save unconfirmed. Please retry.');
     }finally{
       if(call===session){
@@ -525,7 +527,8 @@
   }
   function anchorState(){
     const el=$('dbgAnchorState');
-    label(el,toggle.checked?'开启':'关闭',toggle.checked?'On':'Off',toggle.checked?'オン':'オフ',toggle.checked?'켜짐':'꺼짐');
+    if(anchorAuto && toggle.checked)label(el,'自动 · 按分辨率','Auto · by resolution','自動・解像度別','자동 · 해상도별');
+    else label(el,toggle.checked?'开启':'关闭',toggle.checked?'On':'Off',toggle.checked?'オン':'オフ',toggle.checked?'켜짐':'꺼짐');
     el.classList.toggle('on',toggle.checked);
   }
   function defaultLabel(select,on){
@@ -581,6 +584,7 @@
       if(body.debug)rememberRtx(body.debug.rtx_upscale);
       if(data.status?.base_models)syncBase(data.config,data.status);
       showGeneration(data.status);
+      if(data.config.anchor_auto && (anchorAuto || 'width' in body || 'height' in body))showAnchor(data.config);
       if(applied){
         await applied(data.config,data.status);
         if(library!==configLibrary)return;
@@ -599,11 +603,18 @@
     if(rtx.value!=='off')options.rtx_upscale=rtx.value;
     if(volume)options.output_volume=volume.valueAsNumber;
     if(worldSeconds.value===worldSeconds.defaultValue) delete options.world_cutscene_seconds;
-    return {debug:options,anchor:{enabled:toggle.checked,strength:strength.valueAsNumber}};
+    return {debug:options,anchor_auto:anchorAuto,anchor:{enabled:toggle.checked,strength:strength.valueAsNumber}};
   }
-  function saveDebug(){
+  function saveDebug(anchorChanged=false){
     anchorState();
-    try{save(generationSettings(),dbgStatus);}catch(e){label(dbgStatus,e.message);}
+    try{
+      const body=generationSettings();
+      if(!anchorChanged){
+        delete body.anchor;
+        delete body.anchor_auto;
+      }
+      save(body,dbgStatus);
+    }catch(e){label(dbgStatus,e.message);}
   }
   function layers(){
     return [...grid.children].filter(row=>row.dataset.path).map(row=>{
@@ -878,6 +889,11 @@
     showDialogRefresh(cfg.dialog_refresh);
     worldSeconds.value=cfg.debug.world_cutscene_seconds??worldSeconds.defaultValue;
     syncCrf();
+    if(!call)reanchor.value=historyDefault();
+    showAnchor(cfg);
+  }
+  function showAnchor(cfg){
+    anchorAuto=!!cfg.anchor_auto;
     toggle.checked=cfg.anchor.enabled;
     strength.value=cfg.anchor.strength;
     anchorState();
@@ -931,7 +947,7 @@
   function normalizePreset(value,isDefault){
     if(isDefault || !value || typeof value!=='object' || !('engine' in value)){
       const base=value||defaults||{};
-      return {debug:{...(base.debug||{})},anchor:{...(base.anchor||{enabled:false,strength:0.25})},
+      return {debug:{...(base.debug||{})},anchor_auto:!!base.anchor_auto,anchor:{...(base.anchor||{enabled:false,strength:0.25})},
         reserve:false,releaseMic:base.releaseMic!==false,perf:false,engine:base};
     }
     return value;
@@ -1015,7 +1031,7 @@
       let current;
       try{current=renderPresetSnapshot();}
       catch{
-        current={debug:{...(defaults?.debug||{})},anchor:{...(defaults?.anchor||{enabled:false,strength:0.25})},
+        current={debug:{...(defaults?.debug||{})},anchor_auto:!!defaults?.anchor_auto,anchor:{...(defaults?.anchor||{enabled:false,strength:0.25})},
           reserve:false,releaseMic:true,perf:false,engine:{...(savedEngine||defaults||{})}};
       }
       const names=[...new Set([...oldGen,...oldStart].map(x=>x.name))];
@@ -1163,6 +1179,7 @@
       if(sel.isDefault)body.restore_default_adapters=true;
       body.debug={...value.debug};
       body.anchor={...value.anchor};
+      body.anchor_auto=!!value.anchor_auto;
       const willRestart=needsRestart(value.engine);
       await save(body,feedback,(saved,state)=>{
         display(saved,state);
@@ -1254,11 +1271,11 @@
     }
   }
   $('loraAdd').onclick=()=>{++layerRevision;addLayer();};
-  $('dbgApply').onclick=saveDebug;
+  $('dbgApply').onclick=()=>saveDebug(true);
   $('dbgReset').onclick=()=>{
     setReserve(false);
-    if(call && !savingReanchor && reanchor.value!=='current'){
-      reanchor.value='current';
+    if(call && !savingReanchor && reanchor.value!==historyDefault()){
+      reanchor.value=historyDefault();
       saveReanchor();
     }
     for(const id of Object.values(debug))$(id).value='';
@@ -1269,13 +1286,14 @@
     showDialogRefresh();
     save({debug:{},dialog_refresh:{mode:'timed',seconds:180}},dbgStatus);
   };
-  $('dbgAnchorReset').onclick=()=>{toggle.checked=false;strength.value=0.25;saveDebug();};
+  $('dbgAnchorReset').onclick=()=>save({anchor_auto:true},dbgStatus,showAnchor);
   $('debugPanel').onchange=event=>{
+    if(event.target===toggle||event.target===strength)anchorAuto=false;
     if(event.target.id==='dbgPerf'||event.target===talkAnchor||event.target===balance)return;
     if(event.target===dialogMode||event.target===dialogSeconds)saveDialogRefresh();
     else if(event.target===reanchor)saveReanchor();
     else if(event.target===reserve)setReserve(reserve.checked);
-    else saveDebug();
+    else saveDebug(event.target===toggle||event.target===strength);
   };
   // Switching to or from a standalone model also replaces the adapter stack.
   async function selectBase(id){

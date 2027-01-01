@@ -171,6 +171,11 @@ def published_history(events):
     return history[-6:]
 
 
+def apply_anchor(session, cfg):
+    session.anchor_auto = cfg.get('anchor_auto', False)
+    session.anchor = engine.default_anchor(*engine.resolution) if session.anchor_auto else cfg['anchor']
+
+
 class Session:
     def __init__(self, cid, prompt, restored_id=None, restored_events=None):
         self.account = accounts.current.get()
@@ -224,8 +229,8 @@ class Session:
         preferences = engine.public_config(engine.load())
         self.dialog_refresh = preferences['dialog_refresh']
         self.debug = preferences['debug']
-        self.anchor = preferences['anchor']
-        self.reanchor = refresh.DEFAULT
+        apply_anchor(self, preferences)
+        self.reanchor = refresh.TWO if engine.REF2VA else refresh.PLAIN
         self.talk_photo_anchor = os.getenv('H3_TALK_PHOTO_ANCHOR', '0') == '1'
         self.dialogue_balance = False
         self.anchor_refs = {}
@@ -303,7 +308,7 @@ class Session:
                     self.visual_floor=e['after_sequence']
                     self.visual_version=e.get('retired_version',e['shot_version'])
                 if (e['event']=='reanchor_settings' and isinstance(e.get('reanchor'), str)
-                        and e['reanchor'] in refresh.SCHEMES):
+                        and e['reanchor'] in refresh.MODES):
                     self.reanchor=e['reanchor']
                 if e['event']=='talk_photo_anchor_settings' and isinstance(e.get('enabled'), bool):
                     self.talk_photo_anchor=e['enabled']
@@ -330,6 +335,7 @@ class Session:
                     parent = str(handoff.context_path(tail, 'latent')) if tail else None
                     if parent not in self.refresh_roots:
                         self.refresh_roots.clear()
+                        self.anchor_refs.clear()
             for turn in published_history(self.events[history_start:]):
                 self.last_user=turn['user']
                 self.history.extend([dict(role='user',content=turn['user']),
@@ -997,7 +1003,8 @@ async def health():
                                        single_plan=True,fragmented_mp4=True)
         result['reanchor'] = dict(enabled=refresh.enabled(), mode=os.getenv('H3_PREFIX_REFRESH','off'),
                                    split=os.getenv('H3_SPLIT_HISTORY')=='1', binary=engine.TELA.name,
-                                  policy='all-scenes', world_camera=refresh.WORLD_CAMERA)
+                                  policy='all-scenes', world_camera=refresh.WORLD_CAMERA,
+                                  default_history=refresh.TWO if engine.REF2VA else refresh.PLAIN)
         result.update(library=libraries.status(),session_timeout_s=lifecycle.TIMEOUT,
                       engine_keep_s=lifecycle.keep_seconds(),
                       active_sessions=sum(not s.closed for s in sessions.values()))
@@ -1176,7 +1183,7 @@ async def patch_settings(sid:str, body:dict, attachment:str|None=None):
         raise HTTPException(409, '通话连接已更换')
     if keys == {'reanchor'}:
         mode = body.get('reanchor')
-        if not isinstance(mode, str) or mode not in refresh.SCHEMES:
+        if not isinstance(mode, str) or mode not in refresh.MODES:
             raise HTTPException(422, 'Invalid reanchor setting')
         if mode != s.reanchor:
             s.reanchor = mode
@@ -1297,7 +1304,7 @@ async def engine_loras(q:str='', offset:int=0, limit:int=40, library:str|None=No
 
 # Per-request overrides, output options and adapter edits. Other startup
 # parameters take effect only after a successful engine restart.
-RENDER_OPTIONS = {'debug', 'anchor', 'loras', 'steps', 'sampler', 'step_cache', 'ref_cache', 'encode_cache'}
+RENDER_OPTIONS = {'debug', 'loras', 'steps', 'sampler', 'step_cache', 'ref_cache', 'encode_cache'}
 
 
 def render_active_sessions():
@@ -1325,12 +1332,17 @@ async def save_options(body, *, render=True):
             'base_model' in body and (engine.standalone(before) or engine.standalone(cfg))):
         # Do not render with a new recipe on the still-running checkpoint.
         return cfg
+    # Merely saving a startup resolution must not reset the running shot.
+    update_anchor = 'anchor' in body or 'anchor_auto' in body
     changed = any(before.get(key) != cfg.get(key) for key in RENDER_OPTIONS)
     for session in sessions.values():
         if session.library != libraries.mode or session.closed: continue
         if 'dialog_refresh' in body: session.dialog_refresh=cfg['dialog_refresh']
         if 'debug' in body: session.debug=cfg['debug']
-        if 'anchor' in body: session.anchor=cfg['anchor']
+        if update_anchor:
+            previous = session.anchor
+            apply_anchor(session, cfg)
+            changed |= previous != session.anchor
     if render and changed:
         render_active_sessions()
     if 'debug' in body and not cfg['debug'].get('rtx_upscale'):
@@ -1379,6 +1391,9 @@ async def engine_restart(body:dict|None=None, library:str|None=None):
         try:
             await lifecycle.stop_locked()
             await lifecycle.start_locked(cfg)
+            for session in sessions.values():
+                if session.library == libraries.mode and not session.closed:
+                    apply_anchor(session, cfg)
             if engine.local_preset(cfg) or (
                     engine.REF2VA and cfg.get('base_model', engine.default_base()) != engine.default_base()):
                 # A saved startup preset can clear stale per-request step overrides.
@@ -1420,22 +1435,23 @@ def last_prompt(sid:str, sequence:int | None = None):
 @app.get('/api/sessions/{sid}/debug')
 async def read_debug(sid:str):
     s=get_session(sid)
-    return {'applied':s.debug,'anchor':s.anchor,'reanchor':s.reanchor}
+    return {'applied':s.debug,'anchor':s.anchor,'anchor_auto':s.anchor_auto,'reanchor':s.reanchor}
 
 @app.post('/api/sessions/{sid}/debug')
 async def debug_settings(sid:str,body:dict,request:Request):
     s=get_session(sid,activity=not request.headers.get('X-H3-Background'))
     if not request.headers.get('X-H3-Background'):
         options={}
-        if 'anchor' in body:
-            options['anchor']=body['anchor']
+        for key in ('anchor', 'anchor_auto'):
+            if key in body:
+                options[key] = body[key]
         if not body or body.get('replace_debug') or engine.DEBUG_KEYS.intersection(body):
             options['debug']={k:v for k,v in body.items() if k in engine.DEBUG_KEYS}
         async with lifecycle.lock:
             libraries.check(s.library)
             await save_options(options)
         s.emit('debug_settings',anchor=s.anchor,debug=s.debug)
-    return {'applied':s.debug,'anchor':s.anchor}
+    return {'applied':s.debug,'anchor':s.anchor,'anchor_auto':s.anchor_auto}
 
 @app.get('/api/sessions/{sid}/scene-snapshot')
 async def get_scene_snapshot(sid: str):

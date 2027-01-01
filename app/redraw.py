@@ -125,7 +125,7 @@ def request(folder, clips, clip, family, reads, chain):
     elif spec.get('_digest') or clip.get('skip'):
         raise refine.InvalidRecipe('Missing context')
     state = body.pop('_refresh', None)
-    if state and state['n']:
+    if state and state['n'] and index in reads:
         read = reads[index]
         if chain:
             for key in ('root', 'near'):

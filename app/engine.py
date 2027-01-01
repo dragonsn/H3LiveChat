@@ -78,6 +78,23 @@ def portrait_bucket():
     raise ValueError('H3_PORTRAIT_BUCKET requires portrait WIDTHxHEIGHT on the 32-pixel grid (256..1280)')
 
 
+def default_anchor(width, height, *, reference=None):
+    # The three measured low-resolution Ref2VA optima agree. Taper only
+    # above their area range, toward the 768x1024 control. See research notes.
+    strength = 0.25
+    if reference is None:
+        reference = REF2VA
+    if reference:
+        area = width * height
+        if area <= 512 * 512:
+            strength = 0.65
+        elif area <= 512 * 768:
+            strength = 0.50
+        elif area <= 640 * 960:
+            strength = 0.40
+    return dict(enabled=handoff.mode() == 'latent', strength=strength)
+
+
 _DEFAULT_WIDTH, _DEFAULT_HEIGHT = portrait_bucket()
 
 DEFAULTS = {
@@ -87,7 +104,8 @@ DEFAULTS = {
     'portrait_default_version': 1,
     'comfyui_path': loras.DEFAULT_COMFYUI,
     'loras': [dict(path=loras.BASELINE, strength=1, mode='fold', enabled=True)], 'shift': '6/3',
-    'debug': {'prompt_version': 'v2'}, 'anchor': dict(enabled=False, strength=0.25),
+    'debug': {'prompt_version': 'v2'}, 'anchor_auto': True,
+    'anchor': default_anchor(_DEFAULT_WIDTH, _DEFAULT_HEIGHT, reference=False),
     'video_decoder': 'fast8',
     'vae_dec': 'int8', 'vae_enc': 'int8', 'dit_quant': 'w4a4', 'text_quant': 'w4a8',
     'cuda_graph': 'auto', 'spark': 'on', 'spark_min_rows': 4096, 'spark_topk': 0.2, 'spark_warmup': 0.2,
@@ -96,7 +114,8 @@ DEFAULTS = {
     'base_model': 'minimax-fl',
 }
 PUBLIC_DEFAULTS = DEFAULTS
-REF_DEFAULTS = dict(deepcopy(DEFAULTS), ref_mode='ref2va', shift='12/3', base_model='minimax-ref',
+REF_DEFAULTS = dict(deepcopy(DEFAULTS), anchor=default_anchor(_DEFAULT_WIDTH, _DEFAULT_HEIGHT, reference=True),
+                    ref_mode='ref2va', shift='12/3', base_model='minimax-ref',
                     loras=[dict(path=REF_LORA.as_posix(), strength=1, mode='fold', enabled=True)])
 
 
@@ -248,6 +267,13 @@ def _stored(*, initialize=False):
                     except OSError as exc:
                         notices.append(f'Cannot persist portrait default migration. {exc}')
         cfg.update(saved)
+        # Old versions wrote their factory pair even on unrelated saves.
+        if 'anchor_auto' not in saved and 'anchor' in saved:
+            cfg['anchor_auto'] = saved['anchor'] == dict(enabled=False, strength=0.25)
+            # An old enabled switch with untouched numeric default has no
+            # provenance. Honor it at its saved size, not as a global preset.
+            if saved['anchor'] == dict(enabled=True, strength=0.25):
+                cfg['legacy_anchor_grid'] = [cfg['width'], cfg['height']]
         if not valid_dialog_refresh(cfg['dialog_refresh']):
             cfg['dialog_refresh'] = DEFAULTS['dialog_refresh'].copy()
             notices.append('Invalid Dialog Refresh setting. Using the profile default.')
@@ -320,6 +346,16 @@ def decoder_override():
     return value
 
 
+def resolve_anchor(cfg):
+    size = dimensions(cfg)
+    legacy = cfg.get('legacy_anchor_grid')
+    if legacy and legacy != list(size):
+        cfg['anchor_auto'] = True
+        cfg.pop('legacy_anchor_grid')
+    if cfg.get('anchor_auto'):
+        cfg['anchor'] = default_anchor(*size)
+
+
 def _effective(cfg):
     overrides = config.video_overrides()
     if decoder := decoder_override():
@@ -327,7 +363,7 @@ def _effective(cfg):
     if 'steps' in overrides and 'steps' in cfg.get('debug', {}):
         cfg = dict(cfg, debug={k: v for k, v in cfg['debug'].items() if k != 'steps'})
     cfg = {**cfg, **overrides}
-    dimensions(cfg)
+    resolve_anchor(cfg)
     return cfg
 
 
@@ -478,6 +514,8 @@ def save(cfg):
             raise ValueError('Expected timed or every_turn and an integer interval of 30–300 seconds')
         if k == 'keep_warm_enabled' and type(v) is not bool:
             raise ValueError('Expected boolean keep_warm_enabled')
+        if k == 'anchor_auto' and type(v) is not bool:
+            raise ValueError('anchor_auto must be boolean')
         if k == 'anchor':
             if not isinstance(v, dict) or type(v.get('enabled')) is not bool:
                 raise ValueError('Anchor 开关必须为布尔值')
@@ -543,8 +581,12 @@ def save(cfg):
                 loras.validate_sources(data['loras'], files, current['loras'], DEFAULTS['loras'])
         if 'debug' in data:
             data['debug'].update({k: v for k, v in current['debug'].items() if k in SPARK_KEYS})
+        if 'anchor' in data:
+            data.setdefault('anchor_auto', False)
         cfg = {**current, **data}
-        dimensions(cfg)
+        if 'anchor_auto' in data:
+            cfg.pop('legacy_anchor_grid', None)
+        resolve_anchor(cfg)
         CONF.parent.mkdir(exist_ok=True)
         storage.atomic_json(CONF, cfg)
         render_profiles.bind_catalog(cfg)

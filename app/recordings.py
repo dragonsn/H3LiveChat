@@ -150,8 +150,8 @@ def archive(folder, index, event, final, tail, payload, entry, character):
                                  asset=promote(folder, prop_assets.path(row['sha256']),
                                                f"references/{stem}-prop-{i}.png", digest=row['sha256']))
                              for i, row in enumerate(recipe['_prop_refs'], 1 + len(recipe.get('refs') or []))]
-    # A split-history pulse reads a second, clean tail for denoising while
-    # decoding the real parent. Bind it by digest, never by a session path.
+    # Both two-slot history and split pulses need the original shot tail.
+    # Bind it by digest, never by a session path.
     history = payload.get('_refresh')
     if history and history.get('scope'):
         state = recipe['_refresh']

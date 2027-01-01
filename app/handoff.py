@@ -60,13 +60,16 @@ def read_tail(data, size):
     return tail
 
 
-def plan_anchor(session, payload, *, idle=False):
+def plan_anchor(session, payload, *, idle=False, pending=None):
     """Follow the selected parent in this session, never a global last render."""
     settings = getattr(session, 'anchor', None)
+    if getattr(session, 'anchor_auto', False) and payload.get('_handoff') == 'latent':
+        from . import engine
+        settings = engine.default_anchor(*map(int, payload['size'].split('x')))
     if not settings or not settings['enabled'] or payload.get('_handoff') != 'latent':
         return
-    ref = session.anchor_refs.get(payload.get('_context'))
-    if ref is not None or not idle:
+    ref = pending if '_candidate' in payload else session.anchor_refs.get(payload.get('_context'))
+    if ref is not None or not idle or getattr(session, 'anchor_auto', False):
         payload['_anchor'] = dict(strength=settings['strength'], reference=ref)
 
 
@@ -77,6 +80,9 @@ def remember_anchor(session, payload, tail_path, result=None):
     # Idle cache hits follow the same lineage. Keep the reference across a
     # temporary disable, but never apply it unless explicitly enabled.
     ref = refs.get(payload.get('_context'))
+    state = payload.get('_refresh', {})
+    if state.get('reanchor') == refresh.TWO and not state['age']:
+        ref = None
     if result and 'anchor_reference' in result:
         ref = result.pop('anchor_reference')
     if ref is not None:
@@ -90,6 +96,8 @@ def request_log(payload):
         state = payload.pop('_refresh')
         payload['_refresh'] = dict(n=state['n'], age=state['age'],
                                    automatic=state['auto'], manual=bool(state.get('ticket')))
+        if state.get('reanchor') == refresh.TWO:
+            payload['_refresh']['scheme'] = refresh.TWO
     if '_candidate' in payload:
         payload = dict(payload)
         del payload['_candidate']
@@ -115,7 +123,7 @@ def anchor_reference(data):
     return ref.tolist()
 
 
-def canvas(data, size, frames, *, speech=False, anchor=None):
+def canvas(data, size, frames, *, speech=False, anchor=None, early=None):
     if frames not in (90, 107, 124, 141) or (speech and frames < 124):
         raise ValueError('unsupported handoff window')
     tail = read_tail(data, size)
@@ -139,8 +147,11 @@ def canvas(data, size, frames, *, speech=False, anchor=None):
     # H3 stores one contiguous prefix per channel. Reuse its zero padding
     # while joining the channel views directly into the final request.
     parts = [struct.pack('<Q', len(header)), header]
-    for channel in tail:
-        parts.extend((channel, padding))
+    for i, channel in enumerate(tail):
+        if early is not None:
+            parts.extend((early[i], channel[2:], padding))
+        else:
+            parts.extend((channel, padding))
     return b''.join(parts)
 
 
@@ -271,7 +282,8 @@ def prepare(wire, *, binary=False):
     if kind == 'latent':
         if not idle and (wire['frames'], wire.pop('_publish_frames')) not in WINDOWS.values():
             raise ValueError('invalid live publication window')
-        raw = canvas(data, wire['size'], wire['frames'], speech=wire['audio'] == 'generate', anchor=anchor)
+        raw = canvas(data, wire['size'], wire['frames'], speech=wire['audio'] == 'generate',
+                     anchor=anchor, early=refresh.early_slots(state, wire['size']))
         raw = refresh.condition_grid(raw, data, wire['size'], state)
         wire['canvas'] = raw if binary else 'data:application/x-safetensors;base64,' + base64.b64encode(raw).decode()
     else:
@@ -287,6 +299,9 @@ def save(anchor, kind, src, result, size, marker=None, world_scope=None, destina
         storage.atomic_bytes(path, data)
     else:
         video_tail(src, path)
+    sha = hashlib.sha256(data if kind == 'latent' else path.read_bytes()).hexdigest()
+    if kind == 'latent':
+        result['tail_sha256'] = sha
     storage.atomic_json(marker or Path(anchor).with_suffix('.handoff'),
-                        dict(kind=kind, size=size, sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+                        dict(kind=kind, size=size, sha256=sha,
                                **({'world_scope': world_scope} if world_scope else {})))

@@ -69,11 +69,9 @@ def check_pack(clip, spec, family):
 
 
 def history_plan(clips, size):
-    """Resolve only recorded split reads. A visual reset ends the lookup scope."""
-    # This native extension is distinct from the normal seven-slot parent
-    # canvas. HD accepts the latter but rejects a second denoising input.
-    if size != refresh.SPLIT_SIZE:
-        return {}
+    """Resolve recorded roots only within the same uninterrupted shot."""
+    # Two-slot history uses the normal parent canvas at every size. Only
+    # legacy pulses require the native second denoising input at SPLIT_SIZE.
     plan, available = {}, {}
     previous = None
     for clip in clips:
@@ -85,7 +83,12 @@ def history_plan(clips, size):
         previous = key
         if not scope:
             continue
-        if state.get('n'):
+        if state.get('n') == 2 and state.get('scheme') == refresh.TWO:
+            # A recording can begin after the shot's first generated tail.
+            root = available.get(state.get('root_sha256'))
+            if root:
+                plan[clip['index']] = dict(root=root, near=None, mode=refresh.TWO)
+        elif state.get('n') and size == refresh.SPLIT_SIZE:
             mode = 'current' if state.get('manual') else state.get('scheme')
             root = available.get(state.get('root_sha256'))
             near = available.get(state.get('near_sha256'))

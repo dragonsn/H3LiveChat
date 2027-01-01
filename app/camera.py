@@ -70,6 +70,22 @@ def effective_view(fields):
     return view(cam)
 
 
+def rear_player_view(fields):
+    """Resolve the native on-foot rig only. Never reinterpret a directed shot."""
+    if fields.get('world_kind') != 'game' or fields.get('occupancy') != 'on_foot':
+        return ''
+    cam = read(fields)
+    if any(cam.get(k) for k in ('target', 'locked', 'path', 'cuts', 'focus')) or fields.get('cast_focus'):
+        return ''
+    mode = view(cam)
+    # Reference-mode entry can retain the call default alongside the world rig.
+    if not mode or mode == CHAT:
+        mode = cam.get('reset_view') or 'Third-person view behind the player at full-body scale.'
+    if re.search(r'\b(?:behind|rear[- ](?:view|chase|third)|back view|over[- ]the[- ]shoulder)\b', mode, re.I):
+        return geometry(mode)
+    return ''
+
+
 def frame(fields, target, path=''):
     """Apply an operator or planner edit to the active subject on the same lens."""
     cam = read(fields)

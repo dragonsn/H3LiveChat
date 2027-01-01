@@ -195,6 +195,8 @@
 <section class="anchor-control" aria-labelledby="reanchorTitle">
   <label for="reanchor"><strong id="reanchorTitle">重锚方案（实验）</strong></label>
   <select id="reanchor" disabled autocomplete="off" style="width:100%;margin:8px 0" aria-describedby="reanchorTiming reanchorTarget reanchorHint">
+    <option value="two">两格历史 · 开场 2 格 + 最近 5 格</option>
+    <option value="plain">原始历史 · 最近 7 格</option>
     <option value="current">现状 · 8 段 · 0.90 · 开场根锚</option>
     <option value="frequent">频繁 · 4 段 · 0.80 · 开场根锚</option>
     <option value="near90">近端 · 8 段 · 0.90 · 近端尾</option>
@@ -203,7 +205,7 @@
   </select>
   <p id="reanchorTiming">数字表示重锚间隔和混合幅度。现状档在满 4 段后若漂移超限可提前触发，其余档间隔固定。</p>
   <p id="reanchorTarget">近端取本轮第 2–4 段中最近的稳定尾帧，缺失时用开场根锚。双锚各取一半。</p>
-  <p id="reanchorHint">仅本次通话，待机和对白均适用。启用自动重锚时，下次重锚生效。可能影响漂移和动作连贯性。</p>
+  <p id="reanchorHint">仅本次通话。两格历史从同一镜头第 3 段开始用于待机和对白。周期重锚仅支持 384×640。</p>
   <span id="reanchorStatus" role="status"></span>
 </section>
 <section class="anchor-control" aria-labelledby="anchorTitle">
@@ -212,8 +214,8 @@
     <label>强度 <input id="dbgAnchorStrength" required type="number" min="0" max="1" step="0.01" value="0.25" disabled></label>
   </div>
   <div class="anchor-line">
-    <output id="dbgAnchorState" aria-live="polite">默认关闭 · 强度 0.25</output>
-    <button type="button" id="dbgAnchorReset" disabled>恢复关闭</button>
+    <output id="dbgAnchorState" aria-live="polite">读取设置中…</output>
+    <button type="button" id="dbgAnchorReset" disabled>按分辨率恢复</button>
   </div>
   <p>设置会保留到下次通话。首段建立参考，续接时渐入。实验功能可能影响人物比例与动作。</p>
 </section>
@@ -311,7 +313,7 @@
 <button id="lpRefresh" type="button">刷新</button> <span id="lpStatus"></span>
 </div>
 </details>
-<script src="/static/i18n.js?v=20270101-anytime"></script><script src="/static/live-dlss5.js?v=20270101-continuous"></script>
+<script src="/static/i18n.js?v=20270101-slots"></script><script src="/static/live-dlss5.js?v=20270101-continuous"></script>
 <script>
 (function(){
   const {label,translate}=window.callUI;
@@ -366,5 +368,5 @@
   },200);
 })();
 </script>
-<script src="/static/settings.js?v=0918"></script>
+<script src="/static/settings.js?v=20270101-slots"></script>
 </body></html>

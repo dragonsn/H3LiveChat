@@ -1,7 +1,7 @@
 """Project a cast into a single camera composition and a single H3 shot."""
 import re
 
-from . import cast, engine, identity
+from . import cast, engine, game_player, identity
 
 
 FRAME = dict(enum=['keep', 'all', 'lead', *cast.SLOTS])
@@ -557,7 +557,7 @@ def rear_traits(look):
     return ', '.join(kept) if kept and len(kept) < len(parts) else look
 
 
-def mapping(slot, actor, lead, fields, *, upper=False, detail='', solo='', rear=False):
+def mapping(slot, actor, lead, fields, *, upper=False, detail='', solo='', rear=False, rear_player=False):
     who = name(slot, actor)
     clothes = outfit(slot, actor, fields, lead)
     look = appearance(actor, fields if actor is lead else None)
@@ -579,7 +579,9 @@ def mapping(slot, actor, lead, fields, *, upper=False, detail='', solo='', rear=
     label = cast.SUBJECT[slot[0]].title() + ' ' + slot[1] if slot != 'lead' else 'Lead'
     title = f'{slot} ({label}, {role})'
     look = re.sub(r'[,;]\s*(?:he|she)$', '', look, flags=re.I)
-    if rear and (actor.get('catalog_id') or not actor['id'].startswith('guest-')):
+    if rear_player and actor is lead:
+        look = game_player.rear_appearance(look)
+    elif rear and (actor.get('catalog_id') or not actor['id'].startswith('guest-')):
         look = rear_traits(look)
     bound_detail = detail and engine.REF2VA and actor.get('ref')
     traits = [who, '' if bound_detail else look, upper_outfit(clothes) if upper else clothes]
@@ -679,7 +681,7 @@ def pair_sides(pose, active, view, movement):
     return ', '.join(f'{slot} on screen {side}' for slot, side in places) + '.'
 
 
-def compose(actor, fields, view, movement, notes, *, edits=()):
+def compose(actor, fields, view, movement, notes, *, edits=(), rear_player=False):
     from . import director
     active = visible(actor, fields)
     count = len(active)
@@ -729,7 +731,8 @@ def compose(actor, fields, view, movement, notes, *, edits=()):
     solo = solo_detail(detail, count)
     rear = (fixed and not engine.REF2VA and count == 2 and not detail
             and _REAR_VIEW.search(crop) and director.matches_crop(crop, 'full'))
-    actors = ' '.join(mapping(k, a, actor, fields, upper=upper, detail=detail, solo=solo, rear=rear)
+    actors = ' '.join(mapping(k, a, actor, fields, upper=upper, detail=detail, solo=solo, rear=rear,
+                              rear_player=rear_player)
                       for k, a in active.items())
     count_line = ('One person in frame.' if count == 1 else
                   f'Exactly {count} distinct people in frame. Each person appears once.')

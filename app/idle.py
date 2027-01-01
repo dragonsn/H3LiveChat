@@ -126,6 +126,7 @@ class IdleAhead:
         self.revision, self.ticket = s.revision, epoch
         self.owner = self.flow.pending
         self.data = result['tail_bytes']
+        self.reference = result.get('anchor_reference', getattr(s, 'anchor_refs', {}).get(payload.get('_context')))
         self.link = refresh.successor(payload, first, self.data)
         self.adopted = False
         self.stage = self.key = None
@@ -156,7 +157,8 @@ class IdleAhead:
             _, _, p = idle_request(self.record, self.record.get('guest') or director.active_catalog()[s.cid],
                                    self.first, self.beat, debug=s.debug)
             handoff.candidate(p, self.first, self.data)
-            if refresh.active(p):
+            handoff.plan_anchor(s, p, idle=True, pending=self.reference)
+            if refresh.active(p, s):
                 await asyncio.to_thread(refresh.plan, s, p, pending=self.link,
                                         scope=refresh.motion_scope(s.cid, self.record['fields']))
             window = handoff.FIRST_WINDOW if self.speech else handoff.CONTINUOUS_WINDOW
@@ -221,8 +223,7 @@ def prefetch(s, record, source, first, payload, result, duration, *, speech=Fals
             or payload.get('_handoff') != 'latent' or not result.get('tail_bytes')
             or flow.captures or flow.planning is not None or s.texts or s.closed
             or (not speech and getattr(s,'refreshing_idle',False))
-            or s.redraw_pending or s.anchor.get('enabled') or '_anchor' in payload
-            or payload.get('_refresh', {}).get('n')
+            or s.redraw_pending or payload.get('_refresh', {}).get('n') == 7
             or (not record['fields'].get('world') and director.lens.read(record['fields']).get('locked'))
             or getattr(s, 'idle_hold_until', 0) > time.time()):
         return
@@ -530,7 +531,9 @@ async def set_anchor(s,token,fallback):
 
 def world_idle_prompt(fields, character, *, continuing=True):
     prompt = director.screen_direction(dict(fields=fields), character, continuing=continuing, idle=True)
-    return prompt if game_player.hidden(fields) else prompt.rstrip() + ' ' + IDLE_MOUTH
+    if game_player.hidden(fields) or director.lens.rear_player_view(fields):
+        return prompt
+    return prompt.rstrip() + ' ' + IDLE_MOUTH
 
 
 def talk_photo_anchor(record, cid, character, *, enabled=None):
@@ -1046,7 +1049,7 @@ def install(app,get_session,character,sessions,gpu_lock,tela,*,renditions=None):
     log('handoff_failed',parent=source,error=str(exc))
     return Response(status_code=204)
    handoff.plan_anchor(s,payload,idle=True)
-   if refresh.active(payload):
+   if refresh.active(payload,s):
     await asyncio.to_thread(refresh.plan,s,payload,
         scope=refresh.motion_scope(cid,record['fields']))
    if continuity!='bootstrap':plate=None
@@ -1063,10 +1066,12 @@ def install(app,get_session,character,sessions,gpu_lock,tela,*,renditions=None):
    if ahead.stale() or first!=ahead.first or payload!=ahead.payload or latent_key(latest_seq,source,payload,beat)!=ahead.key:
     log('idle_yielded',id=ahead.key,parent=source,prefetched=True,reason='parent_changed')
     return Response(status_code=204)
-  def with_prompt(item,job=None):
-   handoff.remember_anchor(s,payload,directory/(item['id']+'.tail.png'))
+  def with_prompt(item,job=None,rendered=None):
+   output=directory/(item['id']+'.tail.png')
+   handoff.remember_anchor(s,payload,output,rendered)
    if use_context:
-    refresh.commit(s,payload,directory/(item['id']+'.tail.png'),item.get('segment_index',1),job,idle=True)
+    refresh.commit(s,payload,output,item.get('segment_index',1),job,idle=True,
+                   sha=(rendered or {}).get('tail_sha256'))
    info=director.prompt_info(payload,record['fields'],item['id'],'continuation' if continuing else 'idle')
    return dict(item,director_prompt=info,dialogue_idle=dialogue_idle(record),scene_shot=director.staged(record['fields'],record['preset']))
   if fresh:
@@ -1095,9 +1100,20 @@ def install(app,get_session,character,sessions,gpu_lock,tela,*,renditions=None):
    if hit and kind=='latent' and postprocess.enabled() and not handoff.context_path(png,kind).with_suffix('.soft.npz').is_file():hit=None
   if redraw!=getattr(s,'redraw_pending',None):return Response(status_code=204)
   if s.closed or s.revision!=revision or director.load(s)['version']!=latest_seq:return Response(status_code=204)
+  cached_result={}
+  if hit and use_context and (payload.get('_refresh') or '_anchor' in payload):
+   try:
+    data=await asyncio.to_thread(handoff.context_path(png,kind).read_bytes)
+    cached_result['tail_sha256']=refresh.digest(data)
+    if '_anchor' in payload and payload['_anchor']['reference'] is None:
+     cached_result['anchor_reference']=handoff.anchor_reference(data)
+   except (OSError,ValueError,KeyError):
+    hit=None
+   if (redraw!=getattr(s,'redraw_pending',None) or s.closed or s.revision!=revision
+       or director.load(s)['version']!=latest_seq):return Response(status_code=204)
   if hit:
    from .playback_clock import cached as clock_cached
-   hit=clock_cached(s,with_prompt(hit))
+   hit=clock_cached(s,with_prompt(hit,rendered=cached_result))
    if hit is None:return Response(status_code=204)
    log('idle_cache_hit',character=cid,beat=beat,id=key);return hit
   owner=asyncio.current_task()
@@ -1231,7 +1247,7 @@ def install(app,get_session,character,sessions,gpu_lock,tela,*,renditions=None):
      s.retired_idle=(directory,fresh.token,key)
    published=True
    log('idle_render_done',**item,attention=result.get('job',{}).get('tela',{}).get('attention'),health_before=result['health_before'],health_after=result['health_after'])
-   ready=with_prompt(item,result['job'].get('id'))
+   ready=with_prompt(item,result['job'].get('id'),result)
    playback_clock.ledger(s).publish('idle:'+key,ready)
    from .profiling import segment_perf
    ready['perf']=segment_perf(dict(total_s=time.perf_counter()-start,

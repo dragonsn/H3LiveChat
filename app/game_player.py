@@ -36,6 +36,24 @@ def hidden(fields):
     return occupied(fields) and fields.get('player_visibility', 'hidden') == 'hidden'
 
 
+def rear_appearance(visual):
+    """Project visible silhouette traits without changing the saved role card."""
+    parts = re.split(r'[,;.]\s*(?:and\s+)?|\s+(?:with|and)\s+', visual, flags=re.I)
+    return ', '.join(p.strip() for p in parts if p.strip() and not re.search(
+        r'\b(?:face|facial|eyes?|eyebrows?|brows?|eyelids?|lashes|cheeks?|cheekbones?|'
+        r'nose|mouth|lips?|chin|jaw(?:line)?|beard|moustache|mustache|gaze|smile)\b', p, re.I))
+
+
+def directed_facing(fields, action):
+    """Respect a directed sightline in normalized shot prose, including held actions."""
+    for cue in (action, fields.get('active_action', ''), fields.get('pose', '')):
+        if re.search(r'\b(?:eye contact|(?:look\w*|gaz\w*|fac(?:e[sd]?|ing)|turn\w*|glanc\w*)\b'
+                     r'[^.,;]{0,36}?\b(?:(?:at|into|towards?|to face) (?:the )?(?:camera|lens|viewer)'
+                     r'|over (?:his|her|their) shoulder)|fac(?:e[sd]?|ing) (?:the )?(?:camera|lens|viewer))\b', cue, re.I):
+            return True
+    return False
+
+
 def clear(fields):
     for key in FIELDS:
         fields.pop(key, None)
