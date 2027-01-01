@@ -28,6 +28,13 @@ async def publish(s,trace,seq,revision,out,final,predecessor=None,*,target=None,
         with trace.span('audio_presence_check',device='cpu',sequence=seq):return await native_asr.read_audio(final if skip or entry else out)
     from functools import partial
     encode=partial(media.publish_video,out,final,target if entry or skip or target==100 else None,plate=plate,skip=skip)
+    if (getattr(s, 'performance_mode', None) in ('game', 'dialogue')
+            and getattr(s, 'live_kbps', None) and not getattr(s, 'recording', None)
+            and (s.performance_mode == 'game' or not getattr(s, 'single_enabled', False))):
+        encode=partial(encode,live_kbps=s.live_kbps)
+    if getattr(s, 'performance_mode', None) == 'game':
+        encode=partial(encode,enhance=False)
+        post=None
     if entry:encode=partial(encode,entry=True)
     if crf is not None:encode=partial(encode,crf=crf)
     if encode_quality:encode=partial(encode,encode_quality=encode_quality)
@@ -42,6 +49,9 @@ async def publish(s,trace,seq,revision,out,final,predecessor=None,*,target=None,
         prepared,publication=await settle(audio(),publication_task)
     if entry or target==100:prepared['native_frames']=publication['native_frames']
     if 'crf' in publication:prepared['crf']=publication['crf']
+    if 'publish_wait_ms' in publication:
+        trace.mark('publication',sequence=seq,wait_ms=publication['publish_wait_ms'],
+                   maxrate=publication.get('delivery_maxrate'))
     if 'postprocess' in publication:prepared['postprocess']=publication['postprocess']
     if 'dialogue_balance' in publication:prepared['dialogue_balance']=publication['dialogue_balance']
     if 'subtitle_repair' in publication:

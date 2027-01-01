@@ -89,7 +89,59 @@ def strip_scaffold(visual):
     return re.sub(r' +\n|\n +', '\n', _CUE.sub('', visual)).strip(' ')
 
 
-def orient_prompt(prompt, size, changes=None):
+def scene_modes(payload, shots):
+    """Use shot state, never the words of a transcript, to select v2 text scenes."""
+    if (not shots or not payload.get('size') or payload.get('refs') or payload.get('first_frame')
+            or payload.get('_prop_refs') or shots[0].get('fields', {}).get('pose_view')):
+        return [''] * len(shots)
+    width, height = map(int, payload['size'].split('x'))
+    if height <= width or not orientation_phrase(width, height):
+        return [''] * len(shots)
+    modes = []
+    for shot in shots:
+        fields = shot.get('fields', {})
+        if fields.get('world') and fields.get('world_kind') == 'game':
+            modes.append('game')
+        elif (fields.get('world') or fields.get('style') or fields.get('actors')
+              or shot.get('director_scene') or shot.get('camera_reset')):
+            modes.append('scene')
+        else:
+            modes.append('')
+    return modes
+
+
+_GAME = 'A short mobile game clip. '
+_SIDE_MASTER = re.compile(r'^(Throughout the take: Camera: )Wide (establishing )?shot[.,] fixed side view\b', re.I)
+_ESTABLISHING = re.compile(r'^(Throughout the take: Camera: (?:locked-off )?)Wide establishing shot\b', re.I)
+_SCENE_FORMAT = re.compile(
+    r'\b(?:widescreen (?:16:9 )?landscape format|(?:16:9 )?widescreen (?:format|composition)|'
+    r'(?:16:9 )?landscape (?:orientation|format|composition))\b', re.I)
+
+
+def _scene(text, ratio, changes):
+    # Keep the actual lens, motion, scenery and the dimensions of objects in the shot.
+    def side_view(match):
+        scale = 'Establishing shot' if match[2] else 'Distant view'
+        return match[1] + scale + ', a fixed view across the action'
+
+    text, side = _SIDE_MASTER.subn(side_view, text)
+    text, establishing = _ESTABLISHING.subn(r'\1Establishing shot', text)
+    text, setting = re.subn(r'\bpanoramic film set\b', 'spacious film set', text, flags=re.I)
+    if side or establishing or setting:
+        changes.add('wide')
+    text, count = _SCENE_FORMAT.subn('Edge-to-edge picture', text)
+    if count:
+        changes.add('aspect')
+
+    def size(match):
+        if match[2] != ratio:
+            changes.add('aspect')
+        return match[1] + ratio
+
+    return re.sub(r'\b((?:vertical|portrait) )(\d+:\d+)\b', size, text, flags=re.I)
+
+
+def orient_prompt(prompt, size, changes=None, *, scenes=()):
     """Orient each visual window immediately after its H3 syntax. Never edit a transcript."""
     width, height = map(int, size.split('x'))
     cue = orientation_phrase(width, height)
@@ -98,7 +150,7 @@ def orient_prompt(prompt, size, changes=None):
     if changes is None:
         changes = set()
 
-    def window(part):
+    def window(part, mode):
         visual, tag, speech = part.partition('<d>')
         suffix = tag + speech
         # Strip our prior scaffold before composing, reconditioning or changing size.
@@ -109,12 +161,24 @@ def orient_prompt(prompt, size, changes=None):
         visual, audio, notes = visual.partition('\n\noverall_soundscape:')
         header = _HEADER.search(visual)
         pos = header.end() if header else 0
-        body = _clean(visual[pos:], portrait, ratio, changes)
+
+        def clean(text):
+            if portrait and mode:
+                return _scene(text, ratio, changes)
+            return _clean(text, portrait, ratio, changes)
+
+        body = clean(visual[pos:])
         # Timed cut views can follow the transcript. Never rewrite spoken text or audio notes.
         if tag and '</d>' in speech:
             words, end, tail = speech.partition('</d>')
-            tail = re.sub(r'^\[Shot \d+\] At [^\n]+', lambda m: _clean(m[0], portrait, ratio, changes), tail, flags=re.M)
+            tail = re.sub(r'^\[Shot \d+\] At [^\n]+', lambda m: clean(m[0]), tail, flags=re.M)
             suffix = tag + words + end + tail
+
+        if portrait and mode:
+            # A second description of gravity or aspect can itself turn a world sideways.
+            if mode == 'game' and not body.startswith(_GAME):
+                body = _GAME + body
+            return visual[:pos] + body + audio + notes + (' ' if tag and body else '') + suffix
 
         def camera(match):
             text = match[0].rstrip()
@@ -138,13 +202,15 @@ def orient_prompt(prompt, size, changes=None):
         prefix = cue + ' ' + (_VERTICAL if portrait else _HORIZONTAL)
         return (visual[:pos] + prefix + ' ' + body + audio + notes + (' ' if tag and body else '') + suffix).rstrip(' ')
 
-    return ' || '.join(window(part) for part in prompt.split(' || '))
+    return ' || '.join(window(part, scenes[i] if i < len(scenes) else '')
+                       for i, part in enumerate(prompt.split(' || ')))
 
 
 def prepare(payload):
     if payload.get('size'):
         changes = set(payload.get('_orientation_terms', ()))
-        payload['prompt'] = orient_prompt(payload['prompt'], payload['size'], changes)
+        payload['prompt'] = orient_prompt(payload['prompt'], payload['size'], changes,
+                                          scenes=payload.get('_portrait_scenes', ()))
         if changes:
             payload['_orientation_terms'] = sorted(changes)
 

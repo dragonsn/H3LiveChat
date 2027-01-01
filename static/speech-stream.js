@@ -1,8 +1,14 @@
 // One media clock for a whole answer. The server remuxes the published
 // packets, retaining their original PTS, edit lists and AAC priming.
 const MIME='video/mp4; codecs="avc1.4D4015,mp4a.40.2"';
+const VIDEO='video/mp4; codecs="avc1.4D4015"';
 
 export class SpeechStream {
+  static liveSupported(silent){
+    const Source=globalThis.ManagedMediaSource||globalThis.MediaSource;
+    return !!(Source?.isTypeSupported?.(silent?VIDEO:MIME)&&globalThis.ReadableStream&&
+      new URLSearchParams(location.search).get('liveFragments')!=='0');
+  }
   static supported(){
     const Source=window.ManagedMediaSource||window.MediaSource;
     return !!(Source?.isTypeSupported?.(MIME)&&window.ReadableStream&&
@@ -40,6 +46,7 @@ export class SpeechStream {
   cancel(){
     if(this.cancelled)return;
     this.cancelled=true;
+    this.releaseLive?.();
     if(this.remote!==undefined)this.video.disableRemotePlayback=this.remote;
     clearTimeout(this.timer);
     clearTimeout(this.preroll);
@@ -76,7 +83,8 @@ export class SpeechStream {
       ticket.sent=start;
       // A retry must not queue behind the stalled cache fill, even when
       // the original response never delivered its headers.
-      const r=await fetch(url,{signal:local.signal,headers,...(fresh||etag?{cache:'no-store'}:{})});
+      const r=await fetch(url,{signal:local.signal,headers,...(this.live?{priority:'high'}:{}),
+        ...(fresh||etag?{cache:'no-store'}:{})});
       if(!r.ok||!r.body){
         stop();
         return {error:'fragment HTTP '+r.status,retry:r.status>=500||r.status===408};
@@ -118,6 +126,14 @@ export class SpeechStream {
   // a paused player, first play or the last recovery attempt this way.
   deadline(item,attempt,limit,phase=''){
     const v=this.video;
+    if(this.live&&phase==='read'&&attempt===0){
+      // Range recovery still needs a round trip and a decodable fragment.
+      // Only shorten the first idle-read deadline after receiving bytes.
+      // A reconnect or a busy decoder must not trigger a retry storm.
+      if(!this.liveBytes||globalThis.document?.hidden)return Math.min(limit,1350);
+      const available=this.runway()*1000;
+      return Math.min(limit,1350,Math.max(350,(available-800)*.5));
+    }
     if(!this.started||!v||v.paused||!(item.streamOffset>0)||attempt>=2)return limit;
     let edge=item.streamOffset;
     // A partial fragment may already have playable samples, even when
@@ -170,6 +186,10 @@ export class SpeechStream {
     if(item.role==='head')this.pace=location.port==='8444'&&(item.segment_count>8||this.directed)&&
       new URLSearchParams(location.search).get('mediaPace')!=='0';
     if(this.pace)url.searchParams.set('pace','1');
+    if(this.live){
+      url.searchParams.set('live','1');
+      if(location.port==='8444')url.searchParams.set('pace','1');
+    }
     // Keep each managed-media fragment independently decodable. On the
     // affected phone the hole began at a non-keyframe and ended at the IDR.
     if(window.ManagedMediaSource)url.searchParams.set('keyframes','1');
@@ -427,7 +447,7 @@ export class SpeechStream {
         this.fallback(item,data.error);
         return;
       }
-      const sb=this.buffer??=this.source.addSourceBuffer(MIME);
+      const sb=this.buffer??=this.source.addSourceBuffer(this.silent?VIDEO:MIME);
       const played=this.video.currentTime;
       if(played>20){
         await this.update(()=>sb.remove(0,played-15));
@@ -449,7 +469,7 @@ export class SpeechStream {
         // though most of the clip is still missing. If that request
         // also stalls, protect the tail before the next GET overlaps.
         const earlyResume=retries===1&&bytes<=data.size*.20&&this.video.currentTime<item.streamOffset;
-        const phase=playableAt===undefined||earlyResume?'read':'';
+        const phase=this.live||playableAt===undefined||earlyResume?'read':'';
         const timeout=this.deadline(item,retries,2800,phase),readAt=performance.now();
         const timer=resumable?setTimeout(()=>{expired=true;ticket.stop()},timeout):null;
         try{result=await reader.read()}
@@ -501,6 +521,21 @@ export class SpeechStream {
         if(sb.buffered.length&&sb.buffered.end(sb.buffered.length-1)>item.streamOffset+.08){
           playableAt??=performance.now();
           this.playable=item.sequence;
+        }
+        if(this.live){
+          this.liveBytes=bytes;
+          // One approved window per decoder. Do not apply the long-answer
+          // reserve or wait for the final byte before releasing playback.
+          const known=this.linkRate?.();
+          const bodySeconds=known&&data.size?8*data.size/known/1000:0;
+          const runway=Math.min(1,.40+Math.max(0,bodySeconds-.9*item.duration));
+          if(!this.started&&sb.buffered.length&&sb.buffered.end(0)>=runway)this.start();
+          const sampleMs=performance.now()-firstByte;
+          if(this.sampleRate&&sampleMs>=700&&bytes>=32768){
+            this.sampleRate(Math.max(1,Math.round(8*bytes/sampleMs)));
+            this.sampleRate=null;
+          }
+          continue;
         }
         if(!item.streamOffset&&!this.sampled&&(!data.size||bytes>=data.size*.12)){
           // A link slower than the encoded bitrate needs a reserve up
@@ -571,7 +606,7 @@ export class SpeechStream {
       const span=ended-Math.max(reading,this.lastComplete||0);
       this.lastComplete=ended;
       this.readSample=null;
-      if(span>0&&!retries&&!headerRetries){
+      if(!this.live&&span>0&&!retries&&!headerRetries){
         if(playableAt>reading)
           this.readSample={fragment:playableAt-reading,gap:maxRead};
         this.refineTransfer(item,span,ended);
@@ -596,7 +631,10 @@ export class SpeechStream {
         server_timing:data.timing,decoder_queue_ms:Math.round(reading-data.headers),
         headers_ms:Math.round(data.headers-data.start),body_ms:Math.round(performance.now()-data.headers)});
       if(item.final_segment){clearTimeout(this.preroll);this.start();this.source.endOfStream()}
-    }).catch(e=>this.fail(e.message)).finally(ticket.releaseSlot);
+    }).catch(e=>this.fail(e.message)).finally(()=>{
+      ticket.releaseSlot();
+      this.releaseLive?.();
+    });
   }
   repairTail(sequence){
     // Only replace the last complete append while it still owns the

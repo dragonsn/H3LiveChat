@@ -12,8 +12,7 @@
   if (dock) dock.before(panel);
   else document.querySelector('.stage').append(panel);
 
-  let session, revision, pending, timer, sum, count, missing, gpu;
-  const recent = [];
+  let session, revision, pending, timer, latest;
   const ms = n => Number.isFinite(n) ? (n >= 1000 ? (n/1000).toFixed(2)+' s' : +n.toFixed(1)+' ms') : '—';
   const seconds = n => Number.isFinite(n) ? ms(n*1000) : '—';
   const percent = n => Number.isFinite(n) ? Math.round(n)+'%' : '—';
@@ -31,35 +30,14 @@
     return stats;
   }
 
-  function addGpu(p) {
-    if (Number.isFinite(p.gpu_util_avg)) {
-      gpu.sum += p.gpu_util_avg;
-      gpu.count++;
-    }
-    if (Number.isFinite(p.gpu_util_peak)) gpu.peak = Math.max(gpu.peak ?? 0, p.gpu_util_peak);
-    if (Number.isFinite(p.gpu_mem_peak_mb)) gpu.used = Math.max(gpu.used ?? 0, p.gpu_mem_peak_mb);
-    if (Number.isFinite(p.gpu_mem_min_free_mb)) gpu.free = Math.min(gpu.free ?? Infinity, p.gpu_mem_min_free_mb);
-  }
-
-  function resetTurn() {
-    pending = null;
-    sum = count = 0;
-    missing = false;
-    gpu = {sum:0, count:0};
-  }
-  resetTurn();
-
   function updateHeader() {
-    const last = recent[0];
-    const time = Number.isFinite(last?.at) ? new Date(last.at*1000).toTimeString().slice(0,8) : '—';
-    const total = t('本轮段耗时合计','Turn sum')+' '+seconds(count && !missing ? sum : undefined);
-    const status = pending
-      ? t('生成中','Generating')+' seq='+pending.sequence+' · '+t('已等','Waited')+' '+Math.max(0, Date.now()/1000-pending.at).toFixed(1)+' s'
+    const p = latest?.perf || {};
+    const time = Number.isFinite(latest?.at) ? new Date(latest.at*1000).toTimeString().slice(0,8) : '—';
+    timing.textContent = pending
+      ? (pending.enhancing ? t('增强中','Enhancing') : t('生成中','Generating'))+' · '+t('已等','Waited')+' '+Math.max(0, Date.now()/1000-pending.at).toFixed(1)+' s'
       : t('最新完成','Latest')+' '+time;
-    timing.textContent = total+' · '+status;
-    turnGpu.textContent = t('本轮 GPU 均值 ','Turn GPU avg ')+
-      utilization(gpu.count ? gpu.sum/gpu.count : null, gpu.peak, t('（最差峰 ',' (highest peak '));
-    turnMemory.textContent = t('显存峰值 ','Peak VRAM ')+gb(gpu.used)+t(' / 最低空闲 ',' / Min free ')+gb(gpu.free);
+    turnGpu.textContent = 'GPU '+utilization(p.gpu_util_avg, p.gpu_util_peak);
+    turnMemory.textContent = t('显存峰值 ','Peak VRAM ')+gb(p.gpu_mem_peak_mb)+t(' / 最低空闲 ',' / Min free ')+gb(p.gpu_mem_min_free_mb);
   }
 
   function row({sequence, role, text, perf:p}) {
@@ -67,7 +45,7 @@
     const title = document.createElement('div');
     const kind = ['idle','standby','breath'].includes(role) ? t('待机','Idle')
       : ['head','continuation','speech','dialogue'].includes(role) ? t('对白','Speech') : role || '—';
-    title.textContent = '#'+sequence+' · '+kind+' · '+(text || '—');
+    title.textContent = (sequence == null ? kind : '#'+sequence+' · '+kind)+' · '+(text || '—');
     const main = document.createElement('strong');
     main.textContent = [t('总耗时','Total')+' '+seconds(p.total_s), t('渲染','Render')+' '+seconds(p.render_s),
       'DiT '+ms(p.dit_ms)].join(' · ');
@@ -88,7 +66,7 @@
     if (typeof p.cache_hit === 'boolean') metrics.push(p.cache_hit ? t('缓存命中','Cache hit') : t('缓存未命中','Cache miss'));
     if (Number.isFinite(p.request_latency_s)) metrics.push(t('请求至就绪','Request to ready')+' '+seconds(p.request_latency_s));
     for (const [label,value] of [
-      [t('编码','Encode'),p.encode_ms], [t('VAE解码','VAE decode'),p.decode_ms],
+      [t('增强','Enhancement'),p.enhancement_ms], [t('编码','Encode'),p.encode_ms], [t('VAE解码','VAE decode'),p.decode_ms],
       ['I/O',p.io_ms], [t('早期 I/O','Early I/O'),p.early_io_ms], ['Tela',p.wall_ms],
       ['Tela HTTP',p.tela_http_total_ms], [t('发布转码','Publish transcode'),p.publish_transcode_ms],
       [t('Writer 等待','Writer wait'),p.native_writer_wait_ms], [t('锚帧解码','Anchor decode'),p.anchor_decode_ms],
@@ -111,42 +89,41 @@
     if (panel.hidden) return;
     updateHeader();
     if (pending) timer = setInterval(updateHeader, 200);
-    list.replaceChildren(...(recent.length ? recent.map(row) : ['—']));
+    list.replaceChildren(latest ? row(latest) : '—');
   }
 
   window.h3Perf = (d, sid) => {
     if (session !== sid) {
       session = sid;
-      recent.length = 0;
+      latest = pending = null;
       revision = undefined;
-      resetTurn();
     }
     if (d.event === 'quality_diagnostic') {
-      const item = recent.find(r => r.sequence === d.sequence && r.revision === d.revision);
-      if (!item) return;
-      Object.assign(item.perf, d.perf);
+      if (d.idle && d.idle !== latest?.idle) {
+        if (d.perf?.enhancement_pending != null || d.at < (latest?.at || 0)) return;
+        latest = {revision:d.revision, sequence:d.sequence, idle:d.idle, at:d.at, role:'idle', perf:{}};
+        pending = null;
+      }
+      if (!latest || latest.sequence !== d.sequence || latest.revision !== d.revision || latest.idle !== d.idle) return;
+      Object.assign(latest.perf, d.perf);
+      if (d.perf?.enhancement_pending) {
+        pending = {sequence:d.sequence, enhancing:true, at:Date.now()/1000-(latest.perf.total_s || 0)};
+      } else if (d.perf?.enhancement_pending === false) pending = null;
     } else {
       if (d.revision != null && d.revision !== revision) {
         revision = d.revision;
-        resetTurn();
+        pending = null;
       }
       if (d.event === 'generating') {
         pending = {sequence:d.sequence, at:Number.isFinite(d.at) ? d.at : Date.now()/1000};
       } else if (d.event === 'segment') {
         if (pending?.sequence === d.sequence) pending = null;
-        const perf = {...d.perf};
-        addGpu(perf);
-        if (Number.isFinite(perf.total_s)) sum += perf.total_s;
-        else missing = true;
-        count++;
-        recent.unshift({revision, sequence:d.sequence, at:d.at, role:d.role, text:String(d.text ?? '').slice(0,80), perf});
-        if (recent.length > 6) recent.pop();
+        latest = {revision, sequence:d.sequence, at:d.at, role:d.role, text:String(d.text ?? '').slice(0,80), perf:{...d.perf}};
       } else if (['error','closed','cancelled'].includes(d.event)) pending = null;
       else if (d.event !== 'revision') return;
     }
     if (toggle.checked) queueMicrotask(() => {
       refresh();
-      if (d.event === 'segment') panel.scrollTop = 0;
     });
   };
   try { toggle.checked = localStorage.getItem(key) === '1'; } catch {}

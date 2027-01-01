@@ -5,6 +5,8 @@ const icons = {
   director:'M3 10h18v10H3z M3 10 2 5l18-4 1 5z M7 4l3 4m4-5 3 4 M3 14h18 M9 10l-3 4m10-4-3 4',
   game:'M9 6h6c4-2 6 1 7 9 1 6-2 7-6 2H8c-4 5-7 4-6-2C3 7 5 4 9 6Z M6 12h4m-2-2v4 M15 13h.4m2.2-2h.4',
   library:'M3 4h4v16H3z M10 4v16 M13 5l4-1 4 15-4 1z',
+  account:'M14 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M2 20a8 6 0 0 1 10-5.8 M18 12l4 1.5v3q0 3-4 5-4-2-4-5v-3Z',
+  signOut:'M10 4H4v16h6 M9 12h12m-5-5 5 5-5 5',
   shrink:'M9 4v5H4m11-5v5h5M4 15h5v5m11-5h-5v5',
   expand:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
   refresh:'M19 9a8 8 0 1 0 .4 5 M19 3v6h-6',
@@ -103,6 +105,8 @@ function install() {
   const describeLead=()=>{lead.title=lead.textContent};
   new MutationObserver(describeLead).observe(lead,{childList:true,characterData:true,subtree:true});
   describeLead();
+  const account=$('accountMenu');
+  if (account) tools.append(account);
   if (v2) tools.append($('gear'));
   explain(tools,badge);
   // Translation and the Director timer own button.textContent. Paint icons beside it.
@@ -127,6 +131,7 @@ function install() {
   }
   decorate(mode,()=>mode.dataset.mode || 'dialogue',true);
   decorate(library,()=>'library',true);
+  if (account) decorate(account,()=>window.h3Account==='guest'?'signOut':'account',true);
   decorate(replay,()=>replay.ariaPressed==='true'?'stop':mode.dataset.mode==='director'?'replay':'refresh');
   decorate(edit,()=>edit.ariaPressed==='true'?'cancel':'retake');
   decorate($('stageFullscreen'),()=>root.classList.contains('stage-only')?'shrink':'expand',true);
@@ -239,7 +244,7 @@ function install() {
     frame.classList.toggle('shallow',height<94);
     panel.style.setProperty('--panel-height',height+'px');
   }
-  const core='#callStatus,#accountMenu,#directorCast,#productionTools,#chat,.controls,#joinForm,#connection,#language,header h1,.mark';
+  const core='#callStatus,#directorCast,#libraryBar #productionTools,#chat,.controls,#mute,#joinForm,#connection,#language,header h1,.mark';
   function layout() {
     pending=0;
     if (drag||root.classList.contains('stage-only')) return;
@@ -344,7 +349,7 @@ function install() {
   bind(move,frame,'panel',minimize);
   bind(resize,frame,'size');
   const observer=new ResizeObserver(schedule);
-  for(const node of [tools,frame,status,$('directorCast'),$('characterButton'),$('chat')])if(node)observer.observe(node);
+  for(const node of [tools,frame,status,$('directorCast'),$('characterButton'),$('chat'),document.querySelector('.controls')])if(node)observer.observe(node);
   new MutationObserver(syncPanel).observe(panel,{attributes:true,attributeFilter:['hidden','open']});
   new MutationObserver(schedule).observe(root,{attributes:true,attributeFilter:['class']});
   document.addEventListener('pointerup',e=>{
@@ -358,7 +363,8 @@ function install() {
 // The library, stage and telemetry modules can finish in either order.
 function mount() {
   if ($('callTools')) return;
-  const ready=()=>['stageActions','perfPanel','libraryButton','characterButton','regenerateTake','dialogueCamera'].every($);
+  const ready=()=>(!window.h3Account || $('accountMenu')) &&
+    ['stageActions','perfPanel','libraryButton','characterButton','regenerateTake','dialogueCamera'].every($);
   if(ready())return install();
   const observer=new MutationObserver(()=>{
     if(!ready())return;

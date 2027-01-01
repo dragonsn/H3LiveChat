@@ -64,9 +64,16 @@ button:not(:disabled):active {filter:brightness(.8)}
 #dialogue span {display:block;max-height:3em;overflow:hidden}
 .short-view #dialogue {padding:2px 9px;font-size:14px}
 .short-view #dialogue span {max-height:1.5em}
-.dock {display:flex;flex-direction:column;align-items:center;gap:14px;width:min(100%,500px)}
-.controls {display:flex;align-items:center;justify-content:center;gap:14px}
-.controls button,#send {font-size:0;flex:none;width:50px;height:50px}
+.dock {position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) auto;column-gap:10px;width:100%;align-items:end}
+.dock #cancelEdit {grid-column:1/-1;justify-self:center}
+.dock #chat {grid-area:2/2;max-width:500px}
+.controls {display:flex;gap:8px;z-index:166}
+.dock .controls {grid-area:2/-2;justify-self:end;margin-bottom:3px}
+.dock #mute {position:absolute;left:0;bottom:3px}
+.controls button,#send {font-size:0;flex:none;width:44px;height:44px}
+.stage > .controls {position:absolute;left:var(--left);right:var(--right);bottom:var(--bottom);pointer-events:none}
+.stage > .controls button {pointer-events:auto}
+.stage > .controls #mute {margin-right:auto}
 .controls button::before,#send::before {
   content:"";display:block;width:23px;height:23px;flex:none;background:currentColor;
   -webkit-mask:var(--glyph) center / contain no-repeat;
@@ -106,39 +113,28 @@ button:not(:disabled):active {filter:brightness(.8)}
 #roomSpeak {margin:auto;height:fit-content;width:fit-content}
 #roomWait {background:#0007}
 #modelBusy {background:#1d2125;border:0;border-radius:22px;max-width:min(90%,420px)}
-@media (max-width:380px) {
-  .controls {gap:10px}
-  .controls button {width:46px;height:46px}
+@media (min-width:900px) {
+  :root:not([data-layout=landscape]) .dock {grid-template-columns:1fr 500px 1fr}
 }
 @media (min-width:700px) {
   :root {--left:max(26px,env(safe-area-inset-left));--right:max(26px,env(safe-area-inset-right));
     --bottom:max(22px,env(safe-area-inset-bottom));--top:max(22px,env(safe-area-inset-top))}
 }
-/* A horizontal render uses a low single row with an open centre for gameplay.
-   Keep the native keyboard and drawer upright even on a portrait-locked phone. */
-[data-layout=landscape] .dock {flex-direction:row-reverse;justify-content:space-between;width:100%}
-[data-layout=landscape] #chat {max-width:400px}
-[data-layout=landscape] .controls {gap:10px}
+/* Leave the middle of a horizontal render clear for gameplay. */
+[data-layout=landscape] .dock #chat {max-width:400px}
 @media (max-width:610px) {
-  [data-layout=landscape] .controls {gap:6px}
-  [data-layout=landscape] .controls button {width:44px;height:44px}
-  [data-layout=landscape] #chat {padding-left:13px;min-width:0;gap:4px}
+  .controls,.dock {column-gap:6px}
+  .dock #chat {padding-left:13px;min-width:0;gap:4px}
+  .dock #chat textarea#input {padding-inline:0}
 }
 @media (max-height:480px) {
   :root {--bottom:max(8px,env(safe-area-inset-bottom));--top:max(8px,env(safe-area-inset-top))}
-  .dock {gap:8px}
   .bottom {gap:4px}
-  .controls button {width:44px;height:44px}
 }
-.keyboard {--bottom:8px}
+.keyboard {--bottom:max(8px,env(safe-area-inset-bottom))}
 .keyboard .bottom {margin-top:auto}
 .keyboard #overlay {background:none}
-.keyboard .dock {gap:6px}
 .keyboard .top {position:absolute;top:var(--top);left:var(--left);right:var(--right)}
-.keyboard .controls {position:absolute;top:calc(var(--top) + 54px);right:var(--right);gap:6px}
-.keyboard .controls button {width:44px;height:44px}
-.keyboard #chat {max-width:500px;margin:auto}
-.short-view .controls {top:var(--top);right:calc(var(--right) + 52px)}
 .short-view .identity {max-width:calc(100% - 260px)}
 .short-view #toolStatus {display:none}
 

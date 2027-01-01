@@ -53,7 +53,7 @@ def group_changes(changes):
 def roster(record):
     actor = cast.lead(record)
     return {key: dict(label=cast.SLOTS.get(key, 'lead'), name=a['prompt_name'],
-                      identity=a['prompt_identity'], visual=appearance(a),
+                      identity=a['prompt_identity'], visual=appearance(a, record['fields'] if a is actor else None),
                       persona=a.get('persona', '')[:180],
                       outfit=outfit(key, a, record['fields'], actor), you=a is actor)
             for key, a in cast.members(actor, record['fields']).items()}
@@ -508,8 +508,10 @@ _ATTITUDE = re.compile(
     r'(?:smile|posture|expression|stance)(?=\s*[,;.]|$)', re.I)
 
 
-def appearance(actor):
+def appearance(actor, fields=None):
     """Keep a pack's age and features independent of the current reaction."""
+    if fields and fields.get('appearance'):
+        return fields['appearance']
     look = identity.stable_traits(actor.get('visual', '') or actor['prompt_identity'])
     if actor['id'].startswith('guest-') and not actor.get('catalog_id'):
         return actor.get('visual', look)
@@ -558,6 +560,7 @@ def rear_traits(look):
 def mapping(slot, actor, lead, fields, *, upper=False, detail='', solo='', rear=False):
     who = name(slot, actor)
     clothes = outfit(slot, actor, fields, lead)
+    look = appearance(actor, fields if actor is lead else None)
     # On FL a full portrait description competes with the requested object.
     # Keep the owner and the visible costume. A guest without a costume still
     # needs the supplied identity, and an eye insert needs its facial traits.
@@ -567,15 +570,15 @@ def mapping(slot, actor, lead, fields, *, upper=False, detail='', solo='', rear=
             return f'{owner} = {who}.'
         if solo == 'palm':
             # Refer to the age of the hand without staging the whole person.
-            age = re.match(r'^(?:an? )?(elderly|senior|\d{1,3}[- ]year[- ]old)\b', appearance(actor), re.I)
+            age = re.match(r'^(?:an? )?(elderly|senior|\d{1,3}[- ]year[- ]old)\b', look, re.I)
             hand = f'{age[1].lower()} hand' if age else 'hand'
             return f'{owner} = {who}, {hand}.'
-        visible = upper_outfit(clothes) or appearance(actor)
+        visible = upper_outfit(clothes) or look
         return owner + ' = ' + ', '.join(t.rstrip(' .') for t in (who, visible) if t) + '.'
     role = 'you, the lead' if actor is lead else 'supporting'
     label = cast.SUBJECT[slot[0]].title() + ' ' + slot[1] if slot != 'lead' else 'Lead'
     title = f'{slot} ({label}, {role})'
-    look = re.sub(r'[,;]\s*(?:he|she)$', '', appearance(actor), flags=re.I)
+    look = re.sub(r'[,;]\s*(?:he|she)$', '', look, flags=re.I)
     if rear and (actor.get('catalog_id') or not actor['id'].startswith('guest-')):
         look = rear_traits(look)
     bound_detail = detail and engine.REF2VA and actor.get('ref')

@@ -179,6 +179,9 @@ class Playback:
             self.remaining = min(4, self.remaining)
             return
         event = session.pending.get(sequence)
+        if event is None:
+            from . import game_turn
+            event = game_turn.published(session, sequence)
         if event is None and session.displayed != f'speech:{sequence}':
             return
         self.wait_for_end = wait_for_end or bool(event and (

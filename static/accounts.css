@@ -4,7 +4,6 @@ html[data-access=guest] :is(#enginePanel,#debugPanel,#snapshotPanel,#libraryButt
  border-radius:10px;cursor:pointer;min-height:34px;white-space:normal
 }
 body>#accountMenu{position:fixed;z-index:44;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));background:#101d2ae8}
-#overlay #productionTools #accountMenu{width:auto;min-width:42px;padding:0 10px}
 html[data-access=guest] #filmEdit :is(#filmRedraw,#filmKeep,.filmRow:not(#filmOriginal),#toneRow,#filmHelp,#filmUnavailable,#filmRefine){display:none!important}
 #accountAdmin{position:fixed;inset:0;margin:auto;padding:0;width:min(94vw,740px);max-height:88dvh;overflow:auto;
  border-radius:18px;background:#101b27;border:1px solid #354858;color:#f1f6ff;font:14px/1.5 system-ui;

@@ -1,5 +1,5 @@
 """World-owned framing and provenance. No inference from user messages."""
-from . import camera as lens
+from . import camera as lens, game_player
 import json
 import re
 from pathlib import Path
@@ -24,6 +24,8 @@ def trusted(path, expected, size):
 
 
 def framing(fields):
+    if game_player.occupied(fields):
+        return 'Camera: ' + lens.effective_view(fields).rstrip('.') + '.'
     mode = lens.geometry(lens.view(lens.read(fields)))
     return f'Camera: {mode}. Fixed viewpoint and focal length throughout.'
 
@@ -32,7 +34,7 @@ def edit_layout(payload, cid, before, shot, tail):
     """Only a verified in-world side shot may guide the geometry of an appearance cut."""
     after = shot.get('fields', {})
     edits = shot.get('edits') or {}
-    if (not tail or not before.get('world') or not after.get('world') or shot.get('reset')
+    if (game_player.occupied(after) or not tail or not before.get('world') or not after.get('world') or shot.get('reset')
             or not edits or not set(edits) <= {'style', 'outfit'}
             or not re.search(r'\b(side|lateral|profile)\b', lens.view(lens.read(after)), re.I)
             or payload.get('_context') or payload.get('first_frame') or payload.get('refs')):

@@ -161,7 +161,7 @@ export function floating(box,heading,close,{compact=false}={}) {
   return release;
 }
 
-export function installReview(state,changed,report){
+export function installReview(state,changed,report,liveDLSS){
   const original=$('input'),replay=$('stageRefresh'),bar=$('stageActions');
   const picker=$('characterPanel');
   let field,life,directions,submission,planNotice='';
@@ -291,10 +291,14 @@ export function installReview(state,changed,report){
   }
   function stop(restore=true){
     if(!playing&&!editing)return;
+    ++selection;
+    releaseFile();
     const prior=editing;
     clearTimeout(frameTimer);frameTimer=null;
     if(prior)mediaFailed=false;
     if(playing)window.callUI.showCaption?.(null);
+    if(playing&&replayItem)liveDLSS?.replay(null);
+    replayItem=null;
     playing=editing=false;
     clearEditNotice();
     video.pause();video.hidden=true;video.removeAttribute('src');video.load();
@@ -306,7 +310,7 @@ export function installReview(state,changed,report){
     draft=null;
     changed();paint();
   }
-  async function update(){
+  async function update(reselect=false){
     const id=state().sid;
     if(!director||!id)return;
     if(id!==session){stop();take=null;editable=false;session=id;sending=null}
@@ -315,7 +319,7 @@ export function installReview(state,changed,report){
     failed=false;
     if(!editing)mediaFailed=false;
     paint();
-    const timeout=setTimeout(()=>active.abort(),10000);
+    const timeout=setTimeout(()=>active.abort(),reselect?1500:10000);
     try{
       const res=await fetch('/api/sessions/'+id+'/director-takes',{cache:'no-store',signal:active.signal});
       if(!res.ok)throw Error();
@@ -326,6 +330,7 @@ export function installReview(state,changed,report){
       if(data.recovery&&data.recovery.revision===state().revision)state().restoreTurns(data.recovery.turns);
     }catch{
       if(active===request){
+        if(reselect&&take){take.renditions={};take.rendition_status={};return}
         // A failed read says nothing about whether the shot changed.
         if(!editing){stop();take=null;editable=false}
         failed=true;
@@ -335,18 +340,62 @@ export function installReview(state,changed,report){
       if(active===request){request=null;paint()}
     }
   }
-  function show(){
+  let selection=0,replayItem,selectedFile,transfer,blobUrl;
+  function releaseFile(){
+    transfer?.abort();
+    transfer=null;
+    if(blobUrl)URL.revokeObjectURL(blobUrl);
+    blobUrl=selectedFile=null;
+  }
+  async function show(raw=false,position=0){
+    const attempt=++selection;
+    releaseFile();
     mediaFailed=false;
-    if(editing)frameTimer=setTimeout(missingFrame,10000);
     const seq=take.sequences[index];
+    const url='/api/sessions/'+session+'/segments/'+seq+'.mp4?revision='+take.revision;
+    const item={sequence:seq,revision:take.revision,url};
+    if(['nr2x','relayvsr'].includes(take.single_profile))liveDLSS?.update({profile:take.single_profile});
+    if(raw&&liveDLSS?.required?.(item)){
+      stop();
+      report(Error('Experimental serial NR paused; retry playback or disable NR'));
+      return;
+    }
+    if(!raw&&liveDLSS?.singleStream){
+      // Each window is a separate selection, including older reviewed takes.
+      const file=await liveDLSS.resolve(item,true);
+      if(attempt!==selection||session!==state().sid)return;
+      liveDLSS.apply(item,file);
+    }else if(!raw&&playing&&take.renditions){
+      // The review can arrive before the first single-stream event.
+      Object.assign(item,take.rendition_status?.[seq]);
+      if(take.renditions[seq]&&!liveDLSS?.nrOff){
+        item.url=take.renditions[seq];
+        item.rendition=take.rendition_profiles?.[seq];
+      }
+    }
+    if(item.rendition&&liveDLSS?.download){
+      // Keep every byte range on one representation across tuning changes.
+      const blob=await liveDLSS.download(item,transfer=new AbortController());
+      if(attempt!==selection||session!==state().sid)return;
+      if(!blob||(liveDLSS.singleStream&&liveDLSS.preferRaw(item)))return show(true,position);
+      blobUrl=URL.createObjectURL(blob);
+    }
+    replayItem=playing&&(take.renditions||liveDLSS?.singleStream)?item:null;
+    if(editing)frameTimer=setTimeout(missingFrame,10000);
     video.classList.toggle('playing',playing);
     video.title=playing?text('点击画面停止回放','Click to stop replay'):'';
-    video.src='/api/sessions/'+session+'/segments/'+seq+'.mp4?revision='+take.revision;
+    const selected=selectedFile=item.rendition&&item.url;
+    video.src=blobUrl||item.url;
+    if(position>0)video.currentTime=position;
     video.hidden=false;
     const caption=take.captions?.[index];
     if(playing)window.callUI.showCaption?.(caption?{item:caption,entry:{video}}:null);
     video.volume=Math.min(1,Math.max(0,Number($('dbgVolume')?.value??100)/100));
-    if(playing)video.play().catch(e=>{if(e.name!=='AbortError'&&playing){stop();report(e)}});
+    if(playing)video.play().catch(e=>{
+      if(e.name==='AbortError'||!playing||attempt!==selection)return;
+      if(selected&&e.name!=='NotAllowedError')return show(true,video.currentTime);
+      stop();report(e);
+    });
   }
   video.onended=()=>{
     if(!playing)return;
@@ -360,20 +409,28 @@ export function installReview(state,changed,report){
   }
   video.onloadeddata=()=>{
     if(editing&&frameTimer){clearTimeout(frameTimer);frameTimer=null;paint()}
+    if(playing&&replayItem)liveDLSS?.replay(video,replayItem.rendition,replayItem);
   };
   video.onerror=()=>{
-    if(editing)missingFrame();
+    if((playing||editing)&&selectedFile){clearTimeout(frameTimer);show(true,video.currentTime)}
+    else if(editing)missingFrame();
     else if(playing){mediaFailed=true;stop()}
   };
   video.onclick=()=>{if(director&&playing)stop()};
-  replay.addEventListener('click',e=>{
+  replay.addEventListener('click',async e=>{
     if(!director)return;
     e.preventDefault();e.stopImmediatePropagation();
     if(playing){stop();return}
     if(failed){update();return}
     if(!take||session!==state().sid||state().busy)return;
     if(editing&&mediaFailed){show();paint();return}
-    stop();playing=true;index=0;changed();show();paint();
+    if(take.renditions&&!liveDLSS?.singleStream){
+      const revision=take.revision,id=session;
+      await update(true);
+      if(!director||request||playing||state().busy||id!==state().sid||take?.revision!==revision)return;
+    }
+    stop();
+    playing=true;index=0;changed();show();paint();
     if(bar.closest('header'))video.scrollIntoView({block:'nearest'});
   },true);
   edit.onclick=async()=>{

@@ -9,8 +9,8 @@ import uuid
 from collections import deque
 from . import media,idle,latent,engine,loras,handoff,lifecycle,postprocess,dialogue
 from . import character_pack, photo_characters, game_accel
-from . import accounts, account_gate, cast, lead_switch, system_commands, command_continuation
-from .profiling import Trace
+from . import accounts, account_gate, cast, lead_switch, switch_plan, system_commands, command_continuation
+from .profiling import InputTiming, Trace
 from .gpu_guard import guard
 from . import director, language, refresh, performance, state_reset, scene_snapshot, recordings, visuals, temp_character
 from .playout import Playout
@@ -75,6 +75,7 @@ async def warm_independent_asr():
 
 @app.on_event('shutdown')
 async def stop_gpu_guard():
+    await renditions.shutdown()
     await studio.shutdown()
     await asyncio.to_thread(postprocess.stop)
     app.state.watchdog.cancel()
@@ -202,6 +203,7 @@ class Session:
         self.mode_version = 0
         self.game_input = self.game_plan = self.game_end = None
         self.game_tail = None
+        self.game_turns = None
         self.prepared = deque()
         self.preparing = False
         self.active_render = False
@@ -243,7 +245,16 @@ class Session:
         self.reply_task = None
         self.done = True
         self.closed = False
+        self.rendition_watchers = 0
+        self.rendition_disconnected = False
         self.attachment = None
+        # SSE and idle requests can restore a call before any explicit /resume.
+        # Scope playback grants to this instance without granting control rights.
+        self.restored_playback = uuid.uuid4().hex if restored_events else None
+        self.rendition_results = deque(maxlen=8)
+        self.single_enabled = True
+        self.single_nr = None
+        self.single_relay = None
         self.pick_order = self.switch_revision = 0
         self.recording = None
         self.visual_floor = self.visual_version = 0
@@ -264,7 +275,7 @@ class Session:
             self.events=restored_events
             self.redraw_count=sum(e['event']=='reanchor' for e in self.events)
             self.revision=max(e.get('revision',0) for e in self.events)
-            self.sequence=max((e.get('sequence',0) for e in self.events),default=0)
+            self.sequence=max((e.get('sequence') or 0 for e in self.events),default=0)
             history_start = 0
             for index, e in enumerate(self.events):
                 if e['event'] in ('user', 'segment', 'system_command', 'settings'):
@@ -347,15 +358,25 @@ class Session:
     def emit(self, event_type, **data):
         if self.closed and event_type!='session_closed':return
         event = {'event':event_type, 'at':stamp(), 'revision':self.revision, **data}
+        if event_type == 'segment':
+            from .playback_clock import ledger
+            ledger(self).publish('segment:'+str(event['sequence']),event)
+            if event['sequence'] in self.pending:
+                self.pending[event['sequence']].update({k:event[k] for k in
+                    ('playback_epoch','playback_key','playback_buffer_s')})
         self.events.append(event)
         from . import timeline
         timeline.append(self.directory/'events.jsonl',event)
         self.signal.set()
+        if event_type == 'segment' and single_stream.enabled():
+            renditions.offer(self, event)
         if event_type == 'error' and (draft := getattr(self, 'take_review', None)):
             if draft.get('replace') is not None and draft['revision'] == event['revision']:
                 self.emit('retake_failed', trigger='retake')
 
     def interrupt_work(self):
+        game_turn.stop(self, 'interrupt')
+        renditions.cancel_pending(self)
         # The permanent native worker uses the revision to retire its own job.
         # Keep the owner of any ongoing engine launch alive until it unlocks.
         for task in (self.reply_task, self.producer, *self.background_tasks, *self.diagnostic_tasks):
@@ -369,6 +390,8 @@ class Session:
         self.emit('cancelled', reason='switch')
 
     def new_revision(self, cid, prompt, *, keep_playout=False, game=False, game_tail=None):
+        game_turn.stop(self, 'revision')
+        renditions.cancel_pending(self)
         self.deciding = self.command_hold = False
         self.control_pending = None
         if self.game_input and not game:
@@ -405,6 +428,7 @@ class NewSession(BaseModel):
     library: Literal['public', 'private'] | None = None
     character: str | None = None
     prompt: str = Field(default='',max_length=2000)
+    nr_enabled: bool | None = None
 
 class Settings(NewSession):
     character_name: str | None = Field(default=None, min_length=1, max_length=120)
@@ -426,6 +450,7 @@ class CastChange(BaseModel):
 
 class Message(BaseModel):
     _voice_truncated: bool = False
+    game_receipt: bool = False
     replace_revision: int | None = Field(default=None,ge=0)
     take_seconds: Literal[5, 10, 15, 20, 25, 30] | None = None
     base_revision: int | None = None
@@ -658,9 +683,23 @@ async def current_shot(sid:str|None=None):
 def portrait_url(cid):
     actor = character(cid)
     if actor and actor.get('ref') and libraries.visible(actor):
-        option = 'preview=1&' if actor.get('temporary') else ''
-        return f"/api/characters/{cid}/portrait?{option}v={actor['portrait_hash']}"
+        return f"/api/characters/{cid}/portrait?preview=1&v={actor['portrait_hash']}"
     return None
+
+
+def standby_portrait(actor):
+    """Keep a large reference PNG off the connection carrying the opening clip."""
+    ref = actor['ref']
+    image = ref.preview if actor.get('temporary') else ref.portrait
+    if len(image) <= 128 * 1024:
+        return image, 'image/png'
+    from io import BytesIO
+    from PIL import Image
+    with Image.open(BytesIO(image)) as picture:
+        picture.thumbnail((512, 512))
+        out = BytesIO()
+        picture.convert('RGB').save(out, 'JPEG', quality=85)
+        return out.getvalue(), 'image/jpeg'
 
 
 @app.get('/api/characters/{cid}/portrait')
@@ -668,29 +707,22 @@ async def portrait(cid: str, v: str | None = None, preview: bool = False, thumb:
     actor = character(cid)
     if not actor or not actor.get('ref') or not libraries.visible(actor):
         raise HTTPException(404)
-    if actor.get('photo'):
-        if libraries.mode != 'private' or libraries.target or v != actor['portrait_hash']:
-            raise HTTPException(404)
-        try:
-            image = await asyncio.to_thread(actor['ref'].thumbnail if thumb else lambda: actor['ref'].portrait)
-        except (ValueError, OSError):
-            raise HTTPException(404) from None
-        if character(cid) is not actor or libraries.target:
-            raise HTTPException(404)
-        return Response(image, media_type='image/jpeg' if thumb else 'image/png',
-                        headers={'Cache-Control': 'private, no-store'})
-    if actor.get('temporary'):
-        if v != actor['portrait_hash']:
-            raise HTTPException(404)
-        image = actor['ref'].portrait
-        if preview:
-            image = await asyncio.to_thread(lambda: actor['ref'].preview)
-            if character(cid) is not actor:
-                raise HTTPException(404)
-        return Response(image, media_type='image/png',
-                        headers={'Cache-Control': 'private, no-store'})
-    return Response(actor['ref'].portrait, media_type='image/png',
-                    headers={'Cache-Control': 'private, max-age=3600'})
+    private = actor.get('photo') or actor.get('temporary')
+    if private and (libraries.mode != 'private' or libraries.target or v != actor['portrait_hash']):
+        raise HTTPException(404)
+    try:
+        if thumb and actor.get('photo'):
+            image, mime = await asyncio.to_thread(actor['ref'].thumbnail), 'image/jpeg'
+        elif preview:
+            image, mime = await asyncio.to_thread(standby_portrait, actor)
+        else:
+            image, mime = await asyncio.to_thread(lambda: actor['ref'].portrait), 'image/png'
+    except (ValueError, OSError):
+        raise HTTPException(404) from None
+    if character(cid) is not actor or libraries.target:
+        raise HTTPException(404)
+    cache = 'private, no-store' if private else 'private, max-age=3600'
+    return Response(image, media_type=mime, headers={'Cache-Control': cache})
 
 
 class LibraryChoice(BaseModel):
@@ -734,11 +766,51 @@ def temp_status(s, actor, version):
                 portrait_hash=actor['portrait_hash'], entry=catalog_entry(actor))
 
 
-def needs_text_lead(actor):
-    """Named commands and the Director picker share the same pack visibility."""
-    if accounts.guest():
-        return False
-    return actor.get('text_name') or (actor['id'] not in libraries.public and not libraries.visible(actor))
+async def resolve_picker(s, name, record):
+    """Resolve a picker selection once. Missing descriptions fall back to the literal name."""
+    from . import conversation, role_cards
+    from contextlib import nullcontext
+    active = record.get('guest')
+    if (active and active.get('name') == name and active.get('metadata_gaps')
+            and active.get('identity_version') == role_cards.IDENTITY_VERSION):
+        # Re-clicking the currently selected fallback is idempotent. A switch
+        # away and back or an explicit assignment can still supply its gaps.
+        return active
+    message = 'Switch to ' + name
+    revision, attachment = s.revision, s.attachment
+    request = conversation.director_request(s, message, record)
+    lease = nullcontext() if os.getenv('H3_EXTERNAL_LLM') == '1' else guard.lease
+    try:
+        async with lease:
+            raw, _ = await request.generate(LLM, s.trace)
+    except (httpx.HTTPError, TimeoutError, RuntimeError) as exc:
+        if not role_cards.find(record, name):
+            raise HTTPException(503, 'Planner unavailable') from exc
+        raw = '{}'
+    if (s.closed or s.revision != revision or s.attachment != attachment
+            or s.performance_mode != 'director' or director.load(s)['version'] != record['version']):
+        raise HTTPException(409, 'Superseded selection')
+    try:
+        data, _ = conversation.parse_plan(raw, unique=True)
+    except ValueError:
+        # The picker itself supplies an unambiguous name, even without a usable plan.
+        data = {}
+    decision = switch_plan.classify(data, message, revision)
+    role = data.get('role') if isinstance(data, dict) else None
+    role = role if isinstance(role, dict) else {}
+    # A contradictory selection is distinct from absent descriptive fields.
+    if (decision['kind'] not in ('none', 'other') and (decision['kind'] != 'person' or decision['target_name'] != name)
+            or role_cards.text(role.get('name')) not in ('', name)):
+        raise HTTPException(409, 'Conflicting selection')
+    if role.get('target') not in ('guest', None):
+        role = {}
+    return role_cards.resolve(record, name, role)
+
+
+def switching_to(s, actor, prompt):
+    """Match the picker while its opening is queued or owned by the worker."""
+    return (s.cid == actor['id'] and prompt in (None, s.prompt) and s.revision > 0
+            and s.switch_revision == s.revision and bool(s.texts or s.active_render))
 
 
 def use_temp(s, actor, *, replace=False, fresh=False, direct=False, prompt=None, command=None):
@@ -746,13 +818,20 @@ def use_temp(s, actor, *, replace=False, fresh=False, direct=False, prompt=None,
     previous = s.cid
     record = director.load(s)
     stale = bool(fresh and record['fields'] != director.initial_fields(actor))
-    changed = bool(direct or replace or stale or previous != actor['id'] or not record['version']
+    reuse = (fresh and not command and switching_to(s, actor, prompt) and not record.get('tail')
+             and (not actor.get('text_name') or actor == record.get('guest')))
+    changed = bool(((direct or stale) and not reuse) or replace or previous != actor['id'] or not record['version']
                    or record.get('portrait_changed'))
     if changed:
+        from . import game_player
         had_world = bool(record['fields'].get('world'))
+        in_vehicle = s.performance_mode == 'game' and game_player.occupied(record['fields'])
         # A command replaces the performer in the active scene, including game and dialogue.
         guest = actor if (command or s.performance_mode == 'director') and actor.get('text_name') else None
-        fields = director.recast_fields(record['fields'], actor) if guest or command else director.initial_fields(actor)
+        if guest and previous == actor['id'] and guest != record.get('guest'):
+            fields = dict(record['fields'], identity=director.cast_identity(actor))
+        else:
+            fields = director.recast_fields(record['fields'], actor) if guest or command or in_vehicle else director.initial_fields(actor)
         record = recordings.reset_visuals(s, dict(record, preset=actor['id'], guest=guest),
                                           fields=fields, prompt=prompt, reason='lead_recast')
         s.interrupt_work()
@@ -764,7 +843,7 @@ def use_temp(s, actor, *, replace=False, fresh=False, direct=False, prompt=None,
         if command:
             s.emit('user', text=command, verbatim=False)
             s.emit('switch_classified', kind='person', is_person_name=True, target_name=actor['name'])
-        elif had_world and not guest:
+        elif had_world and not guest and not in_vehicle:
             performance.set_performance_mode(s, s.home_mode, home=s.home_mode)
         s.emit('role_changed', previous=previous, character=s.cid, direct=True,
                **(dict(name=s.role_name, role_name=s.role_name) if command else {}))
@@ -791,7 +870,10 @@ def use_temp(s, actor, *, replace=False, fresh=False, direct=False, prompt=None,
             from .speaker import introduction
             line = introduction(actor['name'], language.LOCALES[s.language])
         control = dict(trigger='system_command', op='switch_lead', action='switch_lead') if command else None
-        recordings.queue_root(s, record, acknowledgement=line, control=control)
+        recordings.queue_root(s, dict(record, switch_opening=True), acknowledgement=line, control=control)
+        # The switch owns this attachment's opening, even if the initial
+        # render-next request arrives after its segment has already published.
+        s.render_attachment = s.attachment
     return result
 
 
@@ -977,6 +1059,10 @@ async def create_session(body:NewSession, request:Request=None):
         raise HTTPException(400, 'Start with the selected library preset')
     if len([s for s in sessions.values() if not s.closed])>=64:raise HTTPException(429,'会话数量暂时较多，请稍后再试；已有通话不受影响')
     s=Session(preset,body.prompt)
+    # Apply the browser's selection before the opening render. A resume
+    # retains the running session, and other delivery profiles are unchanged.
+    if body.nr_enabled is not None and getattr(single_stream.current_profile(), 'name', None) == 'nr2x':
+        s.single_enabled = body.nr_enabled
     if s.account:
         account_gate.store().bind(s.id, s.account)
     sessions[s.id]=s
@@ -992,9 +1078,13 @@ async def attach(s):
         if director.load(s).get('portrait_changed'):
             use_temp(s, character(s.cid))
     shot=await current_shot(s.id)
+    game_turn.stop(s, 'reattach')
     if s.game_input:s.game_input.close('reattach')
     s.displayed=s.pinned_scene=None
+    s.rendition_disconnected = False
     s.attachment=uuid.uuid4().hex
+    s.restored_playback=None
+    renditions.cancel_pending(s)
     s.pick_order = 0
     lifecycle.log('attached',sid=s.id,status=200,cursor=len(s.events))
     # An acknowledged head is no longer pending. Its continuation may still
@@ -1126,12 +1216,17 @@ async def settings(sid:str,body:Settings,attachment:str|None=None,request:Reques
             raise HTTPException(400, 'Choose one character selector')
         try:
             if s.performance_mode == 'director':
-                selected = cast.director_actor(body.character_name)
-                if needs_text_lead(selected):
+                record = director.load(s)
+                selected = switch_plan.known_lead(record, body.character_name)
+                if not selected or selected.get('text_name'):
                     if body.portrait_hash:
                         raise HTTPException(409, 'Portrait changed')
-                    actor = cast.text_lead(director.load(s), body.character_name)
-                    return pick(s, actor, body.order, attachment, body.prompt)
+                    if not selected:
+                        if body.order is not None and (not attachment or body.order <= s.pick_order):
+                            raise HTTPException(409, 'Superseded selection')
+                        selected = await resolve_picker(s, body.character_name, record)
+                        libraries.check(body.library)
+                    return pick(s, selected, body.order, attachment, body.prompt)
             else:
                 selected = cast.lookup(body.character_name)
         except cast.CommandError as exc:
@@ -1153,7 +1248,7 @@ async def settings(sid:str,body:Settings,attachment:str|None=None,request:Reques
                 portrait_hash=body.portrait_hash, order=body.order), attachment)
         if body.portrait_hash and body.portrait_hash != actor.get('portrait_hash'):
             raise HTTPException(409, 'Portrait changed')
-        if body.character != s.cid or body.order is not None:
+        if body.character != s.cid or body.order is not None or switching_to(s, actor, body.prompt):
             return pick(s, actor, body.order, attachment, body.prompt)
     saved = recordings.reset_visuals(s, director.load(s), prompt=body.prompt, reason='manual_redraw')
     recordings.queue_root(s, saved)
@@ -1526,6 +1621,32 @@ async def director_takes(sid:str):
     from . import director_review
     s = get_session(sid)
     data = director_review.latest(s)
+    if single_stream.enabled() and (take := data['take']):
+        # Manual replay is a new selection, independent of the live player's clock.
+        take['single_profile'] = single_stream.current_profile(s).name
+        take['renditions'] = {}
+        take['rendition_profiles'] = {}
+        take['rendition_status'] = {}
+        windows = {}
+        for event in reversed(s.events):
+            if event['event'] != 'segment' or event.get('revision') != take['revision']:
+                continue
+            seq = event['sequence']
+            if seq in take['sequences']:
+                windows[seq] = event
+                if seq == take['sequences'][0]:
+                    break
+        # Give the earliest replay windows first use of the bounded worker queue.
+        for seq in take['sequences']:
+            if seq not in windows:
+                continue
+            item = playable_segment(sid, windows[seq])
+            if item.get('rendition'):
+                take['renditions'][seq] = item['url']
+                take['rendition_profiles'][seq] = item['rendition']
+            status = {k: item[k] for k in ('single_status', 'single_job', 'single_options') if k in item}
+            if status:
+                take['rendition_status'][seq] = status
     # A connected page may have displayed a partial line before a retake
     # failed. Restore the same published turns it would get on reattach.
     draft = getattr(s, 'take_review', None)
@@ -1546,16 +1667,24 @@ async def full_reset(sid: str, attachment: str):
 
 
 @app.post('/api/sessions/{sid}/messages')
-async def message(sid:str,body:Message):
+async def message(sid:str,body:Message,request:Request=None):
+    timing = request.scope.get('h3_timing') if request is not None else None
+    started = time.perf_counter()
     s=get_session(sid,activity=True)
     if ((body.attachment is not None and body.attachment != s.attachment)
             or (body.base_revision is not None and body.base_revision < s.switch_revision)):
         return dict(revision=s.revision, superseded=True)
+    checked = time.perf_counter()
     with libraries.admission(s.library):
-        return await accept_message(sid, s, body)
+        accepted = time.perf_counter()
+        result = await accept_message(sid, s, body, timing=timing)
+        if timing is not None:
+            timing.update(lookup=checked-started, admission=accepted-checked,
+                          accept=time.perf_counter()-accepted)
+        return result
 
 
-async def accept_message(sid, s, body, *, game=False, planned=None, game_tail=None):
+async def accept_message(sid, s, body, *, game=False, planned=None, game_tail=None, timing=None):
     from . import camera_panel
     from . import director_review
     whole = not (body.verbatim or getattr(body, '_voice_truncated', False) or getattr(body, 'replace_revision', None))
@@ -1569,7 +1698,7 @@ async def accept_message(sid, s, body, *, game=False, planned=None, game_tail=No
         account_gate.check_identity(body.text)
     redo = director_review.replacement(s, body, director.load(s)) if getattr(body, 'replace_revision', None) is not None else None
     # Do not advance the revision under a live writer or discard unplayed speech.
-    if (whole and not game and not exiting and (s.pending or command_continuation.busy(s))
+    if (whole and not game and s.performance_mode != 'game' and not exiting and (s.pending or command_continuation.busy(s))
             and (action := camera_panel.match(s, body.text))):
         # Keep the active speaker's question paired with its reply on recovery.
         s.emit('user', text=body.text, verbatim=False, local_control=True)
@@ -1586,15 +1715,23 @@ async def accept_message(sid, s, body, *, game=False, planned=None, game_tail=No
     mode = performance_command(body.text) if whole and not game and not exiting else None
     if mode:
         return dict(performance.set_performance_mode(s, mode), revision=s.revision)
-    if (whole and not exiting and not game and not redo
+    if s.performance_mode == 'game' and (not reset or reset == 'camera'):
+        control = language.intent(body.text)
+        if control not in ('hangup', 'playback', 'stop') or (
+                control == 'stop' and game_turn.state(s)['fields'].get('active_action')):
+            before = time.perf_counter()
+            result = await game_turn.get(s).put(body.text, receipt=getattr(body, 'game_receipt', False))
+            if timing is not None:
+                timing['game'] = time.perf_counter() - before
+            return result
+    if (whole and not exiting and not game and s.performance_mode != 'game' and not redo
             and (name := lead_switch.known_assignment(body.text) or lead_switch.match(body.text))):
         try:
-            actor = cast.director_actor(name)
-            if needs_text_lead(actor):
-                actor = cast.text_lead(director.load(s), name)
-            result = use_temp(s, actor, direct=True, command=body.text)
-            return dict(revision=s.revision, control='switch_lead', character=s.cid,
-                        role_name=s.role_name, cast=result['cast'], **s.language_state())
+            # Only an already resolved lead is a local control. New names need the joint plan below.
+            if actor := switch_plan.known_lead(director.load(s), name):
+                result = use_temp(s, actor, direct=True, command=body.text)
+                return dict(revision=s.revision, control='switch_lead', character=s.cid,
+                            role_name=s.role_name, cast=result['cast'], **s.language_state())
         except cast.CommandError as exc:
             # A conflicting slot or ambiguous alias needs a visible acknowledgement too.
             if s.reply_task and not s.reply_task.done():
@@ -1624,12 +1761,18 @@ async def accept_message(sid, s, body, *, game=False, planned=None, game_tail=No
     # Waiting visuals may advance. Keep the explicitly pinned speech parent.
     recording = getattr(s, 'recording', None)
     director_mode = s.performance_mode == 'director' and not exiting
+    before = time.perf_counter()
     parent = (idle.screen_tail(s, record, body.screen)
               if not director_mode and not recording and body.screen and handoff.mode() == 'latent' else None)
+    if timing is not None:
+        timing['screen'] = time.perf_counter() - before
     previous_playout=s.playout
     rolling=previous_playout.matches(record['version'])
     carry=not director_mode and not recording and not parent and rolling
+    before = time.perf_counter()
     s.new_revision(record['preset'] or s.cid,s.prompt,keep_playout=carry,game=game,game_tail=game_tail)
+    if timing is not None:
+        timing['revision'] = time.perf_counter() - before
     revision=s.revision
     s.deciding = not body.verbatim
     if director_mode:
@@ -1663,7 +1806,10 @@ async def accept_message(sid, s, body, *, game=False, planned=None, game_tail=No
     else:
         if carry:s.playout.on_input(s.revision)
         else:idle.interrupt('text_or_recognized_utterance')
+        before = time.perf_counter()
         await idle.set_anchor(s,body.idle_anchor,body.idle_fallback)
+        if timing is not None:
+            timing['anchor'] = time.perf_counter() - before
     if s.revision!=revision or s.closed:return {'revision':s.revision,'superseded':True}
     s.idle_hold_until=0
     s.last_user,s.verbatim,s.request_at=body.text,body.verbatim,stamp()
@@ -1682,6 +1828,8 @@ async def played(sid:str,seq:int):
     if s.library == libraries.mode:
         s.last_seen=time.monotonic()
     segment = s.pending.pop(seq,None)
+    if segment is None:
+        segment = game_turn.published(s, seq)
     if segment is not None:
         s.displayed=f'speech:{seq}'
         if s.game_input:
@@ -1695,6 +1843,15 @@ async def telemetry(sid:str,request:Request):
     s.emit('browser',**{k:v for k,v in data.items() if k not in ('event','at','revision')})
     return {'ok':True}
 
+@app.post('/api/sessions/{sid}/playhead')
+async def playback_progress(sid:str,request:Request):
+    from .playback_clock import ledger
+    s=get_session(sid)
+    try:data=await request.json()
+    except ValueError:return {'accepted':False}
+    accepted=ledger(s).observe(data)
+    return {'accepted':accepted}
+
 SSE_HEARTBEAT_S = 8
 CLIENT_EVENTS = {
     'clip_reset', 'idle_refresh_requested', 'idle_refresh_queued', 'idle_refresh_rejected',
@@ -1707,9 +1864,11 @@ CLIENT_EVENTS = {
     'cancelled', 'direction', 'system_command', 'switch_classified',
 }
 SEGMENT_KEYS = {
+    'playback_epoch','playback_key','playback_buffer_s',
+    'game_target',
     'game_accel',
     'at', 'revision', 'sequence', 'audio', 'character', 'role_name', 'text', 'duration',
-    'frames', 'role', 'quality_policy', 'hold_visual', 'final_segment', 'segment_index',
+    'frames', 'fps', 'role', 'quality_policy', 'hold_visual', 'final_segment', 'segment_index',
     'segment_count', 'estimated_s', 'quiet_lead_s', 'native_frames', 'outfit_only',
     'shot_version', 'world_shot', 'scene_shot', 'dialogue_idle', 'idle_parent', 'perf', 'take_seconds', 'cast',
 }
@@ -1721,12 +1880,15 @@ def playable_segment(sid, event):
     if event.get('director_preview') is True:
         item['director_preview'] = True
     url = f'/api/sessions/{sid}/segments/{item["sequence"]}.mp4?revision={item["revision"]}'
-    return dict(item, event='segment', url=url)
+    segment = dict(item, event='segment', url=url)
+    return renditions.select(sessions.get(sid), segment) if single_stream.enabled() else segment
 
 
 def client_event(sid, event):
     # Use exactly the same public projection for recovery and live events.
     kind = event['event']
+    if kind in ('game_planning','game_target','game_dispatched'):
+        return {k: event[k] for k in ('event','at','revision','target','supersedes','queued') if k in event}
     if kind in ('clip_reset', 'visual_reset') or kind.startswith(('idle_refresh', 'redraw_', 'retake_')):
         if kind not in CLIENT_EVENTS:
             return None
@@ -1738,11 +1900,19 @@ def client_event(sid, event):
         # Diagnostics can include ASR exceptions, planner text and local paths.
         return {key: event[key] for key in ('event', 'revision', 'at') if key in event}
     if kind == 'quality_diagnostic' and event.get('perf'):
-        return {k: event[k] for k in ('event', 'revision', 'sequence', 'perf')}
+        return {k: event[k] for k in ('event', 'revision', 'sequence', 'perf', 'idle', 'at') if k in event}
     if kind == 'direction':
         return {k: v for k, v in event.items() if k in ('event', 'at', 'revision', 'intent', 'requested_seconds')}
     if kind == 'segment':
         return playable_segment(sid, event)
+    if kind == 'generating':
+        session = sessions.get(sid)
+        if (session and session.performance_mode == 'dialogue' and event.get('role') == 'head'
+                and event.get('audio') == 'generate' and not event.get('cutscene')
+                and not single_stream.enabled(session)):
+            return dict(event, single_stream=single_stream.enabled(), raw_head=True)
+        if single_stream.enabled():
+            return dict(event, single_stream=True)
     if kind in CLIENT_EVENTS:
         return event
 
@@ -1753,43 +1923,114 @@ async def events(sid:str,request:Request,after:int=0):
     try:after=max(0,after,int(request.headers.get('last-event-id','0')))
     except ValueError:raise HTTPException(400,'Invalid event cursor')
     async def stream():
-        cursor=after
-        heartbeat = time.monotonic() + SSE_HEARTBEAT_S
-        # Flush headers through proxies before the client's 8s open deadline.
-        yield ': connected\n\n'
-        while not await request.is_disconnected():
-            s.signal.clear()
-            while cursor<len(s.events):
-                event=client_event(sid, s.events[cursor]);cursor+=1
-                if event is None:continue
-                yield 'id: '+str(cursor)+'\ndata: '+json.dumps(event,ensure_ascii=False,separators=(',',':'))+'\n\n'
-            if s.closed:return
-            # Browser telemetry also wakes signal. It must never postpone a pulse.
-            remaining = heartbeat - time.monotonic()
-            if remaining <= 0:
-                heartbeat = time.monotonic() + SSE_HEARTBEAT_S
-                # No id, no log entry and no extension of user activity.
-                yield 'event: heartbeat\ndata: {}\n\n'
-                continue
-            try:await asyncio.wait_for(s.signal.wait(),remaining)
-            except asyncio.TimeoutError:pass
+        s.rendition_watchers += 1
+        s.rendition_disconnected = False
+        try:
+            cursor=after
+            last_result = object()
+            heartbeat = time.monotonic() + SSE_HEARTBEAT_S
+            # Flush headers through proxies before the client's 8s open deadline.
+            yield ': connected\n\n'
+            while not await request.is_disconnected():
+                s.signal.clear()
+                # Transient playback feedback never consumes a publication cursor.
+                profile = single_stream.current_profile(s)
+                latest = profile and (profile, s.single_enabled, s.restored_playback, s.revision,
+                                      next(reversed(s.rendition_results), None))
+                if profile and latest != last_result:
+                    last_result = latest
+                    update = dict(profile=profile.name, results=dict(s.rendition_results))
+                    if s.restored_playback and single_stream.owner(accounts.current.get()) == single_stream.owner(s.account):
+                        update['playback_token'] = s.restored_playback
+                    if files := renditions.files(s):
+                        update['files'] = files
+                    if profile.serial:
+                        update.update(options=profile.options(), enabled=s.single_enabled, revision=s.revision)
+                    yield 'event: single_stream\ndata: '+json.dumps(update)+'\n\n'
+                while cursor<len(s.events):
+                    event=client_event(sid, s.events[cursor]);cursor+=1
+                    if event is None:continue
+                    yield 'id: '+str(cursor)+'\ndata: '+json.dumps(event,ensure_ascii=False,separators=(',',':'))+'\n\n'
+                if s.closed:return
+                # Browser telemetry also wakes signal. It must never postpone a pulse.
+                remaining = heartbeat - time.monotonic()
+                if remaining <= 0:
+                    heartbeat = time.monotonic() + SSE_HEARTBEAT_S
+                    # No id, no log entry and no extension of user activity.
+                    yield 'event: heartbeat\ndata: {}\n\n'
+                    continue
+                try:await asyncio.wait_for(s.signal.wait(),remaining)
+                except asyncio.TimeoutError:pass
+        finally:
+            s.rendition_watchers -= 1
+            if not s.rendition_watchers:
+                s.rendition_disconnected = True
+                renditions.cancel_pending(s)
+                s.signal.set()
     return StreamingResponse(stream(),media_type='text/event-stream',headers={'Cache-Control':'no-cache','X-Accel-Buffering':'no'})
 
-# Pace only opted-in long speech on the bandwidth-limited public relay.
-# The deadline is shared by media GETs in this single event loop. No lock
-# is held across a yield and idle time cannot accumulate burst credits.
-_relay_next = 0.0
-
+# Each response has its own deadline. A slow viewer cannot queue another
+# session behind its media. The player orders live downloads by deadline.
 async def relay_chunks(data):
-    global _relay_next
+    next_send = 0.
     for start in range(0, len(data), 5000):
         chunk = data[start:start+5000]
         now = time.perf_counter()
-        slot = max(now - .005, _relay_next)
-        _relay_next = slot + len(chunk) * .048 / 5000
+        slot = max(now - .005, next_send)
+        next_send = slot + len(chunk) * .048 / 5000
         if slot > now:
             await asyncio.sleep(slot - now)
         yield chunk
+
+
+async def measured_chunks(chunks, session, sequence, revision, entered):
+    # Yield completion measures the ASGI send boundary, not receipt on the
+    # phone. Compare it with edge body bytes and browser delivery telemetry.
+    first = None
+    sent = 0
+    complete = False
+    try:
+        async for chunk in chunks:
+            if first is None:
+                first = time.perf_counter()
+            yield chunk
+            sent += len(chunk)
+        complete = True
+    finally:
+        session.emit('media_transfer', sequence=sequence, media_revision=revision,
+                     bytes_sent=sent, complete=complete,
+                     first_ms=round(1000*(first-entered), 2) if first else None,
+                     total_ms=round(1000*(time.perf_counter()-entered), 2))
+
+
+class RelayVideo(FileResponse):
+    """Leave room for input and SSE on the shared public SSH transport."""
+    chunk_size = 8192
+
+    async def __call__(self, scope, receive, send):
+        # Keep Starlette's range, conditional, and disconnect handling. Send
+        # the faststart prefix immediately, then spread the rest of a normal
+        # window over at most three seconds. No GPU or session lock is held.
+        burst = 48 * 1024
+        rate = 112 * 1024
+        due = 0.
+
+        async def paced(event):
+            nonlocal burst, rate, due
+            if event['type'] == 'http.response.start':
+                size = int(dict(event['headers']).get(b'content-length', 0))
+                rate = max(rate, size / 3)
+            elif event['type'] == 'http.response.body' and event.get('body'):
+                size = len(event['body'])
+                now = time.perf_counter()
+                if burst <= 0 and due > now:
+                    await asyncio.sleep(due - now)
+                burst -= size
+                if burst <= 0:
+                    due = max(due, now) + size / rate
+            await send(event)
+
+        await super().__call__(scope, receive, paced)
 
 
 def fragment_response(data: bytes, request: Request, timing: str):
@@ -1840,21 +2081,38 @@ async def early_segment(sid:str,seq:int,revision:int,request:Request,fragmented:
             data=await asyncio.to_thread(media.fragment_mp4,path,keyframes)
         except (ImportError,ValueError,OSError) as exc:
             raise HTTPException(415,'Use the ordinary MP4') from exc
-        if s.closed or revision!=s.revision:raise HTTPException(409,'本段已被新的对话替代')
+        # A published tail may still be playing after the next question.
+        # Use the same immutable approval as native Range, including retries.
+        if s.closed or (revision!=s.revision and not (
+                request.query_params.get('live')=='1' and any(
+                    e['event']=='segment' and e.get('sequence')==seq and e.get('revision')==revision
+                    for e in reversed(s.events)))):
+            raise HTTPException(409,'本段已被新的对话替代')
         timing+=f', remux;dur={(time.perf_counter()-approved)*1000:.1f}'
         response=fragment_response(data,request,timing)
+        if request.query_params.get('live')=='1':
+            response.headers['X-Accel-Buffering']='no'
         if (request.query_params.get('pace')=='1' and response.status_code in (200,206)
                 and request.headers.get('host','').endswith(':8444')
                 and request.headers.get('x-forwarded-proto')=='https'):
-            return StreamingResponse(relay_chunks(response.body),status_code=response.status_code,
+            chunks=relay_chunks(response.body)
+            if request.headers.get('x-h3-measure')=='1':
+                chunks=measured_chunks(chunks,s,seq,revision,entered)
+            return StreamingResponse(chunks,status_code=response.status_code,
                                      headers=dict(response.headers))
         return response
-    return FileResponse(path,media_type='video/mp4',headers={'Cache-Control':'private, max-age=3600','Server-Timing':timing})
+    headers = getattr(request, 'headers', {})
+    relay = (headers.get('host', '').endswith(':8444') and headers.get('x-forwarded-proto') == 'https'
+             and getattr(s, 'performance_mode', None) in ('dialogue', 'game') and not single_stream.enabled(s))
+    response_type = RelayVideo if relay else FileResponse
+    if relay:
+        timing += ', relay'
+    return response_type(path,media_type='video/mp4',headers={'Cache-Control':'private, max-age=3600','Server-Timing':timing})
 
 @app.get('/api/sessions/{sid}')
 async def snapshot(sid:str,lite:int=1,seen:int|None=None,after:int|None=None):
     s=get_session(sid)
-    drained=s.done and not s.texts and not s.prepared and not s.preparing and not s.active_render and not s.control_pending
+    drained=s.done and not s.texts and not s.prepared and not s.preparing and not s.active_render and not s.control_pending and not game_turn.busy(s)
     if lite:
         recovery = {}
         if s.game_tail:
@@ -1911,6 +2169,8 @@ async def close_session(sid, reason):
     s=sessions.get(sid)
     if not s or s.closed:return {'ok':True}
     s.closed=True
+    game_turn.stop(s, 'hangup')
+    renditions.cancel_pending(s)
     if getattr(s, 'recording', None):
         s.recording.close()
     s.emit('session_closed',reason=reason)
@@ -1965,7 +2225,7 @@ async def save_evidence(name:str,request:Request):
 @app.get('/static/{asset}')
 def static_asset(asset: str):
     if asset not in {'activity-hud.css', 'activity-hud.js', 'accounts.css', 'accounts.js', 'app.css', 'app.js', 'performance.js', 'production.js', 'production.css', 'library.css', 'library.js', 'settings.js', 'perf-panel.js', 'perf-panel.css', 'connection.js', 'embedded-browser.js', 'i18n.js',
-                     'fullscreen.js', 'fullscreen.css', 'media-unlock.mp4', 'pcm-worklet.js', 'player.js', 'speech-stream.js', 'live-dlss5.js', 'portrait-tone.js',
+                     'fullscreen.js', 'fullscreen.css', 'media-unlock.mp4', 'pcm-worklet.js', 'player.js', 'speech-stream.js', 'live-dlss5.js', 'portrait-tone.js', 'playback-clock.js',
                      'director-cast.js', 'director-cast.css', 'director-camera.js', 'director-edit.js', 'director-edit.css',
                      'version.js', 'version.css', 'toolbar.js', 'toolbar.css'}:
         raise HTTPException(404)
@@ -1988,7 +2248,7 @@ async def motion_file(asset: str, request: Request):
         raise HTTPException(404)
     return await StaticFiles(directory=ROOT/'characters/motion').get_response(asset, request.scope)
 
-@app.api_route('/media/avatar-idle/' + temp_character.ID + '/{token}.mp4', methods=['GET', 'HEAD'])
+@app.api_route('/media/einstein-idle/' + temp_character.ID + '/{token}.mp4', methods=['GET', 'HEAD'])
 def temporary_idle_video(token: str):
     if libraries.mode != 'private' or not idle.cached(token, temp_character.ID):
         raise HTTPException(404)
@@ -2009,7 +2269,7 @@ class RuntimeMedia(StaticFiles):
             return '', None
         if stat:
             parts = Path(full).relative_to(self.media_root).parts
-            if (len(parts) >= 2 and parts[0].lower() == 'avatar-idle'
+            if (len(parts) >= 2 and parts[0].lower() == 'einstein-idle'
                     and photo_characters.ID.fullmatch(parts[1].lower())
                     and (libraries.mode != 'private' or libraries.target or parts[1] not in libraries.private
                          or len(parts) != 3 or not re.fullmatch(r'[0-9a-f]{24}\.mp4', parts[2]))):
@@ -2033,7 +2293,16 @@ from .voice import install as install_voice
 from . import game_turn
 install_voice(app,get_session,message,Message,game_message=game_turn.submit)
 
-idle.install(app,get_session,character,sessions,gpu_lock,TELA)
+from . import single_stream
+
+def rendition_busy():
+    return (idle.active or studio.priority.waiting or studio.priority.reason()
+            or studio.queue.gpu.locked() or studio.redraws.gpu.locked())
+
+renditions = single_stream.Renditions(sessions, rendition_busy, TELA, gpu_lock)
+if single_stream.enabled():
+    renditions.install(app, fragment_response)
+idle.install(app,get_session,character,sessions,gpu_lock,TELA,renditions=renditions if single_stream.enabled() else None)
 
 from . import production, live_dlss5, portrait_tone
 studio = production.install(app, ROOT / 'production', get_session, sessions, libraries, gpu_lock.locked, gpu_lock=gpu_lock)
@@ -2045,3 +2314,4 @@ if os.getenv('H3_POSE_STUDIO') == '1':
     web_page = pose_gateway.page
 portrait_tone.install(app, sessions)
 account_gate.install(app, ROOT)
+app.add_middleware(InputTiming)

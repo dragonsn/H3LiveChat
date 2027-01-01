@@ -19,25 +19,29 @@
   content:'';display:block;position:absolute;top:4px;right:4px;background:#28bf8c;
   width:7px;height:7px;border-radius:50%;
 }
-#overlay #productionTools {
-  position:absolute;right:var(--right);top:calc(var(--top) + 68px);
-  flex-direction:column;align-items:flex-end;gap:9px;
+#historyPanel #productionTools {margin:0 0 12px;align-items:stretch}
+#historyPanel #productionTools button {
+  flex:1 1 104px;min-height:40px;padding-inline:6px;color:white;background:#ffffff0e;border-color:#ffffff26;
 }
-#overlay #productionTools button {
-  color:white;border-color:#ffffff42;background:#161f23a6;
-  backdrop-filter:blur(14px);width:42px;height:42px;border-radius:24px;
+#historyPanel #productionTools #openFilms {flex-basis:160px}
+#historyPanel #productionTools svg {flex:none}
+#activityHud.empty:not(.folded) {padding-block:2px}
+#activityHud #productionTools {gap:2px;flex-wrap:nowrap}
+#activityHud #productionTools button {
+  width:28px;height:28px;min-height:0;padding:0;background:transparent;border:0;
+  color:inherit;flex:none;touch-action:manipulation;
 }
-#overlay #productionTools svg {height:21px;width:21px;flex:none}
-#overlay #productionTools button span {display:none}
-#overlay #productionTools i {outline:1.5px solid #fff;outline-offset:3px;width:13px;height:13px}
-#overlay #productionTools #hdRecord[aria-pressed=true] {
-  background:#9f1527e8;width:auto;min-width:42px;padding:0 14px;
+#activityHud #productionTools button:hover {background:#ffffff17}
+#activityHud #productionTools span {display:none}
+#activityHud #hdRecord:not([aria-pressed=true]) i {outline:1px solid white;outline-offset:2px}
+#activityHud #productionTools #hdRecord[aria-pressed=true] {
+  background:#b82936;width:auto;min-width:28px;padding-inline:6px;font-variant-numeric:tabular-nums;
 }
-#overlay #hdRecord[aria-pressed=true] i {outline:0}
-#overlay #hdRecord[aria-pressed=true] span {display:inline}
-@media(max-height:460px){
-  #overlay #productionTools {flex-direction:row;top:calc(var(--top) + 53px)}
-  #overlay #productionTools button {height:36px;width:36px}
+#activityHud #hdRecord:not([data-elapsed=""])::after {content:attr(data-elapsed)}
+#activityHud:has(#productionTools) #hudGrip {white-space:nowrap;overflow:hidden}
+#activityHud:has(#productionTools) #hudFold {flex:none}
+body:has(#hdRecord[aria-pressed=true]) #callTools #gear {
+  background:radial-gradient(circle at top 6px right 5px,#ff515e 3px,transparent 4px);
 }
 @media(max-width:540px){
   #libraryBar #productionTools {margin:0;flex:1 1 100%}
@@ -130,6 +134,3 @@ html.fullscreen #call .stage #scene {
 #films #redrawJobs .job {border-top:1px solid #c9e0d1;padding-top:10px}
 #films .redrawPairs {flex:1 0 100%}
 #films .redrawPairs button {font-size:13px;padding:6px 9px}
-#stageActions #productionTools {margin:0}
-#stageActions #productionTools button {padding:0 10px;height:38px}
-#stageActions #productionTools button:not([aria-pressed=true]) span {display:none}

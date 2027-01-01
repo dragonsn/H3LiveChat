@@ -297,9 +297,9 @@ export function lines(state,lang,expanded=false){
  for(const {kind,key} of state.alerts)rows.push([kind,(kind==='warning'?'⚠ ':'! ')+t(key)]);
  return rows;
 }
-// Keep hit testing and the stage canvas independent of this read-only overlay.
+// Only external controls compete for space with the history panel.
 const avoid='#callTools,#stageActions,#takeStatus,#stageRefreshStatus,#stageSwitchStatus,#toolHint,#engineNotice,'+
- '#perfFloat,#directorCast,#systemCommand,#characterPanel,#productionTools,#accountMenu,#callStatus,'+
+ '#perfFloat,#directorCast,#systemCommand,#characterPanel,#libraryBar #productionTools,#callStatus,'+
  '#overlay .bottom,#chat,.controls,#joinForm,#connectionNotice #error:not(:empty),#roomWait,'+
  '#phase,#networkQuality,#dialogue,dialog[open]';
 
@@ -328,7 +328,7 @@ function position(box,layout){
  const y0=Math.max(Math.max(stage.top,(view?.offsetTop||0)+inset('top'))+12,(row?.bottom||0)+7);
  const right=Math.min(stage.right,(view?.offsetLeft||0)+(view?.width||innerWidth)-inset('right'))-12;
  const bottom=Math.min(stage.bottom,(view?.offsetTop||0)+(view?.height||innerHeight)-inset('bottom'))-10;
- const limit=Math.min(right-x0,innerWidth*(innerWidth<=640?.62:.38),fold?102:360);
+ const limit=Math.min(right-x0,innerWidth*(innerWidth<=640?.62:.38),fold?102:box.classList.contains('empty')?210:360);
  const height=fold?30:35+box.querySelector('#hudHistory').scrollHeight;
  const rects=Array.from(document.querySelectorAll(avoid),el=>el.getBoundingClientRect())
   .filter(r=>r.width&&r.height&&r.bottom>y0&&r.top<bottom&&r.right>x0&&r.left<right);
@@ -484,7 +484,10 @@ export function installActivity(){
    control.setAttribute('aria-label',title);
   }
   scrollEnd=true;
-  box.hidden=!rows.length;
+  // The v2 workbar can start a recording before the first history entry.
+  box.hidden=!rows.length&&!(session&&document.getElementById('historyPanel'));
+  box.classList.toggle('empty',!rows.length);
+  resizeGrip.hidden=!rows.length;
   body.replaceChildren(...rows.map(([kind,text])=>{
    const line=document.createElement('div');
    line.dataset.kind=kind;

@@ -1,12 +1,14 @@
 """Deterministic H3 text syntax. Conditioning and timing remain Tela request fields."""
 import re
 from .character_pack import portrait_id
-from . import orientation
+from . import game_player, orientation
 
 WINDOW = ' || '
 BASE = 'integrated_multimodal_description: '
 DETAIL = '\n\ndetailed_description:\n'
 LAYOUT = 'Use <Picture 1> only as a layout reference for the redrawn scene. '
+TEXT_LEAD = re.compile(r'(<(?:man|woman|character) 1>) is ')
+PICTURE_CUE = 'Continue from <Picture 1>. '
 
 
 def version(debug=None):
@@ -118,6 +120,8 @@ def reference_header(payload, body, *, cuts=False, insert=False, profile=False):
     else:
         source = '<Subject 1>'
         definition = 'is the lead in <Picture 1>.'
+        if match := TEXT_LEAD.search(body):
+            definition = f'is {match[1]}, the lead in <Picture 1>.'
         task = 'reference generation'
         summary = 'Show <Subject 1> performing the directed action.'
         retention = '(appears in [Shot 1]): partially_preserved - Retain identity under the current direction.'
@@ -180,9 +184,22 @@ def compose(payload, shots, debug=None):
             raise ValueError('Prop references require Ref2VA')
         payload['_prop_refs'] = props
     if not pose and not props and not enabled(debug) and not portrait_id(payload):
+        if payload.get('refs') and not payload.get('_context'):
+            # Plain prompts have no separate reference header.
+            payload['prompt'] = WINDOW.join(TEXT_LEAD.sub(PICTURE_CUE + r'\g<0>', part, count=1)
+                                            for part in payload['prompt'].split(WINDOW))
+        # Legacy dolly and wide-shot templates assume a human subject. Reuse
+        # the game scene wording for occupied portrait windows in v1 too.
+        if any(game_player.occupied(shot.get('fields', {})) for shot in shots):
+            payload['_portrait_scenes'] = ['game' if game_player.occupied(shot.get('fields', {})) else ''
+                                           for shot in shots]
         orientation.prepare(payload)
         return
     windows = payload['prompt'].split(WINDOW)
+    # Select the scene wording only after first-frame and reference binding.
+    modes = orientation.scene_modes(payload, shots)
+    if any(modes):
+        payload['_portrait_scenes'] = modes
     result = []
     for i, (body, shot) in enumerate(zip(windows, shots, strict=True)):
         if len(windows) > 1:
@@ -199,6 +216,9 @@ def compose(payload, shots, debug=None):
             profile = len(payload.get('_cast_refs') or ()) == 1 and reference_profile(fields)
         if payload.get('size'):
             visual, tag, transcript = body.partition('<d>')
+            if modes[i] and shot.get('camera_reset') and not payload.get('_context'):
+                from . import director
+                visual = director.text_reset(visual)
             body = orientation.strip_scaffold(visual) + (' ' if tag else '') + tag + transcript
         header, body = reference_header(payload, body, cuts=bool(cuts), insert=insert, profile=profile)
         header, body = locate_camera(header, body)

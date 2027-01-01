@@ -141,15 +141,23 @@ def allowed_guest(path, method, user):
         sid, suffix = match.groups()
         if not store().owns(sid, user) or any(s.account['role'] == 'admin' for s in calls()):
             return False
+        if ((method == 'GET' and re.fullmatch(r'/renditions/[a-f0-9]{32}\.mp4', suffix or ''))
+                or (method == 'POST' and suffix == '/renditions/resolve')):
+            from .single_stream import enabled
+            return enabled()
+        if method == 'POST' and suffix == '/renditions/options':
+            from .single_stream import current_profile
+            profile = current_profile()
+            return bool(profile and profile.serial)
         return (suffix is None or suffix in {
             '/resume', '/render-next', '/settings', '/messages', '/cancel', '/hangup', '/events',
-            '/telemetry', '/game-accel', '/idle/activity', '/idle/next', '/redraw', '/refresh',
+            '/telemetry', '/playhead', '/game-accel', '/idle/activity', '/idle/next', '/redraw', '/refresh',
             '/performance-mode', '/full-reset', '/voice', '/dlss5', '/director-duration', '/director-cast',
             '/director-takes', '/camera', '/prompt', '/props', '/recordings'
         } or bool(re.fullmatch(r'/(?:played/\d+|segments/\d+\.mp4|portrait/\d+|props/[a-f0-9]+|recordings/[a-f0-9]+/(?:roll|stop))', suffix)))
     if match := re.fullmatch(r'/media/([a-f0-9]{12})/[\w-]+\.(?:mp4|png|jpg|webp)', path):
         return store().owns(match[1], user)
-    if match := re.fullmatch(r'/media/avatar-idle/(arthur-finch|nella-vey)/([a-f0-9]{24})\.(?:mp4|tail\.png)', path):
+    if match := re.fullmatch(r'/media/einstein-idle/(arthur-finch|nella-vey)/([a-f0-9]{24})\.(?:mp4|tail\.png)', path):
         from . import idle
         return bool(idle.cached(match[2], match[1]))
     # Recording downloads have a separate account-bound owner check.

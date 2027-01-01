@@ -2,8 +2,6 @@
  'use strict';
  const role=window.h3Account=document.querySelector('meta[name=h3-role]').content;
  document.documentElement.dataset.access=role;
- const zh=navigator.language.toLowerCase().startsWith('zh');
- const t=(cn,en)=>zh?cn:en;
  const guest=role==='guest';
  async function check(){
   try{
@@ -15,6 +13,10 @@
  setInterval(check,8000);
  window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
  document.addEventListener('DOMContentLoaded',()=>{
+  const {label,translate}=window.callUI;
+  const t=(cn,en)=>translate(cn,en,en,en);
+  const signOut=['退出','Sign out','サインアウト','로그아웃'];
+  const manager=['访问管理','Access manager','アクセス管理','접근 관리'];
   const make=(tag,text='')=>{
    const el=document.createElement(tag);el.textContent=text;return el;
   };
@@ -29,22 +31,34 @@
    return el;
   };
   const logout=()=>location.assign('/_gate_logout');
-  const open=action(guest?t('退出','Sign out'):t('管理','Admin'),async()=>{
+  const open=action('',async()=>{
    if(guest){
-    if(confirm(t('退出将结束访问并开始冷却。','Sign out and start the cooldown?')))logout();
+    if(confirm(translate('退出将结束访问并开始冷却。','Sign out and start the cooldown?',
+     'サインアウトしてクールダウンを開始しますか？','로그아웃하고 대기 시간을 시작할까요?')))logout();
     return;
    }
    modal.showModal();await refresh();
   });
   open.id='accountMenu';
-  (document.getElementById('productionTools')||document.body).append(open);
+  label(open,...(guest?signOut:manager));
+  document.body.append(open);
   if(guest)return;
+  open.setAttribute('aria-haspopup','dialog');
+  open.setAttribute('aria-controls','accountAdmin');
   const modal=make('dialog');modal.id='accountAdmin';modal.setAttribute('aria-labelledby','adminHeading');
   document.body.append(modal);
-  const header=make('header'),heading=make('strong',t('访问管理','Access manager'));
+  const header=make('header'),heading=make('strong');
   heading.id='adminHeading';
-  header.append(heading,action(t('刷新','Refresh'),()=>refresh()),action(t('退出','Sign out'),logout),
-                action(t('关闭','Close'),()=>modal.close()));
+  label(heading,...manager);
+  header.append(heading);
+  for(const [names,run] of [
+   [['刷新','Refresh','更新','새로고침'],refresh],[signOut,logout],
+   [['关闭','Close','閉じる','닫기'],()=>modal.close()]
+  ]){
+   const button=action('',run);
+   label(button,...names);
+   header.append(button);
+  }
   const once=make('section');once.hidden=true;
   function clear(){once.hidden=true;once.replaceChildren()}
   modal.onclose=clear;

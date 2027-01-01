@@ -198,13 +198,15 @@ class Libraries:
             cfg = engine.load()
             engine.args(cfg)
             engine.check_decoder(cfg)
+            preset = engine.local_preset(cfg)
+            verification_timeout = preset.timeout if preset and preset.timeout else 45
         finally:
             engine.select_profile(previous)
             engine.CHECKPOINT = active_checkpoint
         # Hash only after restoring the active process's global family.
         self.phase = 'validating'
         try:
-            await asyncio.wait_for(asyncio.to_thread(engine.render_profiles.verify_local, cfg), 45)
+            await asyncio.wait_for(asyncio.to_thread(engine.render_profiles.verify_local, cfg), verification_timeout)
         except TimeoutError as exc:
             raise TimeoutError('Model verification timed out. Retry the switch.') from exc
         self.phase = 'stopping'

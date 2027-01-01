@@ -57,8 +57,10 @@ class GameInput:
                 and (generation is None or generation == self.generation))
 
     def invalidate(self, reason):
-        """An explicit switch, stop or typed turn supersedes unsent game input."""
+        """An explicit revision, stop or attachment change supersedes unsent input."""
         self.generation += 1
+        from . import game_turn
+        game_turn.stop(self.session, reason)
         self.ready_tail = self.final_ack = None
         self.dirty = True
         if self.commands or self.recordings:
@@ -194,7 +196,7 @@ class GameInput:
             self.recognition = self.start(self.recognize(self.generation))
 
     async def recognize(self, generation):
-        from . import voice
+        from . import voice, game_turn
         s = self.session
         while self.current(generation) and self.recordings:
             samples, text, view, heard, finished, echo = self.recordings.popleft()
@@ -227,7 +229,7 @@ class GameInput:
                 control = None if reset else language.intent(text or '')
                 if (reset or lead_switch.voice_request(text) or voice.performance_command(text or '')
                         or control in ('playback', 'hangup')
-                        or control == 'stop' and not director.load(s)['fields'].get('active_action')):
+                        or control == 'stop' and not game_turn.state(s)['fields'].get('active_action')):
                     result = await self.message(s.id, self.Message(text=text, attachment=self.attachment))
                     if (not s.closed and s.attachment == self.attachment
                             and result.get('control') == 'performance_mode'):

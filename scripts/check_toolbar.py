@@ -27,6 +27,7 @@ async def geometry(page):
     return await page.evaluate("""() => {
       const ids=['callTools','perfPanel','characterButton','directorCast','productionTools',
                  'chat','takeStatus','joinForm','language','connection','callStatus','accountMenu'];
+      if(document.getElementById('overlay'))ids.push('mute','stop','hangup');
       const boxes={}, errors=[];
       const rect=el=>el.getBoundingClientRect();
       for(const id of ids) {
@@ -42,11 +43,21 @@ async def geometry(page):
         if(!boxes[id])continue;
         const [x,y,w,h]=boxes[id];
         for(const [k,[a,b,c,d]] of Object.entries(boxes)){
-          if(id==='callTools' && k==='characterButton' && callTools.contains(characterButton))continue;
+          if(id==='callTools' && callTools.contains(document.getElementById(k)))continue;
           if(id!==k && a<x+w-.1 && x<a+c-.1 && b<y+h-.1 && y<b+d-.1)errors.push(id+' vs '+k);
         }
       }
       const bar=rect(callTools);
+      if(boxes.mute && boxes.hangup){
+        for(const id of ['mute','stop','hangup']){
+          if(!boxes[id])continue;
+          const el=document.getElementById(id),r=rect(el);
+          const edge=id==='mute'?r.left:innerWidth-r.right;
+          if(edge<0 || edge>(id==='stop'?100:40) || r.bottom>innerHeight || r.bottom<innerHeight-60 ||
+             !el.title || el.title!==el.getAttribute('aria-label') ||
+             document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)!==el)errors.push(id+' corner or label');
+        }
+      }
       for(const el of callTools.querySelectorAll('button')){
         const r=rect(el);
         if(!r.width||!r.height)continue;
@@ -164,10 +175,20 @@ async def exercise_tools(page, layout, capture, issues, requests):
         if layout=='v2':
             await press('#gear')
             await page.wait_for_selector('#settings[open]')
+            if not await page.locator('#historyPanel').evaluate('e=>e.open'):
+                await press('#historyPanel summary')
+            await page.wait_for_selector('#historyPanel #hdRecord')
+            await press('#historyPanel #openFilms')
+            await page.wait_for_selector('#films[open]')
+            await press('#closeFilms')
             await page.click('#closeSettings')
+            await page.wait_for_selector('#activityHud .hudHead #hdRecord')
         await press('#stageFullscreen')
         await page.wait_for_selector('html.stage-only',state='attached')
         assert await page.is_hidden('#stageActions') and await page.is_hidden('#appVersion')
+        if layout=='v2':
+            fullscreen=await geometry(page)
+            assert {'mute','hangup'} <= fullscreen['boxes'].keys() and not fullscreen['errors'],fullscreen
         await capture(f'{width}-fullscreen')
         await page.click('#scene')
         await page.wait_for_selector('#callTools #stageFullscreen')

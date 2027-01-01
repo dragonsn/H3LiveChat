@@ -281,6 +281,7 @@ def prepare_wire(payload, *, allow_refmod=True, offline=None, binary_photo=False
     wire=dict(payload, **offline.spark) if offline else engine.resolve_spark(dict(payload))
     wire.pop('encode_quality', None)  # Live publication only, never a Tela option.
     wire.pop('_orientation_terms', None)
+    scenes = wire.pop('_portrait_scenes', ())
     wire.pop('_camera_control', None)  # Local request archive only.
     # The pack switch only affects validated regular pairs. Silent requests
     # and explicit portrait-only shots must still omit the WAV.
@@ -292,7 +293,7 @@ def prepare_wire(payload, *, allow_refmod=True, offline=None, binary_photo=False
                  and all(type(v) in (str,int,float) for k,v in wire.items()
                          if not k.startswith('_') and k != 'refs'))
     if wire.get('size'):
-        wire['prompt']=orient_prompt(wire['prompt'],wire['size'])
+        wire['prompt']=orient_prompt(wire['prompt'],wire['size'],scenes=scenes)
     if cast_refs:
         wire.pop('_cast_refs')
         wire.pop('ref_audio', None)
@@ -713,7 +714,7 @@ async def finish_video(silent,audio,dest,duration):
     await command(args)
 
 def fragment_mp4(path, keyframes=False):
-    """Repackage a checked speech MP4 for MediaSource. Do not decode or encode."""
+    """Repackage published speech or silent AVC for MSE without decoding."""
     import av
     import io
     data = io.BytesIO()
@@ -726,8 +727,8 @@ def fragment_mp4(path, keyframes=False):
     if not keyframes:
         options['frag_duration'] = '250000'
     with av.open(str(path)) as src, av.open(data, 'w', format='mp4', options=options) as dst:
-        if [s.codec_context.name for s in src.streams] != ['h264','aac']:
-            raise ValueError('Expected AVC and AAC')
+        if [s.codec_context.name for s in src.streams] not in (['h264'], ['h264','aac']):
+            raise ValueError('Expected AVC with optional AAC')
         tracks = [dst.add_stream_from_template(s) for s in src.streams]
         for packet in src.demux():
             if packet.dts is not None:
@@ -737,15 +738,22 @@ def fragment_mp4(path, keyframes=False):
 
 
 _transcode_lock = threading.Lock()
+# Independent CPU-only FFmpeg processes can overlap. Keep shared enhancement
+# state serialized and bound CPU contention when multiple viewers are live.
+_cpu_publish_slots = threading.BoundedSemaphore(2)
 
 
 def publish_video(src, dst, target=None, *, plate=None, skip=0, fps=FPS, post=None, crf=None, entry=False,
-                  encode_quality=None, balance=None):
+                  encode_quality=None, balance=None, enhance=True, live_kbps=None):
     """Preserve native frame geometry; cap bitrate and put MP4 metadata first."""
     import os
     temp=storage.temporary(dst)
     try:
         options={}
+        if live_kbps is not None:options['live_kbps']=live_kbps
+        if not enhance:
+            options['enhance']=False
+            post=None
         if balance is not None:options['balance']=balance
         if crf is not None:options['crf']=crf
         if encode_quality:options['encode_quality']=encode_quality
@@ -756,9 +764,12 @@ def publish_video(src, dst, target=None, *, plate=None, skip=0, fps=FPS, post=No
         if fps!=FPS:options['fps']=fps
         if plate is not None:options['plate']=plate
         if os.getenv('H3_POST_OVERLAP') == '1':
-            # Shared by speech and idle, acquired on a CPU worker thread.
-            with _transcode_lock:
+            plain = not post and (not enhance or os.getenv('H3_SUBTITLE_REPAIR','1') != '1')
+            queued = time.perf_counter()
+            with (_cpu_publish_slots if plain else _transcode_lock):
+                waited = time.perf_counter() - queued
                 result=_publish_video(src,temp,**options)
+            result['publish_wait_ms'] = round(1000 * waited, 3)
         else:
             result=_publish_video(src,temp,**options)
         os.replace(temp,dst)
@@ -781,7 +792,7 @@ def publication_options(width, height, quality='fast'):
 
 
 def _publish_video(src,dst,target=None,plate=None,skip=0,fps=FPS,post=None,crf=None,entry=False,encode_quality=None,
-                   *,offline_volume=None,balance=None,native_replay=False):
+                   *,offline_volume=None,balance=None,native_replay=False,enhance=True,live_kbps=None):
     import os, shutil, subprocess
     if (skip or fps!=FPS) and not target:raise ValueError('missing publication window')
     offline = offline_volume is not None
@@ -882,8 +893,15 @@ def _publish_video(src,dst,target=None,plate=None,skip=0,fps=FPS,post=None,crf=N
             elif not audio:
                 audio = ['-af', _vol]
     maxrate, live_preset = publication_options(w, h, encode_quality or 'fast')
+    # Adapt the one existing encode only. Never raise a configured ceiling,
+    # change resolution, change the frame clock or re-encode a published file.
+    if live_kbps is not None and not offline and crf != '0':
+        if maxrate.endswith('k') and maxrate[:-1].isdigit():
+            maxrate = f'{min(int(maxrate[:-1]),live_kbps)}k'
+        info['gop'] = 12
+        info['delivery_maxrate'] = maxrate
     info.update(transcoded=True, width=int(w), height=int(h), crf=int(crf))
-    repair = not offline and fps==FPS and os.getenv('H3_SUBTITLE_REPAIR', '1') == '1'
+    repair = enhance and not offline and fps==FPS and os.getenv('H3_SUBTITLE_REPAIR', '1') == '1'
     if fps==FPS and not repair and (w,h)!=(320,512):
         info['subtitle_repair'] = {'skipped': 'disabled', 'size': f'{w}x{h}'}
     if repair and (w,h) != (512,320):
@@ -922,7 +940,7 @@ def _publish_video(src,dst,target=None,plate=None,skip=0,fps=FPS,post=None,crf=N
     elif encode_quality == 'quality': preset = live_preset
     else: preset = 'veryfast' if not limits else live_preset
     output = ['-c:v', 'libx264', '-preset', preset,
-            '-crf', crf, *limits, '-pix_fmt', 'yuv420p', '-g', '24',
+            '-crf', crf, *limits, '-pix_fmt', 'yuv420p', '-g', str(info.get('gop',24)),
             '-c:a', 'aac', '-b:a', f'{br}k', '-ac', '1', '-movflags', '+faststart', str(dst)]
     if master:
         output[2:2] = ['-threads', '4']
@@ -984,7 +1002,7 @@ def _encode_native(src, dst, frames, drop, audio, info, maxrate, br, preset='ver
         video.thread_type = 'FRAME'
         video.width, video.height = info['width'], info['height']
         video.pix_fmt = 'yuv420p'
-        options = {'preset': preset, 'crf': str(info['crf']), 'g': '24'}
+        options = {'preset': preset, 'crf': str(info['crf']), 'g': str(info.get('gop',24))}
         if info['crf'] != 0 and maxrate:
             options.update(maxrate=maxrate, bufsize=maxrate, profile='main')
         video.options = options

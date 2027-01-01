@@ -5,10 +5,11 @@ import json
 import os
 import re
 import unicodedata
+from . import game_player
 from . import config, engine, providers, storage, worldcam, h3_prompt, camera as lens
-from . import cast, camera_focus
+from . import cast, camera_focus, visual_language
 from .base_characters import text_catalog
-from .identity import stable_traits
+from .identity import name_parts, stable_traits
 
 ROOT = Path(__file__).resolve().parents[1]
 SELFTEST = os.getenv('H3_SELFTEST') == '1'
@@ -27,7 +28,9 @@ ENVIRONMENT = ('scene', *STYLE_FIELDS)
 STYLING_FIELDS = (*WARDROBE, *ENVIRONMENT)
 # Ambience persists within a world, independently of the home snapshot.
 AMBIENCE = ('time_of_day', 'weather', 'ambient_light', 'surroundings')
-FIELDS = (*STYLING_FIELDS, 'pose', 'framing', *AMBIENCE)
+# A physical override follows this lead across scenes, never across recasts.
+DESCRIPTIONS = (*STYLING_FIELDS, *AMBIENCE, 'appearance')
+FIELDS = (*STYLING_FIELDS, 'pose', 'framing', *AMBIENCE, 'appearance')
 CLOSE_FOCUS_CLEAR = ("Keep the face and lips sharply focused with clear edges in every frame; no motion blur, "
                      "no out-of-focus blur. Clear dry air around the mouth; no breath vapor, no mist, "
                      "no spray, no fog, no smoke.")
@@ -37,8 +40,9 @@ if config.ref2va():
     from . import character_pack
     CATALOG.update(character_pack.startup_scan(CATALOG, FIELDS))
 # The role owns identity. Shot edits cannot silently replace it.
-WORLD_FIELDS = ('world', 'world_kind', 'world_rules', 'camera_mode', 'world_return', 'world_title', 'world_camera_default')
-WORLD_LOCAL = (*ENVIRONMENT, *AMBIENCE, 'pose', 'framing', 'user_framing',
+WORLD_FIELDS = ('world', 'world_kind', 'world_rules', 'camera_mode', 'world_return', 'world_title', 'world_camera_default',
+                *game_player.FIELDS)
+WORLD_LOCAL = (*game_player.FIELDS, *ENVIRONMENT, *AMBIENCE, 'pose', 'framing', 'user_framing',
                'active_action', 'active_action_silent')
 STATE_FIELDS = {*FIELDS, *WORLD_FIELDS, 'identity', 'active_action', 'active_action_silent',
                 'user_framing', 'user_fields', 'attributes', 'camera', 'actors', 'cast_focus', 'prop_refs', 'pose_view'}
@@ -58,14 +62,12 @@ def legacy_name(name):
 
 
 def cast_identity(character):
-    if character.get('text_name'):
-        return character['prompt_identity']
+    identity = character.get('prompt_identity') or ''
+    name = legacy_name(character.get('prompt_name') or character.get('name') or '')
     if character.get('id', '').startswith('guest-'):
-        if 'visual' not in character:
-            return legacy_name(character['prompt_name'])
-        return stable_traits(character['prompt_identity']) or legacy_name(character['prompt_name'])
-    # Catalogue identities include the full name. prompt_name is a short alias.
-    return character['prompt_identity']
+        identity = stable_traits(identity) if 'visual' in character else ''
+        return visual_language.role_identity(identity or name) or 'The lead'
+    return identity or name
 
 
 def active_catalog():
@@ -79,12 +81,13 @@ def active_catalog():
 
 def initial_fields(character):
     # Catalogue styling is seeded once. A deleted field stays deleted on resume.
-    return normalize_fields(dict(character.get('initial_fields', {}), identity=cast_identity(character)))
+    return normalize_fields(dict(character.get('initial_fields') or {}, identity=cast_identity(character)))
 
 
 def _previous_subject(before):
     """Match the outgoing name or form, not individual adjectives like 'red'."""
-    name = re.split(r'[,;:.]|\s+(?:with|wearing|in)\s+', before.get('identity', ''), 1, flags=re.I)[0]
+    canonical, _ = name_parts(before.get('identity', ''))
+    name = re.split(r'[;:.]|\s+(?:with|wearing|in)\s+', canonical, 1, flags=re.I)[0]
     name = re.sub(r'^(?:a|an|the)\s+', '', name.strip(), flags=re.I)
     terms = [name, before.get('pose', ''), before.get('active_action', '')]
     if ' ' in name and ' of ' not in name.lower():
@@ -120,10 +123,10 @@ def recast_fields(before, character):
 
     fields = setting(before)
     # Carry user-owned state across cast defaults, including explicit absences.
-    owners = [k for k in before.get('user_fields', ()) if k not in ('pose', 'active_action')]
+    owners = [k for k in before.get('user_fields', ()) if k not in ('pose', 'active_action', 'appearance')]
     if character.get('ref') and not before.get('world'):
         # A pack may fill missing styling, never replace a view or an explicit deletion.
-        for key, value in character['initial_fields'].items():
+        for key, value in (character.get('initial_fields') or {}).items():
             if key in STYLING_FIELDS and key not in owners:
                 fields.setdefault(key, value)
     if owners:
@@ -143,6 +146,14 @@ def recast_fields(before, character):
                     camera[key] = old.sub('the lead', camera[key])
         if 'world_kind' in before:
             fields['world_kind'] = before['world_kind']
+        for key in game_player.FIELDS:
+            if key in before:
+                fields[key] = before[key]
+        if game_player.occupied(before) and before.get('active_action') and not before.get('active_action_silent'):
+            # Vehicle motion belongs to the playable vehicle across driver changes.
+            fields['active_action'] = before['active_action']
+            if 'active_action' in before.get('user_fields', ()):
+                fields.setdefault('user_fields', []).append('active_action')
         if 'world_title' in before:
             fields['world_title'] = before['world_title']
         rules = before['world_rules']
@@ -153,33 +164,21 @@ def recast_fields(before, character):
 
 
 def guest_profile(role):
-    """A guest has no filesystem path or shared catalogue entry from the model."""
-    name = role['name'].strip()
-    persona = role['persona'].strip()
-    visual = english(role['visual'], 'role.visual')
-    identity = english(role['identity'], 'role.identity') if 'identity' in role else legacy_name(name)
-    if 'identity' in role and not identity:
-        raise ValueError('Guest identity must describe the named role or actual form')
-    if not all((name, persona, visual)):
-        raise ValueError('新角色需要名称、角色设定和英文外形描述')
-    digest = hashlib.sha256(json.dumps(role, sort_keys=True).encode()).hexdigest()[:16]
-    return dict(id='guest-'+digest, name=name, prompt_name=name, persona=persona,
-                prompt_identity=stable_traits(identity) or legacy_name(name),
-                visual=stable_traits(visual), image=None,
-                default_language=None, h3_subject=role.get('subject', 'character'))
+    from . import role_cards
+    return role_cards.profile(role)
 
 
 def valid_cast(cid, guest):
     if guest is None:
         return cid in active_catalog()
     return (isinstance(cid,str) and cid.startswith('guest-') and len(cid)==22
-            and all(c in '0123456789abcdef' for c in cid[6:]) and guest['id']==cid)
+            and all(c in '0123456789abcdef' for c in cid[6:]) and guest.get('id')==cid)
 
 
 def valid_fields(fields):
     if not isinstance(fields, dict) or not fields.keys() <= STATE_FIELDS:
         return False
-    if not cast.valid_fields(fields):
+    if not cast.valid_fields(fields) or not game_player.valid(fields):
         return False
     if 'pose_view' in fields:
         from . import pose_view
@@ -202,10 +201,11 @@ def valid_fields(fields):
                                      or not isinstance(fields.get('framing'), str)
                                      or not fields['framing'].strip()):
         return False
-    for key in AMBIENCE:
+    for key in (*AMBIENCE, 'appearance'):
         if key in fields:
             value = fields[key]
             if (not isinstance(value, str) or not value.strip() or len(value) > 220
+                    or (key == 'appearance' and not value.isascii())
                     or not value.isprintable() or any(c in value for c in '<>|')):
                 return False
     if fields.keys().isdisjoint(WORLD_FIELDS):
@@ -246,12 +246,20 @@ def legacy_versions(record, events):
 
 
 def load(session=None):
+    from copy import deepcopy
+    # Game planning owns an isolated target snapshot, never a live media parent.
+    if (record := getattr(session, '_game_planning_record', None)) is not None:
+        return deepcopy(record)
     # A new visitor must never inherit another call's identity or latent tail.
     if session is not None:
         path = session.directory / 'shot.json'
         if path.exists():
             record = json.loads(path.read_text('utf8'))
-            record['fields'] = lens.migrate_snapshot(record['fields'])
+            record['fields'] = metadata_fields(lens.migrate_snapshot(record['fields']))
+            from . import role_cards
+            cid = record['preset']
+            if role_cards.guest_id(cid) and cid != cast.VACANT:
+                record['guest'] = role_cards.restore_guest(record, cid, record.get('guest'), record['fields'])
             if not valid_cast(record['preset'], record.get('guest')) or not valid_fields(record['fields']):
                 raise ValueError('Invalid session shot')
             actor = active_catalog().get(record['preset'], {})
@@ -430,10 +438,75 @@ STAGE_VIEW = ('Stationary eye-level medium-wide shot. Frame the action in its lo
               'Keep the entire interaction visible in one uninterrupted take.')
 
 
+def metadata_fields(fields):
+    """Normalize missing descriptors without changing camera, cast or field ownership."""
+    clean = dict(fields or {})
+    if 'identity' in clean and not isinstance(clean['identity'], str):
+        clean.pop('identity')
+    if 'identity' in clean and not clean['identity'].isascii():
+        clean['identity'] = visual_language.role_identity(clean['identity']) or 'The lead'
+    for key in DESCRIPTIONS:
+        if isinstance(clean.get(key), str) and not clean[key].isascii():
+            clean[key] = visual_language.ascii_description(clean[key])
+            if not clean[key]:
+                clean.pop(key)
+    if clean.get('actors') is None:
+        clean.pop('actors', None)
+    elif isinstance(clean['actors'], dict):
+        clean['actors'] = {slot: cast.slot_metadata(slot, spec) for slot, spec in clean['actors'].items()}
+    for k in (*ENVIRONMENT, *AMBIENCE, 'appearance', 'world_title', 'world_camera_default', 'world', 'world_rules',
+              'camera_mode', 'world_kind'):
+        if k in clean and (not isinstance(clean[k], str) or not clean[k].strip()):
+            clean.pop(k)
+    if isinstance(clean.get('world_return'), dict):
+        home = clean['world_return']
+        clean['world_return'] = {k:v for k,v in home.items() if k == 'camera' or v is not None}
+    if clean.keys().isdisjoint({'world', 'world_title', 'world_return', 'world_kind', 'world_rules'}):
+        # Legacy camera hints alone do not imply a world transition.
+        default = clean.pop('world_camera_default', None) or clean.get('camera_mode')
+        clean.pop('camera_mode', None)
+        if default:
+            clean.setdefault('camera', dict(default=lens.native(default)))
+    else:
+        clean.setdefault('world', clean.get('world_title') or 'The current setting')
+        clean.setdefault('world_rules', DEFAULT_RULES)
+        if clean.get('world_return') is None:
+            clean['world_return'] = {}
+        if 'camera' not in clean and not clean.get('camera_mode'):
+            clean['camera'] = dict(default=CHAT_CAMERA)
+    game_player.normalize(clean)
+    return clean
+
+
+DEFAULT_RULES = 'The surroundings respond naturally to the actions in this setting.'
+
+
+def entry_metadata(world, before):
+    """Fill sparse destination descriptions before schema validation and replay."""
+    if world.get('op') not in ('enter', 'enter_goal'):
+        return world
+    result = dict(world)
+    def value(key, default):
+        item = result.get(key)
+        if not isinstance(item, str) or not item.strip():
+            result[key] = default
+    value('world', before.get('world') or 'The new setting')
+    same = result['world'] == before.get('world')
+    value('world_rules', (same and before.get('world_rules')) or DEFAULT_RULES)
+    value('camera_mode', CHAT_CAMERA)
+    value('scene', (same and before.get('scene')) or 'The lead in the requested setting.')
+    value('style', before.get('style') or 'Natural detail.')
+    value('lighting', '')
+    value('color_grade', '')
+    if not result.get('kind'):
+        result.pop('kind', None)
+    return result
+
+
 def transition(fields, world):
     """Edit a private copy. The worker commits only after successful publication."""
     retire_props(fields)
-    _replace_world(fields, world)
+    _replace_world(fields, entry_metadata(world, fields))
 
 
 def clear_location(fields):
@@ -452,6 +525,8 @@ def clear_location(fields):
 
 
 def _replace_world(fields, world):
+    if game_player.occupied(fields):
+        game_player.retire_motion(fields)
     home = fields.get('world_return')
     if home is None:
         home = {k: fields[k] for k in (*ENVIRONMENT, *AMBIENCE) if k in fields}
@@ -485,8 +560,7 @@ def _replace_world(fields, world):
         value = english(world[key], f'world.{key}')
         if value:
             fields[key] = value
-        elif key not in ('lighting', 'color_grade'):
-            raise ValueError(f'Entering a world requires a nonempty {key}')
+
     if world.get('surroundings'):
         fields['surroundings'] = english(world['surroundings'], 'world.surroundings')
     rig = lens.native(fields.pop('camera_mode'))
@@ -496,6 +570,7 @@ def _replace_world(fields, world):
         fields['camera'] = dict(default=rig)
     fields['style'] = static_style(fields['style'])
     fields['world_return'] = home
+    game_player.normalize(fields)
 
 
 def staged(fields, cid):
@@ -532,12 +607,24 @@ HOLD_VIEW = ('One continuous take, fixed focal length. Preserve the opening comp
 
 
 STATIC_CAMERA = 'Locked-off camera.'
+RESET_VIEW = 'Reframe smoothly from the opening image to this tripod-mounted view, then hold. '
 LOCK_VIEW = ('Tripod-mounted, fixed focal length. One continuous image of the same lead. '
              'Keep subject scale, viewpoint and background alignment constant throughout.')
 
 
+def text_reset(visual):
+    """On a fresh text root, describe the locked destination without an imaginary parent."""
+    camera, sep, rest = visual.partition('\n')
+    prefix = 'Throughout the take: '
+    if camera.startswith(prefix + RESET_VIEW):
+        camera = prefix + camera.removeprefix(prefix + RESET_VIEW)
+        camera = camera.replace('Tripod-mounted, fixed focal length.', 'Fixed viewpoint and focal length.')
+        camera = camera.replace('constant after settling.', 'constant throughout.')
+    return camera + sep + rest
+
+
 def normalize_fields(fields):
-    result = lens.settled(fields)
+    result = lens.settled(metadata_fields(fields))
     cam = result['camera']
     if engine.REF2VA and cam.get('locked'):
         cam['default'] = endpoint_view(cam['default'])
@@ -598,7 +685,10 @@ def camera_line(fields, action='', *, moving_lead=False, lead=''):
 
 def _camera_geometry(fields, action, *, moving_lead):
     cam = lens.read(fields)
-    target = lens.geometry(lens.view(cam)) + '.'
+    vehicle = game_player.occupied(fields)
+    if vehicle and not (cam.get('locked') or cam.get('path') or cam.get('cuts')):
+        return worldcam.framing(fields)
+    target = (lens.view(cam).rstrip('.') if vehicle else lens.geometry(lens.view(cam))) + '.'
     path = cam.get('path')
     if cam.get('cuts'):
         opening = lens.geometry(cam.get('opening') or 'Start in the established view.')
@@ -613,6 +703,8 @@ def _camera_geometry(fields, action, *, moving_lead):
                 return f'{move} Cover only this fraction of the route and keep moving into the next segment.'
             move += ' Continue from the displayed position to finish the remaining fraction.'
         return move.rstrip(' .') + '. ' + SETTLE
+    if vehicle:
+        return f'Camera: {target} Hold this framing relative to the vehicle.'
     if cam.get('locked'):
         target = re.split(r'[,;.]?\s+(?:tracking|following|panning|zooming)\b', target, 1, flags=re.I)[0].rstrip('.') + '.'
         if engine.REF2VA and moving_lead:
@@ -754,7 +846,7 @@ def recast_view(view):
 
 def angle_view(fields, angle):
     """Change one camera axis without carrying a scene or subject into the endpoint."""
-    view = lens.geometry(lens.view(lens.read(fields)))
+    view = lens.geometry(lens.effective_view(fields))
     discard = (r'frontal|front[- ]facing|from behind|straight[- ]on|three[- ]quarter|3/4|side|profile|rear'
                if angle == 'rear' else r'(?:high|low|dutch)[- ]angle|eye[- ]level|from (?:above|below)|overhead|top[- ]down')
     retained = [m[0] for m in _GEOMETRY.finditer(view) if not re.fullmatch(discard, m[0], re.I)]
@@ -1242,7 +1334,7 @@ def color_deltas(before, edits, explicit):
         for value, noun in pattern.findall(before.get(key, '')):
             previous.setdefault(noun.casefold(), value)
     for key, text in edits.items():
-        if key not in explicit:
+        if key not in explicit or key == 'appearance':
             continue
         for value, noun in pattern.findall(text):
             old = previous.get(noun.casefold())
@@ -1302,19 +1394,22 @@ def update_attributes(before, fields, shot, edits, explicit):
         sources['active_action'] = fields['active_action']
     updates = list(color_deltas(before, sources, explicit))
     updates.extend(shot.get('attributes', ()))
-    # A replacement or removal retires properties of the previous garment.
-    # A fresh attribute in this shot can assign the new garment its own value.
+    # Retire modifiers of replaced garments and physical features. Otherwise
+    # an old character color could repaint newly directed hair during projection.
     for item in fields.get('attributes', ()):
         target = attribute_key(item)[0]
-        if any(re.search(rf'\b{re.escape(target)}s?\b', before.get(k, ''), re.I)
-               for k in explicit.intersection(WARDROBE) if edits[k] != before.get(k)):
+        noun = rf'\b{re.escape(target)}s?\b'
+        physical = ('appearance' in explicit and scoped_attribute(item).get('scope') == 'character'
+                    and re.search(noun, edits['appearance'], re.I))
+        if physical or any(re.search(noun, before.get(k, ''), re.I)
+                           for k in explicit.intersection(WARDROBE) if edits[k] != before.get(k)):
             updates.insert(0, dict(item, value=''))
     attributes = merge_attributes(fields.get('attributes', ()), updates)
     set_attributes(fields, attributes)
     return updates
 
 
-def plan(before, shot, *, world=None, cutscene=False, versions=None, user_camera=False):
+def plan(before, shot, *, world=None, cutscene=False, versions=None, user_camera=False, game_controls=True):
     replace_pose = (shot.get('user_action') and shot['action_mode'] in ('once', 'ongoing')
                     and ((shot.get('summary') or {}).get('full_body')
                          or _BODY_ACTION.search(shot['action_name'] + ' ' + shot['action']) is not None))
@@ -1337,7 +1432,9 @@ def plan(before, shot, *, world=None, cutscene=False, versions=None, user_camera
             if beat and before['active_action'].strip().rstrip('.').casefold() in (
                     beat, shot['action_name'].strip().rstrip('.').casefold() + '. ' + beat):
                 shot = dict(shot, action_mode='keep', action='', action_name='', conflicts_active=False)
-    source = fields if entering else before
+    if game_controls and (not world or entering):
+        shot = game_player.apply(fields, shot)
+    source = fields if entering or fields.get('world_kind') == 'game' else before
     shot = stage_action(shot, source, world, cutscene)
     edits = {}
     for index, change in enumerate(shot['changes']):
@@ -1346,9 +1443,15 @@ def plan(before, shot, *, world=None, cutscene=False, versions=None, user_camera
             raise ValueError('Duplicate or unknown visual field')
         edits[key] = english(change['value'], f'changes[{index}].value')
     explicit = set(shot.get('explicit_fields', ())).intersection(edits) - {'framing'}
+    # Keep inferred descriptions and incidental mentions out of the lead's look.
+    if 'appearance' not in explicit or not edits['appearance'].isascii():
+        edits.pop('appearance', None)
+        explicit.discard('appearance')
     owners = set(source.get('user_fields', ())) if not shot['reset'] else set()
     if engine.REF2VA and shot.get('user_action') and shot['action_mode'] == 'once' and edits.get('pose'):
         explicit.add('pose')
+    if shot['reset']:
+        fields.pop('appearance', None)
     if entering:
         # Only this turn's directed changes can override the destination.
         for key in set(edits) - explicit - {'framing'}:
@@ -1375,7 +1478,7 @@ def plan(before, shot, *, world=None, cutscene=False, versions=None, user_camera
         retire_props(fields)
     inherited = dict(fields)
     if world and not entering:
-        _replace_world(fields, world)
+        _replace_world(fields, entry_metadata(world, fields))
         # Ownership inside the departing world cannot override the saved home.
         owners = set(fields.get('user_fields', ()))
         for key in set(ENVIRONMENT) - explicit:
@@ -1383,6 +1486,11 @@ def plan(before, shot, *, world=None, cutscene=False, versions=None, user_camera
     elif shot['reset'] and 'world' not in fields:
         fields = {k: inherited[k] for k in ('identity', *AMBIENCE) if k in inherited}
         fields['camera'] = inherited['camera']
+    if game_player.hidden(fields):
+        fields.pop('pose', None)
+        edits.pop('pose', None)
+        explicit.discard('pose')
+        owners.discard('pose')
     if 'lighting' not in owners and 'scene' in edits and edits['scene'] != fields.get('scene', ''):
         fields.pop('lighting', None)
     action = apply_action(fields, shot, replace_pose=replace_pose)
@@ -1403,14 +1511,13 @@ def plan(before, shot, *, world=None, cutscene=False, versions=None, user_camera
     endpoint = edits.pop('framing', None)
     explicit_view = user_camera and (endpoint is not None or camera or shot.get('cuts'))
     if explicit_view:
-        cam = fields['camera']
         if endpoint is None:
-            endpoint = lens.view(cam)
+            endpoint = lens.effective_view(fields)
         if engine.REF2VA and endpoint:
             endpoint = endpoint_view(endpoint)
         if camera in (STATIC_CAMERA, CHAT_CAMERA) or not endpoint:
             camera = ''
-        fields['camera'] = lens.direct(cam, endpoint, camera)
+        fields['camera'] = lens.frame(fields, endpoint, camera)
     if change := shot.get('focus'):
         cam = fields['camera']
         panel = cam.get('panel', {})
@@ -1466,6 +1573,8 @@ def plan(before, shot, *, world=None, cutscene=False, versions=None, user_camera
     # posture. Only actual visual deltas invalidate the appearance scope.
     reset = bool(world) or shot['reset']
     edits = {k: fields.get(k, '') for k in edits if fields.get(k) != before.get(k)}
+    if shot['reset'] and before.get('appearance') and 'appearance' not in fields:
+        edits['appearance'] = ''
     if 'hat' in edits and 'outfit' not in edits and fields.get('outfit') and ('hat' in explicit or 'outfit' not in owners):
         # Older outfits may end in "and a simple cloth cap". Don't let
         # that inherited item compete with a dedicated hat edit or removal.
@@ -1578,6 +1687,8 @@ def visible_fields(fields):
     current = {k: v for k, v in fields.items() if k not in ('world_return', 'world_title')}
     current = normalize_fields(current)
     cam = current['camera']
+    if game_player.occupied(current) and not cam.get('locked'):
+        cam['default'] = lens.effective_view(current)
     if engine.REF2VA:
         cam.pop('reset_view', None)
     elif cam.get('locked'):
@@ -1624,9 +1735,68 @@ def visible_fields(fields):
             for k, v in current.items() if v}
 
 
-def describe(fields, character=None, *, idle=False):
+def vehicle_prose(text, fields, character):
+    """Project the set and motion without legacy on-foot blocking or a second subject."""
+    if not text:
+        return ''
+    actor = character or dict(prompt_identity=fields.get('identity', ''))
+    # Old world scenes may contain a separate sentence staging the player.
+    clauses = re.split(r'(?<=[.!?;])\s+|,\s+(?=(?:the )?(?:player|lead)\b)', text, flags=re.I)
+
+    def independent(clause):
+        bound = label_references(clause, actor, '<lead>')
+        return '<lead>' not in bound and not re.search(r'\b(?:player|lead)\b', clause, re.I)
+
+    return ' '.join(clause for clause in clauses if independent(clause))
+
+
+def vehicle_description(fields, character, label):
+    """Select only the visible world, playable vehicle and optional seated occupant."""
+    vehicle = fields['vehicle']
+    details = [f'Playable vehicle: {vehicle}']
+    if not game_player.hidden(fields):
+        identity = cast_identity(character) if character else fields.get('identity')
+        driver = label or identity or 'The driver'
+        if label and identity:
+            details.append(f'{label} is {identity}')
+        details.append(f'{driver} stays seated inside the cabin of the {vehicle}, behind the controls')
+        details.append(fields.get('appearance') or (character or {}).get('visual'))
+        details.extend(fields.get(key) for key in (*WARDROBE, 'pose'))
+    for key in (*ENVIRONMENT, *AMBIENCE, 'active_action'):
+        if key == 'active_action' and fields.get('active_action_silent'):
+            continue
+        details.append(vehicle_prose(fields.get(key), fields, character))
+    if not hud_requested(fields):
+        details.append('Clean full-bleed view without HUD or overlays')
+    details.append(f"Setting: {fields['world']}")
+    text = ' '.join(dict.fromkeys(v.rstrip(' .') + '.' for v in details if v))
+    return apply_attributes(text, fields.get('attributes', ()))
+
+
+def vehicle_direction(shot, character):
+    fields = shot['fields']
+    cue = camera_line(fields)
+    context = describe(fields, character, label=actor_label(shot, character))
+    action = performance(shot.get('action') or '')
+    if game_player.hidden(fields):
+        action = vehicle_prose(action, fields, character)
+    if holds_still(shot) or lens.read(fields).get('panel', {}).get('frozen'):
+        action = 'The vehicle remains stationary throughout.'
+    return f'Throughout the take: {cue}\n' + ' '.join(filter(None, (context, action)))
+
+
+def hud_requested(fields):
+    return any(re.search(r'\b(?:HUD|overlays?|mini[- ]?map|speedometer)\b', fields.get(k, ''), re.I)
+               for k in ('style', 'scene', 'surroundings', 'active_action'))
+
+
+def describe(fields, character=None, *, idle=False, label=''):
     """Use the effective cast for this shot, including silent successors."""
     fields = visible_fields(fields)
+    if game_player.occupied(fields):
+        return vehicle_description(fields, character, label)
+    # Consume the replacement once, before close/idle projection or generic field output.
+    appearance = fields.pop('appearance', '')
     close = close_view(fields)
     owners = set(fields.get('user_fields', ()))
     attributes = fields.get('attributes', ())
@@ -1660,7 +1830,9 @@ def describe(fields, character=None, *, idle=False):
     cast = cast_identity(character) if character else stable_traits(fields.get('identity', ''))
     visual = ''
     if character and character.get('id', '').startswith('guest-'):
-        visual = stable_traits(character.get('visual', character['prompt_identity']))
+        # Only pre-split cards stored appearance in prompt_identity.
+        traits = character.get('visual', character.get('prompt_identity'))
+        visual = stable_traits(visual_language.ascii_description(traits or ''))
         if close:
             visual = face_detail(visual)
     if character and character.get('ref'):
@@ -1668,7 +1840,7 @@ def describe(fields, character=None, *, idle=False):
         # and off-screen features from suggesting a second scene or insert.
         cast = ('Temporary character' if character.get('photo') else character.get('prompt_name')) or cast
         if not matches_crop(lens.view(fields['camera']), 'wide'):
-            visual = stable_traits(character.get('visual', character['prompt_identity']))
+            visual = stable_traits(character.get('visual') or character.get('prompt_identity') or '')
             # World prose wraps the cast name in a sentence, so a bare
             # fallback identity would escape the final sentence deduplication.
             if visual.rstrip(' .').casefold() == cast.rstrip(' .').casefold():
@@ -1680,6 +1852,14 @@ def describe(fields, character=None, *, idle=False):
             if fields.get('outfit'):
                 fields['outfit'] = re.split(r'\s+and\s+(?=[^,.]*\b(?:trousers|pants|boots|shoes|skirt)\b)',
                                             fields['outfit'], 1, flags=re.I)[0]
+    if appearance:
+        visual = appearance
+    introduction = ''
+    if label:
+        introduction = f'{label} is {cast}'
+        cast = label if fields.get('world') else ''
+        if fields.get('pose'):
+            fields['pose'] = label_references(fields['pose'], character, label)
     if fields.get('world'):
         # Bind the effective cast to the lead on every shot, including
         # restored worlds and idle. Keep reusable world fields independent of cast.
@@ -1688,14 +1868,18 @@ def describe(fields, character=None, *, idle=False):
         if fields.get('active_action'):
             cue = visible_motion(fields, fields['active_action'])
             if cue:
+                if label:
+                    cue = label_references(cue, character, label, movement=True)
                 setting.append("Continuing action: " + cue)
         setting.append(fields.get('style'))
         cast = f"The foreground player and on-screen protagonist is {cast or 'the current character'}"
-        details = ['Show this lead exactly once as a clearly visible figure in the same style as the world',
-                   'Keep distinctive features readable at player scale, simplifying freely',
-                   'Clean full-bleed view without HUD or overlays. Scenery alone fills the background']
+        details = [f"Show {label or 'this lead'} exactly once as a clearly visible figure in the same style as the world",
+                   'Keep distinctive features readable at player scale, simplifying freely']
+        if not hud_requested(fields):
+            details.append('Clean full-bleed view without HUD or overlays')
+        details.append('Scenery alone fills the background')
         if fields['camera'].get('locked'):
-            details = ['Show the lead once in the requested crop, in the same style as the world']
+            details = [f"Show {label or 'the lead'} once in the requested crop, in the same style as the world"]
         details.extend(fields[k] for k in FIELDS if k not in ('style', 'framing') and fields.get(k))
         # World rules inform the director, not the current choreography.
         # Older records can contain whole scripts in the present tense.
@@ -1722,7 +1906,7 @@ def describe(fields, character=None, *, idle=False):
             details.append(CLOSE_FOCUS_CLEAR)
         if character and character.get('photo') and 'visible pores' not in style_text:
             details.append(PHOTO_SKIN_TEXTURE)
-    text = ' '.join(dict.fromkeys(v.rstrip(' .') + '.' for v in [*setting, cast, visual, *details] if v))
+    text = ' '.join(dict.fromkeys(v.rstrip(' .') + '.' for v in [introduction, *setting, cast, visual, *details] if v))
     return apply_attributes(text, attributes)
 
 
@@ -1774,9 +1958,40 @@ def staged_action(text):
                   r'(?!(?:the )?(?:camera|view|framing)\b)', r'\1', text, flags=re.I)
 
 
+def actor_label(shot, character):
+    """Single text lead only. Reference bindings and staged casts own their labels."""
+    if (game_player.hidden(shot.get('fields', {})) or engine.REF2VA or not character or not cast_identity(character)
+            or any(character.get(k) for k in ('ref', 'image', 'photo', 'temporary'))
+            or any(k in shot.get('fields', {}) for k in ('actors', 'pose_view', 'prop_refs'))
+            or shot.get('supporting_speaker') or shot.get('director_partner')):
+        return ''
+    kind = character.get('h3_subject')
+    if kind not in ('man', 'woman', 'character'):
+        kind = cast.subject(character)
+    return f'<{kind} 1>'
+
+
+def label_references(value, character, label, *, movement=False):
+    """Bind projected pose and action only. Names can also be colors or common verbs."""
+    identity = cast_identity(character)
+    primary, _ = name_parts(identity)
+    terms = [identity.partition(',')[0], primary, character.get('text_name')]
+    slot = cast.lead_slot(character)
+    if slot in ('M1', 'F1'):
+        terms.append(slot)
+    names = [re.escape(t) if ' ' in t else f'(?-i:{re.escape(t)})'
+             for t in dict.fromkeys(terms) if isinstance(t, str) and t and not t.isnumeric()]
+    terms = names + [r'the (?:same )?(?:player|lead|person|character)', 'he', 'she']
+    pattern = r"(?<![\w<])(?:" + '|'.join(terms) + r")(?!\w)"
+    result, matches = re.subn(pattern, lambda _: label, value, flags=re.I)
+    return f'{label}: {value}' if movement and not matches else result
+
+
 def screen_direction(shot, character=None, *, continuing=False, idle=False, subject='', structured=False, supplements=()):
     """Only writer of view, movement and cast for speech, song and idle."""
     fields = dict(shot.get('fields', {}))
+    if game_player.occupied(fields):
+        return vehicle_direction(shot, character)
     camera = lens.read(fields)
     reset = shot.get('camera_reset') and not lens.moving(fields)
     chained = continuing and shot.get('director_lead') and not lens.moving(fields) and not reset
@@ -1830,8 +2045,7 @@ def screen_direction(shot, character=None, *, continuing=False, idle=False, subj
             subject_line = ('One continuous close-up of <Subject 1> in motion.' if moving_lead
                             else 'One continuous close-up of <Subject 1> filling the frame.')
     if reset:
-        cue = ('Reframe smoothly from the opening image to this tripod-mounted view, then hold. '
-               + cue.replace('constant throughout.', 'constant after settling.'))
+        cue = RESET_VIEW + cue.replace('constant throughout.', 'constant after settling.')
     if chained and not camera.get('cuts'):
         cue += ' Continue the published frame in one unbroken shot. Keep the camera position, angle and focal length fixed.'
     view = 'Throughout the take: ' + cue + '\n'
@@ -1861,10 +2075,15 @@ def screen_direction(shot, character=None, *, continuing=False, idle=False, subj
     if character and 'actors' in fields:
         from . import cast_direction
         return cast_direction.compose(character, fields, view, movement, notes, edits=edits)
-    context = describe(fields, character, idle=idle and continuing and not cut)
-    if character and shot.get('director_lead') and (slot := cast.lead_slot(character)):
+    label = actor_label(shot, character)
+    context = describe(fields, character, idle=idle and continuing and not cut, label=label)
+    if not label and character and shot.get('director_lead') and (slot := cast.lead_slot(character)):
         context = f'{slot} (you, the lead) is ' + context
-    if character and character.get('ref'):
+    if label:
+        movement = [label_references(line, character, label, movement=not shot.get('staged_event'))
+                    for line in movement]
+        parts = [context, *movement]
+    elif character and character.get('ref'):
         parts = [subject_line, context, *movement]
     else:
         parts = [context, *movement] if world else [*movement, subject, context]
@@ -1884,15 +2103,18 @@ def commit(session, version, cid, fields, image, guest=None, *, versions=None):
     # session event log to reconstruct state or resurrect an older tail.
     if not isinstance(fields, dict) or ('camera' in fields and not isinstance(fields['camera'], dict)):
         raise ValueError('Invalid camera state.')
-    fields = lens.migrate_snapshot(fields)
+    fields = metadata_fields(lens.migrate_snapshot(fields))
     if 'camera' not in fields and not valid_fields(fields):
         raise ValueError('Invalid legacy shot fields.')
     fields = normalize_fields(fields)
-    if not valid_cast(cid, guest) or not valid_fields(fields):
-        raise ValueError('Invalid character or fields.')
     previous = load(session)
     if previous['version'] != version:
         raise ValueError('另一会话已更新画面，请重试。')
+    from . import role_cards
+    if role_cards.guest_id(cid) and cid != cast.VACANT:
+        guest = role_cards.restore_guest(previous, cid, guest, fields)
+    if not valid_cast(cid, guest) or not valid_fields(fields):
+        raise ValueError('Invalid character or fields.')
     actor = guest or active_catalog()[cid]
     if 'actors' in fields or 'cast_focus' in fields:
         cast.members(actor, fields)
@@ -1901,6 +2123,10 @@ def commit(session, version, cid, fields, image, guest=None, *, versions=None):
         versions = next_versions(previous.get('field_versions', {}), previous['fields'], fields, version+1)
     record = dict(version=version+1, preset=cid, fields=fields, guest=guest, field_versions=versions,
                   tail=image.relative_to(ROOT/'runtime').as_posix() if image else None)
+    saved_cards = role_cards.cards(previous)
+    if guest and guest.get('name') and role_cards.guest_id(cid):
+        saved_cards[cid] = guest
+    record['role_cards'] = saved_cards
     if active_catalog().get(cid, {}).get('temporary'):
         record['portrait_hash'] = active_catalog()[cid]['portrait_hash']
     storage.atomic_json(session.directory / 'shot.json', record)

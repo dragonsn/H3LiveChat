@@ -67,6 +67,44 @@ def exit_fullscreen(text):
  return bool(re.fullmatch(r'\s*(?:\u9000\u51fa\u5168\u5c4f|exit\s+full\s*screen)[\s\u3002\uff01\uff1f!?.,\uff0c\u3001\u2026\uff1b;\uff1a:]*',
                           text or '',re.IGNORECASE))
 
+# Minimum verified quiet in 100 ms blocks. Only "vad" waits for the normal endpoint.
+EARLY_PAUSE_BLOCKS={'1':6,'500ms':5,'vad':6}
+
+class SentenceCache:
+ """One uninterrupted stretch of dialogue. All updates hold vad_lock."""
+ def __init__(self,revision):
+  self.revision=revision
+  self.text=None
+  self.stable=False
+  self.covered=0
+  self.checking=False
+  self.ended=False
+  self.quiet=0
+
+ def observe(self,text,blocks,session):
+  from . import camera_panel,language
+  # A control must see the ordinary endpoint and the complete recording.
+  candidate=(text and text.endswith(('.','?','!','\u3002','\uff1f','\uff01'))
+             and not text.endswith('..')
+             and meaningful(text,getattr(session,'history',()),getattr(session,'language','zh'))
+             and not (state_reset.command(text) or performance_command(text) or exit_fullscreen(text)
+                      or lead_switch.voice_request(text) or language.intent(text)
+                      or camera_panel.intent(text,dialogue=True)))
+  self.stable=bool(candidate and text==self.text)
+  self.text=text if candidate else None
+  self.covered=blocks
+
+ def complete(self,blocks):
+  return self.stable and self.covered>=blocks-self.quiet
+
+ def should_confirm(self,vad,quiet_blocks):
+  # Do not compete with final recognition if even the remaining silence
+  # budget cannot establish the required quiet interval.
+  remaining=vad.silence_blocks-vad.silence
+  return (self.text and not self.checking and not self.complete(len(vad.parts))
+          and self.quiet and self.quiet+remaining>=quiet_blocks
+          and remaining>=4)
+
 async def transcribe(samples,recognizer=mic):
  async with lock:
   pcm=resample_poly(samples,1,3).astype(np.float32)
@@ -112,6 +150,9 @@ def install(app,get_session,message,Message,*,game_message=None):
   vad_lock=asyncio.Lock()
   preview=None
   preview_parts=None
+  endpoint_mode=os.getenv('H3_ASR_EARLY_COMMIT','0')
+  quiet_blocks=EARLY_PAUSE_BLOCKS.get(endpoint_mode,0)
+  cache=None
   screen=None
   capture_flow=None
   def release_idle():
@@ -126,19 +167,44 @@ def install(app,get_session,message,Message,*,game_message=None):
    screen=getattr(s,'displayed',None)
    busy=True;vad.reset()
    pending=s.track(recognize_utterance(samples,cancel_generation,getattr(s,'revision',0),fullscreen,text,in_flight))
-  async def check_partial(samples,parts,gate,revision):
+  def early_current():
+   return (cache is not None and cache.revision==getattr(s,'revision',0)
+           and getattr(s,'performance_mode',None)=='dialogue')
+  def commit_stable():
+   if (endpoint_mode!='vad' and early_current() and cache.quiet>=quiet_blocks
+       and cache.complete(len(vad.parts))):
+    finish_capture(np.concatenate(vad.parts),cache.text)
+    return True
+   return False
+  async def check_partial(samples,parts,gate,revision,snapshot,confirm=False):
    nonlocal preview_parts
    try:
     text=await transcribe(samples)
     cut=voice_cut(text)
     # Never reset the detector while the receive thread is feeding it.
     async with vad_lock:
-     if not text or s.closed or getattr(s,'revision',0)!=revision:return
+     if s.closed or getattr(s,'revision',0)!=revision:return
+     if confirm:
+      # Resumed speech replaces the cache, even while a decode is running.
+      if not text or text!=snapshot.text:return
+      # The normal browser waiting acknowledgement advances the epoch after
+      # transcribing. Only the task joined by this endpoint can reuse text.
+      if busy:return text if snapshot.ended and s.performance_mode=='dialogue' else None
+      if snapshot is not cache or not early_current() or gate!=epoch or blocked:return
+      if not vad.active or vad.parts is not parts:return
+      snapshot.stable=True
+      snapshot.covered=len(samples)//4800
+      commit_stable()
+      return
      if busy:return text if cut is not None else None
      if blocked or gate!=epoch or not vad.active or vad.parts is not parts:return
      if cut is not None:
       finish_capture(samples,text)
       return
+     if snapshot is cache and early_current():
+      snapshot.observe(text,len(samples)//4800,s)
+      if commit_stable():return
+     if not text:return
     if dictation:await ws.send_json({'partial':text,'epoch':gate,'revision':revision})
    except Exception:
     # Best effort only. Final recognition still reports its normal errors.
@@ -152,8 +218,7 @@ def install(app,get_session,message,Message,*,game_message=None):
    camera_panel.origin.set('voice')
    try:
     await ws.send_json({'phase':'transcribing'})
-    # VAD may finish during a decode. Reuse a limit result from this buffer
-    # only, instead of decoding the longer recording a second time.
+    # Only a limit result or a confirmed sentence from this capture can win.
     if in_flight is not None:text=await in_flight
     if text is None:text=await transcribe(samples)
     if generation!=cancel_generation or getattr(s,'revision',0)!=revision:return
@@ -247,6 +312,7 @@ def install(app,get_session,message,Message,*,game_message=None):
        else:control['blocked']=True
       if control['blocked']!=blocked or new_epoch!=epoch:
        vad.reset()
+       cache=None
        if not busy:release_idle()
       blocked=control['blocked'];epoch=new_epoch
       if blocked and busy and control.get('reason')=='waiting' and isinstance(control.get('screen'),str):
@@ -283,7 +349,28 @@ def install(app,get_session,message,Message,*,game_message=None):
      if len(raw)==3204:pcm=resample_poly(pcm,3,1).astype(np.float32)
      ending_preview=preview if preview_parts is not None and preview_parts is vad.parts else None
      samples=await asyncio.to_thread(vad.feed,pcm)
-    if s.closed:break
+     if s.closed:break
+     ending_text=None
+     if quiet_blocks and getattr(s,'performance_mode',None)=='dialogue':
+      if not was_active and vad.active and getattr(vad,'parts',None):
+       cache=SentenceCache(getattr(s,'revision',0))
+      if cache is not None:
+       # Silero can classify the final syllables as silence. Require quiet
+       # PCM too, using the same RMS threshold as lastCaptureSound.
+       quiet=np.mean(pcm*pcm)<=.008**2
+       if samples is not None:
+        # In vad mode the normal endpoint is the earliest submission time.
+        # Never reuse a prefix at the hard 20 s cutoff.
+        cache.quiet=cache.quiet+1 if quiet else 0
+        cache.ended=(early_current() and cache.quiet>=quiet_blocks
+                     and len(samples)<20*48000)
+        if cache.ended and cache.complete(len(samples)//4800):
+         ending_text=cache.text
+       elif vad.active:
+        if vad.silence and quiet:cache.quiet+=1
+        elif cache.quiet:cache=SentenceCache(getattr(s,'revision',0))
+        if commit_stable():continue
+     else:cache=None
     if vad.active and not was_active:
      from . import idle
      import time
@@ -299,12 +386,17 @@ def install(app,get_session,message,Message,*,game_message=None):
      await ws.send_json({'phase':'capturing'})
     if samples is None:
      parts=getattr(vad,'parts',None)
-     if (vad.active and parts and not vad.silence and len(parts)%7==0
-         and not lock.locked() and (preview is None or preview.done())):
-      preview_parts=parts
-      preview=asyncio.create_task(check_partial(np.concatenate(parts),parts,epoch,getattr(s,'revision',0)))
+     if vad.active and parts and not lock.locked() and (preview is None or preview.done()):
+      # One cumulative check during the pause if the last voiced block is
+      # missing or the last two active previews did not yet agree.
+      confirm=bool(early_current() and cache.should_confirm(vad,quiet_blocks))
+      if confirm or (not vad.silence and len(parts)%7==0):
+       if confirm:cache.checking=True
+       preview_parts=parts
+       preview=asyncio.create_task(check_partial(np.concatenate(parts),parts,epoch,
+                                   getattr(s,'revision',0),cache,confirm))
      continue
-    finish_capture(samples,in_flight=ending_preview)
+    finish_capture(samples,text=ending_text,in_flight=None if ending_text else ending_preview)
   except WebSocketDisconnect:pass
   finally:
    release_idle()

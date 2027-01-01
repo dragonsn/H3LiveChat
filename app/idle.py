@@ -7,6 +7,7 @@ import asyncio,hashlib,json,time,os,tempfile
 from functools import lru_cache
 import re
 import secrets
+import stat
 from pathlib import Path
 import cv2,httpx
 from fastapi import HTTPException,Request
@@ -15,11 +16,11 @@ from . import accounts,engine,latent,media,director,lifecycle,postprocess
 from .gpu_guard import guard, nvml_sample
 from . import worldcam,refresh,h3_prompt,pipeline,temp_character,clip_refresh,visuals
 from .playout import LONG_REPLY_SECONDS
-from . import orientation
+from . import game_player, orientation
 from .orientation import orient_prompt
 
 ROOT=Path(__file__).resolve().parents[1]
-CACHE=ROOT/'runtime/avatar-idle';CACHE.mkdir(parents=True,exist_ok=True)
+CACHE=ROOT/'runtime/einstein-idle';CACHE.mkdir(parents=True,exist_ok=True)
 
 
 def manual_refresh(s):
@@ -28,7 +29,9 @@ def manual_refresh(s):
 
 
 def enabled(s):
-    return (getattr(s, 'performance_mode', None) != 'director' and not getattr(s, 'command_hold', False)
+    # Game already has an autonomous successor on the native worker. A
+    # competing idle child can hold a playback credit that nobody will report.
+    return (getattr(s, 'performance_mode', None) not in ('director', 'game') and not getattr(s, 'command_hold', False)
             and not getattr(s, 'deciding', False) and getattr(s, 'cid', None) != director.cast.VACANT)
 
 
@@ -170,6 +173,8 @@ class IdleAhead:
             return None
 
     def cleanup(self, task):
+        from .playback_clock import ledger
+        ledger(self.s).release('idle:'+str(self.key))
         if self.stage:
             self.stage.cleanup()
             self.stage = None
@@ -208,7 +213,8 @@ class IdleAhead:
 
 
 def prefetch(s, record, source, first, payload, result, duration, *, speech=False, index=0):
-    if not enabled(s) or manual_refresh(s):
+    from .single_stream import serial
+    if serial() or not enabled(s) or manual_refresh(s):
         return
     flow = s.playout
     if (not flow.version or not render_ahead or os.getenv('H3_PUBLISH_OVERLAP','1') != '1'
@@ -365,27 +371,66 @@ async def write_idle(temporary, function, *args, **kwargs):
     return await work
 
 
+def valid_cache_id(token, cid):
+    return (isinstance(token, str) and re.fullmatch(r'[0-9a-f]{24}', token) is not None
+            and isinstance(cid, str) and re.fullmatch(r'[a-z0-9_-]{1,48}', cid) is not None)
+
+
+def redirected(path):
+    info = path.lstat()
+    return (stat.S_ISLNK(info.st_mode)
+            or bool(getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT))
+
+
 def cached(token, cid):
-    if not isinstance(token, str) or len(token) != 24 or any(c not in '0123456789abcdef' for c in token):
+    if not valid_cache_id(token, cid):
         return None
     path = cache_dir(cid)/token
     try:
-        if cid == temp_character.ID and (not temp_cache_valid(path.parent)
-                or path.with_suffix('.mp4').is_symlink() or path.with_suffix('.json').is_symlink()):
+        # Reject redirected cache roots, character directories (including Windows
+        # junctions), sidecars and media before reading any metadata.
+        if (redirected(CACHE.parent) or redirected(path.parent.parent) or redirected(path.parent)
+                or (cid == temp_character.ID and not temp_cache_valid(path.parent))
+                or redirected(path.with_suffix('.mp4')) or redirected(path.with_suffix('.json'))):
             return None
         item = json.loads(path.with_suffix('.json').read_bytes())
-    except (OSError, ValueError):
+    except (OSError, ValueError, RuntimeError):
         return None
     actor = director.active_catalog().get(cid, {})
-    if cid == temp_character.ID and not actor.get('temporary'):
+    if cid == temp_character.ID and (not actor.get('temporary') or not actor.get('portrait_hash')):
         return None
     if (isinstance(item, dict) and item.pop('guest_scope', None) == accounts.guest_scope()
             and item.get('idle_policy') == IDLE_POLICY
             and item.get('portrait_hash') == (actor['portrait_hash'] if actor.get('temporary') else None)
             and item.get('id') == token and item.get('character') == cid
-            and item.get('url') == f'/media/avatar-idle/{cid}/{token}.mp4'
+            and item.get('url') == f'/media/einstein-idle/{cid}/{token}.mp4'
             and path.with_suffix('.mp4').is_file()):
         return item
+
+
+def playback_item(session, token, cid):
+    """Return the authorized sidecar, never caller-supplied media metadata."""
+    from .role_cards import guest_id
+    if not valid_cache_id(token, cid):
+        return None
+    guest = guest_id(cid)
+    if guest and cid != getattr(session, 'cid', None):
+        return None
+    if not guest and cid != temp_character.ID and cid not in director.active_catalog():
+        return None
+    item = cached(token, cid)
+    if not item or item.get('kind') != 'h3idle':
+        return None
+    # Only catalog opening beats can be shared across sessions.
+    shared = not guest and item.get('session') is None and item.get('version', 0) == 0
+    if not shared and item.get('session') != session.id:
+        return None
+    return item
+
+
+def playback_source(session, token, cid):
+    if playback_item(session, token, cid):
+        return cache_dir(cid) / (token + '.mp4')
 
 
 def cached_parent(s, record, token):
@@ -483,9 +528,9 @@ async def set_anchor(s,token,fallback):
   s.anchor_version=version
 
 
-def world_idle_prompt(fields, character):
-    prompt = director.screen_direction(dict(fields=fields), character, continuing=True, idle=True)
-    return prompt.rstrip() + ' ' + IDLE_MOUTH
+def world_idle_prompt(fields, character, *, continuing=True):
+    prompt = director.screen_direction(dict(fields=fields), character, continuing=continuing, idle=True)
+    return prompt if game_player.hidden(fields) else prompt.rstrip() + ' ' + IDLE_MOUTH
 
 
 def talk_photo_anchor(record, cid, character, *, enabled=None):
@@ -571,8 +616,7 @@ def idle_cue(record, character, requested_beat, *, vocal=False):
     fields = director.lens.settled(record['fields'])
     continuing = bool(record.get('tail'))
     if fields.get('world'):
-        scene = director.screen_direction(dict(fields=fields), character, continuing=continuing, idle=True)
-        return 'breathe', False, 'none', scene.rstrip() + ' ' + IDLE_MOUTH
+        return 'breathe', False, 'none', world_idle_prompt(fields, character, continuing=continuing)
     action = fields.get('active_action')
     subject = 'character' if character.get('h3_subject') == 'character' else 'person'
     if dialogue_idle(record) and not vocal:
@@ -613,6 +657,14 @@ def idle_cue(record, character, requested_beat, *, vocal=False):
     return beat, audible, audio, prompt
 
 
+def idle_shot(record):
+    """Share world framing with cache validation without replaying a transient camera cut."""
+    fields = record['fields']
+    if fields.get('prop_refs') or fields.get('pose_view'):
+        return dict(fields=fields)
+    return dict(fields={k: fields[k] for k in ('world', 'world_kind', *game_player.FIELDS) if k in fields})
+
+
 def idle_request(record, character, first, requested_beat, *, debug=None, photo=None, vocal=False):
     """Rebuild from the committed state, without one-shot actions or camera paths."""
     beat, audible, audio, prompt = idle_cue(record, character, requested_beat, vocal=vocal)
@@ -625,7 +677,8 @@ def idle_request(record, character, first, requested_beat, *, debug=None, photo=
         'frames': 124, 'seed': int.from_bytes(os.urandom(4),'big') % 2147483647,
         **engine.generation_options(debug),
     }
-    if character.get('ref'):
+    hidden = game_player.hidden(record['fields'])
+    if character.get('ref') and not hidden:
         from . import character_pack
         payload['refs'] = [character_pack.portrait_ref(character)]
         payload.pop('first_frame')
@@ -638,12 +691,11 @@ def idle_request(record, character, first, requested_beat, *, debug=None, photo=
     elif record['fields'].get('world'):
         payload.pop('refs')
         payload.pop('first_frame')
-    if engine.REF2VA and 'actors' in record['fields']:
+    if not hidden and engine.REF2VA and 'actors' in record['fields']:
         from . import character_pack
         character_pack.bind_cast(payload, character, dict(fields=record['fields']))
         payload.pop('first_frame', None)
-    guided = record['fields'].get('prop_refs') or record['fields'].get('pose_view')
-    h3_prompt.compose(payload, [dict(fields=record['fields'])] if guided else [{}], debug)
+    h3_prompt.compose(payload, [idle_shot(record)], debug)
     return beat, audible, engine.resolve_spark(payload)
 
 
@@ -670,7 +722,7 @@ def published_child(s, record, parent, requested=None):
        or item.get('session')!=s.id or item.get('character')!=cid
        or item.get('version')!=record['version'] or item.get('size')!=engine.size()):continue
    if item.get('shot_scope')!=refresh.scope(cid,record['fields']):continue
-   if item.get('handoff')!='latent' or item.get('url')!=f'/media/avatar-idle/{cid}/{token}.mp4':continue
+   if item.get('handoff')!='latent' or item.get('url')!=f'/media/einstein-idle/{cid}/{token}.mp4':continue
    png=cache_dir(cid)/(token+'.tail.png')
    if not png.is_file() or not png.with_suffix('.handoff').is_file():continue
    context=handoff.context_path(png,'latent')
@@ -701,7 +753,7 @@ def published_child(s, record, parent, requested=None):
    else:
     expected=handoff.without_picture(idle_cue(record,actor,beat)[3],continuing=True)
     check=dict(prompt=expected,size=payload['size'],audio='none',frames=payload['frames'])
-    h3_prompt.compose(check, [{}], getattr(s, 'debug', None))
+    h3_prompt.compose(check, [idle_shot(record)], getattr(s, 'debug', None))
    if payload['prompt']!=check['prompt']:continue
   except (OSError,ValueError,KeyError,AttributeError):
    continue
@@ -709,9 +761,12 @@ def published_child(s, record, parent, requested=None):
   return dict(item,director_prompt=info,dialogue_idle=dialogue_idle(record),scene_shot=director.staged(record['fields'],cid))
 
 
-def install(app,get_session,character,sessions,gpu_lock,tela):
+def install(app,get_session,character,sessions,gpu_lock,tela,*,renditions=None):
  global api_idle_runner,render_ahead
  temp_writers=set()
+ async def serial_render(*args,**kwargs):
+  if renditions:return await renditions.render(media.render,*args,**kwargs)
+  return await media.render(*args,**kwargs)
  async def render_ahead(candidate,payload):
   global active
   s=candidate.s
@@ -721,6 +776,8 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
        or x.texts or (x.reply_task and not x.reply_task.done())
        or getattr(x,'idle_hold_until',0)>time.time()) for x in sessions.values())
   if gpu_lock.locked() or cancelled():raise media.Superseded()
+  from . import playback_clock
+  if not await playback_clock.reserve(s,'idle:'+candidate.key,cancelled):raise media.Superseded()
   async with gpu_lock:
    await guard.ensure()
    if cancelled():raise media.Superseded()
@@ -735,7 +792,7 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
    # still gates POST, and the low-priority job yields at every poll.
    active=True
    try:
-    result=await media.render(tela,payload,candidate.raw,cancelled=cancelled,priority='idle',session_id=s.id)
+    result=await serial_render(tela,payload,candidate.raw,cancelled=cancelled,priority='idle',session_id=s.id)
    finally:
     active=False
    payload.pop('_candidate',None)
@@ -890,9 +947,12 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
   if continuous:
    item=published_child(s,record,body.get('parent'),body.get('beat'))
    if item:
+    from .playback_clock import cached as clock_cached
+    item=clock_cached(s,item)
+    if item is None:return Response(status_code=204)
     if s.playout.warm and s.playout.warm[:2]==(item['parent'],item['version']):s.playout.warm=None
     log('idle_published_hit',id=item['id'],parent=item['parent'],version=item['version'])
-    return item
+    return renditions.select(s,item) if renditions else item
   # A cache miss during input must not even launch a task. This also
   # covers a browser that enters capture before the VAD notification.
   if (body.get('cache_only') or s.playout.captures or s.active_render or s.texts
@@ -907,7 +967,9 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
     task=s.playout.launch(s,body,generate)
   else:
    task=s.track(generate(s,body))
-  try:return await task
+  try:
+   result=await task
+   return renditions.select(s,result) if renditions and isinstance(result,dict) else result
   except asyncio.CancelledError:
    if s.closed:return Response(status_code=204)
    raise
@@ -1033,7 +1095,11 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
    if hit and kind=='latent' and postprocess.enabled() and not handoff.context_path(png,kind).with_suffix('.soft.npz').is_file():hit=None
   if redraw!=getattr(s,'redraw_pending',None):return Response(status_code=204)
   if s.closed or s.revision!=revision or director.load(s)['version']!=latest_seq:return Response(status_code=204)
-  if hit:log('idle_cache_hit',character=cid,beat=beat,id=key);return with_prompt(hit)
+  if hit:
+   from .playback_clock import cached as clock_cached
+   hit=clock_cached(s,with_prompt(hit))
+   if hit is None:return Response(status_code=204)
+   log('idle_cache_hit',character=cid,beat=beat,id=key);return hit
   owner=asyncio.current_task()
   def may_finish(x):
    return (api_window and x is s and getattr(s,'api_waiting',False)) or (
@@ -1075,6 +1141,8 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
     if usage>10:log('idle_deferred_gpu_busy',utilization=usage);return Response(status_code=204)
    except Exception:log('idle_deferred_gpu_unmeasured');return Response(status_code=204)
   start=ahead.start if ahead else time.perf_counter()
+  from . import playback_clock
+  if not await playback_clock.reserve(s,'idle:'+key,cancelled):return Response(status_code=204)
   epoch_start=time.time()-(time.perf_counter()-start)
   successor=None
   published=False
@@ -1092,6 +1160,7 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
     if submitted.exists():submitted.replace(directory/(key+'.raw.submitted.json'))
    else:
     if gpu_lock.locked() or cancelled():return Response(status_code=204)
+    if renditions:await renditions.begin(s,idle=True)
     async with gpu_lock:
      if cancelled():return Response(status_code=204)
      if flow:flow.rendering(payload,source)
@@ -1115,7 +1184,7 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
      s.emit('orientation_decision', source='idle', **orientation.decision(payload))
      log('idle_render_start',id=key,character=cid,beat=beat,parent=source or 'fallback',audio=payload['audio'],seed=payload['seed'],vram_free_mb=health.get('vram_free_mb'))
      try:
-      result=await media.render(tela,payload,directory/(key+'.raw.mp4'),cancelled=cancelled,priority='dialogue' if explicit else 'idle',session_id=s.id)
+      result=await serial_render(tela,payload,directory/(key+'.raw.mp4'),cancelled=cancelled,priority='dialogue' if explicit else 'idle',session_id=s.id)
      finally:
       active=False
    if cancelled():raise media.Superseded()
@@ -1124,10 +1193,11 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
    if fresh:frames,fps=fresh.frames,fresh.fps
    if flow and use_context and not audible and continuity=='latent' and payload['audio']=='none':
     successor=prefetch(s,record,key,directory/(key+'.tail.png'),payload,result,frames/fps,index=(parent or {}).get('segment_index',0)+1)
-   post=postprocess.paths(payload,directory/(key+'.tail.png'))
+   post=None if s.performance_mode=='game' else postprocess.paths(payload,directory/(key+'.tail.png'))
    publication=await write_idle(portrait,publish_beat,directory/(key+'.raw.mp4'),directory/(key+'.mp4'),
                            directory/(key+'.tail.png'),target=frames if skip or '_publish_fps' in payload or (fresh and (frames!=payload['frames'] or fps!=media.FPS)) else None,
-                           skip=skip,plate=plate,fps=fps,post=post,native_tail=explicit,crf=payload['crf'],encode_quality=payload.get('encode_quality'))
+                           skip=skip,plate=plate,fps=fps,post=post,native_tail=explicit,crf=payload['crf'],encode_quality=payload.get('encode_quality'),
+                           **({'enhance':False} if s.performance_mode=='game' else {}))
    if use_context:
     if portrait and cancelled():raise media.Superseded()
     await write_idle(portrait,handoff.save,directory/(key+'.tail.png'),kind,directory/(key+'.raw.mp4'),result,payload['size'],None,world_scope)
@@ -1135,9 +1205,9 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
    item=dict(id=key,idle_policy=IDLE_POLICY,shot_scope=refresh.scope(cid,record['fields']),
      size=payload['size'],kind='h3idle',beat=beat,character=cid,version=latest_seq,
      session=s.id if latest_seq else None,parent=source,segment_index=(parent.get('segment_index',0)+1 if parent else 1),
-     url=f'/media/avatar-idle/{cid}/{key}.mp4',seed=payload['seed'],duration=frames/fps,frames=frames,audible=audible,volume=.12 if audible else 0,render_s=time.perf_counter()-start)
+     url=f'/media/einstein-idle/{cid}/{key}.mp4',seed=payload['seed'],duration=frames/fps,frames=frames,audible=audible,volume=.12 if audible else 0,render_s=time.perf_counter()-start)
    if fresh:
-    item.update(full_refresh=True,native_frames=payload['frames'],fps=fps,version=latest_seq+1)
+    item.update(full_refresh=True,native_frames=payload['frames'],fps=fps,version=latest_seq+1,session=s.id)
    if portrait:item['portrait_hash']=portrait
    if '_publish_fps' in payload:item.update(fps=fps,native_frames=payload['frames'],skip_frames=skip)
    if skip:item.update(native_frames=payload['frames'],skip_frames=skip,prefix_steps=handoff.PREFIX_STEPS)
@@ -1152,6 +1222,9 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
     tail_path=directory/(key+'.tail.png')
     saved=director.commit(s,latest_seq,cid,record['fields'],tail_path,record.get('guest'))
     if s.history_version==latest_seq:s.history_version=saved['version']
+    # The freshest branch has just committed; cancelled() must compare against
+    # the committed version or enhancement would reject a successful refresh.
+    latest_seq=saved['version']
     s.idle_anchor,s.anchor_version=str(tail_path),saved['version']
     s.refresh_retry=(body['identity'],saved['version'],clean)
     if fresh.token and fresh.token!=key and fresh.token.isalnum() and body['identity'][-1]:
@@ -1159,6 +1232,14 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
    published=True
    log('idle_render_done',**item,attention=result.get('job',{}).get('tela',{}).get('attention'),health_before=result['health_before'],health_after=result['health_after'])
    ready=with_prompt(item,result['job'].get('id'))
+   playback_clock.ledger(s).publish('idle:'+key,ready)
+   from .profiling import segment_perf
+   ready['perf']=segment_perf(dict(total_s=time.perf_counter()-start,
+     render_s=result.get('http_wall_s'),tela=result['job'].get('tela')))
+   s.emit('quality_diagnostic',idle=key,perf=dict(ready['perf']))
+   if renditions:
+    renditions.offer(s,ready)
+    if s.performance_mode!='game' and not await renditions.require(s,ready,cancelled):return Response(status_code=204)
    if successor:
     ready['_successor']=successor
     successor=None
@@ -1168,6 +1249,8 @@ def install(app,get_session,character,sessions,gpu_lock,tela):
   except Exception as e:
    log('idle_failed',id=key,error=str(e));return Response(status_code=204)
   finally:
+   if renditions:renditions.end()
+   playback_clock.ledger(s).release('idle:'+key)
    if portrait:
     try:
      if not published:await asyncio.to_thread(discard_temp,key)

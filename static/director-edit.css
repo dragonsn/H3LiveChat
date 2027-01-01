@@ -6,22 +6,14 @@
 :where(html.director) #overlay #chat.multiline {border-radius:16px}
 :where(html.director) #overlay #chat textarea#input {padding-block:9px}
 :where(html.director) #chat.multiline #send {align-self:flex-end}
-/* Keep the call controls beside the composer when a phone keyboard is open.
-   The top right corner already contains the Director and recording controls. */
-html.director.keyboard #overlay .controls {position:static}
 html.director.keyboard #overlay #directorCast {
  top:calc(var(--top) + 136px);max-height:calc(var(--view-h) - 322px);overflow:auto
 }
 html.director.keyboard #overlay:has(#input.shortKeyboard) #directorCast {display:none}
 :where(html.director) #overlay:has(#mute[data-review-paused]) .status #phase {display:none}
 :where(html.director) #overlay:has(#mute[data-review-paused]) #connection::after {content:none}
-/* Leave room for two lines of take status and the recording controls. */
-html.director body:has(#overlay) #connectionNotice {
- margin-top:26px;padding-inline:var(--left) calc(var(--right) + 54px)
-}
-html.director body:has(#overlay #hdRecord[aria-pressed=true]) #connectionNotice {
- padding-right:calc(var(--right) + 86px)
-}
+/* Leave room for two lines of take status. */
+html.director body:has(#overlay) #connectionNotice {margin-top:26px}
 :where(html.director) #takeReview {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#101513}
 :where(html.director) .stage:has(#takeReview:not([hidden])) #scene {opacity:0}
 /* Fullscreen hides every sibling of the canvas except the controls. */
@@ -56,18 +48,6 @@ html.director.stage-only #call .stage > #scene + #takeReview:not([hidden]) {disp
 :where(html.director) #stageActions #takeStatus.editing {background:#125f4d;color:white}
 :where(html.director) #overlay #regenerateTake,:where(html.director) .stage #regenerateTake {position:absolute;right:0;top:calc(100% + 6px)}
 :where(html.director) #overlay #stageActions #takeStatus,:where(html.director) .stage #stageActions #takeStatus {top:calc(100% + 52px)}
-/* Keep the stop target aligned with the gear. The timer sits below both icons. */
-:where(html.director) #overlay #productionTools #hdRecord[aria-pressed=true] {width:42px;padding:0}
-:where(html.director) #overlay #productionTools #hdRecord[aria-pressed=true] span {
- position:absolute;right:0;top:100px;white-space:nowrap;
- color:white;background:#951c29;font-size:12px;padding:4px 9px;border-radius:10px
-}
-:where(html.director) #overlay #productionTools #hdRecord[data-director-preview] span {display:none}
-@media (max-height:460px) {
- :where(html.director) #overlay #productionTools {flex-direction:column;top:calc(var(--top) + 60px)}
- :where(html.director) #overlay #productionTools #hdRecord[aria-pressed=true] {width:36px;min-width:36px}
- :where(html.director) #overlay #productionTools #hdRecord[aria-pressed=true] span {top:88px}
-}
 :where(html.director) #propDialog.actorFloat {
  position:fixed;inset:16dvh auto auto 12px;margin:0;max-height:72dvh;overflow:auto;z-index:1100;
  width:min(350px,calc(100vw - 24px));overscroll-behavior:contain;

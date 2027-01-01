@@ -1,5 +1,5 @@
 import {installCamera,cameraNotice} from './director-camera.js?v=0912';
-import {floating} from './director-edit.js?v=038';
+import {floating} from './director-edit.js?v=20270101-playback';
 // Session events own the roster. This view never requests a picture or changes media.
 const labels={
  M1:['男一','M1','男性1','남1'], M2:['男二','M2','男性2','남2'],
@@ -424,7 +424,7 @@ export function installCast(session=()=>({})){
  function draw(data){
   if(data)cast=data;
   panel.hidden=!director||!cast;
-  lensSlot.hidden=!(dialogue&&cast?.camera);
+  lensSlot.hidden=!cast?.camera||!(dialogue||(!director&&cast.camera.vehicle));
   lensSlot.querySelector('button')?.remove();
   if(panel.hidden){
    panel.querySelector('#cameraOpen')?.remove();
@@ -524,7 +524,7 @@ export function installCast(session=()=>({})){
   }
   draw();
  }
- new MutationObserver(()=>{if(dialogue&&cast?.camera)draw()})
+ new MutationObserver(()=>{if(!lensSlot.hidden)draw()})
   .observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  return {draw,command,mode,
          planned(seconds){if(director&&seconds){planned=seconds;draw()}},

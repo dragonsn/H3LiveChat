@@ -21,6 +21,16 @@ PROFILES = {
            'Use natural spoken Japanese in kanji and kana, without romanization or translation.'),
     'ko': ('Korean', 'ko', 'natural Korean with a native Seoul accent and Korean intonation',
            'Use conversational Korean written in Hangul.'),
+    'fr': ('French', 'en', 'natural French with a standard French accent, clear vowels and flowing liaison',
+           'Use idiomatic conversational French with natural contractions, written with French accents.'),
+    'es': ('Spanish', 'en', 'natural Spanish with clear native vowels, syllable timing and Spanish intonation',
+           'Use idiomatic conversational Spanish with standard spelling, accents and punctuation.'),
+    'de': ('German', 'en', 'natural German with a standard German accent, clear consonants and native stress',
+           'Use idiomatic conversational German with natural word order, umlauts and noun capitalization.'),
+    'ar': ('Arabic', 'en', 'natural Modern Standard Arabic with clear native consonants and Arabic rhythm',
+           'Use natural spoken Modern Standard Arabic written in Arabic script, without romanization or translation.'),
+    'ru': ('Russian', 'en', 'natural Russian with a standard Russian accent, native word stress and vowel reduction',
+           'Use idiomatic conversational Russian written in Cyrillic, without romanization or translation.'),
 }
 TAGS = {code: profile[0] for code, profile in PROFILES.items()}
 LOCALES = {code: profile[1] for code, profile in PROFILES.items()}
@@ -72,6 +82,8 @@ _CONTROLS = {
 _LANGUAGE_WORD = re.compile(
     r'\u4e2d\u6587|\u6c49\u8bed|\u56fd\u8bed|\u666e\u901a\u8bdd|\u82f1\u6587|\u82f1\u8bed|\u65e5\u8bed|\u65e5\u6587|\u97e9\u8bed|\u97e9\u6587|\u7ca4\u8bed|\u5e7f\u4e1c\u8bdd|\u56db\u5ddd\u8bdd|\u4e1c\u5317\u8bdd|\u65b9\u8a00|\u53e3\u97f3|\u8bed\u8a00|'
     r'\u6f22\u8a9e|\u570b\u8a9e|\u5ee3\u6771\u8a71|\u8a9e\u8a00|\u7cb5\u8a9e|\u4e2d\u56fd\u8a9e|\u65e5\u672c\u8a9e|\u82f1\u8a9e|\u97d3\u56fd\u8a9e|\u8a00\u8a9e|\uc911\uad6d\uc5b4|\ud55c\uad6d\uc5b4|\uc77c\ubcf8\uc5b4|\uc601\uc5b4|\uc5b8\uc5b4|'
+    r'法语|法語|法文|西班牙语|西班牙語|西班牙文|德语|德語|德文|阿拉伯语|阿拉伯語|阿拉伯文|俄语|俄語|俄文|'
+    r'\b(?:french|spanish|german|arabic|russian|français|español|deutsch|العربية|بالعربية|русский|русском|русски)\b|'
     r'\b(?:chinese|mandarin|cantonese|english|japanese|korean|dialect|accent|language|sichuanese)\b', re.I)
 
 

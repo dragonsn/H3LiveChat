@@ -2,6 +2,28 @@
 import re
 
 
+# A name annotation is display information, never part of a durable guest ID.
+_HAN = '\u3400-\u9fff\uf900-\ufaff\U00020000-\U000323af'
+_CHINESE_NAME = f'[{_HAN}](?:[{_HAN}\u00b7 ]{{0,30}}[{_HAN}])?'
+PRIMARY = r"[A-Za-z0-9][A-Za-z0-9 .'\-]*"
+# Wire grammar. Keep non-ASCII text inside a single, short name suffix.
+IDENTITY_PATTERN = (
+    rf"^(?:[ -~]+|{PRIMARY} \({_CHINESE_NAME}\)(?:,[ -~]*|\.)?)$"
+)
+_ANNOTATED = re.compile(
+    rf"(?P<name>{PRIMARY})\((?:Chinese name:\s*)?"
+    rf"(?P<native>{_CHINESE_NAME})\)", re.I | re.ASCII)
+
+
+def name_parts(value):
+    """Read the leading name and optional Chinese annotation supplied by the planner."""
+    head = value.partition(',')[0].strip()
+    match = _ANNOTATED.fullmatch(head.rstrip('.'))
+    if match:
+        return match['name'].strip(), match['native'].strip()
+    return head, ''
+
+
 # Older directors mixed styling into comma-separated English portrait prose.
 # Parse only cast descriptions, never user input, dialogue or shot changes.
 _BOUNDARY = re.compile(

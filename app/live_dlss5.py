@@ -16,8 +16,10 @@ from .gpu_guard import device_metrics
 
 LOG = logging.getLogger("uvicorn.error")
 BATCH = 6
-START_FREE = 3584
 RESERVE = 2048
+# Allow 1024 MiB above the running reserve for 2x VSR startup (MP4 or overlay).
+START_FREE = RESERVE + 1024
+OTHER_START_FREE = 3584
 NR_KEYS = ("intensity", "local_tone", "local_struct")
 DEFAULTS = dict.fromkeys(NR_KEYS, 1.0) | dict(scale=2, vsr=True, preserve_tone=True)
 
@@ -54,30 +56,42 @@ def memory(minimum):
         raise Unavailable("memory")
 
 
-def preflight(root, vsr=True):
+def start_free(vsr, scale):
+    return START_FREE if vsr and scale == 2 else OTHER_START_FREE
+
+
+def preflight(root, vsr=True, scale=2):
     try:
         name = dlss5.hardware(live=True)
         if dlss5.inspect_tool(root, vsr, rtx50="RTX 50" in name):
             raise Unavailable("tool")
-        memory(START_FREE)
+        memory(start_free(vsr, scale))
     except (OSError, RuntimeError, AttributeError, subprocess.SubprocessError) as error:
         raise Unavailable("gpu") from error
 
 
-def approved(session, request):
-    """Only resolve published session segments or validated H3 idle cache IDs."""
-    from . import director, idle
-    seq = request.get("sequence")
+def published_segment(session, seq):
+    """Sequence numbers identify publications across turns in a session."""
     if type(seq) is int and 0 < seq <= session.sequence:
-        if any(e.get("event") == "segment" and e.get("sequence") == seq
-               and e.get("revision") == session.revision for e in reversed(session.events)):
+        return next((e for e in reversed(session.events)
+                     if e.get("event") == "segment" and e.get("sequence") == seq), None)
+
+
+def approved(session, request, *, revision=None):
+    """Only resolve published session segments or validated H3 idle cache IDs."""
+    from . import idle
+    seq = request.get("sequence")
+    if event := published_segment(session, seq):
+        # Only an internal publication can supply a captured revision. A socket
+        # request always resolves against the current session revision.
+        if revision is None:
+            revision = session.revision
+        if event.get("revision") == revision:
             return session.directory / f"{seq:04d}.mp4"
-    else:
-        cid, token = request.get("character"), request.get("idle")
-        if isinstance(cid, str) and cid in director.active_catalog():
-            item = idle.cached(token, cid)
-            if item and item.get("session") in (None, session.id):
-                return idle.cache_dir(cid) / (token + ".mp4")
+    elif seq is None:
+        path = idle.playback_source(session, request.get("idle"), request.get("character"))
+        if path:
+            return path
     raise Unavailable("source")
 
 
@@ -190,7 +204,7 @@ async def worker(root, size, config=DEFAULTS):
 
 
 async def serve(ws, session, root, size, check, requests, config):
-    await asyncio.wait_for(asyncio.to_thread(preflight, root, config["vsr"]), 8)
+    await asyncio.wait_for(asyncio.to_thread(preflight, root, config["vsr"], config["scale"]), 8)
     check()
     async with worker(root, size, config) as pipe:
         async def stream():
@@ -262,7 +276,7 @@ async def connected(ws, session, root, size, check, config):
 
 
 def install(app, sessions, studio):
-    from . import engine, lifecycle
+    from . import engine, lifecycle, single_stream
 
     def availability():
         if not eligible(*engine.resolution):
@@ -275,6 +289,8 @@ def install(app, sessions, studio):
 
     @app.get("/api/dlss5/live")
     async def status():
+        if profile := single_stream.current_profile():
+            return {"single_stream": profile.name, "reason": None}
         return {"reason": availability()}
 
     @app.websocket("/api/sessions/{sid}/dlss5")
@@ -282,6 +298,9 @@ def install(app, sessions, studio):
         await ws.accept()
         reason = None
         try:
+            # An older tab can outlive a deployment. Never start a second worker.
+            if single_stream.enabled():
+                raise Unavailable("single_stream")
             hello = await asyncio.wait_for(ws.receive_json(), 3)
             if not isinstance(hello, dict) or hello.keys() - {"attachment", "options"}:
                 raise Unavailable("options")
@@ -290,6 +309,8 @@ def install(app, sessions, studio):
             size = tuple(engine.resolution)
 
             def check():
+                if session and getattr(session, 'performance_mode', None) == 'game':
+                    raise Unavailable('game')
                 if (not session or sessions.get(sid) is not session or not lifecycle.current(session)
                         or not session.attachment or session.attachment != hello.get("attachment")
                         or lifecycle.switching or session.refreshing_idle):

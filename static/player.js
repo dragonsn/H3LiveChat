@@ -1,9 +1,17 @@
-import {SpeechStream} from './speech-stream.js?v=20261228-resume';
+import {SpeechStream} from './speech-stream.js?v=20270101-live5';
 const silentIdle=item=>item?.kind==='h3idle'&&item.audible===false;
 const dialogueIdle=item=>item?.dialogue_idle===true&&!item.world_shot&&!item.scene_shot;
+function contiguous(video,position=video?.currentTime){
+  const ranges=video?.buffered;
+  for(let i=0;i<ranges?.length;i++){
+    if(ranges.start(i)>position+.02)break;
+    if(ranges.end(i)>position)return ranges.end(i)-position;
+  }
+  return 0;
+}
 // Keep the last presented image on the scene canvas until a successor decodes.
 export class CharacterPlayer {
-  static build='20261228-longtake';
+  static build='20270101-live5';
   static get endpoint(){
     // Record which URL the browser used, without logging an address.
     // The port alone cannot establish a physical network path.
@@ -21,6 +29,9 @@ export class CharacterPlayer {
     this.sample=document.createElement('canvas');this.sample.width=96;this.sample.height=64;
     this.sctx=this.sample.getContext('2d',{willReadFrequently:true});
     this.pool=new Map();this.assets={};this.characters=[];
+    this.selections=new WeakMap();
+    this.progressive=true;
+    this.playedFiles=new WeakSet();
     this.speechDownloads=new Map();
     this.directAudio=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||(/Safari/.test(navigator.userAgent)&&!/Chrome|Chromium|Edg/.test(navigator.userAgent));
     this.buffering=null;this.failedItem=null;this.videoSerial=0;
@@ -53,6 +64,18 @@ export class CharacterPlayer {
     // Run the activation-sensitive calls before yielding to permission or network requests.
     this.unlocked=true;
     if(this.directAudio){
+      // Request both permissions in this gesture. Some mobile browsers
+      // only grant one. On those, keep the single-element byte queue.
+      if(!this.directSpare&&!this.directVideo?.h3Entry&&this.performanceMode!=='game'){
+        const spare=this.directSpare=this.makeVideo();
+        spare.src='/static/media-unlock.mp4';
+        spare.play()?.then(()=>{
+          if(spare===this.directSpare&&!spare.h3Entry){
+            spare.pause();
+            this.spareReady=true;
+          }
+        }).catch(()=>{});
+      }
       if(!this.directVideo)this.directVideo=this.makeVideo();
       if(!this.directVideo.hasAttribute('src')){
         this.directVideo.h3Entry=null;
@@ -106,8 +129,11 @@ export class CharacterPlayer {
     for(const ev of ['loadedmetadata','loadeddata','canplay','playing','timeupdate','waiting','stalled','suspend','abort','ended','error']){
       video.addEventListener(ev,()=>{const e=video.h3Entry;if(!e)return;
         if(ev==='error'){
+          if(e.feed){e.feed.fail('media error');return}
           e.mediaError=true;
+          if(e.item.event==='generating'&&e!==this.loadingEntry){this.dispose(e);return}
           if(e.stream){e.stream.fail('media error');return}
+          if(e.item.rendition&&this.current?.entry===e)this.recoverRendition(this.current);
         }
         if(ev==='waiting'&&e.stream){
           if(!e.stall||Math.abs(video.currentTime-e.stall.time)>.02)e.stall={time:video.currentTime};
@@ -147,6 +173,33 @@ export class CharacterPlayer {
   prepareSegment(item){
     if(this.stopped||this.disconnected||this.recordBoundary||item.revision!==this.revision)return;
     if(item.sequence<=this.lastSequence||this.queue.some(q=>q.sequence===item.sequence))return;
+    // The game URL is final even during generation. Establish the request
+    // while the GPU works. The endpoint waits for publication and the queue
+    // still requires the approved event before it can start this decoder.
+    if(this.progressive&&this.performanceMode==='game'&&item.game_target&&
+       item.event==='generating'&&item.audio==='none'){
+      return this.preload(item).catch(e=>{if(e.name!=='AbortError')throw e});
+    }
+    if(this.progressive&&item.raw_head&&item.event==='generating'&&this.performanceMode==='dialogue'){
+      // The final sentence may still own the spare decoder. Wait for it
+      // to start before opening the next head's publication-gated GET.
+      this.pendingHead=item;
+      this.warmHead();
+      return;
+    }
+    if(item.game_target||this.progressive)return;
+    if(item.role==='head'&&this.canvas?.style?.visibility==='hidden'&&!this.openingWait){
+      const wait=this.openingWait=document.createElement('progress');
+      wait.id='openingWait';
+      wait.setAttribute('aria-labelledby','phase');
+      this.canvas.after(wait);
+    }
+    // Selection belongs to the published item. Never race it with an early
+    // Range request or append a different resolution to a shared MSE stream.
+    if(item.single_stream||this.liveDLSS?.singleStream){
+      if(item.event!=='generating')this.prefetchNative(item);
+      return;
+    }
     if(item.role==='head'&&item.continuous_audio&&!this.speechStream&&!this.streamStalled&&SpeechStream.supported()){
       try{this.speechStream=new SpeechStream(reason=>this.recoverStream(reason),this.emit,(next,reason)=>{
         this.emit('stream_fallback',{sequence:next.sequence,reason});
@@ -165,8 +218,12 @@ export class CharacterPlayer {
     }
     this.downloadSpeech(item);
   }
-  prefetchNative(item){
-    if(this.directAudio)this.downloadSpeech(item);
+  async prefetchNative(item){
+    try{
+      await this.selectPlayback(item);
+      if(this.stopped||this.disconnected||!this.ownsPlayout(item))return;
+    }catch{return}
+    if(this.directAudio&&(!this.progressive||item.audio!=='none'))this.downloadSpeech(item);
     else this.preload(item).catch(()=>{});
   }
   checkNativeSuccessor(current){
@@ -207,6 +264,7 @@ export class CharacterPlayer {
     }
   }
   async fetchSpeech({item,controller}){
+    if(item.rendition&&this.liveDLSS?.nrOff)return null;
     const signal=controller.signal;
     for(let attempt=0;attempt<2&&!signal.aborted;attempt++){
       const req=new AbortController(),cancel=()=>req.abort(),started=performance.now();
@@ -230,12 +288,14 @@ export class CharacterPlayer {
           blob=new Blob(chunks,{type:'video/mp4'});
         }else blob=await response.blob();
         if(!blob.size||req.signal.aborted)return null;
+        const expected=item.rendition&&Number(response.headers.get('content-length'));
+        if(expected&&expected!==blob.size)return null;
         this.emit('speech_download',{sequence:item.sequence,bytes:blob.size,
           headers_ms:Math.round(headers-started),body_ms:Math.round(performance.now()-headers)});
         return blob;
       }catch(error){
         if(signal.aborted)return null;
-        if(!attempt&&headers&&req.signal.aborted){
+        if(!item.rendition&&!attempt&&headers&&req.signal.aborted){
           this.emit('speech_retry',{sequence:item.sequence,bytes,reason:'body stalled'});
           continue;
         }
@@ -248,16 +308,22 @@ export class CharacterPlayer {
     }
     return null;
   }
-  cancelSpeechDownloads(keepStream=false){
+  cancelSpeechDownloads(keepStream=false,keepItem=null){
+    // Release retired approval gates as well as open requests. Otherwise
+    // the next revision can wait forever behind an unapproved predecessor.
+    for(const entry of this.pool?.values()||[]){
+      if(entry.feed&&entry!==this.current?.entry&&entry.item!==keepItem)this.dispose(entry);
+    }
     if(this.speechStream&&!keepStream){
       this.speechStream.cancel();this.speechStream=null;
       if(this.current?.entry.stream&&!this.current.held)this.hold({cancelled:true});
     }
     if(!this.speechDownloads)return;
-    for(const ticket of this.speechDownloads.values()){
+    for(const [url,ticket] of this.speechDownloads){
+      if(keepItem&&ticket.item===keepItem)continue;
       ticket.controller.abort();ticket.resolve?.(null);
+      this.speechDownloads.delete(url);
     }
-    this.speechDownloads.clear();
   }
   checkStreamProgress(now){
     const current=this.current, entry=current?.entry;
@@ -364,20 +430,210 @@ export class CharacterPlayer {
   mediaTime(current){
     return current.entry.video.currentTime-(current.entry.stream?current.item.streamOffset:0);
   }
-  async preload(item,download=null){
+  useOriginal(item,disabled=false){
+    if(!disabled&&!this.gameOutput(item)&&this.liveDLSS?.required?.(item)){
+      this.emit('serial_nr_wait',{sequence:item.sequence,reason:'Experimental serial NR failed; playback paused'});
+      throw new Error('Experimental serial NR paused; retry playback or disable NR');
+    }
+    if(!disabled)this.emit('stream_fallback',{sequence:item.sequence,reason:'rendition unavailable'});
+    // Speech can recover through the ordinary endpoint even after grant
+    // eviction. Idle cache paths remain entirely server-resolved.
+    const prefix=item.url.split('/renditions/')[0];
+    item.url=item.original_url||(item.sequence&&prefix!==item.url?
+      prefix+'/segments/'+item.sequence+'.mp4?revision='+item.revision:item.url+'?raw=1');
+    delete item.rendition;
+    delete item.bytes;
+    delete item.single_job;
+    item.single_status=disabled?'off':'fallback';
+  }
+  checkRendition(item){
+    // A snapshot, queued speech or preloaded idle may predate the switch.
+    // Re-select before starting the next file, leaving the playing clock alone.
+    if(!item.rendition||(!this.gameOutput(item)&&!this.liveDLSS?.preferRaw?.(item)))return false;
+    if(!this.gameOutput(item)&&this.liveDLSS.required?.(item))return false;
+    const entry=this.pool.get(item.url);
+    if(entry&&entry!==this.current?.entry)this.dispose(entry);
+    this.speechDownloads.get(item.url)?.controller.abort();
+    this.speechDownloads.delete(item.url);
+    this.useOriginal(item,true);
+    return true;
+  }
+  selectPlayback(item,again=false){
+    if(this.gameOutput(item)){
+      this.checkRendition(item);
+      item.single_required=false;item.single_status='off';item.enhancement_disabled='game';
+      return;
+    }
+    if(!this.liveDLSS?.resolve)return;
+    if(this.selections.has(item))return this.selections.get(item);
+    this.checkRendition(item);
+    // Leave a prefetched file in place unless its options are obsolete.
+    if(!again&&this.pool.has(item.url)&&item.single_status!=='off'&&!this.liveDLSS.preferRaw(item)&&
+       (!this.liveDLSS.required?.(item)||item.rendition))return;
+    const selection=this.liveDLSS.resolve(item,again);
+    if(!selection)return;
+    const accept=file=>{
+      if(!file)return;
+      const previous=this.pool.get(item.url);
+      if(previous&&previous.item===item&&previous===this.current?.entry)return;
+      if(file.url!==item.url){
+        if(previous&&previous!==this.current?.entry)this.dispose(previous);
+        this.speechDownloads.get(item.url)?.controller.abort();
+        this.speechDownloads.delete(item.url);
+      }
+      this.liveDLSS.apply(item,file);
+    };
+    if(!selection.then)return accept(selection);
+    const pending=selection.then(accept).finally(()=>this.selections.delete(item));
+    this.selections.set(item,pending);
+    return pending;
+  }
+  gameOutput(item){
+    return this.performanceMode==='game'||(!this.performanceMode&&item?.enhancement_disabled==='game');
+  }
+  recoverRendition(current){
+    const {item,entry,state}=current;
+    if(!this.gameOutput(item)&&this.liveDLSS?.required?.(item)){
+      entry.video.pause();
+      current.held=true;current.heldAt=performance.now();
+      current.enhancementPaused=true;
+      this.emit('player_error',{message:'Experimental serial NR paused; retry playback or disable NR',
+        sequence:item.sequence,revision:item.revision});
+      return;
+    }
+    if(current.held||this.switching||this.stopped||this.disconnected||
+       (state==='speech'&&!this.ownsPlayout(item)))return;
+    item.startAt=Math.max(0,Math.min(this.mediaTime(current),item.duration-.04));
+    entry.video.pause();
+    current.held=true;current.heldAt=performance.now();
+    this.dispose(entry);
+    this.useOriginal(item);
+    if(state==='speech')this.queue.unshift(item);
+    this.play(item,state,true);
+  }
+  canStream(item){
+    return this.progressive&&!item.kind&&!item.rendition&&!item.nativeFallback&&!item.rangeFallback&&(!item.cutscene||item.game_target)&&
+      (this.performanceMode==='game'||this.performanceMode==='dialogue')&&
+      /\/segments\/\d+\.mp4\?revision=/.test(item.url)&&
+      SpeechStream.liveSupported(item.audio==='none');
+  }
+  openLive(entry){
+    const {video,item}=entry;
+    // Separate source buffers keep revision fences and track changes local.
+    // The next decoder may open early, but its GET cannot compete with the
+    // body or a Range recovery of the clip at the front of the queue.
+    const prior=this.deliveryTail;
+    const fail=reason=>{
+      if(entry.disposed||!entry.feed)return;
+      this.emit('stream_fallback',{sequence:item.sequence,reason});
+      const position=video.currentTime, resume=!video.paused;
+      const cached=entry.feed.recent.get(item.sequence);
+      entry.feed.cancel();entry.feed=null;
+      URL.revokeObjectURL(entry.blobUrl);
+      entry.blobUrl=cached?URL.createObjectURL(cached):null;
+      video.src=entry.blobUrl||item.url;video.load();
+      if(position>0)video.currentTime=position;
+      if(resume)video.play()?.catch(()=>{});
+    };
+    const feed=entry.feed=new SpeechStream(fail,(name,d)=>{
+      if(name==='speech_download'&&d.body_ms>0&&d.bytes>0){
+        const rate=Math.min(100000,Math.max(1,Math.round(8*d.bytes/d.body_ms)));
+        // Step down promptly, recover gradually after a radio dip.
+        this.updateDelivery(rate,true);
+      }
+      this.emit(name,d);
+    },(_,reason)=>fail(reason));
+    feed.live=true;feed.silent=item.audio==='none';
+    feed.linkRate=()=>this.deliveryKbps;
+    feed.runway=()=>{
+      const current=this.current;
+      const prior=current&&current.entry!==entry&&current.state==='speech'&&!current.held?
+        contiguous(current.entry.video):0;
+      return prior+contiguous(video);
+    };
+    // A full window can take longer than its duration after a radio drop.
+    // Signal a sustained decrease before the next encode starts. Upgrades
+    // still require a complete body, so a fast prefix cannot raise the cap.
+    feed.sampleRate=rate=>{
+      if(!this.deliveryKbps||rate<this.deliveryKbps*.85)this.updateDelivery(rate);
+    };
+    this.deliveryTail=new Promise(resolve=>{feed.releaseLive=resolve});
+    entry.blobUrl=feed.attach(video);
+    const start=Promise.resolve(prior).then(()=>{
+      if(!feed.cancelled)feed.request({...item,role:'head',segment_count:1});
+    });
+    entry.approve=approved=>{
+      entry.approve=null;
+      start.then(()=>{
+        if(!feed.cancelled)feed.enqueue({...approved,role:'head',segment_count:1,final_segment:true});
+      }).catch(e=>feed.fail(e.message));
+    };
+    if(item.event!=='generating')entry.approve(item);
+  }
+  updateDelivery(rate,complete=false){
+    // Remember a recent slow window through a short speed recovery. Two
+    // already encoded files can outlive an optimistic bandwidth sample.
+    if(complete){
+      const recent=this.deliveryHistory??=[];
+      recent.push(rate);
+      if(recent.length>4)recent.shift();
+      rate=Math.min(rate,Math.round(Math.min(...recent)*1.1));
+    }
+    this.deliveryKbps=!this.deliveryKbps||rate<this.deliveryKbps?rate:
+      Math.round(.7*this.deliveryKbps+.3*rate);
+  }
+  checkLiveProgress(now){
+    const current=this.current,entry=current?.entry;
+    if(!entry?.feed||entry.feed.completed!==entry.item.sequence)return;
+    const video=entry.video;
+    if(current.held||current.ended||video.paused||video.ended||video.seeking||
+       this.switching||this.disconnected||document.hidden||
+       Math.abs(video.currentTime-(entry.lastPosition??-1))>.02){
+      entry.lastPosition=video.currentTime;
+      entry.lastProgress=now;
+    }else if(now-entry.lastProgress>1600){
+      entry.feed.fail('decoder stalled after append');
+    }
+  }
+  async preload(item,download=null,selected=false){
+    if(!selected){
+      const lookup=this.selectPlayback(item);
+      if(lookup)await lookup;
+    }
+    if(item.game_target&&(this.stopped||this.disconnected||!this.ownsPlayout(item)||
+       (!item.playback_epoch&&this.latestGame?.revision===item.revision&&this.latestGame.sequence>item.sequence&&this.buffering?.item!==item))){
+      throw new DOMException('Game target superseded','AbortError');
+    }
+    if(this.checkRendition(item))download=null;
     if(this.pool.has(item.url))return this.pool.get(item.url).ready;
-    const persistent=this.directAudio&&!item.kind;
-    const video=persistent?(this.directVideo||(this.directVideo=this.makeVideo())):this.makeVideo();
+    // Assign an audible source only once, on the gesture-authorized element.
+    // Silent clips keep their own preloaded decoder through the handoff.
+    const warm=!selected&&this.spareReady&&this.directAudio&&!item.kind&&item.audio!=='none';
+    const persistent=!!warm||(this.directAudio&&!item.kind&&item.audio!=='none'&&selected);
+    const video=warm?this.directSpare:persistent?(this.directVideo||(this.directVideo=this.makeVideo())):this.makeVideo();
     if(persistent&&video.h3Entry){
       const previous=video.h3Entry;
       this.pool.delete(previous.item.url);
       if(previous!==this.current?.entry)this.dispose(previous);
     }
-    const entry={video,item,persistent,node:null,decodedAt:0};this.pool.set(item.url,entry);video.h3Entry=entry;
+    const entry={video,item,persistent,warm:!!warm,node:null,decodedAt:0};this.pool.set(item.url,entry);video.h3Entry=entry;
     // Readiness here means source assigned, NOT loadeddata. play() must be
     // invoked even if iOS never emits loadeddata during preload.
     entry.ready=(async()=>{
-      if(item.continuous && item.kind==='h3idle' && item.audible===false){
+      if(item.kind&&item.rendition){
+        entry.download=new AbortController();
+        const blob=await this.fetchSpeech({item,controller:entry.download});
+        if(entry.disposed||this.pool.get(item.url)!==entry)throw new DOMException('Idle discarded','AbortError');
+        if(this.checkRendition(item))return this.preload(item);
+        if(!blob){
+          this.dispose(entry);
+          this.useOriginal(item);
+          return this.preload(item);
+        }
+        entry.download=null;
+        entry.blobUrl=URL.createObjectURL(blob);video.src=entry.blobUrl;
+        video.loop=false;
+      }else if(item.continuous && item.kind==='h3idle' && item.audible===false){
         // Published MP4s are faststart with Range support. Let the decoder
         // consume the first GOP instead of blocking on a whole-file Blob.
         video.loop=false;
@@ -402,6 +658,13 @@ export class CharacterPlayer {
             this.emit('stream_fallback',{sequence:item.sequence,reason:error.message});
           }
         }else if(download)entry.blobUrl=URL.createObjectURL(download);
+        else if(this.canStream(item)){
+          try{this.openLive(entry)}
+          catch(error){
+            entry.feed?.cancel();entry.feed=null;
+            this.emit('stream_fallback',{sequence:item.sequence,reason:error.message});
+          }
+        }
         video.src=entry.blobUrl||item.url;
       }
       video.load();return entry;
@@ -412,6 +675,8 @@ export class CharacterPlayer {
   dispose(entry){
     if(entry.disposed)return;
     entry.disposed=true;
+    entry.feed?.cancel();
+    if(entry.loopFile)this.discardIdle(entry.loopFile);
     if(entry.stream){
       entry.stream.cancel();
       if(entry.stream===this.speechStream)this.speechStream=null;
@@ -472,7 +737,8 @@ export class CharacterPlayer {
     this.clearRole();
     return this.setCharacter(cid,preview,version);
   }
-  clearRole(){
+  clearRole({keepFrame=true}={}){
+    this.clearOpeningWait();
     this.liveDLSS?.reset();
     this.portraitTone?.reset();
     this.previewTicket=this.worldFrames=this.returning=null;
@@ -495,9 +761,28 @@ export class CharacterPlayer {
     this.hasFrame=this.startedReply=this.drained=false;
     this.outCtx.clearRect(0,0,this.outgoing.width,this.outgoing.height);
     this.sc.clearRect(0,0,this.scene.width,this.scene.height);
-    this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height);
-    this.canvas.style.visibility='hidden';
+    // The display can keep its last pixels without keeping a playable item,
+    // a fade source or an idle parent. Never carry pixels between libraries.
+    if(!keepFrame){
+      this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height);
+      this.canvas.style.visibility='hidden';
+    }
     this.directVideo?.pause();
+    this.directSpare?.pause();
+    if(this.directSpare?.h3Entry?.disposed){
+      this.directSpare.h3Entry=null;
+      this.directSpare.removeAttribute('src');
+      this.directSpare.load();
+    }
+    if(this.directVideo?.h3Entry?.disposed){
+      this.directVideo.h3Entry=null;
+      this.directVideo.removeAttribute('src');
+      this.directVideo.load();
+    }
+  }
+  clearOpeningWait(){
+    this.openingWait?.remove();
+    this.openingWait=null;
   }
   async setCharacter(cid,preview=null,version=0,world=false,scene=false,{deferPreview=false,dialogueIdle:ordinary=false}={}){
     const ticket=this.previewTicket={};
@@ -516,11 +801,15 @@ export class CharacterPlayer {
       image.src=preview;
       try{
         await image.decode();
-        if(this.previewTicket!==ticket||this.stopped||cid!==this.character||this.current||this.switching)return;
+        if(this.previewTicket!==ticket||this.stopped||cid!==this.character||this.current||
+           (this.switching&&!this.buffering))return;
         this.resizeScene(image.naturalWidth,image.naturalHeight);
         this.sc.drawImage(image,0,0);
         this.canvas.style.visibility='visible';
         this.hasFrame=true;
+        // A slow portrait may arrive during play(). Show it without taking
+        // ownership of the pending video or starting another idle chain.
+        if(this.buffering)return;
         const item={kind:'tail-breathe',character:cid,url:preview,shot_version:version,world_shot:world,scene_shot:scene,dialogue_idle:ordinary};
         const entry={item,video:this.makeVideo()};
         this.current={item,entry,state:'idle',started:performance.now()};
@@ -593,10 +882,29 @@ export class CharacterPlayer {
   ownsPlayout(item){
     return (item.carryRevision??item.revision)===this.revision;
   }
+  discardUnpublished(){
+    this.pendingHead=null;
+    for(const entry of this.pool?.values()||[]){
+      if(entry.item.event==='generating'&&entry!==this.current?.entry)this.dispose(entry);
+    }
+  }
+  dialogueTail(){
+    const c=this.current;
+    if(this.performanceMode!=='dialogue'||!this.progressive||c?.state!=='speech'||c.held||
+       c.item.revision!==this.revision||this.queue.length>1)return null;
+    const last=this.queue[0]||c.item;
+    if(!last.final_segment||last.revision!==this.revision||last.cutscene)return null;
+    // Only an already approved raw window can cross the revision boundary.
+    // A pending enhancement must still belong to its original selection.
+    if(last!==c.item&&(!last.playback_epoch||last.rendition||last.single_required))return null;
+    return last;
+  }
   beginRevision(revision,{reset=false,carry=false,gameTail=0}={}){
     // SSE and the HTTP/voice acknowledgement may arrive in either order.
     // Re-observing the same revision must not cancel its queued or loading video.
     if(!reset&&revision===this.revision)return;
+    this.discardUnpublished();
+    this.clearOpeningWait();
     this.portraitTone?.reset();
     const bridge=!reset&&gameTail&&revision===this.revision+1;
     const saved=this.interrupted, paused=saved?.items[0];
@@ -618,15 +926,21 @@ export class CharacterPlayer {
       stream.sealed=gameTail;
       current.item.carryRevision=revision;
     }
-    this.cancelSpeechDownloads(finish);
-    this.emit('player_revision',{previous:this.revision,next:revision,reset,...(finish?{game_tail:gameTail}:{})});
-    if((this.buffering||this.current)&&(!carry||!this.startingIdle?.continuous))this.cancelPending();
+    const tail=this.nextDialogueTail;
+    this.nextDialogueTail=null;
+    const keep=!!(tail&&!reset&&revision===this.revision+1&&this.queue[0]===tail&&tail.revision===this.revision);
+    if(keep)tail.carryRevision=revision;
+    this.cancelSpeechDownloads(finish,keep?tail:null);
+    this.emit('player_revision',{previous:this.revision,next:revision,reset,
+      ...(finish?{game_tail:gameTail}:{}),...(keep?{dialogue_tail:tail.sequence}:{})});
+    if(!(keep&&this.buffering?.item===tail)&&(this.buffering||this.current)&&(!carry||!this.startingIdle?.continuous))this.cancelPending();
     if(!carry)this.discardIdle();
-    this.revision=revision;this.lastSequence=0;this.queue=[];this.drained=false;this.startedReply=false;this.thinking=true;
+    this.revision=revision;this.lastSequence=0;this.queue=keep?[tail]:[];this.drained=false;this.startedReply=false;this.thinking=true;
   }
   releaseCurrent(){
     const entry=this.current?.entry;
     entry?.video.pause();
+    if(entry?.feed)this.dispose(entry);
     this.current=null;
     this.state='idle';
     this.emit('speech_gate',{blocked:false});
@@ -649,7 +963,8 @@ export class CharacterPlayer {
       }
       const cached=new Map();
       for(const item of items.slice(0,4)){
-        const blob=this.speechStream?.recent.get(item.sequence)||this.speechDownloads.get(item.url)?.blob;
+        const blob=this.pool?.get(item.url)?.feed?.recent.get(item.sequence)||
+          this.speechStream?.recent.get(item.sequence)||this.speechDownloads.get(item.url)?.blob;
         if(blob&&blob.size<=1048576)cached.set(item.url,blob);
       }
       this.interrupted=items.length?{revision:this.revision,items,cached}:null;
@@ -657,7 +972,7 @@ export class CharacterPlayer {
         position:items[0].startAt||0,count:items.length});
       this.cancelSpeechDownloads();this.cancelPending();this.queue=[];this.thinking=true;this.hold();
       if(pending?.stream)this.dispose(pending);
-      if(current?.entry.stream)this.dispose(current.entry);
+      if(current?.entry.stream||current?.entry.feed)this.dispose(current.entry);
       return;
     }
     // The connection owner checked the session snapshot before service-up.
@@ -666,6 +981,7 @@ export class CharacterPlayer {
     if(!saved||this.stopped||saved.revision!==this.revision)return;
     this.queue=saved.items;
     for(const item of this.queue){
+      if(this.liveDLSS?.singleStream)this.playedFiles.add(item);
       const blob=saved.cached.get(item.url);
       if(blob)this.cacheSpeech(item,blob);
     }
@@ -673,7 +989,7 @@ export class CharacterPlayer {
     this.emit('speech_resumed',{revision:this.revision,sequence:first.sequence,
       position:first.startAt||0,count:this.queue.length});
     this.play(first,'speech');
-    if(this.directAudio)for(const item of rest)this.downloadSpeech(item);
+    if(this.directAudio)for(const item of rest)if(!this.canStream(item))this.downloadSpeech(item);
   }
   setListening(value){
     this.listen=value;
@@ -709,6 +1025,43 @@ export class CharacterPlayer {
       entry.item.id===this.lastEndpoint&&entry.item.character===this.character&&
       !entry.mediaError&&!entry.replayFailed;
   }
+  primeLoop(again=false){
+    // A different representation gets its own decoder. Never replace src on
+    // the visible beat, or acknowledge a replay as another generated child.
+    const entry=this.current?.entry;
+    if(!this.liveDLSS?.singleStream||!entry||entry.disposed||!this.canReplay(this.current))return;
+    const candidate={...(entry.loopSelection||entry.item)};
+    const prior=entry.loopFile;
+    if(prior?.rendition&&this.liveDLSS.preferRaw(prior)){
+      this.discardIdle(prior);
+      entry.loopFile=null;
+    }
+    const request=entry.loopRequest={};
+    const prepare=file=>{
+      if(entry.disposed||entry.loopRequest!==request||this.current?.entry!==entry)return;
+      entry.loopRequest=null;
+      this.liveDLSS.apply(candidate,file);
+      this.checkRendition(candidate);
+      entry.loopSelection=candidate;
+      if(candidate.url===entry.item.url){
+        if(entry.loopFile)this.discardIdle(entry.loopFile);
+        entry.loopFile=null;
+        return;
+      }
+      if(entry.loopFile?.url===candidate.url)return;
+      if(entry.loopFile)this.discardIdle(entry.loopFile);
+      entry.loopFile=candidate;
+      this.preload(candidate,null,true).catch(()=>{
+        if(entry.loopFile===candidate){
+          entry.loopFile=null;
+          if(this.liveDLSS.preferRaw(entry.item))entry.replayFailed=true;
+        }
+      });
+    };
+    const selection=this.liveDLSS.resolve(candidate,again);
+    if(selection?.then)selection.then(prepare).catch(()=>{});
+    else prepare(selection);
+  }
   async playIdle(){
     if(this.directorMode)return;
     if(this.stopped||this.recordBoundary||this.rolePending)return;
@@ -732,10 +1085,22 @@ export class CharacterPlayer {
     if(item)this.dynamicIdle=null;
     else if(current?.item.sequence||current?.item.id||current?.breath){
       // Never cross back to the library once a live shot owns the scene.
-      const {entry}=current;
+      let {entry}=current;
       // Replay only the displayed silent beat. It is still the same endpoint,
       // so don't acknowledge another child or restart the speech-parent clock.
       if((current.held||current.breath)&&this.canReplay(current)){
+        const next=entry.loopFile&&this.pool.get(entry.loopFile.url);
+        if(next&&next!==entry&&!next.mediaError&&next.video.readyState>=2&&
+            (!next.item.rendition||!this.liveDLSS.preferRaw(next.item))){
+          entry.loopFile=null;
+          this.dispose(entry);
+          entry=next;
+        }else if(entry.item.rendition&&this.liveDLSS?.preferRaw(entry.item)){
+          if(!entry.loopFile&&!entry.loopRequest)this.primeLoop();
+          else if(next?.mediaError)entry.replayFailed=true;
+          return;
+        }
+        if(entry.loopSelection&&entry.loopSelection.url===entry.item.url)entry.item=entry.loopSelection;
         const v=entry.video;
         const replay=this.current={entry,item:entry.item,state:'idle',started:current.started,replay:true};
         this.state=this.listen?'listening':this.thinking?'thinking':'idle';
@@ -747,6 +1112,7 @@ export class CharacterPlayer {
             v.currentTime=0;
           }
           await v.play();
+          if(this.current===replay)this.primeLoop(true);
           if(rewind&&this.current===replay)this.emit('idle_rewind',{id:entry.item.id});
         }catch{
           if(this.current===replay){entry.replayFailed=true;this.hold()}
@@ -853,6 +1219,7 @@ export class CharacterPlayer {
     this.standby=null;
   }
   hangup(){
+    this.clearOpeningWait();
     this.liveDLSS?.reset();
     this.portraitTone?.reset();
     this.previewTicket=null;
@@ -870,6 +1237,9 @@ export class CharacterPlayer {
       this.dispose(entry);
     }
     this.directVideo?.pause();
+    this.directSpare?.pause();
+    this.directSpare?.remove();
+    this.directSpare=null;this.spareReady=false;
     this.autoplayVideo?.remove();this.autoplayVideo=null;
     this.audio?.suspend().catch(()=>{});
   }
@@ -880,15 +1250,47 @@ export class CharacterPlayer {
     // attachCall restores the committed preview before starting idle playback.
   }
   stopPlayback(){
+    this.discardUnpublished();
+    this.nextDialogueTail=null;
     this.liveDLSS?.reset();
     this.portraitTone?.reset();
     this.interrupted=null;
     this.cancelSpeechDownloads();
     this.cancelPending();this.queue=[];this.discardIdle();
     this.thinking=false;this.listen=false;this.hold({cancelled:true});this.state='idle';this.playIdle();
+    if(this.current?.entry.feed)this.dispose(this.current.entry);
   }
   async acknowledge(){
     this.caption='正在想怎么回答你。';this.thinking=true;await this.playIdle();
+  }
+  warmHead(){
+    const item=this.pendingHead;
+    if(!item||this.queue.length||this.switching||this.buffering||this.disconnected)return;
+    if(this.directAudio&&!this.spareReady)return;
+    this.pendingHead=null;
+    if(this.stopped||item.revision!==this.revision||this.performanceMode!=='dialogue'||
+       (item.single_stream&&!this.liveDLSS?.nrOff))return;
+    this.preload(item).catch(()=>{}); // Approval retries a failed speculative load.
+  }
+  primeNext(item=this.queue[0]){
+    if(this.disconnected||!item||item.kind||this.pool.has(item.url)||this.selections.has(item)||this.speechDownloads.has(item.url))return;
+    if(this.buffering||this.queue.length&&this.queue[0]!==item)return;
+    const current=this.current,v=current?.entry.video;
+    if(this.directAudio&&item.audio!=='none'&&(current?.state!=='speech'||current.held))return;
+    if(this.directAudio&&item.audio!=='none'&&(!this.spareReady||item.rendition||item.single_required)){
+      // The first reply streams directly. During speech, fetch the successor
+      // once as bytes so Safari can reuse its authorized element without a
+      // second no-store GET or disturbing the current playback clock.
+      this.prefetchNative(item);
+      return;
+    }
+    // Native progressive playback and a second download share the same link.
+    // Give the moving clock its remaining bytes before warming its successor.
+    if(current&&!current.held&&!v.ended&&v.readyState>0){
+      const ranges=v.buffered;
+      if(!ranges.length||ranges.end(ranges.length-1)<v.duration-.05)return;
+    }
+    this.preload(item).catch(e=>{if(e.name!=='AbortError')this.emit('player_error',{message:e.message})});
   }
   async enqueue(item){
     if(this.stopped||this.disconnected||this.recordBoundary)return;
@@ -897,15 +1299,48 @@ export class CharacterPlayer {
        this.queue.some(x=>x.sequence===item.sequence&&x.revision===item.revision)||
        (this.current?.item.sequence===item.sequence&&this.current?.item.revision===item.revision)){this.emit('enqueue_dropped',{sequence:item.sequence,item_revision:item.revision,player_revision:this.revision,reason:'duplicate'});return;}
     if(item.revision!==this.revision){this.emit('enqueue_dropped',{sequence:item.sequence,item_revision:item.revision,player_revision:this.revision,reason:'revision_mismatch'});return;}
+    if(item.game_target){
+      if(this.latestGame?.revision===item.revision&&this.latestGame.sequence>=item.sequence)return;
+      this.latestGame={revision:item.revision,sequence:item.sequence};
+    }
+    if(item.game_target&&!item.playback_epoch){
+      // Only legacy, unmetered producers supersede an unstarted file. Each
+      // ordered publication on the playback ledger needs its own start.
+      // Finish admitting an already loading file. Repeated target replacement
+      // on a slow link must not cancel every transfer before its first frame.
+      const admitting=this.buffering?.item?.game_target?this.buffering.item:null;
+      if(!admitting)this.cancelPending();
+      for(const old of this.queue){
+        if(old===admitting)continue;
+        const entry=this.pool.get(old.url);
+        if(entry&&entry!==this.current?.entry)this.dispose(entry);
+        const ticket=this.speechDownloads.get(old.url);
+        if(ticket){ticket.controller.abort();ticket.resolve?.(null);this.speechDownloads.delete(old.url)}
+      }
+      this.queue=admitting?[admitting]:[];
+      if(this.current)this.current.nativeNext=null;
+    }
+    this.checkRendition(item);
+    // A spoken or director recast can publish while the previous native
+    // clip is still playing. Retire that clock without cancelling the new head.
+    const previous=this.current?.item.character;
+    if(!item.game_target&&item.role==='head'&&previous&&item.character&&previous!==item.character)this.hold({cancelled:true});
     // A speculative media GET can expire before a slow render is approved.
     // Give the published file a fresh request instead of reusing a failed video.
+    if(this.pendingHead?.sequence===item.sequence)this.pendingHead=null;
     const early=this.pool?.get(item.url);
     if(early&&early!==this.current?.entry&&(early.mediaError||early.video.error))this.dispose(early);
+    else if(early?.item.event==='generating'){
+      early.item=item;
+      early.approve?.(item);
+    }
     if(!this.dynamicIdle?.waitBridge||this.dynamicIdle.id!==item.idle_parent)this.discardIdle();
     if(item.final_segment)this.drained=true;
-    if(this.speechStream&&!this.speechStream.sealed)this.speechStream.enqueue(item);
+    if(item.rendition&&!item.game_target&&(!this.progressive||item.nativeFallback))this.downloadSpeech(item);
+    else if(!item.game_target&&this.speechStream&&!this.speechStream.sealed)this.speechStream.enqueue(item);
     else if(this.directAudio&&item.role==='continuation')this.prepareSegment(item);
-    if(!this.directAudio&&(!this.speechStream||this.speechStream.sealed)){
+    if(item.game_target||this.progressive)this.primeNext(item);
+    else if(!item.rendition&&!this.directAudio&&(!this.speechStream||this.speechStream.sealed)){
       this.preload(item).catch(e=>this.emit('player_error',{message:e.message}));
     }
     if(this.unlocked)this.resumeOutput();
@@ -919,6 +1354,10 @@ export class CharacterPlayer {
   async play(item,state,force=false,backup=null){
     if(this.directorMode&&state==='idle')return;
     if(this.stopped)return;
+    if(state!=='speech'&&item===this.current?.entry.item&&this.liveDLSS?.singleStream){
+      item={...item};
+      this.playedFiles.add(item);
+    }
     // Follow only the exact silent parent chosen for this turn. A
     // stalled or failed element must never hold the queue indefinitely.
     const parent=this.current;
@@ -954,19 +1393,36 @@ export class CharacterPlayer {
       this.emit('preparing',{sequence:item.sequence,revision:item.revision});
     }
     try{
+      if(!force||(!this.gameOutput(item)&&this.liveDLSS?.required?.(item))){
+        const url=item.url;
+        const lookup=this.selectPlayback(item,state==='redraw'||this.playedFiles.has(item));
+        if(lookup)await lookup;
+        if(generation!==this.playGeneration)return;
+        if(url!==item.url)backup=null;
+      }
+      if(this.checkRendition(item))backup=null;
+      // Game uses the approved faststart/Range endpoint directly. Whole-file
+      // Blob admission delays decode until the slowest byte has arrived.
+      if(!item.kind&&!backup&&(item.nativeFallback||(!this.progressive&&item.rendition&&!item.game_target)))this.downloadSpeech(item);
       const ticket=this.speechDownloads.get(item.url);
       let download=backup;
       if(ticket){
         download=await ticket.ready;
         if(generation!==this.playGeneration||this.speechDownloads.get(item.url)!==ticket)return;
         this.speechDownloads.delete(item.url);
+        if(!download&&item.rendition)this.useOriginal(item);
       }
-      const entry=await this.preload(item,download);
+      const entry=await this.preload(item,download,true);
       if(generation!==this.playGeneration){this.emit('play_abandoned',{sequence:item.sequence,reason:'superseded_before_source_ready'});return;}
+      // Exchange references only. Reassigning src would lose decoded frames
+      // and repeat the authenticated no-store transfer at every boundary.
+      if(entry.video===this.directSpare){
+        [this.directVideo,this.directSpare]=[this.directSpare,this.directVideo];
+      }
       // Reuse the one autoplay preview until interaction. It never carries speech.
       // Safari plays audible idle clips on its gesture-authorized speech element.
       const video=state==='idle'&&this.beforeInteraction?this.autoplayVideo:
-        this.directAudio&&item.audible&&entry.blobUrl?this.directVideo:null;
+        this.directAudio&&((state==='speech'&&item.audio!=='none')||item.audible)?this.directVideo:null;
       if(video&&entry.video!==video){
         const previous=video.h3Entry;
         const {loop,src}=entry.video;
@@ -980,6 +1436,11 @@ export class CharacterPlayer {
       // still waiting in a proxy. A fresh GET will use the approved item.
       speculative=state==='speech'&&entry.item.event==='generating'&&entry.item!==item&&!entry.blobUrl&&!entry.stream;
       const from=this.current;
+      if(entry.feed){
+        entry.approve?.(item);
+        await entry.feed.ready;
+        if(generation!==this.playGeneration||entry.disposed)return;
+      }
       if(entry.stream){
         await entry.stream.ready;
         if(generation!==this.playGeneration)return;
@@ -997,7 +1458,10 @@ export class CharacterPlayer {
         // consumes the time needed by the successor on a single GPU.
         const runway=item.continuousHead?Math.max(0,item.duration-3.80):limit;
         const trim=state==='speech'&&!item.world_shot&&!item.scene_shot?Math.max(0,Math.min(onset-preRoll,limit,runway)):0;
-        entry.video.currentTime=item.startAt??trim;
+        // An ordered interactive window owns its entire media clock. Seeking
+        // through its lead discards runway and can invalidate a warm decoder.
+        const start=item.startAt??(item.playback_epoch&&!this.directorMode?0:trim);
+        if(entry.video.currentTime!==start)entry.video.currentTime=start;
       }
       // A hot local file may have no buffering interval. Allow up to
       // 240 ms to finish the return; never seek or restart audible media.
@@ -1015,6 +1479,12 @@ export class CharacterPlayer {
         const failed=()=>{cleanup();reject(Error('视频暂时无法读取，可以停止后再试。'))};
         const check=()=>{
           if(generation!==this.playGeneration||(!video.paused&&video.readyState>=2&&video.currentTime>start+.01))finish();
+          else if(entry.feed&&entry.feed.completed===item.sequence&&!document.hidden&&!video.paused){
+            // The body has arrived and the element still has not started.
+            // Reuse the completed packets, without another public transfer.
+            entry.waitSince??=performance.now();
+            if(performance.now()-entry.waitSince>1600)entry.feed.fail('decoder start timeout');
+          }
           else if(entry.mediaError||(speculative&&slow&&!document.hidden&&!entry.retryPlay&&video.readyState===0))failed();
           else if(entry.retryPlay&&performance.now()-(entry.retryAt||0)>300){entry.retryAt=performance.now();entry.retryPlay()}
         };
@@ -1025,13 +1495,32 @@ export class CharacterPlayer {
         // A slow buffer must keep the queued reply and the current moving visual.
         const attempt=()=>{
           entry.retryPlay=null;
+          // Chrome can report canplay with only half a second buffered, then
+          // immediately stall even on a sustainable link. Warm a short game
+          // runway without waiting for the complete file. Direct-audio Safari
+          // still needs play() to drive its decoder before preload events.
+          if(!item.kind&&this.progressive&&!this.directAudio&&!entry.stream&&!entry.feed){
+            const ranges=video.buffered;
+            const ahead=ranges.length?ranges.end(ranges.length-1)-video.currentTime:0;
+            const runway=Math.min(1,Math.max(0,item.duration-video.currentTime-.05));
+            if(ahead<runway&&!video.error){entry.retryPlay=attempt;return;}
+          }
+          const sourceAtPlay=entry.feed;
           video.play()?.catch(err=>{
             if(generation!==this.playGeneration||!entry.cancelWait)return;
+            if(sourceAtPlay&&entry.feed!==sourceAtPlay)return;
             // Only a rejected, pre-gesture preview may need muted autoplay.
             if(err.name==='NotAllowedError'&&state==='idle'&&this.beforeInteraction&&!this.autoplayVideo){
               this.autoplayVideo=video;entry.persistent=true;
               video.muted=true;
               return attempt();
+            }
+            if(err.name==='NotAllowedError'&&entry.warm&&video===this.directVideo){
+              // A browser can revoke the second grant on source change.
+              // Retry on the original element and use bytes from now on.
+              [this.directVideo,this.directSpare]=[this.directSpare,this.directVideo];
+              this.spareReady=false;
+              cleanup();reject(err);return;
             }
             if(err.name==='NotAllowedError'||err.name==='AbortError'){
               entry.retryPlay=attempt;
@@ -1052,6 +1541,8 @@ export class CharacterPlayer {
       const bridged=!!this.standby;
       this.clearStandby(entry);
       const now=performance.now();this.current={entry,item,state,started:now};
+      this.playedFiles.add(item);
+      if(state==='idle')this.primeLoop();
       // Only clips already approved for an append have a stream offset.
       if(state==='speech'&&!entry.stream&&this.queue[0]?.streamOffset>0)this.current.nativeNext=this.queue[0];
       this.startingIdle=null;
@@ -1061,7 +1552,7 @@ export class CharacterPlayer {
       if(from&&from.entry!==entry&&(from.item.sequence||from.item.id||from.breath)){
         this.dispose(from.entry);
       }
-      if(this.hasFrame){
+      if(this.hasFrame&&!entry.openingFrame&&(!from?.item.character||from.item.character===item.character)){
         const tail=from?.motion?.at&&from.breath?.frame;
         this.outCtx.drawImage(tail||this.scene,0,0);
         if(tail&&from.motion.offset)this.current.returning=from.motion;
@@ -1082,15 +1573,35 @@ export class CharacterPlayer {
     }catch(e){
       if(generation!==this.playGeneration)return;
       if(this.loadingEntry?.stream){this.loadingEntry.stream.fail(e.message);return}
+      if(this.directAudio&&!item.kind&&!item.nativeFallback&&!item.rangeFallback&&!this.loadingEntry?.blobUrl){
+        if(this.loadingEntry)this.dispose(this.loadingEntry);
+        this.loadingEntry=null;item.nativeFallback=true;
+        this.emit('progressive_fallback',{sequence:item.sequence,reason:e.message});
+        this.downloadSpeech(item);
+        return this.play(item,state,true);
+      }
+      if(!this.gameOutput(item)&&this.liveDLSS?.required?.(item)){
+        this.failedItem=item.url;
+        this.emit('player_error',{message:'Experimental serial NR paused; retry playback or disable NR',
+          sequence:item.sequence,revision:item.revision});
+        return;
+      }
+      if(item.rendition){
+        if(this.loadingEntry)this.dispose(this.loadingEntry);
+        this.loadingEntry=null;
+        this.useOriginal(item);
+        return this.play(item,state,true);
+      }
       if(speculative&&this.loadingEntry){
         // Retry only the pre-approval source. Keep the queue and last frame.
         this.emit('speech_retry',{sequence:item.sequence,reason:'early media unavailable'});
         this.dispose(this.loadingEntry);this.loadingEntry=null;
         return this.play(item,state,true);
       }
-      if(state==='speech'&&this.loadingEntry?.blobUrl){
+      if(state==='speech'&&this.loadingEntry?.blobUrl&&!item.rangeFallback){
         // Some WebKit ports decode HTTP Range video but reject Blob URLs.
         this.emit('stream_fallback',{reason:'blob unavailable',sequence:item.sequence});
+        item.nativeFallback=false;item.rangeFallback=true;
         this.dispose(this.loadingEntry);this.loadingEntry=null;
         return this.play(item,state,true);
       }
@@ -1145,6 +1656,21 @@ export class CharacterPlayer {
     this.hasFrame=true;
     return true;
   }
+  showOpeningFrame(now){
+    const pending=this.buffering,entry=this.loadingEntry;
+    if(!pending||!entry||entry.stream||pending.generation!==this.playGeneration||
+       !this.ownsPlayout(pending.item)||entry.item.url!==pending.item.url)return false;
+    if(entry.openingFrame)return true;
+    const item=pending.item;
+    if(item.role!=='head'||item.audio!=='none'||!item.final_segment||
+       (this.current&&!this.current.held&&this.current.item.kind!=='tail-breathe'))return false;
+    // Native players can have a drawable first frame long before "playing".
+    // Only use the approved queue item. The normal clock still owns played ACKs.
+    if(!this.present({entry,item},now))return false;
+    entry.openingFrame=true;
+    this.previewTicket=null;
+    return true;
+  }
   advanceStream(now){
     const previous=this.current,item=this.queue[0];
     if(!previous?.entry.stream||previous.held||!item||this.switching||
@@ -1169,12 +1695,15 @@ export class CharacterPlayer {
   }
   tick(now){
     if(this.stopped)return;
+    if(this.pendingHead)this.warmHead();
+    if(this.current?.entry.feed)this.checkLiveProgress(now);
+    this.primeNext();
     if(this.speechStream){
       this.advanceStream(now);
       this.checkStreamProgress(now);
     }
     if(this.queue.length&&this.state!=='speech'&&!this.switching&&!this.disconnected&&this.failedItem!==this.queue[0].url)this.play(this.queue[0],'speech');
-    const current=this.current;
+    const current=this.showOpeningFrame(now)?null:this.current;
     if(current?.nativeNext)this.checkNativeSuccessor(current);
     // A replay can stall without rejecting play(). Release it to the local breath.
     if(current?.replay&&(dialogueIdle(current.item)||this.refreshTicket?.parent===current.item.id)&&!current.held&&!this.switching){
@@ -1214,6 +1743,7 @@ export class CharacterPlayer {
       if(fallback&&this.recording)this.fallbackSeconds+=(now-this.lastSample)/1000;
       this.measure(now,fallback);this.lastSample=now}
     if(this.hasFrame){
+      if(this.openingWait)this.clearOpeningWait();
       const enhanced=this.liveDLSS?.frame(presented?current:null,now);
       // Keep source-size dissolve, continuity and analysis surfaces untouched.
       // On a missed deadline draw the original into the same display surface.
@@ -1230,12 +1760,13 @@ export class CharacterPlayer {
         }
       }else if(scale>1)this.ctx.drawImage(this.scene,0,0,this.canvas.width,this.canvas.height);
       else this.ctx.drawImage(this.scene,0,0);
-      this.portraitTone?.paint(presented?current:null);
+      if(this.performanceMode!=='game')this.portraitTone?.paint(presented?current:null);
     }
     if(presented&&current.state==='speech'&&!current.firstFrame){
       current.firstFrame=true;this.emit('first_frame',{sequence:current.item.sequence,at_ms:now,
         media_time:this.mediaTime(current),method:'requestAnimationFrame canvas draw'});
     }
+    this.playhead(now);
     if(shouldAdvance&&current===this.current){
       if(current.state==='speech'&&current.item.revision===this.revision&&
           (current.item.final_segment??this.drained)&&!this.queue.length)this.thinking=false;
@@ -1247,11 +1778,46 @@ export class CharacterPlayer {
         ((current.breath||current.replay||current.entry.video.loop)&&this.dynamicIdle)))this.playIdle();
     if(now-this.lastHeartbeat>1000){
       this.emit('heartbeat',{state:this.state,sequence:current?.item.sequence,character:current?.item.character,
-        buffer_s:this.queue.reduce((a,c)=>a+c.duration,0),max_static_s:this.maxStatic,
+        buffer_s:this.bufferedSeconds(),max_static_s:this.maxStatic,
         fallback_seconds:this.fallbackSeconds,media_time:current?.entry.video.currentTime||0});
       this.lastHeartbeat=now;
     }
     this.animation=requestAnimationFrame(t=>this.tick(t));
+  }
+  bufferedSeconds(){
+    const current=this.current;
+    let total=0;
+    if(current?.state==='speech'&&!current.held){
+      total=contiguous(current.entry.video);
+      if(current.entry.stream||total+current.entry.video.currentTime<current.item.duration-.05)return total;
+    }
+    for(const item of this.queue){
+      const video=this.pool.get(item.url)?.video;
+      const seconds=contiguous(video,item.startAt||0);
+      total+=seconds;
+      if(seconds+(item.startAt||0)<item.duration-.05)break;
+    }
+    return total;
+  }
+  playhead(now){
+    const current=this.current,item=current?.item;
+    if(!item?.playback_epoch||item.revision!==this.revision)return;
+    const position=Math.max(0,Math.min(item.duration,this.mediaTime(current)));
+    let clock=this.playbackClock;
+    if(!clock||clock.epoch!==item.playback_epoch)clock=this.playbackClock={epoch:item.playback_epoch,played:0,key:null,position:0,sent:-Infinity};
+    const changed=clock.key!==item.playback_key;
+    const video=current.entry.video;
+    if(!current.held&&!video.seeking&&(!video.paused||video.ended))
+      clock.played+=Math.max(0,position-(changed?(item.startAt||0):clock.position));
+    clock.key=item.playback_key;clock.position=position;
+    if(!changed&&now-clock.sent<1000)return;
+    clock.sent=now;
+    const ahead=contiguous(video,position);
+    const slow_link=this.performanceMode==='game'&&!current.held&&
+      (video.readyState<3||(!changed&&ahead<Math.min(1,item.duration-position-.05)));
+    this.emit('playhead',{playback_epoch:clock.epoch,playback_key:item.playback_key,sequence:item.sequence,revision:this.revision,
+      played_s:clock.played,position,slow_link,ahead_s:ahead,delivery_kbps:current.entry.feed?this.deliveryKbps:undefined,
+      playing:!current.held&&!video.paused&&!video.ended&&video.readyState>=2});
   }
   measure(now,fallback){
     this.sctx.drawImage(this.scene,0,0,96,64);const pixels=this.sctx.getImageData(0,0,96,64).data;

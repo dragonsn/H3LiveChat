@@ -78,7 +78,6 @@ body > .command-notice { position:fixed; bottom:calc(22px + env(safe-area-inset-
   .cast-list li { gap:4px }
   .cast-slot { font-size:11px }
   #overlay .identity .status { width:max-content; max-width:calc(100vw - var(--left) - var(--right) - 56px) }
-  #overlay:has(#hdRecord[aria-pressed=true]) .director-cast { top:calc(var(--top) + 118px) }
 }
 /* In a phone portrait the cast would sit across the eyes just below the picker. */
 @media (max-width:859px) and (orientation:portrait) and (min-height:540px) {

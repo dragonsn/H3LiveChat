@@ -8,7 +8,7 @@ idle/held-state tail as the first-frame anchor for a new response.
 import hashlib, os
 import re
 from .utterance import bounded_text, sentences
-from . import orientation
+from . import game_player, orientation, visual_language
 from . import character_pack, director, dialogue, language, h3_prompt
 
 WINDOW = 124
@@ -23,9 +23,13 @@ SONGS = {
 }
 
 
-def vocal_cue(shot, silent, speaker='person', *, structured=False):
+def vocal_cue(shot, silent, speaker='person', *, structured=False, label=''):
     if silent:
         return ''
+    hidden = game_player.hidden(shot.get('fields', {}))
+    if hidden:
+        label = 'An off-screen voice'
+    speaker = label or f'The {speaker}'
     if structured:
         speaker += ' (S1)'
     style = shot.get('vocal', 'speech')
@@ -34,18 +38,19 @@ def vocal_cue(shot, silent, speaker='person', *, structured=False):
         spoken = 'Chinese' if code == 'zh' else language.SPOKEN[code]
         if shot.get('supporting_speaker'):
             extra = director.english(shot['supporting_speaker'])
-            if shot.get('fields', {}).get('cast_focus'):
+            if hidden or shot.get('fields', {}).get('cast_focus'):
                 return f'{extra} (S1) speaks in {spoken}:'
             return (f'The lead listens with closed lips. Only the supporting character, {extra}, '
                     f'speaks in {spoken} with a distinct voice:')
         cue = 'Articulate each word once, with a brief natural pause at punctuation. ' if shot.get('literal_line') else ''
-        return cue + f'The {speaker} speaks in {spoken}:'
+        return cue + f'{speaker} speaks in {spoken}:'
     solo = 'Solo singing' if structured and shot.get('music') else 'Solo a cappella singing'
+    singer = label or 'The singer'
     if shot.get('fields', {}).get('world'):
-        return (f'The {speaker} sings {SONGS[style]} within the scene. {solo}. '
-                f"The singer sings these lyrics in {language.SPOKEN[code] if code != 'zh' else 'Mandarin Chinese'}:")
-    return (f'The {speaker} sings {SONGS[style]}. {solo}, precise lip sync. '
-            f"The singer sings these lyrics in {language.SPOKEN[code] if code != 'zh' else 'Mandarin Chinese'}:")
+        return (f'{speaker} sings {SONGS[style]} within the scene. {solo}. '
+                f"{singer} sings these lyrics in {language.SPOKEN[code] if code != 'zh' else 'Mandarin Chinese'}:")
+    return (f'{speaker} sings {SONGS[style]}. {solo}, precise lip sync. '
+            f"{singer} sings these lyrics in {language.SPOKEN[code] if code != 'zh' else 'Mandarin Chinese'}:")
 
 def head_frames():
     from . import handoff
@@ -124,8 +129,14 @@ def request(texts, reference, visual='', persona='', seed=43, size=None, subject
     if not 1 <= len(texts) <= 3 or sum(map(len, texts)) > 100:
         raise ValueError('台词必须在 100 字、三个窗口以内')
     shots = directions or [{} for _ in texts]
+    from . import role_cards
     if len(shots) != len(texts):
         raise ValueError('Each window needs one shot')
+    character = role_cards.renderable(character, shots[0].get('fields'))
+    shots = [dict(shot, fields=director.metadata_fields(shot['fields'])) if 'fields' in shot else shot
+             for shot in shots]
+    visual, persona = visual or '', persona or ''
+    subject = subject or (character or {}).get('h3_subject') or 'character'
     silent = director.is_silent(shots[0], texts[0])
     if any(director.is_silent(s, t) != silent for s, t in zip(shots, texts)):
         raise ValueError('Separate silent and spoken windows')
@@ -139,6 +150,8 @@ def request(texts, reference, visual='', persona='', seed=43, size=None, subject
         raise ValueError('单段台词应为长度合适的纯文本')
     if '<d>' in visual+persona or '</d>' in visual+persona or '||' in visual+persona:
         raise ValueError('视觉提示词不能包含台词标签或分窗符')
+    visual = visual_language.ascii_description(visual)
+    persona = visual_language.ascii_description(persona)
     if subject not in ('person','woman','man','character'):raise ValueError('无效角色主体')
     speaker = 'character' if subject == 'character' else 'person'
     codes = [shot.get('language', 'zh') for shot in shots]
@@ -147,6 +160,8 @@ def request(texts, reference, visual='', persona='', seed=43, size=None, subject
     voice = None
     if not engine.REF2VA and any(s.get('reference_mode') == 'identity_voice' for s in shots):
         raise ValueError('Voice references require H3_REF_MODE=ref2va')
+    if any(game_player.hidden(s.get('fields', {})) for s in shots):
+        allow_portrait = False
     pack = (character or {}).get('ref') if allow_portrait else None
     if pack:
         # Preserve installed pack identity and allow the temporary slot to be explicitly omitted.
@@ -196,11 +211,12 @@ def request(texts, reference, visual='', persona='', seed=43, size=None, subject
         else:
             finish = 'Clean live-action footage, natural realistic movement, unobstructed picture.'
         reaction = ''
-        if not (silent or effects or (character or {}).get('temporary') or (character or {}).get('photo')):
+        if not (silent or effects or game_player.hidden(fields) or (character or {}).get('temporary') or (character or {}).get('photo')):
             reaction = dialogue.expression_cue(shot.get('expression'), (character or {}).get('expression_tier'))
         description = ' '.join(filter(None, (scene, reaction, finish)))
-        description = ' '.join(filter(None, (description, sound,
-                                             vocal_cue(shot, silent or effects, speaker, structured=structured))))
+        voice_cue = vocal_cue(shot, silent or effects, speaker, structured=structured,
+                              label=director.actor_label(shot, character))
+        description = ' '.join(filter(None, (description, sound, voice_cue)))
         prompts.append(description if silent or effects else description+f' <d>[{language.TAGS[codes[i]]}] {t}</d>')
     payload = {'prompt': ' || '.join(prompts), 'refs': [str(reference)] if reference else [],
                'audio': 'none' if silent else 'generate', 'size': size, 'frames': WINDOW+STRIDE*(len(texts)-1),
@@ -213,7 +229,7 @@ def request(texts, reference, visual='', persona='', seed=43, size=None, subject
         payload.update(window_frames=WINDOW, window_overlap=OVERLAP, window_blend='warmup:2:22')
     if not defer_structure:
         h3_prompt.compose(payload, shots, debug)
-    else:
+    elif not structured and not game_player.occupied(shots[0].get('fields', {})):
         orientation.prepare(payload)
     validate(payload, texts, codes, effects=effects)
     return engine.resolve_spark(payload)

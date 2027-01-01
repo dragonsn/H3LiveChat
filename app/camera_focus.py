@@ -3,6 +3,8 @@
 import re
 import unicodedata
 
+from . import game_player
+
 AUTO = dict(target='auto', dof='auto')
 DEPTHS = ('auto', 'shallow', 'deep')
 POINTS = ('auto', 'face', 'eyes', 'hand', 'feet', 'prop', 'full-body')
@@ -59,6 +61,8 @@ def cue(fields, lead=''):
 
     def subject(point):
         match = re.fullmatch(r"(?:(her|his|[MF][12]'s) )?(face|eyes|hand|feet|head|full-body)", point)
+        if game_player.hidden(fields) and (match or point == 'auto' or re.search(r'\b(?:lead|player)\b', point, re.I)):
+            return game_player.subject(fields)
         if not match:
             return {'auto': 'the visible subject', 'prop': 'the prop'}.get(point, point)
         owner, part = match.groups()
@@ -75,13 +79,15 @@ def cue(fields, lead=''):
         return owner + ' ' + ('whole body' if part == 'full-body' else part)
 
     point, depth = subject(state['target']), state['dof']
-    if start := state.get('rack_from'):
+    if (start := state.get('rack_from')) and (not game_player.hidden(fields) or subject(start) != point):
         finish = ('Finish with deep depth of field and sharp surroundings.' if depth == 'deep'
                   else 'Let the starting plane fall softly out of focus.')
         aperture = ' with shallow depth of field' if depth == 'shallow' else ''
         return (f'Rack focus: start sharply focused on {subject(start)}{aperture}, '
                 f'then pull focus to {point} by the end. {finish}')
     if depth == 'deep':
+        if game_player.hidden(fields):
+            return f'Deep focus: keep {point} and the background sharp.'
         return f'Deep focus: keep {point}, all visible actors, hands and background sharp.'
     if depth == 'shallow':
         return f'Focus: shallow depth of field on {point}, background softly blurred.'

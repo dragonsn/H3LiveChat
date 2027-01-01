@@ -5,7 +5,7 @@ import unicodedata
 
 from fastapi import HTTPException
 
-from . import dialogue, director, language, performance, recordings
+from . import dialogue, director, game_player, language, performance, recordings
 
 
 # STATE_FIELDS is the persistence schema. Only attributes and ownership metadata
@@ -13,11 +13,11 @@ from . import dialogue, director, language, performance, recordings
 # while the base rig is supplied by the world and expires with it. A pose
 # diagram also overrides that rig, so both domain resets retire it.
 # The record envelope is managed by director.commit, outside mutable fields.
-RECORD_METADATA = frozenset(('version', 'preset', 'guest', 'field_versions', 'tail', 'portrait_hash'))
+RECORD_METADATA = frozenset(('version', 'preset', 'guest', 'role_cards', 'field_versions', 'tail', 'portrait_hash'))
 MOTION = frozenset(('pose', 'active_action', 'active_action_silent'))
 VIEW = frozenset(('camera', 'framing', 'user_framing'))
 DOMAINS = {
-    'character': frozenset({'identity', *director.WARDROBE, *MOTION, *VIEW, 'pose_view', 'actors', 'cast_focus'}),
+    'character': frozenset({'identity', 'appearance', *director.WARDROBE, *MOTION, *VIEW, 'pose_view', 'actors', 'cast_focus'}),
     'world': frozenset({*director.WORLD_FIELDS, *director.ENVIRONMENT, *director.AMBIENCE, 'prop_refs'}),
 }
 PARTITIONED = frozenset(('attributes', 'user_fields'))
@@ -111,7 +111,7 @@ def attribute_owner(item):
     return ATTRIBUTE_OWNER[director.scoped_attribute(item).get('scope', 'character')]
 
 
-def reset_fields(record, kind):
+def reset_fields(record, kind, *, mode=None):
     """Project the preserved domain onto a clean snapshot of the selected lead."""
     if kind not in SCOPES:
         raise ValueError('Unknown reset command')
@@ -132,6 +132,9 @@ def reset_fields(record, kind):
         fields['camera'] = before['camera']
         clear_camera(fields)
 
+    if game_player.occupied(before) and (kind == 'world' or kind == 'mode' and mode in ('dialogue', 'director')):
+        game_player.retire_motion(fields)
+        game_player.clear(fields)
     attrs = before.get('attributes', ())
     if kind in DOMAINS:
         attrs = [a for a in attrs if attribute_owner(a) != kind]
@@ -189,7 +192,7 @@ def apply(s, kind, *, action=None):
                 or not isinstance(record['field_versions'], dict)
                 or any(type(age) is not int or not 0 <= age <= version for age in record['field_versions'].values())):
             raise ValueError('Invalid shot')
-        fields = reset_fields(record, kind)
+        fields = reset_fields(record, kind, mode=action)
         if not director.valid_fields(fields):
             raise ValueError('Invalid reset fields')
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:

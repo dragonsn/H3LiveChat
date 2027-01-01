@@ -47,8 +47,11 @@ export async function redrawDisplayed(player,read,status,controller,stopIdle) {
     if(stale()||pending()||result.clip!==parent||!result.url)return 'stale_clip';
     const next={...clip,url:result.url,seed:result.seed,streamOffset:undefined,
                 audible:clip.sequence?clip.audio!=='none':clip.audible};
+    // A redraw is a new source, even when the speech filename is reused.
+    for(const key of ['original_url','rendition','bytes','single_job','single_status','single_options','redraw'])delete next[key];
     const fresh=result.item?.full_refresh;
     if(fresh)Object.assign(next,result.item,{shot_version:result.item.version});
+    else if(!clip.sequence)next.redraw=result.seed;
     if(result.root_version){
       next.recipeVersion=clip.recipeVersion??clip.shot_version;
       next.shot_version=result.root_version;
@@ -79,6 +82,8 @@ export function installFullscreen(getSocket, refreshIdle) {
   button.type = 'button';
   window.callUI.label(button, '全屏', 'Fullscreen', '全画面', '전체 화면');
   const gear = document.getElementById('gear');
+  const controls = document.querySelector('#overlay .dock .controls');
+  const dock = controls?.parentElement;
   const bar = gear?.parentElement || document.querySelector('header');
   const actions = document.createElement('div');
   actions.id = 'stageActions';
@@ -159,6 +164,7 @@ export function installFullscreen(getSocket, refreshIdle) {
     current = 0;
     sync();
     root.classList.remove('stage-only');
+    if (controls) dock.prepend(controls);
     if (history.state?.h3Stage === serial) history.back();
     label(button,'全屏','Fullscreen','全画面','전체 화면');
     placePanel();
@@ -184,6 +190,7 @@ export function installFullscreen(getSocket, refreshIdle) {
     try { history.pushState({...history.state,h3Stage:current},''); }
     catch { /* Embedded browsers may forbid history entries. */ }
     root.classList.add('stage-only');
+    if (controls) document.querySelector('#call .stage').append(controls);
     sync();
     try {
       await root.requestFullscreen?.();
@@ -196,6 +203,10 @@ export function installFullscreen(getSocket, refreshIdle) {
   window.addEventListener('popstate', () => { if(current) exit(); });
   window.addEventListener('click', e => {
     if (!current) return;
+    if (controls?.contains(e.target)) {
+      if (e.target.closest('#hangup')) exit();
+      return;
+    }
     e.preventDefault();
     e.stopImmediatePropagation();
     exit();

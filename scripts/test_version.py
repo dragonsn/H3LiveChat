@@ -85,7 +85,7 @@ async def check_status(page, expected=None):
     return info
 
 
-async def check_badge(page, layout, capture, requests, issues):
+async def check_badge(page, layout, capture, requests, issues, session):
     from scripts.check_toolbar import geometry
     badge = page.locator('#appVersion')
     assert await page.locator('#callStatus #appVersion').count() == 1
@@ -100,6 +100,8 @@ async def check_badge(page, layout, capture, requests, issues):
         for width, height in ((1280, 900), (390, 844), (320, 568)):
             await page.set_viewport_size(dict(width=width, height=height))
             for lang in ('en', 'ja', 'ko', 'zh'):
+                # The client's periodic snapshot must agree with the layout under test.
+                session.language = session.ui_language = lang
                 await page.evaluate("lang => { callUI.setLanguage(lang, lang); scrollTo(0, 0) }", lang)
                 await page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
                 if name == 'director' and lang == 'zh':

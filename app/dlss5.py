@@ -231,11 +231,32 @@ def render(source, stage, job, live, vsr=None):
         rgba = transform(cv2.cvtColor(image, cv2.COLOR_BGR2RGBA), live, True, scale, vsr, preserve)
         cv2.imencode(".png", cv2.cvtColor(rgba, cv2.COLOR_RGBA2BGR))[1].tofile(stage)
         return {}
-    with av.open(str(source)) as src, av.open(str(stage), "w", options={"movflags": "+faststart"}) as dst:
+    mux_options = {"movflags": "+faststart"}
+    # Single-file playback preserves the exact source clock with or without NR.
+    single_stream = job.get("single_stream", False)
+    if single_stream:
+        mux_options["movie_timescale"] = str(job["timescale"])
+    with av.open(str(source)) as src, av.open(str(stage), "w", options=mux_options) as dst:
         video = src.streams.video[0]
-        out = dst.add_stream("libx264", rate=24, options={"crf": "15.8", "preset": "faster"})
+        fps = job.get("fps", 24)
+        options = job.get("encoder_options", {"crf": "15.8", "preset": "faster"})
+        out = dst.add_stream(job.get("encoder", "libx264"), rate=fps, options=options)
         out.width, out.height = job["width"]*scale, job["height"]*scale
         out.pix_fmt = "yuv420p"
+        if single_stream:
+            out.codec_context.time_base = video.time_base
+            fractional_end = (job["frames"] * job["timescale"]) % fps != 0
+            full_end = video.duration == job["frames"] * job["ticks"]
+
+        def write(picture=None):
+            packets = out.encode(picture)
+            if single_stream:
+                # Represent the source edit-list endpoint in track ticks, even
+                # when the final displayed sample ends between whole frames.
+                for packet in packets:
+                    packet.duration = min(job["ticks"], video.duration - packet.pts)
+            dst.mux(packets)
+
         tracks = {s.index: dst.add_stream_from_template(s) for s in src.streams.audio}
         audio = {index: hashlib.sha256() for index in tracks}
         count = 0
@@ -249,16 +270,29 @@ def render(source, stage, job, live, vsr=None):
                     dst.mux(packet)
                 continue
             for frame in packet.decode():
-                if frame.is_corrupt or frame.pts is None or frame.pts * frame.time_base * 24 != count:
+                if frame.is_corrupt or frame.pts is None or frame.pts * frame.time_base * fps != count:
                     raise ValueError("Damaged input or unexpected frame timing")
-                rgba = history.process(frame.to_ndarray(format="rgba"), live, scale, vsr, preserve)
-                dst.mux(out.encode(encoder_frame(converter, rgba, count)))
+                pixels = frame.to_ndarray(format="rgba")
+                rgba = (vsr.process(pixels) if job.get("vsr_only") else
+                        history.process(pixels, live, scale, vsr, preserve))
+                picture = encoder_frame(converter, rgba, count)
+                if single_stream:
+                    picture.pts, picture.time_base = frame.pts, frame.time_base
+                    if fractional_end and full_end and count == 1:
+                        # An initial B-frame can round the MP4 edit list down a movie
+                        # tick. Keep the first two pictures in presentation order.
+                        picture.pict_type = av.video.frame.PictureType.P
+                    elif fractional_end and not full_end and count == job["frames"] - 2 and count > 0:
+                        # For an already shortened edit, mux the final PTS before
+                        # a full-duration packet so the decode clock stays CFR.
+                        picture.pict_type = av.video.frame.PictureType.B
+                write(picture)
                 count += 1
                 if count % 24 == 0 or count == job["frames"]:
                     # File length is the number of completed frames. No partial JSON reads.
                     with stage.with_suffix(".progress").open("ab") as progress:
                         progress.truncate(count)
-        dst.mux(out.encode())
+        write()
         if count != job["frames"]:
             raise ValueError("Incomplete input frame count")
     return dict(cut_resets=history.cuts, reused_frames=history.reused,
@@ -276,8 +310,16 @@ def validate_output(stage, job, report, stop=None):
             raise RuntimeError("Incorrect output dimensions")
         if job["video"]:
             stream.thread_type = "AUTO"
-            if stream.average_rate != 24:
+            fps = job.get("fps", 24)
+            if stream.average_rate != fps:
                 raise RuntimeError("Incorrect output frame rate")
+            if job.get("single_stream") and (
+                    stream.codec_context.name != "h264" or stream.frames != job["frames"]
+                    or stream.duration * stream.time_base != job["video_duration"]
+                    or output.duration != job["duration"]
+                    or len(output.streams) != 1 + len(output.streams.audio)
+                    or any(s.codec_context.name != "aac" for s in output.streams.audio)):
+                raise RuntimeError("Output tracks or duration changed")
         audio = {s.index: hashlib.sha256() for s in output.streams.audio}
         count = 0
         for packet in output.demux(stream, *output.streams.audio):
@@ -290,7 +332,7 @@ def validate_output(stage, job, report, stop=None):
             for frame in packet.decode():
                 if frame.is_corrupt or (frame.width, frame.height) != size:
                     raise RuntimeError("Damaged output frame")
-                if job["video"] and (frame.pts is None or frame.pts * frame.time_base * 24 != count):
+                if job["video"] and (frame.pts is None or frame.pts * frame.time_base * fps != count):
                     raise RuntimeError("Unexpected output frame timing")
                 count += 1
         if count != job["frames"]:

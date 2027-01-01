@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict';
 import {CharacterPlayer} from '../static/player.js';
 
+{
+  const p=Object.create(CharacterPlayer.prototype);
+  const video=(t,end)=>({currentTime:t,buffered:{length:1,start:()=>0,end:()=>end}});
+  p.current={state:'speech',item:{duration:5},entry:{video:video(3,5)}};
+  p.queue=[{url:'next',duration:5},{url:'later',duration:5}];
+  p.pool=new Map([['later',{video:video(0,5)}]]);
+  assert.equal(p.bufferedSeconds(),2,'an approved but missing successor is a hole');
+  p.pool.set('next',{video:video(0,.5)});
+  assert.equal(p.bufferedSeconds(),2.5,'count only bytes buffered contiguously');
+  p.current.entry.video=video(3,3.5);
+  assert.equal(p.bufferedSeconds(),.5,'future clips cannot bridge the missing tail');
+}
+
 const events=[];
 const player=Object.create(CharacterPlayer.prototype);
 Object.assign(player,{revision:3,queue:[{sequence:2,revision:3}],buffering:{item:2},
@@ -22,6 +35,31 @@ player.queue=[{sequence:3,revision:4}];
 player.beginRevision(4,{reset:true});
 assert.equal(player.queue.length,0,'new session reset must still clear old media');
 console.log('PASS: duplicate acknowledgement, stale enqueue telemetry, new revision and session reset');
+
+{
+  const calls=[];
+  const p=Object.assign(Object.create(CharacterPlayer.prototype),{
+    revision:2,lastSequence:1,queue:[{sequence:2}],progressive:true,
+    performanceMode:'dialogue',directAudio:true,spareReady:true,liveDLSS:{nrOff:true},
+    async preload(item){calls.push(item.sequence)}
+  });
+  const head={sequence:3,revision:2,role:'head',audio:'generate',event:'generating',raw_head:true,single_stream:true};
+  p.prepareSegment(head);
+  assert.deepEqual(calls,[],'the approved final sentence still owns the spare');
+  p.queue.length=0;
+  p.warmHead();
+  p.warmHead();
+  assert.deepEqual(calls,[3]);
+  p.liveDLSS.nrOff=false;
+  p.prepareSegment({...head,sequence:4});
+  p.spareReady=false;
+  p.prepareSegment({...head,sequence:5});
+  p.discardUnpublished();
+  p.spareReady=true;
+  p.liveDLSS.nrOff=true;
+  p.warmHead();
+  assert.deepEqual(calls,[3],'do not override NR or revive a cancelled head');
+}
 
 const successor={sequence:6,revision:4,streamOffset:4}, fetched=[];
 const video={currentTime:.5,buffered:{length:1,start:()=>0,end:()=>1}};

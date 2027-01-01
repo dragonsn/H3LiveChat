@@ -7,14 +7,15 @@ from . import character_pack, director_names, language
 
 def card(actor, fields=None):
     fields = fields or {}
-    name = fields.get('name') or actor['name']
-    persona = actor['persona']
+    name = fields.get('name') or actor.get('name') or actor.get('prompt_name') or 'The lead'
+    persona = actor.get('persona') or director_names.persona(name)
     if actor.get('text_name') or actor['id'].startswith('guest-'):
         concept = director_names.persona(name)
         if concept not in persona:
             persona = concept + ' ' + persona
     return dict(name=name, identity=fields.get('identity') or actor.get('prompt_identity') or name,
-                persona=persona, appearance=fields.get('visual') or actor.get('visual') or actor.get('prompt_identity') or name)
+                persona=persona, appearance=fields.get('appearance') or fields.get('visual')
+                or actor.get('visual') or actor.get('prompt_identity') or name)
 
 
 def same_person(actor, name):
@@ -61,10 +62,8 @@ def check(data, actor, attempt, revision, trace):
     reason = 'Wrong speaker: the lead is YOU. Respond in first person as self_card, never greet or address yourself.'
     logging.getLogger(__name__).warning('speaker_rejected revision=%s attempt=%d reason=%s', revision, attempt+1, reason)
     if trace:
-        trace.mark('speaker_rejected', reason=reason, automatic_retry=not attempt)
-    if not attempt:
-        raise PerspectiveError(reason)
-    # A second inversion cannot be spoken. Keep the approved role and shot geometry.
+        trace.mark('speaker_rejected', reason=reason, automatic_retry=False)
+    # Repair speech deterministically in the sole result; keep the approved role and geometry.
     name = actor['name']
     line = introduction(name, locale)
     for index, shot in enumerate(data['shots']):

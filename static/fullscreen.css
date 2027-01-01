@@ -17,12 +17,16 @@ html #callTools #stageActions #stageRefreshStatus:not([hidden]) {
 .top #gear { order:2 }
 html.stage-only, html.stage-only body { overflow:hidden!important; background:black!important }
 #stageSwitchStatus, #stageLibrary, #stageRole {display:none}
+#openingWait {
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  width:min(35%,9rem); height:6px; accent-color:#72d7b2; pointer-events:none;
+}
 /* Important layer wins against layout-specific overrides and late overlays. */
 @layer sceneOnly {
   html.stage-only body > :not(main),
   html.stage-only main > :not(#call),
   html.stage-only #call > :not(.stage),
-  html.stage-only #call .stage > :not(#scene):not(#takeReview:not([hidden])),
+  html.stage-only #call .stage > :not(#scene,#openingWait,.controls,#takeReview:not([hidden])),
   html.stage-only dialog, html.stage-only dialog::backdrop,
   html.stage-only .stage::before, html.stage-only .stage::after {display:none!important}
   html.stage-only #call .stage > :is(#scene,#takeReview) {pointer-events:auto!important;cursor:pointer}

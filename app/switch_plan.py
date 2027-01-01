@@ -4,7 +4,7 @@ import re
 
 from jsonschema import Draft202012Validator
 
-from . import accounts, cast, character_pack, director, speaker
+from . import accounts, cast, character_pack, director
 
 KINDS = ('none', 'person', 'style', 'scene', 'world', 'game', 'camera', 'other')
 SCHEMA = dict(type='object', additionalProperties=False,
@@ -22,9 +22,13 @@ is not evidence of a person. Only kind=person has is_person_name=true. Otherwise
 lead, identity, voice and persona, even if an alias resembles the target. Use the normal plan:
 - A declarative "you are X" assigning a named person is person, true. Resolve the new self before
   composing any dialogue. For "who are you?" and "are you X?" answer as the current self, kind=none.
-- Switch to Stephen Chow: person, true. Use the matching cast ID, or guest with full English identity,
-  persona and physical visual traits for a new name if permitted. Keep the exact display name.
-- Switch to Shaw Brothers film style, film style or film noir style: style, false. Set an explicit
+- Assigning an age or physical feature to the same lead is other, false. Keep the role and put
+  the full resulting look in the first shot's explicit appearance change. A command marker does
+  not form part of a name or target. Resolve a commanded new role by the same rules as any recast.
+- Switch to a named performer: person, true. Use the matching cast ID, or guest with the canonical
+  identity (including the known Chinese name in parentheses), ASCII English persona and physical
+  visual traits for a new name if permitted. Keep the exact display name.
+- Switch to a visual style: style, false. Set an explicit
   style change in the first shot with English visual detail, no world entry and no recast.
 - Switch to a restaurant scene or another location: scene, false. Change scene in the first shot.
 - Switch to a martial arts world or enter a world: world, false. Use world.op=enter with complete fields.
@@ -57,20 +61,31 @@ def classify(raw, message, revision):
     return dict(kind='other', is_person_name=False, target_name='', fallback=True)
 
 
-def resolve(record, name):
+def known_lead(record, name):
+    """Direct selections can use saved cards and available catalogue entries only."""
+    if accounts.guest():
+        return resolve(record, name)
+    from .libraries import libraries
+    from . import role_cards
+    actor = cast.known_actor(name, record)
+    if actor and actor.get('text_name'):
+        return None if role_cards.refresh_fields(actor) else actor
+    if actor and actor['id'] in director.active_catalog() and (not actor.get('ref') or libraries.visible(actor)):
+        return actor
+    return None
+
+
+def resolve(record, name, proposal=None):
     if accounts.guest():
         from .account_gate import public_actor
         actor = public_actor(name)
         if not actor:
             raise cast.CommandError('restricted_actor')
         return actor
-    previous = record.get('guest')
-    if speaker.same_person(previous, name):
-        return previous
-    return cast.director_actor(name)
+    return cast.director_actor(name, record=record, proposal=proposal)
 
 
-def bind(data, decision, record, validator):
+def bind(data, decision, record, validator=None, *, direct=False):
     """Use the existing shot and guest contracts. A contradictory role cannot override the decision."""
     kind = decision['kind']
     proposed = data.get('role')
@@ -86,20 +101,20 @@ def bind(data, decision, record, validator):
     if kind != 'person':
         return None
     name = decision['target_name']
-    actor = resolve(record, name)
-    if actor is record.get('guest'):
-        return None
+    from . import role_cards
+    if not accounts.guest() and isinstance(proposed, dict) and proposed.get('target') == 'saved':
+        # A refresh bypasses the shortcut, but the exact operand still wins over
+        # a conflicting saved ID. Keep alias resolution for nonliteral matches.
+        literal = role_cards.find(record, name)
+        if literal and literal['id'] != proposed.get('id'):
+            proposed = None
+    if direct:
+        actor = known_lead(record, name) or role_cards.resolve(record, name, proposed)
+    else:
+        actor = resolve(record, name, proposed)
     if actor['id'] in director.active_catalog():
         data['role']['target'] = actor['id']
         return None
-    # Keep the stable session-only ID and any previous slot assignment.
-    valid = (validator.is_valid(proposed) and proposed['target'] == 'guest'
-             and character_pack.normalized(proposed['name']) == character_pack.normalized(name))
-    guest = cast.text_lead(record, name, proposed.get('subject', 'character') if valid else 'character')
-    if valid and guest is not record.get('guest'):
-        card = director.guest_profile(proposed)
-        guest.update({key: card[key] for key in ('persona', 'prompt_identity', 'visual')})
-    data['role'] = dict(target='guest', name=name, identity=guest['prompt_identity'][:160],
-                        visual=guest['visual'][:240], persona=guest['persona'][:180],
-                        subject=guest['h3_subject'])
+    guest = actor
+    data['role'] = role_cards.wire(guest)
     return guest

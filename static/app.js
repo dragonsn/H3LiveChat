@@ -1,16 +1,17 @@
 import {installActivity,resetLabels} from '/static/activity-hud.js?v=09113';
 const activity=installActivity();
-import {installReview} from '/static/director-edit.js?v=038';
+import {installReview} from '/static/director-edit.js?v=20270101-anytime';
 let review;
-import {installFullscreen,redrawDisplayed} from '/static/fullscreen.js?v=09111';
-import {installLibrary} from '/static/library.js?v=0910';
+import {installFullscreen,redrawDisplayed} from '/static/fullscreen.js?v=20270101-anytime';
+import {installLibrary} from '/static/library.js?v=20270101-continuous';
 import {installPortraitTone} from '/static/portrait-tone.js?v=20261228-portrait';
-import {CharacterPlayer} from './player.js?v=0915';
+import {CharacterPlayer} from './player.js?v=20270101-live5';
 import {GameVoice,installPerformanceMode} from '/static/performance.js?v=20261228-tail';
-import {installCast} from '/static/director-cast.js?v=0915';
+import {PlaybackClockSender} from '/static/playback-clock.js?v=20270101-playback';
+import {installCast} from '/static/director-cast.js?v=20270101-playback';
 import {installProduction} from '/static/production.js?v=0910';
 let previewPlaying=false;
-import {ConnectionState,SessionEvents} from './connection.js?v=20261226-recovery';
+import {ConnectionState,SessionEvents} from './connection.js?v=20270101-playback';
 const {label,translate,setLanguage}=window.callUI;
 const $=id=>document.getElementById(id);
 const idlePrefetch=new URLSearchParams(location.search).get('idlePrefetch')!=='0';
@@ -90,7 +91,7 @@ const mediaTelemetry=[];let telemetryBusy=false;
 const rejectedRevisions=new Set();
 function mark(name,data={}){const d={...data,name,at_ms:data.at_ms??performance.now(),at_iso:new Date(performance.timeOrigin+(data.at_ms??performance.now())).toISOString()};if(name==='media')d.media_event=data.name;observations.marks.push(d);performance.mark(name,{detail:d});if(['app_build','world_wait_loop','idle_rewind','idle_stock','idle_cache_miss','world_wait_child','cutscene_release','audio_session','input_submit','snapshot_failed','sse_repair','media_grace','played_retry','connection_retry','connection_restored','media','clip_start','speech_end','preparing','buffer_slow','first_frame','first_sound','player_error','enqueue_received','enqueue_dropped','event_received','event_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','speech_retry','speech_resume','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','speech_cancelled','play_deferred','play_abandoned','revision_sync'].includes(name)){mediaTelemetry.push(d);if(mediaTelemetry.length>200)mediaTelemetry.shift()}return d}
 // Diagnostic delivery cannot change the call's connection state or block media.
-setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:CharacterPlayer.build,items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
+setInterval(async()=>{if(ended||!sid||telemetryBusy||!mediaTelemetry.length)return;telemetryBusy=true;const batch=mediaTelemetry.splice(0,40),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4000);try{const r=await fetch(`/api/sessions/${sid}/telemetry`,{method:'POST',priority:'low',headers:{'Content-Type':'application/json','X-H3-Background':'1'},body:JSON.stringify({type:'playback',build:CharacterPlayer.build,items:batch}),signal:controller.signal});if(!r.ok)throw Error('telemetry')}catch{mediaTelemetry.unshift(...batch);mediaTelemetry.splice(200)}finally{clearTimeout(timer);telemetryBusy=false}},2000);
 const noticeBar=document.createElement('aside');noticeBar.id='connectionNotice';noticeBar.append($('error'));document.querySelector('main').prepend(noticeBar);$('error').setAttribute('role','status');
 function chineseError(e){
  const m=e?.message||String(e);
@@ -131,11 +132,13 @@ function syncBlocked(force=false){
  mark('microphone_gate',{blocked:value,epoch:voiceEpoch,sent:voiceStats.sent});
 }
 function lock(value){locked=value;syncBlocked();$('stop').disabled=!value&&!cutscene&&player.state!=='speech'}
+const playbackClock=new PlaybackClockSender(()=>({sid,attachment,revision}));
 const player=new CharacterPlayer($('scene'),(type,d)=>{
+ if(type==='playhead'){if(!ended)playbackClock.push(d);return;}
  if(ended)return;
  if(['boundary','clip_start','first_frame','first_sound','buffered','heartbeat','world_wait_loop','idle_rewind','idle_stock','idle_cache_miss','player_error','media','speech_end','buffer_slow','preparing','audio_route','enqueue_received','enqueue_dropped','player_revision','speech_download','speech_reserve','speech_fetch_failed','speech_retry','speech_resume','stream_fallback','stream_repair','speech_route','speech_interrupted','speech_resumed','speech_cancelled','play_deferred','play_abandoned','revision_sync','recording_start','held_visual_fallback'].includes(type))mark(type,d);
 
- if(type==='preparing'){phase('buffering');lock(true)}
+ if(type==='preparing'){phase('buffering');lock(true);label($('phase'),'正在缓冲画面…','Buffering video…','映像をバッファ中…','영상 버퍼링 중…')}
  if(type==='speech_download'&&d.stream)player.portraitTone?.prepare(player.queue.find(q=>q.sequence===d.sequence));
  if(type==='speech_reserve'&&player.buffering?.item.sequence===d.sequence){
   if(d.approved)label($('phase'),'正在缓冲长回复，已就绪 '+d.approved+' 段…',
@@ -148,7 +151,9 @@ const player=new CharacterPlayer($('scene'),(type,d)=>{
   if(d.final_segment??player.drained){cutscene=null;lock(false);phase('listening')}
   else{lock(true);phase('thinking')}
  }
- if(type==='buffer_slow'&&d.sequence)phase('buffering');
+ if(type==='buffer_slow'&&d.sequence)label($('phase'),'正在等待媒体数据…','Waiting for media…','映像データを待機中…','미디어 대기 중…');
+ if(type==='media'&&d.name==='waiting'&&d.sequence&&player.buffering?.item.sequence===d.sequence)
+  label($('phase'),'正在缓冲画面…','Buffering video…','映像をバッファ中…','영상 버퍼링 중…');
  if(type==='speech_gate'){if(speechPending&&!d.blocked){echoUntil=performance.now()+350;clearTimeout(gateTimer);gateTimer=setTimeout(()=>syncBlocked(),360)}speechPending=d.blocked;syncBlocked()}
  if(type==='clip_start'){
   if(player.directorMode&&d.kind==='speech'&&player.current?.item.role==='head'&&
@@ -166,9 +171,13 @@ const player=new CharacterPlayer($('scene'),(type,d)=>{
    queueMicrotask(prefetchIdle);
   }
   if(d.kind!=='speech'&&gateBlocked){echoUntil=performance.now()+350;clearTimeout(gateTimer);gateTimer=setTimeout(()=>syncBlocked(),360)}
-  syncBlocked();if(d.kind==='speech'){api(`/api/sessions/${sid}/played/${d.sequence}`,{}).catch(report);phase('speaking')}
+  syncBlocked();if(d.kind==='speech'){
+   api(`/api/sessions/${sid}/played/${d.sequence}`,{}).catch(report);phase('speaking');
+   if(player.performanceMode==='game'&&!d.audible)label($('phase'),'正在播放游戏','Playing game','ゲーム再生中','게임 재생 중');
+  }
  }
  if(type==='player_error'){
+  player.clearOpeningWait();
   if(cutscene&&d.sequence&&d.revision===revision)stop().catch(report);
   if(player.startingIdle)cancelIdle('play_error',true);
   if(d.sequence&&d.revision===revision&&!player.queue.length){clearWait();lock(false);phase('listening')}
@@ -226,7 +235,7 @@ const connection=new ConnectionState({recover:recoverConnection,mark,changed:(s,
 }});
 
 window.h3={get language(){return window.callUI.code},idlePrefetch,build:CharacterPlayer.build,player,get session(){return sid},get active(){return active},get connection(){return {...connection.state}},get voiceStats(){return {...voiceStats}},submit};
-window.installLiveDLSS?.(player,()=>({sid,attachment}));
+window.installLiveDLSS?.(player,()=>({sid,attachment,revision}));
 installPortraitTone(player,()=>({sid,attachment}));
 mark('app_build',{build:window.h3.build,direct_audio:player.directAudio,endpoint:CharacterPlayer.endpoint});
 const audioPlatform=/Android/.test(navigator.userAgent)?'android':
@@ -269,12 +278,15 @@ function finishCommand(d){
  mark('system_command',{revision:d.revision,op:d.op,ok:d.ok});
 }
 const showMode=installPerformanceMode(()=>ended?null:sid,rawApi,report,mode=>{
+ player.performanceMode=mode;
+ player.liveDLSS?.mode?.(mode);
  roster.mode(mode);
  review?.mode(mode==='director');
  const updateRecorder=player.directorMode||mode==='director';
  if(player.directorMode&&mode!=='director')player.commandHold=false;
  player.directorMode=mode==='director';
  if(updateRecorder)production?.paint();
+ if(mode==='game')cancelIdle('game');
  if(player.directorMode){
   cancelIdle('director');
   player.clearStandby();
@@ -327,7 +339,7 @@ function failConnection(channel){
 async function rawApi(path,data,method='POST',cache='default'){
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),8000);let r;
  try{
-  r=await fetch(path,{method,cache,headers:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),signal:controller.signal});
+  r=await fetch(path,{method,cache,priority:path.endsWith('/messages')?'high':'auto',headers:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),signal:controller.signal});
   // A stalled body must not keep the periodic snapshot reader busy forever.
   if(r.ok)return await r.json();
  }catch(e){
@@ -421,7 +433,7 @@ function interrupt(libraryChange=false){
  cutscene=cancelledScene=null;
  clearWait();clearGrace();turnToken++;
  cancelIdle('switch');
- player.clearRole();player.thinking=false;
+ player.clearRole({keepFrame:!libraryChange});player.thinking=false;
  activePortrait=null;
  lock(false);syncBlocked(true);
  phase('listening');
@@ -444,7 +456,7 @@ function selected(d){
  showRole(d.character,d.role_name);
  player.thinking=true;phase('thinking');idleRetryAt=0;
  player.setCharacter(d.character,d.preview,d.shot_version).catch(report);
- for(const event of buffered)if(event.revision===revision&&event.event!=='temp_selected')handleEvent(event,sid,'selection');
+ for(const event of buffered)if(event.revision===revision&&event.event!=='temp_selected')events.deliver(event,0,'selection');
 }
 function applyTemp(d,previewOnly=false){
  if(library!=='private'||!(d.entry?.temporary||d.entry?.photo)||d.revision<revision||rejectedRevisions.has(d.revision))return;
@@ -554,6 +566,7 @@ function serverClosed(reason){
 }
 function handleEvent(d,session,origin){
  if(session!==sid){mark('event_dropped',{reason:'obsolete_session',event_session:session,current_session:sid});return;}
+ if(d.event==='single_stream')return player.liveDLSS?.update(d);
  // Reset receipts can precede the settings revision which supersedes them.
  if(['clip_reset','visual_reset'].includes(d.event)&&d.revision>=revision-1)activity.update(d);
  if(/^(idle_refresh|retake_|redraw_(queued|ready|continuation_scheduled)|camera_reframed|clip_reset)/.test(d.event)){
@@ -562,7 +575,7 @@ function handleEvent(d,session,origin){
   return;
  }
  if(!['library','catalog_changed','session_closed'].includes(d.event)){
-  if(player.pickEvents){if(d.revision>revision&&player.pickEvents.length<128)player.pickEvents.push(d);return}
+  if(player.pickEvents){if(d.revision>=revision&&player.pickEvents.length<128)player.pickEvents.push(d);return}
   if(player.rolePending)return;
  }
  if(d.event!=='visual_reset'&&d.revision>=revision&&!rejectedRevisions.has(d.revision))activity.update(d);
@@ -580,6 +593,15 @@ function handleEvent(d,session,origin){
  if(['settings','segment','generating','reply_delta'].includes(d.event))mark('event_received',{origin,event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});
  if(d.revision<revision||rejectedRevisions.has(d.revision)){mark('event_dropped',{reason:rejectedRevisions.has(d.revision)?'rejected_revision':'stale_revision',event:d.event,sequence:d.sequence,event_revision:d.revision,app_revision:revision,player_revision:player.revision});return;}
  if(Number.isInteger(d.revision))adoptRevision(d.revision,origin+':'+d.event,{gameTail:d.game_tail});
+ if(['game_planning','game_target','game_dispatched'].includes(d.event)){
+  mark(d.event,{target:d.target,supersedes:d.supersedes,queued:d.queued});
+  if(d.event==='game_planning')label($('phase'),'正在规划操作…','Planning action…','操作を計画中…','동작 계획 중…');
+  else if(d.event==='game_dispatched')label($('phase'),'正在生成画面…','Rendering…','映像を生成中…','영상 생성 중…');
+  else if(!d.queued)phase('listening');
+  else if(d.supersedes)label($('phase'),'已合并上一条操作，等待播放空位','Controls combined · waiting for playback','操作を統合・再生待ち','입력 통합 · 재생 대기');
+  else label($('phase'),'已规划，等待播放空位','Planned · waiting for playback','計画済み・再生待ち','계획 완료 · 재생 대기');
+  return;
+ }
  window.h3Perf?.(d,session);
  if(d.event==='user')review?.clearPlanNotice();
  if(d.event==='system_command'||d.event==='error'||d.event==='segment'&&d.final_segment)review?.update();
@@ -602,13 +624,14 @@ function handleEvent(d,session,origin){
  // A cancelled preview has no segment. Do not lock the next cue or prefetch its URL.
  if(player.directorMode&&d.event==='generating'&&d.director_preview)return true;
  if(d.event==='generating'){
-  if(!d.take_seconds&&d.role==='head'&&(d.cutscene||(d.continuous_audio&&d.segment_count>1))){
+  if(!d.game_target&&!d.take_seconds&&d.role==='head'&&(d.cutscene||(d.continuous_audio&&d.segment_count>1))){
    if(cutscene)return;
    cutscene={revision,continuous:!!d.continuous_audio&&!d.cutscene,first:d.sequence,last:d.sequence-1,ready:0,released:false,pending:[]};
    lock(true);
   }
   if(cutscene&&d.sequence<=cutscene.last)return;
   rendering=true;
+  if(!player.directorMode&&!player.buffering)label($('phase'),'正在生成画面…','Rendering…','映像を生成中…','영상 생성 중…');
   if(!rolling()||d.role!=='head')cancelIdle('foreground');
  }
  if(d.event==='segment'){cancelIdle('foreground');receiveRole(d.character,d.role_name)}
@@ -629,6 +652,7 @@ function handleEvent(d,session,origin){
  if(d.event==='reply_delta'){showTypedTurn();$('reply').textContent+=d.text;}
  if(d.event==='transcript'){$('transcript').textContent=d.text;}
  if(d.event==='error'){
+  player.clearOpeningWait();
   libraryControl.finishSwitch();
   if(player.directorMode&&player.thinking){
    player.thinking=false;
@@ -674,7 +698,7 @@ async function attachCall(epoch){
   if(s)notifyClose(s.id,false,s.attachment);
   return;
  }
- if(!s)s=await rawApi('/api/sessions',{library,character,prompt:$('prompt').value});
+ if(!s)s=await rawApi('/api/sessions',{library,character,prompt:$('prompt').value,nr_enabled:player.liveDLSS?.initialNR});
  rememberSession(s.id);remembered=s.id;
  if(epoch!==callEpoch){notifyClose(s.id,false,s.attachment);return}
  attachment=s.attachment;events.attach(s);
@@ -693,7 +717,7 @@ async function attachCall(epoch){
  const replacing=selecting&&s.preset!==selecting.id;
  // A large preview is optional. Its decode ticket already yields to
  // newer portraits and video, so the first render can start immediately.
- const deferPreview=!!(activePortrait&&s.preview?.startsWith('/api/characters/'));
+ const deferPreview=!!s.preview?.startsWith('/api/characters/');
  await player.setCharacter(s.preset,replacing?null:s.preview,s.shot_version,!!s.fields?.world,!!s.scene_shot,{deferPreview,dialogueIdle:s.dialogue_idle});
  if(epoch!==callEpoch){notifyClose(s.id,false,s.attachment);return}
  sid=s.id;activity.attach(sid);window.h3Perf?.({event:'revision',revision},sid);
@@ -762,7 +786,14 @@ function submit(text){
  if(player.directorMode)return review.submit(text,sendText,libraryControl.submit);
  return libraryControl.submit(text);
 }
-async function sendText(text,retake={}){const target=revision;const pick=pickEpoch;if(cutscene){rejectedRevisions.add(revision);finishStop()}const epoch=callEpoch;player.interrupted=null;const restarting=resumeCall();idleStock();idleInput(true);player.inputAt=mark('input_submit',{source:'typed'}).at_ms;await player.unlock();await restarting;await initialize();if(epoch!==callEpoch)return false;if(!sid||connection.state.service!=='up')await ensure();await openEvents();if(epoch!==callEpoch||pick!==pickEpoch||!sid)return false;
+async function sendText(text,retake={}){
+ const target=revision, pick=pickEpoch;
+ // Plan the next answer during the last approved sentence. Stop and
+ // interruptions of longer queues keep their usual semantics.
+ player.nextDialogueTail=(!cutscene||cutscene.continuous)?player.dialogueTail():null;
+ if(player.nextDialogueTail)cutscene=null;
+ if(cutscene){rejectedRevisions.add(revision);finishStop()}
+ const epoch=callEpoch;player.interrupted=null;const restarting=resumeCall();idleStock();idleInput(true);player.inputAt=mark('input_submit',{source:'typed'}).at_ms;await player.unlock();await restarting;await initialize();if(epoch!==callEpoch)return false;if(!sid||connection.state.service!=='up')await ensure();await openEvents();if(epoch!==callEpoch||pick!==pickEpoch||!sid)return false;
  if(retake.replace_revision!=null&&(!player.directorMode||target!==revision||!review.editing))return false;
  // beginRevision will retire superseded clips. Local controls can keep this revision.
  clearWait();player.thinking=true;lock(true);phase('thinking');const screen=startWait(true);waiting.typedText=text;
@@ -771,7 +802,7 @@ async function sendText(text,retake={}){const target=revision;const pick=pickEpo
  // SSE may deliver the receipt before fetch resolves. A camera edit can share the speaking revision.
  const submitted=revision+1;
  activity.update({event:'user',text,revision:submitted});
- try{const r=await api(`/api/sessions/${sid}/messages`,{text,...retake,screen,base_revision:revision,attachment,idle_anchor:player.current?.item.id,idle_fallback:player.current?.item.kind});
+ try{const r=await api(`/api/sessions/${sid}/messages`,{text,...retake,screen,game_receipt:player.performanceMode==='game',base_revision:revision,attachment,idle_anchor:player.current?.item.id,idle_fallback:player.current?.item.kind});
  if(epoch!==callEpoch||pick!==pickEpoch)return;
  if(r.superseded){activity.update({event:'cancelled',revision:submitted});return}
  if(cue)cue.revision=r.revision;
@@ -1048,6 +1079,7 @@ async function join(){
 }
 let stoppedRevision=-1;
 function finishStop(){
+ player.clearOpeningWait();
  libraryControl.finishSwitch();
  if(stoppedRevision===revision)return;
  stoppedRevision=revision;
@@ -1235,7 +1267,7 @@ function idleInput(submitting=false){
  idleSilence=now;
 }
 function idleAllowed(){
- if(player.directorMode||player.commandHold)return false;
+ if(player.directorMode||player.performanceMode==='game'||player.commandHold)return false;
  if(player.recordBoundary)return false;
  const current=player.current?.item;
  if(changingLibrary||ended||!current||!sid||changingSettings||connection.stopped||player.disconnected||player.buffering||player.queue.length||
@@ -1366,12 +1398,11 @@ function prefetchIdle(){
   return requestIdle(player.lastEndpoint,version,current.kind);
  }
  if(!head.item)return;
- // Start the direct MP4 first, without waiting for its Blob or playback.
- pumpPlayback(head);
+ if(!player.liveDLSS?.deferIdleDownload(head.item,player.current))pumpPlayback(head);
  // A cache hit can arrive even before the final speech frame reaches canvas.
  if(player.state==='speech'&&!player.current.firstFrame)return;
  const second=idlePool[1];
- if(second?.item?.continuous&&!second.preloaded&&validTicket(second)){
+ if(second?.item?.continuous&&!second.preloaded&&validTicket(second)&&!player.liveDLSS?.deferIdleDownload(second.item)){
   second.preloaded=true;
   player.preload(second.item).catch(()=>dropIdle(second,'preload_error'));
  }
@@ -1412,6 +1443,9 @@ async function attachLibrary(state){
 
 let production;
 const libraryControl=installLibrary({
+ canPlanDialogue:()=>player.performanceMode==='dialogue'&&!waiting&&!capturing&&
+  (!!player.dialogueTail()||(!cutscene&&!player.queue.length&&!player.buffering&&
+    !player.startedReply&&player.state!=='speech'&&!locked)),
  player,connection,mark,rawApi,sendText,attachLibrary,inReply,characters,applyTemp,interrupt,selected,
  get connecting(){return joining||!!connection.running},
  get attachment(){return attachment},
@@ -1419,7 +1453,7 @@ const libraryControl=installLibrary({
  get joining(){return joining||active},
  setChanging(value){changingLibrary=value;if(!value&&!player.pickEvents)player.rolePending=false;syncBlocked();production?.paint()}
 });
-review=installReview(()=>({sid,revision,restoreTurns,exit:fullscreen.exit,busy:inReply()||previewPlaying||changingLibrary||ended}),()=>syncBlocked(true),report);
+review=installReview(()=>({sid,revision,restoreTurns,exit:fullscreen.exit,busy:inReply()||previewPlaying||changingLibrary||ended}),()=>syncBlocked(true),report,player.liveDLSS);
 production=installProduction({
  get director(){return player.directorMode},
  get sid(){return sid},get changing(){return changingLibrary},get attachment(){return attachment},

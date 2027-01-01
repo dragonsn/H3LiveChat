@@ -1,6 +1,8 @@
-# H3LiveChat 0.9.1.13
+# H3LiveChat 0.9.1.41
 
 H3LiveChat runs a speech-driven video avatar with MiniMax H3 and Tela. Dialogue follows a conversation. Director mode stages timed takes with cast, camera and editing controls. Game mode places the player in a persistent scene. The browser shows activity and version information on both call pages.
+
+Game and dialogue playback support progressive HTTP delivery with fragmented MP4 on browsers that expose Media Source Extensions, and keep whole-file MP4 fallback. Playback reports actual buffered state and can adapt rendition bitrate to measured throughput.
 
 This public source snapshot includes the application, two example reference packs, front ends, launch and setup scripts and a small offline test suite. The [examples](characters/SOURCES.md) are **Arthur Finch** and **Nella Vey**. The FL2VA library starts with a text lead. Select the reference library for the example portraits and synthetic voices. Local models, credentials, engine binaries, research evidence, recordings and deployment tools are separate.
 
@@ -21,6 +23,6 @@ Use [.env.example](.env.example) as a template for a local ignored .env file. Se
 
 ## Portrait framing
 
-The default canvas is 384 × 640. The application binds visual instructions to the chosen aspect before generation. It publishes generated frames without an orientation filter. This snapshot predates the December 31 portrait experiments.
+The default canvas is 384 × 512. The application binds visual instructions to the chosen aspect before generation. It publishes generated frames without an orientation filter.
 
 See [project purpose](PROJECT_PURPOSE.md) and [license](LICENSE).

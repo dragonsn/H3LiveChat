@@ -110,10 +110,7 @@ main:has(#characterButton:not([hidden])) #join{flex:none}
 #overlay .identity:has(#characterButton:not([hidden])) .status{margin:4px 0 0 3px}
 #overlay .top:has(#characterButton:not([hidden])) #libraryFeedback{top:calc(var(--top) + 114px)}
 body:has(#overlay #characterButton:not([hidden])) #connectionNotice{top:calc(var(--view-y) + var(--top) + 116px)}
-.keyboard:not(.short-view) #overlay:has(#characterButton:not([hidden])) .controls{top:calc(var(--top) + 72px)}
-.keyboard.short-view #overlay .top:has(#characterButton:not([hidden])){padding-right:206px}
 .keyboard.short-view #overlay .top:has(#characterButton:not([hidden])) .identity{max-width:none}
-.keyboard.short-view #overlay:has(#characterButton:not([hidden])) .controls{right:var(--right)}
 @media(max-width:420px){
  #overlay .top:has(#characterButton:not([hidden])){gap:6px}
  #overlay #characterButton,main #libraryBar #characterButton{padding-inline:8px;column-gap:4px}

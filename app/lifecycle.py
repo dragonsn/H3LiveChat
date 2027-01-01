@@ -150,7 +150,9 @@ async def start_locked(cfg):
 
 
 def foreground(s):
+    from . import game_turn
     return (getattr(s, 'active_render', False) or getattr(s, 'texts', None)
+            or game_turn.busy(s)
             or getattr(s, 'preparing', False) or getattr(s, 'prepared', None)
             or (getattr(s, 'reply_task', None) and not s.reply_task.done()))
 

@@ -4,7 +4,7 @@ const {translate:t}=window.callUI;
 const words={
   start:['高清录制','Record HD','HD 録画','HD 녹화'],
   stop:['停止录制','Stop recording','録画停止','녹화 중지'],
-  films:['录像与导出','Recordings','録画と書き出し','녹화 및 내보내기'],
+  films:['录像与导出','Recordings & export','録画と書き出し','녹화 및 내보내기'],
   close:['关闭','Close','閉じる','닫기'],
   full:['全屏','Fullscreen','全画面','전체 화면'],
   armed:['等待当前段结束','Finishing current clip','現在の映像の終了待ち','현재 클립 종료 대기'],
@@ -197,13 +197,19 @@ export function installProduction(call){
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="2"/><path d="M4 3h16M10 10l5 3.5-5 3.5Z"/></svg><span></span>
     </button>
 `;
-  const home=$('overlay')||$('libraryBar');
-  function placeTools(){
-    const stage=document.documentElement.classList.contains('stage-only')&&$('stageActions');
-    if(toolbar.parentElement!==(stage||home))(stage||home).append(toolbar);
-  }
-  placeTools();
-  new MutationObserver(placeTools).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+  const history=$('historyPanel'),hud=$('activityHud'),settings=$('settings');
+  if(history){
+    // Share one pair of controls between the on-stage history and the modal sheet.
+    function placeTools(){
+      const onStage=hud && !hud.hidden && !hud.classList.contains('folded') && !settings.open;
+      const next=onStage ? $('hudFold') : $('conversation');
+      if(toolbar.nextElementSibling!==next)next.before(toolbar);
+    }
+    const placement=new MutationObserver(placeTools);
+    placement.observe(settings,{attributes:true,attributeFilter:['open']});
+    if(hud)placement.observe(hud,{attributes:true,attributeFilter:['hidden','class']});
+    placeTools();
+  }else $('libraryBar').append(toolbar);
   document.body.insertAdjacentHTML('beforeend',`
     <dialog id="films" aria-labelledby="filmsTitle">
       <div class="filmHead"><h2 id="filmsTitle"></h2><button type="button" id="closeFilms" autofocus>×</button></div>
@@ -280,13 +286,14 @@ export function installProduction(call){
     $('exportFilm').disabled=busy||!size.selectedOptions.length||size.selectedOptions[0].disabled;
     $('refineFilm').disabled=busy||model.disabled||!model.value||!steps.value;
     record.setAttribute('aria-pressed',String(on));
+    record.dataset.elapsed=on&&active.status==='recording'?seconds(active.seconds):'';
     label('hdRecord',on?'stop':'start');
     record.title=on?tr('stop')+' · '+tr(active.status):tr('start')+' · '+tr(call.director?'previewIntro':'intro');
     if(call.director||record.hasAttribute('data-director-preview'))
       record.toggleAttribute('data-director-preview',!!call.director&&on&&active.status==='awaiting_input');
     if(on){
       record.querySelector('span').textContent=active.status==='recording'?
-        tr('stop')+' '+seconds(active.seconds):tr(active.status);
+        tr('stop')+' '+record.dataset.elapsed:tr(active.status);
     }
     films.dataset.pending=String(rows.some(pending));
   }

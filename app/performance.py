@@ -42,6 +42,9 @@ def visual_first(schema, *, pattern=r'^[^<>|\x00-\x1f\x7f-\x9f]*$'):
 
 
 def set_performance_mode(s, mode, *, home=None):
+    if mode != 'game':
+        from . import game_turn
+        game_turn.stop(s, 'mode')
     if getattr(s, 'performance_mode', None) == 'director' and mode != 'director':
         s.command_hold = False
     if mode != 'game' and getattr(s, 'game_input', None):
@@ -66,6 +69,9 @@ def set_performance_mode(s, mode, *, home=None):
                 else:
                     visuals.clear_tail(s, director.load(s), force=True, reason='mode_change')
     s.performance_mode = mode
+    if mode == 'game':
+        from .server import renditions
+        renditions.cancel_pending(s)
     s.mode_version = getattr(s, 'mode_version', 0) + 1
     if home is not None:
         s.home_mode = home

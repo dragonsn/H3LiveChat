@@ -14,7 +14,7 @@ Never speak, act or describe the result of a control. Do not replay a command fr
 - add_actor: add an actor to a stated slot, including an empty primary slot. Copy a named actor's
   exact name, ID or alias from the request, even if absent from the directory. Do not translate
   names, recast the lead, substitute another person or turn a missing name into an unnamed guest.
-  For unnamed actors leave name empty. Translate any given look or clothing to concise ASCII English
+  For a new named actor include role using the same complete guest role schema (target, name, identity, persona, visual, subject). Reuse resolved_roles for existing names. For unnamed actors leave name empty. Translate any given look or clothing to concise ASCII English
   in description. With no description use an empty string. Example: {"system_command":{"op":"add_actor",
   "slot":"M2","name":"","description":"An adult man with a dark crew cut wearing a black suit."}}
 - remove_actor: remove the requested slot from the cast. Example: {"system_command":{"op":"remove_actor","slot":"F1"}}
@@ -66,6 +66,9 @@ def wire_schema(schema):
         variant('language', target=dict(enum=list(language.PROFILES)),
                 ui_language=dict(enum=sorted(set(language.LOCALES.values()))), pinned=dict(type='boolean')),
     ]
+    from . import conversation
+    actor_option = options[0]
+    actor_option['properties']['role'] = dict(anyOf=conversation.ROLE['anyOf'][1:])
     from . import pose_view
     if pose_view.enabled():
         options.append(variant('pose_view', view=dict(enum=['freeze', 'clear', *pose_view.VIEWS])))
@@ -125,7 +128,9 @@ def assignment_hint(text):
 
 def _name(command, text):
     """Ground the operand only after the model explicitly chose add_actor."""
-    name = command.get('name', '')
+    name = command.get('name')
+    if name is None:
+        name = ''
     if not isinstance(name, str) or len(name) > 80:
         raise cast.CommandError('invalid_command')
     # The unmodified name in a named assignment takes precedence over any
@@ -179,7 +184,7 @@ def _change_cast(s, record, command, text, *, panel=False):
         slot = cast.lead_slot(cast.lead(record))
     name = command.get('name', '') if panel else (
         _name(command, text) if command['op'] in ('add_actor', 'replace_actor') else '')
-    description = '' if name else command.get('description', '')
+    description = '' if name or command.get('description') is None else command['description']
     if not cast.valid_text(description):
         raise cast.CommandError('invalid_description')
     # Keep the operator's short display label separate from the translated
@@ -192,7 +197,7 @@ def _change_cast(s, record, command, text, *, panel=False):
         if match and match[1].isprintable():
             label = match[1].strip()
     actor, fields, details = cast.edit(record, dict(op=command['op'], slot=slot, name=name,
-                                                  description=description.strip(), label=label),
+                                                  description=description.strip(), label=label, role=command.get('role')),
                                        free_text=s.performance_mode == 'director')
     prompt = s.prompt
     if command['op'] in ('remove_actor', 'replace_actor'):

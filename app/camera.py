@@ -2,7 +2,7 @@
 
 import re
 
-from . import camera_focus
+from . import camera_focus, game_player
 
 CHAT = ('Stationary eye-level video call camera, straight on. Centered head and shoulders, '
         'face clearly visible, looking into the lens.')
@@ -61,6 +61,25 @@ def read(fields):
 
 def view(cam):
     return cam.get('target') or cam.get('default')
+
+
+def effective_view(fields):
+    cam = read(fields)
+    if game_player.occupied(fields) and not (cam.get('locked') or cam.get('target')):
+        return game_player.view(fields)
+    return view(cam)
+
+
+def frame(fields, target, path=''):
+    """Apply an operator or planner edit to the active subject on the same lens."""
+    cam = read(fields)
+    if game_player.occupied(fields):
+        if not target:
+            # An unlocked Ref2VA rig can already have consumed its reset_view.
+            return dict(default=cam.get('reset_view', cam['default']))
+        target = game_player.geometry(target, fields)
+        path = game_player.geometry(path, fields)
+    return direct(cam, target, path)
 
 
 def direct(cam, target, path=''):
@@ -132,6 +151,10 @@ def needs_cut(before, shot):
     """A new static composition cannot start with a different frozen view."""
     fields = shot['fields']
     cam = read(fields)
+    # Do not condition an occupied view on the old on-foot figure (or vice versa).
+    if (game_player.occupied(before) != game_player.occupied(fields)
+            or game_player.hidden(before) != game_player.hidden(fields)):
+        return True
     if shot.get('camera_cut') or cam.get('cuts') or shot.get('cuts'):
         return True
     if cam.get('path'):
@@ -142,8 +165,7 @@ def needs_cut(before, shot):
         return True
     if not directed(shot) and 'camera' not in fields:
         return False
-    previous, current = read(before), read(fields)
-    return view(previous) != view(current)
+    return effective_view(before) != effective_view(fields)
 
 
 def valid(cam):

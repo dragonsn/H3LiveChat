@@ -18,7 +18,7 @@ def style_change(before, shot):
     """Only effective look edits retire the image, not echoes or incidental set cleanup."""
     fields = shot['fields']
     edits = shot.get('edits', fields)
-    return any(k in edits and before.get(k) != fields.get(k) for k in director.STYLE_FIELDS)
+    return any(k in edits and before.get(k) != fields.get(k) for k in (*director.STYLE_FIELDS, 'appearance'))
 
 
 def discontinuity(before, shot, *, directed=False):

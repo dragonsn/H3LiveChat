@@ -15,7 +15,7 @@ def busy(s):
 def projected(s, record):
     pending = s.control_pending or {}
     if pending.get('reframe'):
-        record = dict(record, fields=state_reset.reset_fields(record, 'mode'), camera_reset=True)
+        record = dict(record, fields=state_reset.reset_fields(record, 'mode', mode=s.performance_mode), camera_reset=True)
     if state := pending.get('panel'):
         fields = record['fields']
         return dict(record, fields=dict(fields, camera=dict(camera.read(fields), panel=state)))

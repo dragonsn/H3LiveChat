@@ -7,9 +7,10 @@ import json
 import logging
 import os
 import re
+import threading
 from pathlib import Path
 
-from . import base_discovery as discovery, handoff, loras
+from . import base_discovery as discovery, handoff, loras, storage
 
 
 @dataclass(frozen=True)
@@ -300,16 +301,72 @@ def unsupported_bases():
     return sorted(result, key=lambda item: item['label'].lower())
 
 
-@lru_cache(maxsize=32)
-def _verify_file(weight, path, stamp):
-    weight.verify(path, lambda: None)
-    if _stamp(path) != stamp:
-        raise WeightMismatch(weight.filename)
+_VERIFICATION_LIMIT = 32
+_VERIFICATION_BYTES = 256 * 1024
+_verification_lock = threading.Lock()
+
+
+def _verified_weights(cache):
+    """Return an empty cache for missing or invalid data, None for inaccessible state."""
+    try:
+        with cache.open('rb') as stream:
+            if not os.access(cache.parent, os.W_OK) or not os.access(cache, os.W_OK):
+                return None
+            raw = stream.read(_VERIFICATION_BYTES + 1)
+        if len(raw) > _VERIFICATION_BYTES:
+            return {}
+        rows = json.loads(raw)
+        if not isinstance(rows, dict) or len(rows) > _VERIFICATION_LIMIT:
+            return {}
+        return {name: row for name, row in rows.items()
+                if isinstance(row, dict) and row.keys() == {'stamp', 'sha256'}
+                and isinstance(row['stamp'], list) and len(row['stamp']) == 5
+                and all(type(n) is int for n in row['stamp'])
+                and isinstance(row['sha256'], str) and re.fullmatch('[0-9a-f]{64}', row['sha256'])}
+    except (FileNotFoundError, ValueError, RecursionError):
+        return {}
+    except OSError:
+        return None
+
+
+def _remember_verified(cache, name, row):
+    # Merge after hashing so concurrent checks need only serialize the small update.
+    with _verification_lock:
+        try:
+            rows = _verified_weights(cache)
+            if rows is None:
+                return
+            rows.pop(name, None)
+            rows[name] = row
+            if len(rows) > _VERIFICATION_LIMIT:
+                del rows[next(iter(rows))]
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            storage.atomic_json(cache, rows)
+        except (OSError, ValueError):
+            pass  # Verification succeeded even if the local cache cannot be saved.
 
 
 def _stamp(path):
     stat = path.stat()
     return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
+def _verify_file(weight, path):
+    cache = LOCAL_FILE.parent / 'weight-verification/verified.json'
+    name = discovery.identity(path)
+    try:
+        stamp = _stamp(path)
+        row = dict(stamp=list(stamp), sha256=weight.sha256)
+        rows = _verified_weights(cache)
+        hit = rows is not None and rows.get(name) == row and weight.present(path)
+        if not hit:
+            weight.verify(path, lambda: None)
+        if _stamp(path) != stamp:
+            raise WeightMismatch(weight.filename)
+    except OSError as exc:
+        raise WeightsUnavailable(weight.filename) from exc
+    if not hit and rows is not None:
+        _remember_verified(cache, name, row)
 
 
 def verify_local(cfg):
@@ -327,12 +384,12 @@ def verify_local(cfg):
     if preset.family != cfg.get('ref_mode'):
         raise WrongLibrary('Wrong local preset family')
     path = preset.weight.checkpoint_path
-    _verify_file(preset.weight, path, _stamp(path))
+    _verify_file(preset.weight, path)
     if not preset.baked:
         _, adapter = ADAPTERS[preset.family, preset.settings['steps']]
         path = loras.MODELS/'loras/h3'/adapter.filename
         if any(Path(row['path']) == path and row.get('enabled', True) for row in cfg['loras']):
-            _verify_file(adapter, path, _stamp(path))
+            _verify_file(adapter, path)
 
 
 def selected(library, model, steps):

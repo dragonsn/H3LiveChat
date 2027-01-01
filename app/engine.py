@@ -60,7 +60,7 @@ _ref_verified = False
 _ref_adapter = None
 _notices = {}
 START_TIMEOUT = max(1, int(os.getenv('H3_ENGINE_START_TIMEOUT_S','120')))
-_write_lock = threading.Lock()
+_write_lock = threading.RLock()
 STARTUP_GENERATION_KEYS = ('step_cache', 'ref_cache', 'sampler')
 DEBUG_KEYS = {*STARTUP_GENERATION_KEYS, 'steps', 'crf', 'swiglu_quant', 'cfg', 'prompt-neg', 'world_cutscene_seconds', 'rtx_upscale', 'output_volume', 'prompt_version', 'encode_quality'}
 DEFAULT_WORLD_SECONDS = 30
@@ -70,7 +70,7 @@ DEFAULT_CRF = 27
 
 def portrait_bucket():
     """Default for new configurations. Explicit engine settings take precedence."""
-    value = os.getenv('H3_PORTRAIT_BUCKET', '384x640')
+    value = os.getenv('H3_PORTRAIT_BUCKET', '384x512')
     if re.fullmatch(r'[0-9]{3,4}x[0-9]{3,4}', value):
         w, h = map(int, value.split('x'))
         if 256 <= w < h <= 1280 and w % 32 == h % 32 == 0:
@@ -84,6 +84,7 @@ DEFAULTS = {
     'ref_mode': 'fl2va',
     'dialog_refresh': dict(mode='timed', seconds=180),
     'width': _DEFAULT_WIDTH, 'height': _DEFAULT_HEIGHT, 'keep_warm_enabled': True,
+    'portrait_default_version': 1,
     'comfyui_path': loras.DEFAULT_COMFYUI,
     'loras': [dict(path=loras.BASELINE, strength=1, mode='fold', enabled=True)], 'shift': '6/3',
     'debug': {'prompt_version': 'v2'}, 'anchor': dict(enabled=False, strength=0.25),
@@ -233,6 +234,19 @@ def _stored(*, initialize=False):
         saved = json.loads(CONF.read_text(encoding='utf-8-sig'))
         if not isinstance(saved, dict):
             raise ValueError('Expected a settings object')
+        # Migrate the former default once, preserving every other saved field.
+        # The version also allows users to select 384x640 again after migration.
+        if ('portrait_default_version' not in saved
+                and (saved.get('width'), saved.get('height')) == (384, 640)):
+            with _write_lock:
+                saved = json.loads(CONF.read_text(encoding='utf-8-sig'))
+                if ('portrait_default_version' not in saved
+                        and (saved.get('width'), saved.get('height')) == (384, 640)):
+                    saved.update(width=384, height=512, portrait_default_version=1)
+                    try:
+                        storage.atomic_json(CONF, saved)
+                    except OSError as exc:
+                        notices.append(f'Cannot persist portrait default migration. {exc}')
         cfg.update(saved)
         if not valid_dialog_refresh(cfg['dialog_refresh']):
             cfg['dialog_refresh'] = DEFAULTS['dialog_refresh'].copy()

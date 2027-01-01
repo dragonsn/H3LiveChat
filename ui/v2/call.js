@@ -15,7 +15,6 @@
   const controls = find('.controls');
   if ($('appVersion')) $('performanceMode').after($('appVersion'));
   find('.status').append($('connection'), $('phase'));
-  controls.replaceChildren($('stop'), $('mute'), $('hangup'));
   find('.dock').append(controls, $('chat'));
   find('.language-row').append($('language'));
   // Both restored turns and streaming replies stay inside the modal.
@@ -111,7 +110,7 @@
     const button = $(id);
     button.classList.add('glass');
     button.style.setProperty('--glyph', 'var(--'+id+')');
-    watch(button, () => { button.title = button.textContent; });
+    watch(button, () => { button.title = button.ariaLabel = button.textContent; });
   }
   function syncCall() {
     $('hangup').hidden = window.h3?.connection.status === 'closed';

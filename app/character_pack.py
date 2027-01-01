@@ -37,17 +37,19 @@ def names(actor):
 
 
 def labels(actor):
-    display = actor.get('name') or actor['prompt_name']
+    display = actor.get('name') or actor.get('prompt_name') or actor['id']
     return {normalized(n) for n in (actor['id'], display, display.split('\u00b7')[0],
-                                    actor['prompt_name'], *actor.get('aliases', ())) if n.strip()}
+                                    actor.get('prompt_name'), *(actor.get('aliases') or ())) if n and n.strip()}
 
 
 def cast_entry(actor):
     # Include enough for the director to choose an unanticipated role on this pass.
-    return dict(name=actor['name'], prompt_name=actor['prompt_name'], aliases=actor['aliases'],
-                default_language=actor['default_language'], reference_mode=actor['reference_mode'],
-                persona=actor['persona'][:80], speech_style=actor['speech_style'][:80],
-                bio_summary=actor['bio_summary'][:80])
+    from . import role_cards
+    actor = role_cards.renderable(actor)
+    return dict(name=actor['name'], prompt_name=actor['prompt_name'], aliases=actor.get('aliases') or [],
+                default_language=actor.get('default_language'), reference_mode=actor['reference_mode'],
+                persona=actor['persona'][:80], speech_style=(actor.get('speech_style') or '')[:80],
+                bio_summary=(actor.get('bio_summary') or '')[:80])
 
 
 # Match a whole imperative, never a substring in a question, quote or negation.
@@ -418,35 +420,49 @@ def _profile(folder, fields):
             raise ValueError(f'{key} requires printable ASCII English without < > |')
         return value.strip()
 
+    from . import director_names, role_cards
+    # Descriptors are optional. File paths, reference bindings and protocol syntax stay strict.
+    def description(key, fallback):
+        value = data.get(key)
+        return fallback if value is None or isinstance(value, str) and not value.strip() else value
+
     aliases = data.get('aliases')
+    if aliases is None:
+        aliases = []
     if not isinstance(aliases, list) or len(aliases) > 10:
         raise ValueError('aliases must be a list of up to ten names')
     aliases = [string(a, 'alias', 60) for a in aliases]
     style = data.get('speech_style')
     if isinstance(style, list):
-        style = '\n'.join(string(line, 'speech_style', 400) for line in style)
-    initial = data.get('initial_fields', {})
+        style = '\n'.join(string(line, 'speech_style', 400) for line in style if role_cards.text(line))
+    initial = data.get('initial_fields')
+    if initial is None:
+        initial = {}
     if not isinstance(initial, dict) or not initial.keys() <= set(fields):
         raise ValueError('Unknown initial_fields entry')
-    initial = {k: string(v, k, 220, True) for k, v in initial.items()}
-    if not isinstance(data.get('default_language'), str) or data['default_language'] not in language.PROFILES:
+    initial = {k: string(v, k, 220, True) for k, v in initial.items() if v is not None and not (isinstance(v, str) and not v.strip())}
+    if data.get('default_language') and (not isinstance(data['default_language'], str)
+                                         or data['default_language'] not in language.PROFILES):
         raise ValueError('Unsupported default_language')
-    if data.get('h3_subject') not in ('man', 'woman', 'character'):
+    subject = data.get('h3_subject') or 'character'
+    if subject not in ('man', 'woman', 'character'):
         raise ValueError('Invalid h3_subject')
     if data.get('reference_mode', 'identity_voice') != 'identity_voice':
         raise ValueError('Custom packs require identity_voice')
     tier = data.get('expression_tier', 'natural')
     if tier not in dialogue.EXPRESSION_TIERS:
         raise ValueError('Invalid expression_tier')
-    actor = dict(id=cid, name=string(data.get('name'), 'name', 60), aliases=aliases,
+    name = string(description('name', description('prompt_name', cid)), 'name', 60)
+    prompt_name = string(description('prompt_name', name if name.isascii() else cid), 'prompt_name', 60, True)
+    actor = dict(id=cid, name=name, aliases=aliases, prompt_name=prompt_name,
                  expression_tier=tier,
-                 persona=string(data.get('persona'), 'persona', 600),
-                 speech_style=string(style, 'speech_style', 400),
-                 bio_summary=string(data.get('bio_summary'), 'bio_summary', 600),
-                 default_language=data['default_language'], h3_subject=data['h3_subject'],
+                 persona=string(description('persona', director_names.persona(name)), 'persona', 600),
+                 speech_style=string(style, 'speech_style', 400) if role_cards.text(style) else '',
+                 bio_summary=string(description('bio_summary', name), 'bio_summary', 600),
+                 default_language=data.get('default_language') or None, h3_subject=subject,
                  reference_mode='identity_voice', initial_fields=initial, audio_mode='generate')
-    for key, limit in [('prompt_name', 60), ('prompt_identity', 240), ('visual', 300)]:
-        actor[key] = string(data.get(key), key, limit, True)
+    actor['prompt_identity'] = string(description('prompt_identity', prompt_name), 'prompt_identity', 240, True)
+    actor['visual'] = string(description('visual', role_cards.NEUTRAL), 'visual', 300, True)
     return data, actor
 
 

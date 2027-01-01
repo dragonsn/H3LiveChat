@@ -32,7 +32,7 @@ def subject(actor):
     if value in SUBJECT.values():
         return value
     # Only use explicit descriptions, never infer gender from a name or portrait.
-    text = ' '.join(actor.get(k, '') for k in ('prompt_identity', 'visual'))
+    text = ' '.join(actor.get(k) or '' for k in ('prompt_identity', 'visual'))
     male = re.search(r'\b(?:man|male|boy|gentleman)\b', text, re.I)
     female = re.search(r'\b(?:woman|female|girl|lady)\b', text, re.I)
     if bool(male) != bool(female):
@@ -47,33 +47,34 @@ def lead_slot(actor):
 
 
 def lead(record):
-    from . import director
-    return record.get('guest') or director.active_catalog()[record['preset']]
+    from . import director, role_cards
+    return role_cards.renderable(record.get('guest') or director.active_catalog()[record['preset']], record.get('fields'))
 
 
-def _profiles():
-    """Look up both libraries without switching the running model."""
-    from . import director
+def _profile_groups():
+    """Use the published catalogue first, then local text-only casting profiles."""
+    from . import accounts, director
     from .libraries import libraries
-    from . import accounts
+    catalog = director.active_catalog()
     if accounts.guest():
-        return list(director.active_catalog().values())
-    installed = {**libraries.public, **libraries.private, **director.active_catalog()}
-    if engine.REF2VA:
-        # Only the public catalogue authorizes an image-free named identity.
-        # A custom profile with a failed pack must still report missing_pack.
-        for cid, actor in libraries.public.items():
-            if installed[cid] is actor:
-                installed[cid] = text_profile(actor, base=True)
-    return [a for a in (*installed.values(), *libraries.text_profiles)
-            if not a.get('temporary') and not a.get('photo')]
+        return (catalog.values(),)
+    active = []
+    for cid, actor in catalog.items():
+        if actor.get('temporary') or actor.get('photo'):
+            continue
+        # Before publication, reference startup can still hold the original public entries.
+        if engine.REF2VA and libraries.public.get(cid) is actor:
+            actor = text_profile(actor, base=True)
+        active.append(actor)
+    return active, libraries.text_profiles
 
 
 def library():
     profiles = {}
-    for actor in _profiles():
-        key = actor['id']
-        profiles[key] = None if key in profiles else actor
+    for group in _profile_groups():
+        for actor in group:
+            key = actor['id']
+            profiles[key] = None if key in profiles else actor
     return profiles
 
 
@@ -88,27 +89,49 @@ def require_identity(actor):
 
 def lookup(name):
     key = character_pack.normalized(name)
-    profiles = _profiles()
-    found = [a for a in profiles if key in labels(a)]
-    if len(found) != 1:
-        raise CommandError('ambiguous_actor' if found else 'actor_not_found', name=name)
-    actor = found[0]
-    if sum(a['id'] == actor['id'] for a in profiles) != 1:
-        raise CommandError('ambiguous_actor', name=name)
-    require_identity(actor)
-    return actor
+    for profiles in _profile_groups():
+        found = [a for a in profiles if key in labels(a)]
+        if not found:
+            continue
+        actor = found[0]
+        if len(found) > 1 or sum(a['id'] == actor['id'] for a in profiles) != 1:
+            raise CommandError('ambiguous_actor', name=name)
+        require_identity(actor)
+        return actor
+    raise CommandError('actor_not_found', name=name)
 
 
-def director_actor(name, kind='character'):
-    """Exact catalogue hits win. Unavailable references never stand in for a name."""
+def known_actor(name, record=None, proposal=None):
+    """Saved cards win; new catalogue hits keep their supplied identity."""
+    if not director_names.valid(name):
+        raise CommandError('invalid_actor')
+    from . import role_cards
+    if not isinstance(proposal, dict):
+        proposal = None
+    if record is not None:
+        if proposal and proposal.get('target') == 'saved':
+            saved = role_cards.cards(record).get(role_cards.text(proposal.get('id')))
+            if saved:
+                return saved
+        if saved := role_cards.find(record, name, proposal):
+            return role_cards.resolve(record, name, proposal) if proposal and role_cards.refresh_fields(saved) else saved
     try:
         return lookup(name)
     except CommandError as exc:
         if exc.code not in ('actor_not_found', 'missing_pack'):
             raise
+    return None
+
+
+def director_actor(name, kind='character', record=None, proposal=None):
+    if actor := known_actor(name, record, proposal):
+        return actor
     from . import accounts
     if accounts.guest():
         raise CommandError('restricted_actor')
+    if record is not None:
+        from . import role_cards
+        return role_cards.resolve(record, name, proposal, subject=kind)
     return director_names.profile(name, kind)
 
 
@@ -117,14 +140,7 @@ def text_lead(record, name, kind='character'):
     from . import accounts
     if accounts.guest():
         return lookup(name)
-    actor = director_names.profile(name, kind)
-    for slot, spec in record['fields'].get('actors', {}).items():
-        if spec.get('text_name') and director_names.identity(spec['text_name']) == actor['id']:
-            actor['h3_subject'] = SUBJECT[slot[0]]
-    previous = record.get('guest')
-    if previous and previous['id'] == actor['id']:
-        return previous
-    return actor
+    return director_actor(name, kind, record=record)
 
 
 def guest(slot, description, label=''):
@@ -168,6 +184,30 @@ def valid_text(value):
             and not set(value) & set('<>|'))
 
 
+def slot_metadata(slot, spec):
+    """A slot is sufficient to stage an unnamed actor. Never substitute a different library ID."""
+    if spec is None:
+        spec = {}
+    if slot not in SLOTS or not isinstance(spec, dict):
+        return spec
+    spec = dict(spec)
+    for key in ('outfit', 'label'):
+        if spec.get(key) is None:
+            spec.pop(key, None)
+    if 'id' in spec:
+        return spec
+    if 'description' in spec:
+        if spec['description'] is None:
+            spec['description'] = ''
+        return spec
+    card = spec.get('card') if isinstance(spec.get('card'), dict) else {}
+    if not isinstance(spec.get('text_name'), str) or not spec['text_name'].strip():
+        spec['text_name'] = card.get('name') or card.get('text_name') or 'Actor ' + slot
+    if not card:
+        spec.pop('card', None)
+    return spec
+
+
 def valid_fields(fields):
     actors = fields.get('actors', {})
     if not isinstance(actors, dict) or not actors.keys() <= SLOTS.keys():
@@ -180,7 +220,9 @@ def valid_fields(fields):
                 return False
             spec = {k:v for k,v in spec.items() if k != 'offstage'}
         if 'text_name' in spec:
-            if (spec.keys() - {'text_name', 'outfit'} or not director_names.valid(spec['text_name'])
+            if spec.get('card') is not None and not isinstance(spec['card'], dict):
+                return False
+            if (spec.keys() - {'text_name', 'outfit', 'card'} or not director_names.valid(spec['text_name'])
                     or not valid_text(spec.get('outfit', ''))):
                 return False
             continue
@@ -197,21 +239,27 @@ def valid_fields(fields):
 
 def members(actor, fields):
     """Resolve the active roster only. Never serialize pack data into the shot or client event."""
+    from . import role_cards
+    actor = role_cards.renderable(actor, fields)
     lead_key = lead_slot(actor)
     result = {lead_key: actor} if lead_key else {}
-    specs = fields.get('actors', {})
-    catalog = library() if any('id' in spec for spec in specs.values()) else {}
+    specs = fields.get('actors') or {}
+    catalog = library() if any(spec and 'id' in spec for spec in specs.values()) else {}
     for slot, spec in specs.items():
         if slot in result:
             raise CommandError('slot_occupied', slot=slot)
+        spec = slot_metadata(slot, spec)
         if 'text_name' in spec:
-            other = director_names.profile(spec['text_name'], SUBJECT[slot[0]])
+            other = role_cards.slot_card(slot, spec)
         elif 'id' in spec:
             other = catalog.get(spec['id'])
             if not other:
                 raise CommandError('ambiguous_actor' if spec['id'] in catalog else 'actor_not_found',
                                    name=spec['id'])
             require_identity(other)
+            other = role_cards.renderable(other)
+            if subject(other) == 'character':
+                other = dict(other, h3_subject=SUBJECT[slot[0]])
         else:
             other = guest(slot, spec['description'], spec.get('label', ''))
         if subject(other) != SUBJECT[slot[0]]:
@@ -265,7 +313,7 @@ def recast(before, fields, actor):
     """Move an existing actor to the lead only once. Keep all compatible slots."""
     if 'actors' in before:
         fields['actors'] = {k: v for k, v in before['actors'].items()
-                            if (director_names.identity(v['text_name']) if 'text_name' in v else v.get('id'))
+                            if (v.get('card', {}).get('id') if 'text_name' in v else v.get('id'))
                             != actor_id(actor)}
         members(actor, fields)
     if before.get('prop_refs'):
@@ -390,9 +438,11 @@ def edit(record, command, *, free_text=True):
         if not name:
             other = guest(slot, description, label)
         elif free_text:
-            other = director_actor(name, SUBJECT[slot[0]])
+            other = director_actor(name, SUBJECT[slot[0]], record=record, proposal=command.get('role'))
         else:
             other = lookup(name)
+        if subject(other) == 'character':
+            other = dict(other, h3_subject=SUBJECT[slot[0]])
         if subject(other) != SUBJECT[slot[0]]:
             raise CommandError('gender_mismatch', name=other['name'], slot=slot)
         if any(actor_id(a) == actor_id(other) for a in active.values()):
@@ -402,7 +452,7 @@ def edit(record, command, *, free_text=True):
             actor = other if other['id'] in director.active_catalog() or not name or other.get('text_name') else text_profile(other)
             fields = director.initial_fields(actor)
         elif other.get('text_name'):
-            specs[slot] = {'text_name': other['text_name']}
+            specs[slot] = {'text_name': other['text_name'], 'card': other}
         else:
             specs[slot] = {'id': other['id']} if name else {'description': description}
             if label:

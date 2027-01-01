@@ -1,8 +1,54 @@
 """Monotonic stage timings with UTC epoch anchors; no prompt/reasoning capture."""
+import asyncio
 import time
 import math
+from collections import deque
 from contextlib import contextmanager
 from . import timeline
+
+
+class InputTiming:
+    """Opt-in timings for same-host browser diagnostics, before account lookup."""
+
+    def __init__(self, app):
+        self.app = app
+        self.samples = deque(maxlen=80)
+        self.next_tick = None
+        self.until = 0
+
+    def tick(self):
+        now = time.perf_counter()
+        if self.next_tick is not None:
+            self.samples.append((now, max(0., now - self.next_tick)))
+        if now < self.until:
+            self.next_tick = now + .05
+            asyncio.get_running_loop().call_later(.05, self.tick)
+        else:
+            self.next_tick = None
+
+    async def __call__(self, scope, receive, send):
+        if (scope['type'] != 'http' or scope['method'] != 'POST'
+                or not scope['path'].endswith(('/messages', '/telemetry', '/playhead'))
+                or (b'x-h3-measure', b'1') not in scope['headers']):
+            return await self.app(scope, receive, send)
+        entered = time.time_ns() // 1000
+        start = time.perf_counter()
+        self.until = start + 5
+        if self.next_tick is None:
+            self.tick()
+        # Include an overdue callback even if this request ran before it.
+        lag = max((delay for t, delay in self.samples if t >= start - 3), default=0.)
+        timing = scope['h3_timing'] = {'lag': max(lag, start - self.next_tick)}
+
+        async def timed_send(event):
+            if event['type'] == 'http.response.start' and event['status'] == 200:
+                timing['app'] = time.perf_counter() - start
+                values = [f'entry;desc="{entered}"']
+                values.extend(f'{k};dur={v * 1000:.3f}' for k, v in timing.items())
+                event.setdefault('headers', []).append((b'server-timing', ', '.join(values).encode()))
+            await send(event)
+
+        await self.app(scope, receive, timed_send)
 
 
 def segment_perf(event):

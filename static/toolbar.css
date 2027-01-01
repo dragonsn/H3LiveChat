@@ -2,15 +2,17 @@
 #callTools {
  --inset-top:env(safe-area-inset-top,0px);--inset-left:env(safe-area-inset-left,0px);
  --inset-bottom:env(safe-area-inset-bottom,0px);--inset-right:env(safe-area-inset-right,0px);
- /* Reserve the grip, picker, gaps and safe areas before sizing seven icon buttons. */
+ /* Reserve the grip, picker, gaps and safe areas before sizing the icons. */
+ --icons:7;
  --available:calc(100vw - max(16px,var(--inset-left)) - max(16px,var(--inset-right)));
- --cell:clamp(22px,calc((var(--available) - 92px)/7),34px);
+ --cell:clamp(22px,calc((var(--available) - 94px)/var(--icons)),34px);
  --picker:52px;
  display:flex;align-items:center;gap:1px;width:max-content;pointer-events:auto;
  position:fixed;top:max(8px,var(--inset-top));left:max(12px,var(--inset-left));z-index:170;
  color:#f0f8f6;background:rgba(19,32,34,.9);border:1px solid #ffffff32;
  border-radius:11px;padding:1px 2px;box-shadow:0 3px 14px #08181924;
 }
+#callTools:has(#accountMenu) {--icons:8}
 header:has(#callTools:not(.moved)) {position:relative;padding-top:46px}
 header #callTools:not(.moved) {position:absolute;top:0;left:max(4px,var(--inset-left))}
 #overlay .top:has(#callTools:not(.moved)) {padding-top:39px}
@@ -165,7 +167,7 @@ header #callTools #stageActions #takeStatus {
 #perfFloat.shallow:not(.minimized) #perfGrip {width:26px;height:30px}
 #perfFloat.shallow #perfResize {width:26px;height:30px}
 @media(max-width:359px) {
- #callTools {--cell:clamp(22px,calc((var(--available) - 80px)/7),30px);--picker:45px;gap:0}
+ #callTools {--cell:clamp(22px,calc((var(--available) - 82px)/var(--icons)),30px);--picker:45px;gap:0}
  html #callTools #stageActions {gap:0}
  html #callTools #toolsGrip {width:22px}
 }

@@ -5,7 +5,7 @@ from . import refresh,language,media,latent,native_asr,idle,director,storage,dia
 from .gpu_guard import guard
 from .gpu_perf import GpuSampler
 from .profiling import record_history, segment_perf
-from . import worldcam, engine, h3_prompt, performance, character_pack
+from . import game_player, worldcam, engine, h3_prompt, performance, character_pack, role_cards
 
 def inspect_native(path,count,overlap=latent.OVERLAP):
     start=time.perf_counter();frames=media.frames_from(path);decoded=time.perf_counter()
@@ -54,7 +54,8 @@ async def record_diagnostics(s,trace,stem,out,texts,prepared,result,seq,revision
     except Exception as e:s.emit('diagnostic_error',sequence=seq,revision=revision,message=str(e),blocking=False)
 
 async def worker(s):
-    from .server import ROOT,TELA,gpu_lock,character,stamp
+    from .server import ROOT,TELA,gpu_lock,character,stamp,renditions
+    from . import single_stream
     from . import pipeline,timeline,visuals,recordings,lifecycle,game_turn,orientation,command_continuation
     notify=os.getenv('H3_WORKER_NOTIFY','1')=='1'
     while not s.closed:
@@ -70,12 +71,25 @@ async def worker(s):
                 s.mode_cut_pending = False
                 s.emit('error', stage='visual_reset', message=str(exc))
         wait = .2
+        turns = getattr(s, 'game_turns', None)
+        if turns and not s.root_pending and not s.mode_cut_pending:
+            if not turns.dispatch():
+                turns.advance()
         if getattr(s, 'control_pending', None):
             try:
                 wait = command_continuation.dispatch(s)
             except (OSError, KeyError, ValueError) as exc:
                 s.emit('error', stage='control_render', message=str(exc))
-        if (not s.texts or len(s.pipeline_outstanding)>=2 or
+        game_job = bool((s.shot_record or {}).get('game_target'))
+        if s.texts:
+            from .playback_clock import ledger
+            clock=ledger(s)
+            if not clock.reserve('segment:'+str(s.sequence+1)):
+                s.pipeline_signal.clear()
+                try:await asyncio.wait_for(s.pipeline_signal.wait(),.2)
+                except asyncio.TimeoutError:pass
+                continue
+        if (not s.texts or (not game_job and len(s.pipeline_outstanding)>=2) or
                 (not s.done and 'first_segment_final' not in (s.shot_record or {}))):
             if notify:
                 # Queue changes and played ACKs run on this loop. No producer
@@ -94,7 +108,7 @@ async def worker(s):
         take=getattr(s,'recording',None)
         opening=record.get('recording_opening',False)
         control=record.get('control_render')
-        if control and not opening:
+        if (control and not opening) or record.get('switch_opening'):
             # A live adjustment is not another directed take in the recording.
             take = None
         take_seconds = record.get('take_seconds')
@@ -119,7 +133,7 @@ async def worker(s):
         cutscene=bool(parts[0]['shot'].get('cutscene'))
         cid=record['preset']
         changing=cid!=s.cid
-        c=record.get('guest') or character(cid)
+        c=role_cards.renderable(record.get('guest') or character(cid), record['fields'])
         s.active_render=True
         if parts[0]['shot']['fields'].get('world') and not record['fields'].get('world'):
             s.entering_world = revision
@@ -128,15 +142,23 @@ async def worker(s):
         anchor=director.tail(record)
         from . import handoff
         kind=handoff.mode()
-        post_overlap=kind=='latent' and os.getenv('H3_POST_OVERLAP')=='1'
+        # A serial profile installed on the service does not imply that this
+        # session selected it. Keep the raw path eligible for writer overlap.
+        def serial_output():
+            return single_stream.serial() and single_stream.enabled(s)
+
+        post_overlap=kind=='latent' and os.getenv('H3_POST_OVERLAP')=='1' and not serial_output()
         # Honour an explicit writer override, including 0. Split Tela can
         # return an immutable tensor while its CPU writer still owns the MP4.
         early_tail=os.getenv('H3_EARLY_TAIL',
             '1' if post_overlap and os.getenv('H3_SPLIT_HISTORY')=='1' else '0')=='1'
         use_context=kind!='off'
-        if not take_seconds and not take and not changing and (anchor or use_context) and s.idle_anchor and getattr(s,'anchor_version',None)==record['version']:
+        reuse_parent = not (take_seconds or take or changing or record.get('identity_refresh'))
+        if reuse_parent and (anchor or use_context) and s.idle_anchor and getattr(s,'anchor_version',None)==record['version']:
             anchor=s.idle_anchor
-        if not take_seconds and not take and not changing and getattr(s,'reply_parent',None):
+        if record.get('identity_refresh'):
+            s.reply_parent = None
+        if reuse_parent and getattr(s,'reply_parent',None):
             anchor=s.reply_parent
             s.reply_parent=None
         initial_image = anchor
@@ -161,11 +183,15 @@ async def worker(s):
 
         def cancelled():
             return (s.closed or s.revision!=revision or replaced() or
+                    (game_job and (not turns or not turns.current())) or
                     preview_ended() or
                     (gate is not None and gate.done() and gate.result() is None) or
                     director.load(s)['version']!=version)
 
         async def render(index,seq,anchor,candidate=None):
+            from . import playback_clock
+            if not await playback_clock.reserve(s,'segment:'+str(seq),cancelled):
+                raise media.Superseded()
             # Child can start on the pending version. The only version
             # transition accepted while it runs is our own synchronous commit.
             chunk=chunks[index]
@@ -205,7 +231,8 @@ async def worker(s):
                 reframe = (shot.get('camera_reset') and not new_look and not camera_cut
                            and not changing and not shot.get('reset'))
                 frame_parent = anchor if take_seconds or reframe else None
-                if reframe and not frame_parent and not c.get('ref') and c.get('image') and not shot['fields'].get('actors'):
+                hidden = game_player.hidden(shot['fields'])
+                if reframe and not hidden and not frame_parent and not c.get('ref') and c.get('image') and not shot['fields'].get('actors'):
                     # Only the current catalogue entry may supply a fallback image.
                     portrait = ROOT / 'characters/images' / c['image']
                     if portrait.is_file():
@@ -249,7 +276,7 @@ async def worker(s):
                         frame_only = False
                 # No pack is certified style-neutral. Keep the identity in the
                 # shot text and omit the coupled portrait/timbre on this root.
-                bind_portraits = not frame_only and not new_look
+                bind_portraits = not hidden and not frame_only and not new_look
                 payload=latent.request(texts,reference,subject=subject,visual=delivery,
                     seed=s.seed if s.seed is not None else int.from_bytes(os.urandom(4),'big') % 2147483647,
                     directions=[dict(shot, director_lead=True) if take_seconds else shot],
@@ -332,6 +359,7 @@ async def worker(s):
             out=stem.with_suffix('.attempt0.h3.mp4')
             await pipeline.settle(storage.run(storage.atomic_json,out.with_suffix('.request.json'),handoff.request_log(payload)))
             queued=time.perf_counter()
+            await renditions.begin(s)
             async with gpu_lock:
                 trace.add('app_gpu_queue',queued,time.perf_counter(),sequence=seq)
                 if s.closed or s.revision!=revision or replaced():raise media.Superseded()
@@ -355,7 +383,11 @@ async def worker(s):
                         trace.add('first_segment_submit',now,now,sequence=seq,
                                   streaming=gate is not None and not gate.done())
                     options['on_submit']=submitted
-                result=await media.render(TELA,payload,out,lambda stage,h:report('render_health',sequence=seq,stage=stage,vram_free_mb=h.get('vram_free_mb'),degraded_reason=h.get('residency',{}).get('degraded_reason'),health=h),session_id=s.id,cancelled=cancelled,**options)
+                if serial_output():
+                    single_stream.LOG.info('Serial enhancement render start sequence=%s t=%.6f',seq,time.monotonic())
+                result=await renditions.render(media.render,TELA,payload,out,lambda stage,h:report('render_health',sequence=seq,stage=stage,vram_free_mb=h.get('vram_free_mb'),degraded_reason=h.get('residency',{}).get('degraded_reason'),health=h),session_id=s.id,cancelled=cancelled,**options)
+                if serial_output():
+                    single_stream.LOG.info('Serial enhancement render end sequence=%s t=%.6f',seq,time.monotonic())
             if post_overlap and result.get('pending_media'):
                 result['_render_start']=rendered
             else:
@@ -375,6 +407,10 @@ async def worker(s):
                 s.emit('publish_serial',reason=type(exc).__name__)
 
         try:
+            if game_job:
+                await lifecycle.ensure(s)
+                if cancelled():
+                    continue
             if opening or control:
                 if opening and not record.get('camera_reset'):
                     anchor = None
@@ -401,7 +437,7 @@ async def worker(s):
             if gate is not None:
                 if not gate.done():
                     start_stage()
-                    if stage and await pipeline.reserve(s,revision):
+                    if stage and not serial_output() and await pipeline.reserve(s,revision):
                         # This worker owns the next sequence. Keep its files private
                         # and join/cancel the task in finally on any plan failure.
                         if take:take.admit(revision,s.sequence+1)
@@ -412,14 +448,6 @@ async def worker(s):
                 if len(parts)<2 or parts[0]!=chunks[0][0]:
                     raise ValueError('First segment changed before publication')
                 chunks=batches(parts,window_mode)
-            # No prediction from a partial head, an active recording or a recast.
-            if not opening and not take and not changing and getattr(s, 'game_input', None):
-                try:
-                    s.game_end = game_turn.predict_end(s, record, chunks)
-                except Exception as exc:
-                    # Projection cannot veto or delay an already validated performance.
-                    s.game_end = None
-                    trace.mark('game_prediction_unavailable', reason=type(exc).__name__)
             continuous_audio=len(chunks)>1 and all(p['text'] or (
                 p['shot'].get('cutscene') and not director.is_silent(p['shot'],p['text'])) for p in parts)
             capacity=len(chunks) if take_seconds or continuous_audio or cutscene else 2
@@ -431,6 +459,9 @@ async def worker(s):
             compact=dialogue.compact_windows(parts) if not take_seconds and continuous_audio and kind=='latent' else set()
             blocked=[]
             if take_seconds:blocked.append('published_frame')
+            if serial_output():
+                blocked.append('experimental_serial_nr')
+                post_overlap = False
             if not continuous_audio:blocked.append('continuous_audio')
             if kind!='latent':blocked.append('handoff')
             if changing:blocked.append('character')
@@ -448,7 +479,7 @@ async def worker(s):
                 start_stage()
                 overlap=overlap and stage is not None
             for index,chunk in enumerate(chunks):
-                if not await pipeline.reserve(s,revision,capacity):break
+                if not game_job and not await pipeline.reserve(s,revision,capacity):break
                 if s.mode_cut_pending and ahead is None:
                     # An already submitted window may finish. Cut before the next submission.
                     s.mode_cut_pending = False
@@ -471,11 +502,12 @@ async def worker(s):
                 shot=chunk[0]['shot']
                 silent=director.is_silent(shot, texts[0])
                 from . import upscale
-                mode = 'off' if silent else upscale.normalize(getattr(s, 'debug', {}).get('rtx_upscale', False))
+                mode = 'off' if silent or s.performance_mode=='game' else upscale.normalize(getattr(s, 'debug', {}).get('rtx_upscale', False))
                 if mode != 'off':
                     upscale.prewarm(engine.size(), mode)
                 audio='none' if silent else 'generate'
                 s.emit('generating',sequence=seq,text=''.join(texts),character=cid,audio=audio,tts_calls=0,
+                    **({'game_target': record['game_target']} if game_job else {}),
                     segment_index=index+1,segment_count=len(chunks),
                     **({'cutscene':True} if cutscene else {}),
                     continuous_audio=continuous_audio,compact_count=len(compact),**take_info,
@@ -484,6 +516,8 @@ async def worker(s):
                 start,payload,result,transcript_hash,reference,directed,continuity,deferred=await (
                     ahead if prefetched else render(index,seq,anchor))
                 ahead=None
+                if game_job and cancelled():
+                    raise media.Superseded()
                 if s.closed or s.revision!=revision:break
                 if preview_ended():break
                 if director.load(s)['version']!=version:raise media.Superseded()
@@ -534,7 +568,7 @@ async def worker(s):
                         # Same HTTP-through-download envelope as a completed job.
                         result['http_wall_s']=end-begin-result.get('timing',{}).get('request_prepare_s',0)
                     if s.closed or s.revision!=revision:break
-                post=postprocess.paths(payload,tail_path)
+                post=None if s.performance_mode=='game' else postprocess.paths(payload,tail_path)
                 private=post_overlap and stage is not None
                 extra=[]
                 if private:
@@ -614,7 +648,7 @@ async def worker(s):
                 saved=record if preview else director.commit(s,version,cid,shot['fields'],tail_path,record.get('guest'))
                 uncommitted=None
                 promoted.clear()
-                if not preview:
+                if not preview and not game_job:
                     performance.publish(s,shot)
                 if use_context and not take_seconds and not preview:
                     if not director.lens.moving(shot['fields']):
@@ -656,6 +690,19 @@ async def worker(s):
                     segment_index=index+1,segment_count=len(chunks),estimated_s=chunk[0].get('estimated_s'),
                     final_segment=index+1==len(chunks),
                     shot_version=version,hold_visual=bool(shot['fields'].keys() - {'identity'}) or index+1<len(chunks),pipeline_depth=2 if ahead else 1,prefetched=prefetched)
+                if game_job:
+                    event['game_target'] = record['game_target']
+                    event['game_time_s'] = record.get('game_time_s', 0.0)
+                    if record.get('game_continuation'):
+                        event['game_continuation'] = True
+                    # Coalesce plans in the mailbox, never published media.
+                    # Preserve both successors for ordered snapshot recovery
+                    # even if a previous played receipt was lost.
+                    from .playback_clock import SUCCESSORS
+                    while len(s.pending) >= SUCCESSORS:
+                        old = next(iter(s.pending))
+                        s.pending.pop(old)
+                        s.pipeline_outstanding.discard(old)
                 if 'game_accel' in result:
                     event['game_accel'] = result['game_accel']
                 if 'dialogue_balance' in prepared:
@@ -709,6 +756,15 @@ async def worker(s):
                     from . import director_review
                     director_review.publish(s,event,s.last_segment_seed)
                 s.pending[seq]=event;s.emit('segment',**event)
+                if s.performance_mode != 'game' and not await renditions.require(s, event, cancelled):
+                    raise RuntimeError('Experimental serial enhancement paused: enhancement failed; retry playback or disable enhancement.')
+                renditions.end()
+                if game_job:
+                    performance.publish(s, shot)
+                elif s.performance_mode == 'game':
+                    # A world entry or a manual mode opening can be published
+                    # by the legacy owner. Its committed tail starts game time.
+                    game_turn.get(s).start(parent_sequence=seq)
                 if control:
                     s.emit('control_rendered', sequence=seq, **control)
                 if shot.get('camera_reset') and payload.get('first_frame') == str(anchor):
@@ -721,26 +777,39 @@ async def worker(s):
                 anchor=tail_path
             if published and s.revision==revision and (opening or control):
                 s.history_version=version
-            elif published and s.revision==revision:
+            elif published and s.revision==revision and not record.get('game_continuation'):
                 prior = s.history[:-2] if event.get('replaces_revision') else s.history
                 s.history=(prior+[{'role':'user','content':s.last_user},
                                       {'role':'assistant','content':''.join(published)}])[-12:]
                 s.history_version=version
         except media.Superseded:
+            if game_job and s.game_turns is turns:
+                game_turn.stop(s, 'render_superseded')
             if not s.closed and s.revision==revision:
                 s.emit('error',stage='superseded',message='另一会话已更新画面。')
         except pipeline.EmptyAudio as e:
+            if game_job and s.game_turns is turns:
+                game_turn.stop(s, 'audio_empty')
             if not s.closed and s.revision==revision:s.emit('error',stage='audio_empty',revision=revision,message=str(e),automatic_retry=False)
         except Exception as e:
+            if game_job and s.game_turns is turns:
+                game_turn.stop(s, 'engine_failure')
             if not s.closed and s.revision==revision:
                 detail=str(e).strip() or f'本段生成中断（{type(e).__name__}），请确认引擎状态后重试。'
                 s.emit('error',stage='native_render',revision=revision,message=detail,
                        error_type=type(e).__name__,automatic_retry=False)
         finally:
+            renditions.end()
             if take:take.end_work(revision)
             if ahead is not None:
                 ahead.cancel()
                 await asyncio.gather(ahead,return_exceptions=True)
+            from .playback_clock import ledger
+            clock=ledger(s)
+            if clock.revision == revision:
+                for key in list(clock.reservations):
+                    if key.startswith('segment:'):
+                        clock.release(key)
             for sampler in gpu_samplers.values():
                 await sampler.close()
             if stage:
@@ -760,7 +829,7 @@ async def worker(s):
                         idle_ahead.adopt(event['duration'])
                     else:
                         await idle_ahead.discard()
-                elif idle.enabled(s) and published and not s.closed and s.revision==revision and event['final_segment']:
+                elif not game_job and idle.enabled(s) and published and not s.closed and s.revision==revision and event['final_segment']:
                     idle.after_speech(s,event)
             finally:
                 if s.revision == revision:

@@ -5,7 +5,7 @@ import re
 import unicodedata
 from contextvars import ContextVar
 
-from . import camera, camera_focus, cast, engine
+from . import camera, camera_focus, cast, engine, game_player
 
 origin = ContextVar("camera_origin", default="text")
 # A moving preset is consumed on the head. Only its endpoint survives publication.
@@ -133,8 +133,12 @@ def enabled():
     return os.getenv("H3_CAMERA_CONTROLS") == "1"
 
 
-def available(session):
-    return enabled() and getattr(session, "performance_mode", None) in ("dialogue", "director")
+def available(session, record=None):
+    mode = getattr(session, "performance_mode", None)
+    if enabled() and mode == "game" and (record or hasattr(session, "directory")):
+        from . import director
+        return game_player.occupied((record or director.load(session))["fields"])
+    return enabled() and mode in ("dialogue", "director")
 
 
 def match(session, text, verbatim=False):
@@ -211,12 +215,14 @@ def public(record):
         blocked.update(dict.fromkeys(EFFECTS, "camera_model"))
     state["focus_pending"] = "focus" in state
     state.setdefault("focus", lens.get("focus", camera_focus.AUTO))
-    state["subject"] = fields.get("cast_focus")
+    if game_player.occupied(fields):
+        state["vehicle"] = fields["vehicle"]
+    state["subject"] = None if game_player.hidden(fields) else fields.get("cast_focus")
     return dict(
         **state,
         selected=state["preset"] if state["queued"] else "keep",
         version=record["version"],
-        current=camera.view(lens),
+        current=camera.effective_view(fields),
         can_undo=undo,
         guide=bool(pose),
         guide_frozen=bool(pose and pose["frozen"]),
@@ -233,7 +239,7 @@ def preview(s, record, action, source):
     change = action if isinstance(action, dict) else FOCUS.get(action)
     if isinstance(action, dict):
         action = "focus"
-    if not available(s) or (action not in ACTIONS and not change):
+    if not available(s, record) or (action not in ACTIONS and not change):
         raise cast.CommandError("invalid_command")
     reason = public(record)["blocked"].get(action)
     if reason:
@@ -317,7 +323,7 @@ def apply(shot):
     if state["queued"]:
         target, path = PRESETS[state["preset"]]
         previous = lens.get("focus")
-        lens = camera.direct(lens, target, path)
+        lens = camera.frame(fields, target, path)
         if previous and not target:
             lens["focus"] = previous
         state["queued"] = False

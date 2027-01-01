@@ -88,6 +88,9 @@ export class SessionEvents {
     if(document.hidden||!this.source||this.opening)return;
     if(!this.healthy)this.repair('stale');
     else if(this.expected&&this.now()>=this.expected.at)this.repair('ack_gap');
+    // The server pulses every 8 s, including during slow inference. Recover
+    // a missing opening approval after one missed pulse, even if HTTP hung.
+    else if(this.silentHead&&this.now()-this.lastSseAt>=9000)this.repair('opening_gap');
   }
   repair(reason){
     if(!this.source||this.opening||this.now()<this.retryAt)return;
@@ -100,6 +103,7 @@ export class SessionEvents {
     this.open().catch(()=>{});
   }
   close(){
+    this.silentHead=null;
     const old=this.source;
     this.source=null;
     this.finishOpen?.();
@@ -142,6 +146,11 @@ export class SessionEvents {
       source.addEventListener('heartbeat',()=>{
         if(this.source===source)traffic();
       });
+      source.addEventListener('single_stream',e=>{
+        if(this.source!==source)return;
+        traffic();
+        this.receive({event:'single_stream',...JSON.parse(e.data),settingsConnection:source},this.id,'sse');
+      });
       source.onmessage=e=>{
         if(this.source!==source)return;
         traffic();
@@ -177,6 +186,10 @@ export class SessionEvents {
     }
     if(cursor)this.cursor=cursor;
     if(clip&&item.sequence<=this.sequence)return;
+    if(this.silentHead&&(item.revision>this.silentHead.revision||
+       item.event==='error'||item.event==='segment'&&item.sequence>=this.silentHead.sequence))this.silentHead=null;
+    if(item.event==='generating'&&item.role==='head'&&item.audio==='none'&&
+       item.segment_count===1&&!item.director_preview)this.silentHead={revision:item.revision,sequence:item.sequence};
     if(this.receive(item,this.id,origin)&&item.event==='segment')this.sequence=item.sequence;
   }
   snapshot(){

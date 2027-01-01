@@ -168,6 +168,8 @@ def video_tail(src, dest):
 
 def without_picture(prompt, *, continuing):
     """Remove reference cues when a cut or a latent tail replaces the image."""
+    if h3_prompt.TEXT_LEAD.search(prompt):
+        prompt = prompt.replace(h3_prompt.PICTURE_CUE, '')
     for noun in ('person', 'character'):
         cue = f'The same {noun}.' if continuing else f'One {noun}.'
         prompt = prompt.replace(f'The {noun} in <Picture 1>.', cue)

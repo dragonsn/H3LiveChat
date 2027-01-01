@@ -218,9 +218,12 @@ export function installLibrary(call){
   mark('library_queued',{mode,count:queued[mode].length});
  }
  async function flushInput(){
-  if(pending||dispatching||changingLibrary||tempBusy||!call.sid||call.ended||inReply()||connection.state.status!=='online')return;
+  // An autonomous game never becomes idle. Once attached, send queued
+  // controls through the same serial planner as newly typed controls.
+  if(pending||dispatching||changingLibrary||tempBusy||!call.sid||call.ended||connection.state.status!=='online')return;
   const mode=call.library,list=queued[mode];
   if(!list?.length||!engineReady||queuePaused)return;
+  if(player.performanceMode!=='game'&&inReply()&&!call.canPlanDialogue?.())return;
   const item=list[0];
   const order=pickOrder;
   dispatching=true;

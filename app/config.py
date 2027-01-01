@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-VIDEO_DEFAULTS = dict(width=384, height=640, steps=4)
+VIDEO_DEFAULTS = dict(width=384, height=512, steps=4)
 
 
 @functools.cache

@@ -56,19 +56,31 @@ def export(s):
                 prompt=s.prompt, director_prompt=reference)
 
 
+def compatible_guest(candidate, current):
+    """The session owns the identity and references. Allow absent descriptive fields only."""
+    if candidate is None:
+        return True
+    if not isinstance(candidate, dict) or not isinstance(current, dict):
+        return False
+    descriptions = {'name', 'prompt_name', 'text_name', 'persona', 'prompt_identity', 'visual', 'metadata_gaps'}
+    return all(k in current and (current[k] == v or (k in descriptions and not v))
+               for k, v in candidate.items())
+
+
 def validate(s, data, shot):
     try:
         if (data['schema'] != SCHEMA or type(data['version']) is not int or data['version'] != 1
                 or data.keys() - {'schema', 'version', 'character', 'state', 'prompt', 'director_prompt'}):
             raise HTTPException(400, '快照格式或版本不支持')
         who, state = data['character'], data['state']
-        if who.keys() != {'library', 'cid', 'preset', 'guest'} or state.keys() != STATE_KEYS:
+        if who.keys() | {'guest'} != {'library', 'cid', 'preset', 'guest'} or state.keys() | {'guest'} != STATE_KEYS:
             raise ValueError
         if who['library'] != s.library:
             raise HTTPException(400, '快照来自其他角色库，请先切换角色库')
         guest = shot.get('guest')
         if (who['cid'] != s.cid or who['preset'] != s.cid or state['preset'] != s.cid
-                or who['guest'] != guest or state['guest'] != guest or not director.valid_cast(s.cid, guest)):
+                or not compatible_guest(who.get('guest'), guest) or not compatible_guest(state.get('guest'), guest)
+                or not director.valid_cast(s.cid, guest)):
             raise HTTPException(400, '角色不匹配，请先切换到快照中的角色')
         ref = data.get('director_prompt')
         if (not isinstance(data['prompt'], str) or len(data['prompt']) > 2000
@@ -79,6 +91,12 @@ def validate(s, data, shot):
                 or type(state['pinned']) is not bool):
             raise HTTPException(400, '快照提示词、模式或语言无效')
         fields, ages, version = state['fields'], state['field_versions'], state['shot_version']
+        fields = director.metadata_fields(fields)
+        if not fields.get('identity'):
+            fields['identity'] = shot['fields']['identity']
+        if isinstance(ages, dict):
+            ages = {k:v for k,v in ages.items() if k in fields or k not in director.ENVIRONMENT}
+        state = dict(state, fields=fields, field_versions=ages, guest=guest)
         structured = {'camera', 'attributes', 'user_fields', 'world_return', 'actors', 'prop_refs', 'pose_view'}
         flags = {'active_action_silent', 'active_full_body', 'user_framing'}
         if (not director.valid_fields(fields) or fields['identity'] != shot['fields']['identity']

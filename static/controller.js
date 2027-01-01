@@ -134,8 +134,8 @@ $('qa-run').onclick=async()=>{
       const elapsed=(performance.now()-start)/1000;
       $('qa-status').textContent=`现场录制 ${elapsed.toFixed(1)} 秒 · 已播放 ${clipCount} 个新生成分段`;
       if(!shot&&clipCount>=3){await player.snapshot('character-before');shot=true}
-      if(!switched&&elapsed>55&&clipCount>=5){$('character').value='arthur-finch';await applySettings();switched=true}
-      if(switched&&!afterShot&&player.current?.item.character==='arthur-finch'&&player.state==='speech'){await player.snapshot('character-after');afterShot=true}
+      if(!switched&&elapsed>55&&clipCount>=5){$('character').value='trump';await applySettings();switched=true}
+      if(switched&&!afterShot&&player.current?.item.character==='trump'&&player.state==='speech'){await player.snapshot('character-after');afterShot=true}
       if(elapsed>=95&&clipCount>=12&&switched)break;
       await sleep(250);
     }
