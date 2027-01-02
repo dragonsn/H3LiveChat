@@ -149,7 +149,7 @@
   crf.onchange=()=>{if(crf.validity.valid)syncCrf();};
   const grid = $('loraRows'), status = $('engStatus'), dbgStatus = $('dbgStatus');
   let anchorAuto=true;
-  const historyDefault=()=>configLibrary==='private'?'two':'plain';
+  const historyDefault=()=>'near80';
   const toggle = $('dbgAnchor'), strength = $('dbgAnchorStrength');
   const panels = [$('debugPanel'),$('enginePanel')];
   const record=$('ownerRecord'), remove=$('ownerDelete'), state=$('ownerStatus');

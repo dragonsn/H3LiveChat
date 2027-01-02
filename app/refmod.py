@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import config
 
-SPLIT_SHA256 = '34e0a408d4886678dc13fd4034fe3ce80893728a64ef1093146eb219643ed5c9'
+SPLIT_SHA256 = '6f5b2c5a9d73cb623e78dd812f1ce5da90f33e8d6d1a2bbedf7a93bb4e325870'
 SIZE = '384x640'
 MAX_IMAGES = 8
 MAX_BYTES = 4 * 1024 * 1024

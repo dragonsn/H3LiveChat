@@ -14,7 +14,7 @@ let previewPlaying=false;
 import {ConnectionState,SessionEvents} from './connection.js?v=20270101-playback';
 const {label,translate,setLanguage}=window.callUI;
 const $=id=>document.getElementById(id);
-const idlePrefetch=new URLSearchParams(location.search).get('idlePrefetch')!=='0';
+const idlePrefetch=new URLSearchParams(location.search).get('idlePrefetch')==='1';
 // Keep only verified silent continuations of the visible shot during input.
 let continuousIdle=false,rendering=false;
 let cutscene=null, cancelledScene=null;
@@ -638,7 +638,7 @@ function handleEvent(d,session,origin){
  if(d.event==='segment'){
   d.continuousHead=!player.directorMode&&continuousIdle&&d.final_segment&&!!d.shot_version;
   clearWait();mark('segment_received',{sequence:d.sequence,role:d.role,frames:d.frames});
-  if(cutscene)queueCutscene(d);
+  if(cutscene&&!d.game_target)queueCutscene(d);
   else player.enqueue(d).catch(report);
   return true;
  }
@@ -792,7 +792,7 @@ async function sendText(text,retake={}){
  // interruptions of longer queues keep their usual semantics.
  player.nextDialogueTail=(!cutscene||cutscene.continuous)?player.dialogueTail():null;
  if(player.nextDialogueTail)cutscene=null;
- if(cutscene){rejectedRevisions.add(revision);finishStop()}
+ if(cutscene&&player.performanceMode!=='game'){rejectedRevisions.add(revision);finishStop()}
  const epoch=callEpoch;player.interrupted=null;const restarting=resumeCall();idleStock();idleInput(true);player.inputAt=mark('input_submit',{source:'typed'}).at_ms;await player.unlock();await restarting;await initialize();if(epoch!==callEpoch)return false;if(!sid||connection.state.service!=='up')await ensure();await openEvents();if(epoch!==callEpoch||pick!==pickEpoch||!sid)return false;
  if(retake.replace_revision!=null&&(!player.directorMode||target!==revision||!review.editing))return false;
  // beginRevision will retire superseded clips. Local controls can keep this revision.

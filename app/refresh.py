@@ -3,6 +3,7 @@ from . import camera
 import hashlib
 import json
 import logging
+from math import prod
 import os
 from pathlib import Path
 from typing import NamedTuple
@@ -19,7 +20,7 @@ class Scheme(NamedTuple):
 WORLD_CAMERA = 7
 CHAT_CAMERA_VERSION = 4
 DEFAULT = 'near80'
-# The installed split-history Tela build accepts only [24, 7, 40, 24].
+# Fallback geometry for older split-history builds.
 SPLIT_SIZE = '384x640'
 SCHEMES = {
     'current': Scheme(8, .90, 'root'),
@@ -54,6 +55,20 @@ def enabled():
             and handoff.mode() == 'latent' and handoff.PREFIX_STEPS == 7)
 
 
+def split_supported(p):
+    from . import engine
+    size = p.get('size')
+    if size == SPLIT_SIZE:
+        return engine.split_history_dynamic is not False
+    if engine.split_history_dynamic is not True or not isinstance(size, str):
+        return False
+    try:
+        width, height = map(int, size.split('x'))
+    except ValueError:
+        return False
+    return min(width, height) > 0 and width % 32 == 0 and height % 32 == 0
+
+
 def active(p, session=None):
     from . import handoff
     mode = getattr(session, 'reanchor', DEFAULT)
@@ -62,7 +77,7 @@ def active(p, session=None):
                 and p.get('steps') in (4, 8) and p.get('denoise', 1) == 1
                 and not p.get('sigmas'))
     return (mode != PLAIN and enabled() and p.get('_handoff') == 'latent'
-            and p.get('size') == SPLIT_SIZE and p.get('steps') in (4, 8)
+            and split_supported(p) and p.get('steps') in (4, 8)
             and p.get('denoise', 1) == 1 and not p.get('sigmas'))
 
 
@@ -135,7 +150,7 @@ def plan(session, p, *, scope, pending=None):
         scope = digest(f'{TWO}:{p["size"]}:{scope}'.encode())
         link = pending if '_candidate' in p else getattr(session, 'refresh_roots', {}).get(parent)
         if parent and link and link.scope == scope and link.parent_sha == p['_digest']:
-            manual = ticket if ticket != link.ticket and enabled() and p['size'] == SPLIT_SIZE else None
+            manual = ticket if ticket != link.ticket and enabled() and split_supported(p) else None
             p['_refresh'] = dict(root=link.root, sha=link.sha, age=link.age,
                                  n=7 if manual else 2 if link.age >= 2 else 0,
                                  auto=True, scope=scope, ticket=manual, reanchor=TWO)
@@ -264,7 +279,11 @@ def append_read(grid, x, r, mix=.90):
     n = int.from_bytes(grid[:8], 'little')
     header = json.loads(grid[8:8+n])
     offset = len(grid)-8-n
-    if header['video']['data_offsets'] != [0, offset] or x.shape != (24,7,40,24) or x.shape != r.shape:
+    video = header['video']
+    shape = video['shape']
+    if (len(shape) != 4 or shape[0] != 24 or shape[1] < 7
+            or video['dtype'] != 'F32' or video['data_offsets'] != [0, offset]
+            or offset != 4 * prod(shape) or x.shape != (24, 7, *shape[2:]) or x.shape != r.shape):
         raise ValueError('invalid split canvas')
     read = np.ascontiguousarray(x + mix*(r-x), dtype='<f4')
     header['h3_read_v1'] = dict(dtype='F32', shape=read.shape, data_offsets=[offset,offset+read.nbytes])

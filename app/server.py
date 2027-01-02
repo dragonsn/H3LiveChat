@@ -230,7 +230,7 @@ class Session:
         self.dialog_refresh = preferences['dialog_refresh']
         self.debug = preferences['debug']
         apply_anchor(self, preferences)
-        self.reanchor = refresh.TWO if engine.REF2VA else refresh.PLAIN
+        self.reanchor = refresh.DEFAULT
         self.talk_photo_anchor = os.getenv('H3_TALK_PHOTO_ANCHOR', '0') == '1'
         self.dialogue_balance = False
         self.anchor_refs = {}
@@ -1004,7 +1004,7 @@ async def health():
         result['reanchor'] = dict(enabled=refresh.enabled(), mode=os.getenv('H3_PREFIX_REFRESH','off'),
                                    split=os.getenv('H3_SPLIT_HISTORY')=='1', binary=engine.TELA.name,
                                   policy='all-scenes', world_camera=refresh.WORLD_CAMERA,
-                                  default_history=refresh.TWO if engine.REF2VA else refresh.PLAIN)
+                                  default_history=refresh.DEFAULT)
         result.update(library=libraries.status(),session_timeout_s=lifecycle.TIMEOUT,
                       engine_keep_s=lifecycle.keep_seconds(),
                       active_sessions=sum(not s.closed for s in sessions.values()))

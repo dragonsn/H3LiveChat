@@ -58,6 +58,7 @@ REF_LORA = Path(os.getenv('H3_REF_LORA') or
 _ref_process = None
 _ref_verified = False
 _ref_adapter = None
+split_history_dynamic = None
 _notices = {}
 START_TIMEOUT = max(1, int(os.getenv('H3_ENGINE_START_TIMEOUT_S','120')))
 _write_lock = threading.RLock()
@@ -699,7 +700,10 @@ def serve_args(cfg, *, checkpoint, port, shift, lora_mode, rows=None):
 
 
 def check_profile(h, cfg=None):
-    global _ref_verified
+    global _ref_verified, split_history_dynamic
+    advertised = h.get('split_history_dynamic')
+    split_history_dynamic = (h.get('ready') is True and advertised
+                             if type(advertised) is bool else None)
     if REF2VA and h.get('ready'):
         if _ref_process is None or _ref_process.poll() is not None:
             raise RuntimeError('Ref2VA cannot reuse an unverified Tela listener')

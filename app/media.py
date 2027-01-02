@@ -210,10 +210,10 @@ async def render(tela,payload,out,on_health=None,cancelled=None,timeout_s=100,pr
     try:
         async with asyncio.timeout(timeout_s):
             try:
-                return await _render(tela,payload,out,on_health,cancelled,priority,session_id,early=early,on_submit=on_submit,offline=offline,game_session=game_session)
+                return await _render(tela,payload,out,on_health,cancelled,priority=priority,session_id=session_id,early=early,on_submit=on_submit,offline=offline,game_session=game_session)
             except RefModUnavailable:
                 logging.getLogger(__name__).warning('Tela rejected RefMod, retrying with validated raw references')
-                return await _render(tela,payload,out,on_health,cancelled,priority,session_id,early=early,on_submit=on_submit,offline=offline,allow_refmod=False,game_session=game_session)
+                return await _render(tela,payload,out,on_health,cancelled,priority=priority,session_id=session_id,early=early,on_submit=on_submit,offline=offline,allow_refmod=False,game_session=game_session)
     except TimeoutError as e:
         if offline:raise TimeoutError('Offline Tela timed out') from e
         raise TimeoutError('Tela 请求超过 100 秒，已放弃等待；可以重说或直接发送下一句。') from e
@@ -497,7 +497,7 @@ def _tela_client(tela, timeout):
     return httpx.AsyncClient(timeout=timeout, trust_env=False)
 
 
-async def _render(tela,payload,out,on_health=None,cancelled=None,timeout_s=100,priority='dialogue',session_id=None,*,early=False,on_submit=None,allow_refmod=True,offline=None,game_session=None):
+async def _render(tela,payload,out,on_health=None,cancelled=None,*,priority='dialogue',session_id=None,early=False,on_submit=None,allow_refmod=True,offline=None,game_session=None):
     from . import engine, handoff, h3_prompt
     timing={};entry=time.perf_counter()
     entry_epoch=time.time();stage_timestamps=[]
@@ -603,10 +603,12 @@ async def _render(tela,payload,out,on_health=None,cancelled=None,timeout_s=100,p
                 if status=='queued':queue_observation['lower_bound_s']=max(0,now-posted_at)
                 elif queue_observation['upper_bound_s'] is None:queue_observation['upper_bound_s']=now-ready_at
             observe(job)
-            notify = (not offline and export_tail and tela == engine.LOCAL_URL
-                      and health_before.get('version') == '0.5.19'
+            version = health_before.get('version')
+            split_events = export_tail and version == '0.5.19'
+            stock_events = not export_tail and version in ('0.6.3', '0.6.4')
+            notify = (not offline and tela == engine.LOCAL_URL and (split_events or stock_events)
                       and os.getenv('H3_TELA_EVENTS', '1') == '1')
-            marks = {}
+            marks = {} if split_events else None
             job, method, polls = await wait_video(
                 client, tela+'/v1/videos/'+job['id'], job, early=early, notify=notify,
                 idle=priority=='idle', cancelled=cancelled, observe=observe, marks=marks,

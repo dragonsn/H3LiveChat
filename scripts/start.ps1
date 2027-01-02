@@ -42,7 +42,7 @@ foreach($pair in @(
   @('H3_HEAD_FRAMES','100'), @('H3_WINDOW_MODE','chain124'),
   @('H3_SUBTITLE_REPAIR','0'), @('H3_TELA_URL','http://127.0.0.1:8766'),
   @('H3_LIVE_DECODE','reuse'), @('H3_PREFIX_REFRESH','pulse'), @('H3_SPLIT_HISTORY','1'),
-  @('H3_TEXT_RESIDENT','6GiB'), @('H3_DLSS_DIR',(Join-Path $project 'tools/dlss'))
+  @('H3_TEXT_RESIDENT','0'), @('H3_DLSS_DIR',(Join-Path $project 'tools/dlss'))
 )){
   if(-not [Environment]::GetEnvironmentVariable($pair[0],'Process')){[Environment]::SetEnvironmentVariable($pair[0],$pair[1],'Process')}
 }

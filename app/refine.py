@@ -71,7 +71,7 @@ def check_pack(clip, spec, family):
 def history_plan(clips, size):
     """Resolve recorded roots only within the same uninterrupted shot."""
     # Two-slot history uses the normal parent canvas at every size. Only
-    # legacy pulses require the native second denoising input at SPLIT_SIZE.
+    # recorded seven-slot pulses require the second native conditioning input.
     plan, available = {}, {}
     previous = None
     for clip in clips:
@@ -88,7 +88,7 @@ def history_plan(clips, size):
             root = available.get(state.get('root_sha256'))
             if root:
                 plan[clip['index']] = dict(root=root, near=None, mode=refresh.TWO)
-        elif state.get('n') and size == refresh.SPLIT_SIZE:
+        elif state.get('n') and (size == refresh.SPLIT_SIZE or state.get('n') == handoff.PREFIX_STEPS):
             mode = 'current' if state.get('manual') else state.get('scheme')
             root = available.get(state.get('root_sha256'))
             near = available.get(state.get('near_sha256'))

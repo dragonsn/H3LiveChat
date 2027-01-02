@@ -251,7 +251,7 @@ let previewPlaying=false;
 import {ConnectionState,SessionEvents} from '/static/connection.js?v=20270101-playback';
 const {label,translate,setLanguage}=window.callUI;
 const $=id=>document.getElementById(id);
-const idlePrefetch=new URLSearchParams(location.search).get('idlePrefetch')!=='0';
+const idlePrefetch=new URLSearchParams(location.search).get('idlePrefetch')==='1';
 // Keep only verified silent continuations of the visible shot during input.
 let continuousIdle=false,rendering=false;
 let cutscene=null, cancelledScene=null;
@@ -867,7 +867,7 @@ function handleEvent(d,session,origin){
  if(d.event==='segment'){
   d.continuousHead=!player.directorMode&&continuousIdle&&d.final_segment&&!!d.shot_version;
   clearWait();mark('segment_received',{sequence:d.sequence,role:d.role,frames:d.frames});
-  if(cutscene)queueCutscene(d);
+  if(cutscene&&!d.game_target)queueCutscene(d);
   else player.enqueue(d).catch(report);
   return true;
  }
@@ -1021,7 +1021,7 @@ async function sendText(text,retake={}){
  // interruptions of longer queues keep their usual semantics.
  player.nextDialogueTail=(!cutscene||cutscene.continuous)?player.dialogueTail():null;
  if(player.nextDialogueTail)cutscene=null;
- if(cutscene){rejectedRevisions.add(revision);finishStop()}
+ if(cutscene&&player.performanceMode!=='game'){rejectedRevisions.add(revision);finishStop()}
  const epoch=callEpoch;player.interrupted=null;const restarting=resumeCall();idleInput(true);player.inputAt=mark('input_submit',{source:'typed'}).at_ms;await player.unlock();await restarting;await initialize();if(epoch!==callEpoch)return false;if(!sid||connection.state.service!=='up')await ensure();await openEvents();if(epoch!==callEpoch||pick!==pickEpoch||!sid)return false;
  if(retake.replace_revision!=null&&(!player.directorMode||target!==revision||!review.editing))return false;
  // beginRevision will retire superseded clips. Local controls can keep this revision.
@@ -1790,7 +1790,7 @@ production=installProduction({
 <link rel="stylesheet" href="/static/toolbar.css?v=0912"><link rel="stylesheet" href="/static/version.css?v=0911b"><script type="module" src="/static/toolbar.js?v=0915"></script><script defer src="/static/version.js"></script></head>
 <body>
 <main>
-  <header><span class="mark">家</span><div class="appTitle"><h1>H3 角色通话</h1><span id="appVersion" translate="no" title="H3LiveChat 版本">v0.9.1.41</span><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">
+  <header><span class="mark">家</span><div class="appTitle"><h1>H3 角色通话</h1><span id="appVersion" translate="no" title="H3LiveChat 版本">v0.9.1.42</span><p>见个面，慢慢聊。</p></div><select id="language" aria-label="对白语言">
     <option value="zh" data-locale="zh" data-command="说普通话">普通话</option>
     <option selected value="en" data-locale="en" data-command="Switch to English">English</option>
     <option value="ja" data-locale="ja" data-command="日本語で話して">日本語</option>
@@ -1989,7 +1989,7 @@ production=installProduction({
   </select>
   <p id="reanchorTiming">数字表示重锚间隔和混合幅度。现状档在满 4 段后若漂移超限可提前触发，其余档间隔固定。</p>
   <p id="reanchorTarget">近端取本轮第 2–4 段中最近的稳定尾帧，缺失时用开场根锚。双锚各取一半。</p>
-  <p id="reanchorHint">仅本次通话。两格历史从同一镜头第 3 段开始用于待机和对白。周期重锚仅支持 384×640。</p>
+  <p id="reanchorHint">仅本次通话。两格历史从同一镜头第 3 段开始用于待机和对白。周期重锚支持当前分辨率。</p>
   <span id="reanchorStatus" role="status"></span>
 </section>
 <section class="anchor-control" aria-labelledby="anchorTitle">
@@ -2097,7 +2097,7 @@ production=installProduction({
 <button id="lpRefresh" type="button">刷新</button> <span id="lpStatus"></span>
 </div>
 </details>
-<script src="/static/i18n.js?v=20270101-slots"></script>
+<script src="/static/i18n.js?v=20270102-tela"></script>
 <script src="/static/live-dlss5.js?v=20270101-continuous"></script>
 <script>
 (function(){
@@ -2153,7 +2153,7 @@ production=installProduction({
   },200);
 })();
 </script>
-<script src="/static/settings.js?v=20270101-slots"></script>
+<script src="/static/settings.js?v=20270102-tela"></script>
 <div id="overlay">
   <div class="top">
     <div class="identity">
