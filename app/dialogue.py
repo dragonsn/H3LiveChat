@@ -1,5 +1,6 @@
 """Fit one spoken answer into separately published native H3 windows."""
 import re
+import unicodedata
 from typing import Literal, get_args
 from . import camera
 
@@ -156,12 +157,125 @@ def split(text, windows=0, *, singing=False, code='zh'):
     return parts[::-1]
 
 
+NATURAL_SEGMENTS = """
+For ordinary untimed speech write shots[].reply as an array, one string per fixed five-second window.
+Never put the whole long answer into one string or array item. Plan short complete sentences as you
+write the answer, typically 15–20 spoken syllables per item at normal pace. Give each item a complete
+sentence or several short sentences that fit together. A sentence can end early and leave a pause.
+After a complete sentence, add another sentence only when it fits in full.
+Split an oversized sentence only at a clause or natural pause. Keep words intact and combine short
+items when they fit whole. Use as many items as the content needs. Include all punctuation, spaces
+and paragraph breaks inside the strings, so joining with an empty separator gives the exact answer.
+For languages that space sentences, keep the separator inside the array item itself, for example
+["The soil was still wet.", " A snail crossed the path."] with a leading space on the second item.
+This is speech segmentation inside a shot, independent of scene and camera changes.
+Use a string for exact wording, a brief greeting or an empty reply. Singing and cutscene rules still
+apply. For an explicitly requested duration, divide
+requested_seconds by five for the line count and use the exact reply keys in timing_hint when present.
+Otherwise use an array of connected five-second lines for long timed replies.
+"""
+
+
+def _word_character(char):
+    return char in "'’-" or (char.isalnum() and unicodedata.east_asian_width(char) not in ('W', 'F'))
+
+
+def _natural_boundary(text, index, preferred):
+    left, right = text[index - 1], text[index]
+    if _word_character(left) and _word_character(right):
+        return None
+    if (left == '.' and index not in preferred and index > 1
+            and _word_character(text[index - 2]) and _word_character(right)):
+        return None
+    if right in PAUSE + STOP + CLOSING or left in OPENING or unicodedata.combining(right):
+        return None
+    # Keep the whitespace untouched, wherever the planner put it.
+    prefix = text[:index].rstrip()
+    if '\n' in text[len(prefix):index] or prefix.rstrip(CLOSING + '"').endswith(tuple(STOP)):
+        return 0 if index in preferred else .1
+    if index in preferred:
+        return .25
+    if prefix.rstrip(CLOSING + '"').endswith(tuple(PAUSE)):
+        return 1.5
+    return 10 if left.isspace() or right.isspace() else 24
+
+
+def reply_slices(lines):
+    """Repair a missing sentence separator in legacy or unconforming arrays."""
+    result = []
+    for line in lines:
+        prior = result[-1] if result else ''
+        if (prior.rstrip(CLOSING + '"').endswith(('.', '!', '?', ',', ';', ':'))
+                and line and line[0].isalpha() and _word_character(line[0])):
+            line = ' ' + line
+        result.append(line)
+    return result
+
+
+def natural_windows(text, segments, *, code='zh'):
+    """Keep exact slices of speech and use local boundaries to repair poor fits."""
+    if not text.strip():
+        return ['']
+    limit = char_limit(code)
+    preferred = set()
+    offset = 0
+    for segment in segments:
+        offset += len(segment)
+        preferred.add(offset)
+
+    # Use global costs so an oversized clause can borrow room on either side.
+    # A complete, fitting sentence can leave a pause without forcing a word cut.
+    size = len(text)
+    boundaries = [(index, _natural_boundary(text, index, preferred)) for index in range(1, size)]
+    boundaries.append((size, 0))
+    if segments and all(len(part) <= limit and 2.5 <= estimate(part.strip(), code=code) <= LIMIT
+                        for part in segments) and all(boundaries[index - 1][1] is not None for index in preferred):
+        return segments
+    # Try sentence and clause edges first, then word and unspaced text edges.
+    # Only an impossible token or punctuation run can need the last pass.
+    for max_penalty in (1.5, 24, 100):
+        best = {0: (0., 0)}
+        sentence_end = 0
+        for end, penalty in boundaries:
+            if penalty in (0, .1):
+                sentence_end = end
+            penalty = 100 if penalty is None else penalty
+            if penalty > max_penalty:
+                continue
+            for start in range(max(0, end - limit), end):
+                if start not in best:
+                    continue
+                part = text[start:end].strip()
+                if not part:
+                    continue
+                seconds = estimate(part, code=code)
+                if seconds > LIMIT:
+                    continue
+                cost = best[start][0] + 1 + .35 * (4.15 - seconds)**2 + 4 * max(0, 2.5 - seconds)**2 + penalty
+                if (penalty > .1 and start < sentence_end < end
+                        and estimate(text[start:sentence_end].strip(), code=code) >= 1.4):
+                    cost += 12  # Leave the pause instead of borrowing part of the next sentence.
+                if end not in best or cost < best[end][0]:
+                    best[end] = cost, start
+        if size in best:
+            parts = []
+            end = size
+            while end:
+                start = best[end][1]
+                parts.append(text[start:end])
+                end = start
+            return parts[::-1]
+    # A whitespace run longer than a whole text slot cannot be spoken on its own.
+    # Preserve the words and continue through the existing text splitter.
+    return split(re.sub(r'\s{' + str(limit) + r',}', ' ', text), code=code)
+
+
 def compact_windows(parts):
     """At most one underfilled continuation per four windows, never adjacent."""
     choices=[]
     for i,part in enumerate(parts):
         shot=part['shot']
-        if (0<i<len(parts)-1 and 0<part.get('estimated_s',0)<=3.25
+        if (0<i<len(parts)-1 and 0<part.get('estimated_s',0)<=3.25 and not shot.get('natural_window')
                 and shot.get('vocal','speech')=='speech'
                 and shot['action_mode']=='keep' and not shot['action']
                 and not shot['changed'] and not camera.directed(shot) and 'pose' not in shot.get('edits', {})):

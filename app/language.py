@@ -112,7 +112,19 @@ def published_delta(shot, texts, previous):
     delta = ''.join(texts)
     if shot.get('supporting_speaker'):
         delta = f"[{shot['supporting_speaker']}] {delta}"
-    return ' ' + delta if previous and needs_space(previous[-1], delta) else delta
+    return (' ' + delta if previous and shot.get('natural_window') != 'continuation'
+            and needs_space(previous[-1], delta) else delta)
+
+
+def planned_text(parts):
+    """Use exact slices within a shot and legacy spacing between shots."""
+    replies = []
+    for part in parts:
+        if replies and part['shot'].get('natural_window') == 'continuation':
+            replies[-1] += part['text']
+        else:
+            replies.append(part['text'])
+    return join(replies)
 
 
 def join(lines):
